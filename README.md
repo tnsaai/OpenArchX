@@ -215,6 +215,7 @@ with PrecisionContext(precision="mixed"):
 | NVIDIA GPU | `pip install -U "openarchx[cuda]"` |
 | Google TPU | `pip install -U "openarchx[tpu]"` |
 
+# OpenArchX is an independent project derived from the Apache-2.0 licensed JAX framework. It is not affiliated with or endorsed by Google.
 ---
 
 ### Citing OpenArchX
@@ -225,7 +226,7 @@ To cite this repository:
 @software{openarchx2026,
   author = {OpenArchX Contributors},
   title = {OpenArchX: Composable transformations of Python+NumPy programs},
-  url = {http://github.com/openarchx/openarchx},
+  url = {http://github.com/tnsaai/openarchx},
   version = {1.0.0},
   year = {2026},
 }
