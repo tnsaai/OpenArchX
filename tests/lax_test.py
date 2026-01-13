@@ -1,4 +1,4 @@
-# Copyright 2018 The JAX Authors.
+# Copyright 2018 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -27,28 +27,28 @@ from absl.testing import parameterized
 
 import numpy as np
 
-import jax
-from jax import export
-from jax import jvp, grad
-from jax import lax
-import jax.numpy as jnp
-from jax.test_util import check_grads
+import openarchx
+from openarchx import export
+from openarchx import jvp, grad
+from openarchx import lax
+import openarchx.numpy as jnp
+from openarchx.test_util import check_grads
 
-from jax.interpreters import batching
-from jax._src import array
-from jax._src import config
-from jax._src import core
-from jax._src import dtypes
-from jax._src import lax_reference
-from jax._src import test_util as jtu
-from jax._src.errors import UnexpectedTracerError
-from jax._src.interpreters import mlir
-from jax._src.interpreters import pxla
-from jax._src.internal_test_util import lax_test_util
-from jax._src.lax import lax as lax_internal
-from jax._src.lax import utils as lax_utils
-from jax._src.util import safe_zip
-from jax._src.tree_util import tree_map
+from openarchx.interpreters import batching
+from openarchx._src import array
+from openarchx._src import config
+from openarchx._src import core
+from openarchx._src import dtypes
+from openarchx._src import lax_reference
+from openarchx._src import test_util as jtu
+from openarchx._src.errors import UnexpectedTracerError
+from openarchx._src.interpreters import mlir
+from openarchx._src.interpreters import pxla
+from openarchx._src.internal_test_util import lax_test_util
+from openarchx._src.lax import lax as lax_internal
+from openarchx._src.lax import utils as lax_utils
+from openarchx._src.util import safe_zip
+from openarchx._src.tree_util import tree_map
 
 config.parse_flags_with_absl()
 
@@ -140,16 +140,16 @@ class LaxTest(jtu.JaxTestCase):
     op = getattr(lax, op_name)
     x = jnp.arange(0.0, 80.0, 1.0, dtype=jnp.float32)
     high_acc_op = lambda x: op(x, accuracy=lax.AccuracyMode.HIGHEST)
-    grads = jax.vmap(jax.grad(high_acc_op))(x)
-    neg_grads = jax.vmap(jax.grad(high_acc_op))(-x)
+    grads = openarchx.vmap(openarchx.grad(high_acc_op))(x)
+    neg_grads = openarchx.vmap(openarchx.grad(high_acc_op))(-x)
     self.assertAllClose(
         grads, neg_grads, atol=jtu.default_tolerance()[np.dtype(np.float32)], rtol=0.0
     )
 
   def testExpm1Grad(self):
     x = jnp.arange(-80.0, 80.0, 1.0, dtype=jnp.float32)
-    expected = jax.vmap(jax.grad(lambda x: lax.exp(x, accuracy=lax.AccuracyMode.HIGHEST)))(x)
-    actual = jax.vmap(jax.grad(lambda x: lax.expm1(x, accuracy=lax.AccuracyMode.HIGHEST)))(x)
+    expected = openarchx.vmap(openarchx.grad(lambda x: lax.exp(x, accuracy=lax.AccuracyMode.HIGHEST)))(x)
+    actual = openarchx.vmap(openarchx.grad(lambda x: lax.expm1(x, accuracy=lax.AccuracyMode.HIGHEST)))(x)
     self.assertAllClose(
         actual, expected, atol=jtu.default_tolerance()[np.dtype(np.float32)], rtol=0.0
     )
@@ -253,7 +253,7 @@ class LaxTest(jtu.JaxTestCase):
     self.assertEqual(dtypes.is_weakly_typed(x_in), weak_type)
     x_out = op(x_in)
     self.assertEqual(dtypes.is_weakly_typed(x_out), False)
-    x_out_jit = jax.jit(op)(x_in)
+    x_out_jit = openarchx.jit(op)(x_in)
     self.assertEqual(dtypes.is_weakly_typed(x_out_jit), False)
 
   @jtu.sample_product(
@@ -368,7 +368,7 @@ class LaxTest(jtu.JaxTestCase):
     [dict(dtype=dtype, preferred_element_type=preferred)
      for dtype, preferred in preferred_type_combinations]
   )
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def testConvPreferredElement(self, lhs_shape, rhs_shape, dtype, preferred_element_type):
     if (not config.enable_x64.value and
        (dtype == np.float64 or preferred_element_type == np.float64
@@ -563,7 +563,7 @@ class LaxTest(jtu.JaxTestCase):
 
     self._CompileAndCheck(fun, args_maker)
 
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def testConvGeneralDilatedPatchesOverlapping1D(self):
     lhs = np.array([[1]], np.float32).reshape((1, 1))
     patches = lax.conv_general_dilated_patches(
@@ -863,7 +863,7 @@ class LaxTest(jtu.JaxTestCase):
           dimension_numbers=lax.ConvDimensionNumbers((0, 1), (1, 0), (0, 1)),
           batch_group_count=1, feature_group_count=1, precision=None,
           preferred_element_type=None)
-    res, pullback = jax.vjp(f_jax, lhs, rhs)
+    res, pullback = openarchx.vjp(f_jax, lhs, rhs)
     grad = pullback(np.ones_like(res))
     self.assertAllClose((lhs * 10., rhs * 2.), grad)
 
@@ -897,7 +897,7 @@ class LaxTest(jtu.JaxTestCase):
     placeholder = np.ones(o_layout, data.dtype)
     conv = lambda x: lax.conv_general_dilated(x, kernel, strides, padding,
                                               one, rhs_dilation, dn)
-    _, g = jax.vjp(conv, placeholder)
+    _, g = openarchx.vjp(conv, placeholder)
     return g(data)[0]
 
   @staticmethod
@@ -1073,7 +1073,7 @@ class LaxTest(jtu.JaxTestCase):
     self._CheckAgainstNumpy(fun_via_grad, fun, args_maker)
 
   def testConvTransposePaddingList(self):
-    # Regression test for https://github.com/jax-ml/jax/discussions/8695
+    # Regression test for https://github.com/openarchx-ml/openarchx/discussions/8695
     a = jnp.ones((28,28))
     b = jnp.ones((3,3))
     c = lax.conv_general_dilated(a[None, None], b[None, None], (1,1), [(0,0),(0,0)], (1,1))
@@ -1083,7 +1083,7 @@ class LaxTest(jtu.JaxTestCase):
     x = jnp.ones((1, 10, 10, 5), dtype=jnp.bfloat16)
     with self.assertRaisesRegex(ValueError,
                                 r"padding argument.*, got \(3, 3\)"):
-      jax.lax.conv_general_dilated_patches(x, (5, 5), window_strides=(1, 1),
+      openarchx.lax.conv_general_dilated_patches(x, (5, 5), window_strides=(1, 1),
                                            padding=(3, 3))
 
   @jtu.sample_product(
@@ -1230,7 +1230,7 @@ class LaxTest(jtu.JaxTestCase):
     self.assertEqual(fun(lhs, rhs).dtype, np.float16)
 
   def testDotAlgorithmAllowedOutputStorage(self):
-    # see https://github.com/jax-ml/jax/issues/24794
+    # see https://github.com/openarchx-ml/openarchx/issues/24794
     if not jtu.test_device_matches(["gpu"]):
       self.skipTest("Only supported on GPU.")
     def fun(lhs, rhs):
@@ -1240,7 +1240,7 @@ class LaxTest(jtu.JaxTestCase):
     rhs_shape = (4, 3)
     rng = jtu.rand_default(self.rng())
     lhs, rhs = rng(lhs_shape, np.float16), rng(rhs_shape, np.float16)
-    self.assertNotIn("convert", jax.jit(fun).lower(lhs, rhs).as_text())
+    self.assertNotIn("convert", openarchx.jit(fun).lower(lhs, rhs).as_text())
 
   def testDotAlgorithmConfig(self):
     lhs_shape = (3, 4)
@@ -1250,8 +1250,8 @@ class LaxTest(jtu.JaxTestCase):
 
     expected = ("algorithm = <lhs_precision_type = f32, rhs_precision_type = "
                 "f32, accumulation_type = f32")
-    with jax.default_matmul_precision("F32_F32_F32"):
-      hlo = jax.jit(lax.dot).lower(lhs, rhs).as_text()
+    with openarchx.default_matmul_precision("F32_F32_F32"):
+      hlo = openarchx.jit(lax.dot).lower(lhs, rhs).as_text()
       self.assertRegex(hlo, expected)
 
   @jtu.sample_product(
@@ -1470,13 +1470,13 @@ class LaxTest(jtu.JaxTestCase):
     self._CompileAndCheck(op, args_maker)
 
   def testBroadcastInDimOperandShapeTranspose(self):
-    # Regression test for https://github.com/jax-ml/jax/issues/5276
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/5276
     def f(x):
       return lax.broadcast_in_dim(x, (2, 3, 4), broadcast_dimensions=(0, 1, 2)).sum()
     def g(x):
       return lax.broadcast_in_dim(x.reshape((3,)), (2, 3, 4), broadcast_dimensions=(1,)).sum()
     x = np.ones((1, 3, 1))
-    self.assertArraysEqual(jax.grad(f)(x), jax.grad(g)(x))
+    self.assertArraysEqual(openarchx.grad(f)(x), openarchx.grad(g)(x))
 
   @parameterized.parameters(
     {"inshape": inshape, "outshape": outshape,
@@ -1594,9 +1594,9 @@ class LaxTest(jtu.JaxTestCase):
 
     op = lambda x: lax.squeeze(x, dimensions=())
     if jit:
-      op = jax.jit(op)
+      op = openarchx.jit(op)
     result = op(operand)
-    self.assertIsInstance(result, jax.Array)
+    self.assertIsInstance(result, openarchx.Array)
 
   @jtu.sample_product(
     [dict(arg_shape=arg_shape, out_shape=out_shape)
@@ -1714,7 +1714,7 @@ class LaxTest(jtu.JaxTestCase):
                             f"Padding dimension {i} high value is {type(high)}, expected int")
 
   def testReverse(self):
-    rev = jax.jit(lambda operand: lax.rev(operand, dimensions))
+    rev = openarchx.jit(lambda operand: lax.rev(operand, dimensions))
 
     dimensions = []
     self.assertAllClose(np.array([0, 1, 2, 3]), rev(np.array([0, 1, 2, 3])),
@@ -1921,12 +1921,12 @@ class LaxTest(jtu.JaxTestCase):
                             lax.dynamic_update_slice, args_maker)
 
   def testDynamicUpdateSliceBatched(self):
-    # Regression test for https://github.com/jax-ml/jax/issues/9083
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/9083
     x = jnp.arange(5)
     y = jnp.arange(6, 9)
     ind = jnp.arange(6)
     expected = jnp.vstack([lax.dynamic_update_slice(x, y, (i,)) for i in ind])
-    actual = jax.vmap(lax.dynamic_update_slice, (None, None, 0))(x, y, (ind,))
+    actual = openarchx.vmap(lax.dynamic_update_slice, (None, None, 0))(x, y, (ind,))
     self.assertAllClose(expected, actual)
 
   def testDynamicUpdateSliceWithNonScalarIndex(self):
@@ -2027,7 +2027,7 @@ class LaxTest(jtu.JaxTestCase):
 
     # check that the correct monoid reducer primitive is used inside the jaxpr.
     # This requires the init_val (monoid identity element) to be static
-    jaxpr = jax.make_jaxpr(fun)(rng(shape, dtype))
+    jaxpr = openarchx.make_jaxpr(fun)(rng(shape, dtype))
     self.assertEqual(jaxpr.eqns[0].primitive, primitive)
 
   @jtu.sample_product(
@@ -2080,7 +2080,7 @@ class LaxTest(jtu.JaxTestCase):
     fun = lambda arr, init: lax.reduce(arr, init, op, (0,))
     out = fun(arr, init)
     self.assertEqual(dtypes.is_weakly_typed(out), arr_weak_type and init_weak_type)
-    out_jit = jax.jit(fun)(arr, init)
+    out_jit = openarchx.jit(fun)(arr, init)
     self.assertEqual(dtypes.is_weakly_typed(out_jit), arr_weak_type and init_weak_type)
 
   def testReduceWindowScalar(self):
@@ -2213,7 +2213,7 @@ class LaxTest(jtu.JaxTestCase):
           )
       ],
   )
-  @jtu.skip_on_devices('gpu') # jax.lax.mul has an XLA bug on GPU b/339071103
+  @jtu.skip_on_devices('gpu') # openarchx.lax.mul has an XLA bug on GPU b/339071103
   @jtu.skip_on_devices('tpu') # b/39342488
   def testReduceWindowGeneralJVP(
       self,
@@ -2265,7 +2265,7 @@ class LaxTest(jtu.JaxTestCase):
     self._CompileAndCheck(fun2, args_maker)
 
     operand = args_maker()[0]
-    jtu.check_jvp(fun2, partial(jax.jvp, fun2), (operand,))
+    jtu.check_jvp(fun2, partial(openarchx.jvp, fun2), (operand,))
     check_grads(fun2, (operand,), 3, ["fwd"], eps=1.)
 
   @jtu.sample_product(
@@ -2309,7 +2309,7 @@ class LaxTest(jtu.JaxTestCase):
           )
       ],
   )
-  @jtu.skip_on_devices('gpu') # jax.lax.mul has an XLA bug on GPU b/339071103
+  @jtu.skip_on_devices('gpu') # openarchx.lax.mul has an XLA bug on GPU b/339071103
   @jtu.skip_on_devices('tpu') # b/39342488
   def testReduceWindowCustomSameAsMonoid(
       self,
@@ -2357,12 +2357,12 @@ class LaxTest(jtu.JaxTestCase):
         lax.add: _reduce_custom_add,
     }
     custom_op = custom_equiv[op]
-    custom_primals, custom_tangents = jax.jvp(
+    custom_primals, custom_tangents = openarchx.jvp(
         partial(fun, custom_op),
         primals=(operand,),
         tangents=(tangent,),
     )
-    lax_primals, lax_tangents = jax.jvp(
+    lax_primals, lax_tangents = openarchx.jvp(
         partial(fun, op),
         primals=(operand,),
         tangents=(tangent,),
@@ -2392,7 +2392,7 @@ class LaxTest(jtu.JaxTestCase):
     op_bound_fn = partial(fun, op)
     jtu.check_jvp(
         op_bound_fn,
-        partial(jax.jvp, op_bound_fn),
+        partial(openarchx.jvp, op_bound_fn),
         (operand,),
     )
     check_grads(partial(fun, op), [operand], 3, ["fwd"], eps=1.)
@@ -2512,10 +2512,10 @@ class LaxTest(jtu.JaxTestCase):
     self.assertEqual(shape, result.shape)
 
   def testReduceWindowWithEmptyOutput(self):
-    # https://github.com/jax-ml/jax/issues/10315
+    # https://github.com/openarchx-ml/openarchx/issues/10315
     shape = (5, 3, 2)
     operand, padding, strides = np.ones(shape), 'VALID', (1,) * len(shape)
-    out = jax.eval_shape(lambda x: lax.reduce_window(x, 0., lax.add, padding=padding,
+    out = openarchx.eval_shape(lambda x: lax.reduce_window(x, 0., lax.add, padding=padding,
                          window_strides=strides,
                          window_dimensions=(3, 1, 1),
                          window_dilation=(3, 1, 1)), operand)
@@ -2587,7 +2587,7 @@ class LaxTest(jtu.JaxTestCase):
 
   def testReducePrecisionGrad(self):
     info = dtypes.finfo(jnp.dtype('bfloat16'))
-    y, f_vjp = jax.vjp(lambda x: lax.reduce_precision(x, info.nexp, info.nmant), jnp.pi)
+    y, f_vjp = openarchx.vjp(lambda x: lax.reduce_precision(x, info.nexp, info.nmant), jnp.pi)
     y2 = f_vjp(jnp.pi)
     y3 = lax.reduce_precision(jnp.pi, info.nexp, info.nmant)
     self.assertArraysEqual(y, y2)
@@ -2614,7 +2614,7 @@ class LaxTest(jtu.JaxTestCase):
     index = lax.iota(int, x.size)
     argsort = lambda x: lax.sort_key_val(x, lax.iota(int, x.size), is_stable=True)[1]
     self.assertArraysEqual(argsort(x), index)
-    self.assertArraysEqual(jax.jit(argsort)(x), index)
+    self.assertArraysEqual(openarchx.jit(argsort)(x), index)
 
   @jtu.sample_product(
     [dict(shape=shape, axis=axis)
@@ -2712,9 +2712,9 @@ class LaxTest(jtu.JaxTestCase):
     self._CompileAndCheck(op, args_maker)
 
   def testTopKOverflow(self):
-    x = jax.ShapeDtypeStruct((2 ** 31 + 1,), np.dtype('bfloat16'))
+    x = openarchx.ShapeDtypeStruct((2 ** 31 + 1,), np.dtype('bfloat16'))
     with self.assertRaisesRegex(ValueError, "top_k returns int32 indices, which will overflow"):
-      jax.eval_shape(lambda x: jax.lax.top_k(x, 100), x)
+      openarchx.eval_shape(lambda x: openarchx.lax.top_k(x, 100), x)
 
   @jtu.sample_product(
     [dict(lhs_shape=lhs_shape, rhs_shape=rhs_shape)
@@ -2730,7 +2730,7 @@ class LaxTest(jtu.JaxTestCase):
 
   def testCollapse(self):
 
-    @jax.jit
+    @openarchx.jit
     def collapse_first_two(x):
       return lax.collapse(x, 0, 2)
 
@@ -2741,11 +2741,11 @@ class LaxTest(jtu.JaxTestCase):
 
   def testCollapseLastTwo(self):
 
-    @jax.jit
+    @openarchx.jit
     def collapse_last_two_none_end(x):
       return lax.collapse(x, -2)
 
-    @jax.jit
+    @openarchx.jit
     def collapse_last_two_pos_end(x):
       return lax.collapse(x, -2)
 
@@ -2816,7 +2816,7 @@ class LaxTest(jtu.JaxTestCase):
 
   # These tests are adapted from the corresponding tests in
   # tensorflow/compiler/xla/service/shape_inference_test.cc with slight
-  # variations to account for the implicit setting of index_vector_dim in JAX.
+  # variations to account for the implicit setting of index_vector_dim in OPENARCHX.
   @parameterized.named_parameters(
       {"testcase_name": f"_{testcase_name}", "operand_shape": operand_shape,
        "indices_shape": indices_shape,
@@ -3193,7 +3193,7 @@ class LaxTest(jtu.JaxTestCase):
 
   # These tests are adapted from the corresponding tests in
   # tensorflow/compiler/xla/service/shape_inference_test.cc with slight
-  # variations to account for the implicit setting of index_vector_dim in JAX.
+  # variations to account for the implicit setting of index_vector_dim in OPENARCHX.
   @parameterized.named_parameters(
       {"testcase_name": f"_{testcase_name}", "operand_shape": operand_shape,
        "indices_shape": indices_shape, "update_shape": update_shape,
@@ -3402,15 +3402,15 @@ class LaxTest(jtu.JaxTestCase):
       updates = lax.broadcast(y, update_shape)
       return lax.scatter(operand, indices, updates, dimension_numbers)
     with self.assertRaisesRegex(TypeError, msg):
-      jax.eval_shape(f, np.int32(1), np.int32(1))
+      openarchx.eval_shape(f, np.int32(1), np.int32(1))
 
   def testIssue831(self):
     # Tests the DeviceTuple constant handler
     def f(x):
       g = lambda *args: args[1]
-      return jax.jit(lax.fori_loop, static_argnums=(2,))( 0, 10, g, x)
+      return openarchx.jit(lax.fori_loop, static_argnums=(2,))( 0, 10, g, x)
 
-    jax.jit(f)(1.)  # doesn't crash
+    openarchx.jit(f)(1.)  # doesn't crash
 
   def testReshapeWithUnusualShapes(self):
     ans = lax.reshape(np.ones((3,), np.float32), (lax.add(1, 2), 1))
@@ -3445,7 +3445,7 @@ class LaxTest(jtu.JaxTestCase):
   def test_primitive_jaxtype_error(self):
     err_str = ("Error interpreting argument to .* as an abstract array. The problematic "
                r"value is of type .* and was passed to the function at path args\[1\].")
-    with jax.enable_checks(False):
+    with openarchx.enable_checks(False):
       with self.assertRaisesRegex(TypeError, err_str):
         lax.add(1, 'hi')
 
@@ -3465,13 +3465,13 @@ class LaxTest(jtu.JaxTestCase):
       op(0, 0.0)
 
   def test_population_count_booleans_not_supported(self):
-    # https://github.com/jax-ml/jax/issues/3886
+    # https://github.com/openarchx-ml/openarchx/issues/3886
     msg = "population_count does not accept dtype bool"
     with self.assertRaisesRegex(TypeError, msg):
       lax.population_count(True)
 
   def test_conv_general_dilated_different_input_ranks_error(self):
-    # https://github.com/jax-ml/jax/issues/4316
+    # https://github.com/openarchx-ml/openarchx/issues/4316
     msg = ("conv_general_dilated lhs and rhs must have the same number of "
            "dimensions")
     dimension_numbers = lax.ConvDimensionNumbers(lhs_spec=(0, 1, 2),
@@ -3491,16 +3491,16 @@ class LaxTest(jtu.JaxTestCase):
       lax.conv_general_dilated(lhs, rhs, **kwargs)
 
   def test_window_strides_dimension_shape_rule(self):
-    # https://github.com/jax-ml/jax/issues/5087
+    # https://github.com/openarchx-ml/openarchx/issues/5087
     msg = ("conv_general_dilated window and window_strides must have "
            "the same number of dimensions")
-    lhs = jax.numpy.zeros((1, 1, 3, 3))
+    lhs = openarchx.numpy.zeros((1, 1, 3, 3))
     rhs = np.zeros((1, 1, 1, 1))
     with self.assertRaisesRegex(ValueError, msg):
-      jax.lax.conv(lhs, rhs, [1], 'SAME')
+      openarchx.lax.conv(lhs, rhs, [1], 'SAME')
 
   def test_reduce_window_scalar_init_value_shape_rule(self):
-    # https://github.com/jax-ml/jax/issues/4574
+    # https://github.com/openarchx-ml/openarchx/issues/4574
     args = { "operand": np.ones((4, 4), dtype=np.int32)
            , "init_value": np.zeros((1,), dtype=np.int32)
            , "computation": lax.max
@@ -3520,7 +3520,7 @@ class LaxTest(jtu.JaxTestCase):
     operands = {'x': [np.ones(5), np.arange(5)]}
     init_values = {'x': [0., 0]}
     result = lax.reduce(operands, init_values,
-                        lambda x, y: jax.tree.map(lax.add, x, y),
+                        lambda x, y: openarchx.tree.map(lax.add, x, y),
                         [0])
     self.assertDictEqual(result, {'x': [5., 10]})
 
@@ -3543,7 +3543,7 @@ class LaxTest(jtu.JaxTestCase):
                  lambda x, y: dict(x=x['x'] + y['x']), [0])
 
   def test_select_jvp_complexity(self):
-    jaxpr = jax.make_jaxpr(lambda x: jax.jvp(lambda x: lax.select(True, x, x),
+    jaxpr = openarchx.make_jaxpr(lambda x: openarchx.jvp(lambda x: lax.select(True, x, x),
                                              (x,), (1.,)))(1.)
     self.assertLen(jaxpr.jaxpr.eqns, 2)
 
@@ -3559,7 +3559,7 @@ class LaxTest(jtu.JaxTestCase):
           k, shape=(5, 7), algorithm=lax.RandomAlgorithm.RNG_THREE_FRY)
 
     out = fn(key)
-    out_jit = jax.jit(fn)(key)
+    out_jit = openarchx.jit(fn)(key)
     self.assertEqual(out[0].shape, (2,))
     self.assertEqual(out[1].shape, (5, 7))
     self.assertArraysEqual(out[0], out_jit[0])
@@ -3571,7 +3571,7 @@ class LaxTest(jtu.JaxTestCase):
 
     key = np.array((1, 2, 3, 4)).astype(np.uint32)
     out1 = f(key)
-    out2 = jax.jit(f)(key)
+    out2 = openarchx.jit(f)(key)
     self.assertEqual(out1[0].shape, (4,))
     self.assertEqual(out1[1].shape, (5, 7))
     self.assertArraysEqual(out1[0], out2[0])
@@ -3591,7 +3591,7 @@ class LaxTest(jtu.JaxTestCase):
       return lax.rng_bit_generator(key, shape=(5, 7))
 
     keys = np.arange(3 * 4).reshape((3, 4)).astype(np.uint32)
-    out_keys, bits = jax.vmap(f)(keys)
+    out_keys, bits = openarchx.vmap(f)(keys)
     self.assertEqual(out_keys.shape, (3, 4))
     self.assertEqual(bits.shape, (3, 5, 7))
 
@@ -3600,7 +3600,7 @@ class LaxTest(jtu.JaxTestCase):
       return lax.rng_bit_generator(key, shape=(5, 7))
 
     keys = np.arange(2 * 3 * 4).reshape((2, 3, 4)).astype(np.uint32)
-    out_keys, bits = jax.vmap(jax.vmap(f))(keys)
+    out_keys, bits = openarchx.vmap(openarchx.vmap(f))(keys)
     self.assertEqual(out_keys.shape, (2, 3, 4))
     self.assertEqual(bits.shape, (2, 3, 5, 7))
 
@@ -3624,7 +3624,7 @@ class LaxTest(jtu.JaxTestCase):
 
   def testRegressionIssue5728(self):
     # The computation in this test gave garbage data on CPU due to an LLVM bug.
-    @jax.jit
+    @openarchx.jit
     def f(inputs):
       out_action_2 = lax.slice_in_dim(inputs, 0, 15, axis=-1)
       mask = lax.slice_in_dim(inputs, 7, 22, axis=-1)
@@ -3640,7 +3640,7 @@ class LaxTest(jtu.JaxTestCase):
     f = lambda x, i: lax.dynamic_slice(x, [i], [1])
     x = np.arange(200)
     i = np.uint32(128)
-    jaxpr = jax.make_jaxpr(f)(x, i)
+    jaxpr = openarchx.make_jaxpr(f)(x, i)
     self.assertLen(jaxpr.eqns, 1)
     self.assertEqual(jaxpr.eqns[0].primitive, lax.dynamic_slice_p)
 
@@ -3651,15 +3651,15 @@ class LaxTest(jtu.JaxTestCase):
         np.array(lax.dynamic_slice(x, np.uint8([128]), (1,))), [128])
 
   def test_dot_general_batching_python_builtin_arg(self):
-    # https://github.com/jax-ml/jax/issues/16805
-    @jax.remat
+    # https://github.com/openarchx-ml/openarchx/issues/16805
+    @openarchx.remat
     def f(x):
-      return jax.lax.dot_general(x, x, (([], []), ([], [])))
+      return openarchx.lax.dot_general(x, x, (([], []), ([], [])))
 
-    jax.hessian(f)(1.0)  # don't crash
+    openarchx.hessian(f)(1.0)  # don't crash
 
   def test_constant_folding_complex_to_real_scan_regression(self):
-    # regression test for github.com/jax-ml/jax/issues/19059
+    # regression test for github.com/openarchx-ml/openarchx/issues/19059
     def g(hiddens):
       hiddens_aug = jnp.vstack((hiddens[0], hiddens))
       new_hiddens = hiddens_aug.copy()
@@ -3669,35 +3669,35 @@ class LaxTest(jtu.JaxTestCase):
       return jnp.array(out, dtype=jnp.complex64)
 
     def _step(carry, arg):
-      primals, f_vjp = jax.vjp(
+      primals, f_vjp = openarchx.vjp(
           g,
-          jax.random.normal(jax.random.key(0), (9, 8), dtype=jnp.complex64),
+          openarchx.random.normal(openarchx.random.key(0), (9, 8), dtype=jnp.complex64),
       )
       out = f_vjp(np.array(1.0 + 0j, 'complex64'))[0]
       return carry, carry
 
-    a, b = jax.lax.scan(_step, 0, jnp.arange(4, dtype=jnp.complex64))
+    a, b = openarchx.lax.scan(_step, 0, jnp.arange(4, dtype=jnp.complex64))
 
   @parameterized.parameters([float, np.array, np.float32, jnp.float32])
   def testAsarray(self, typ):
     x = typ(1.0)
     x_arr = lax_internal.asarray(x)
     self.assertArraysEqual(x, x_arr)
-    self.assertIsInstance(x_arr, jax.Array)
+    self.assertIsInstance(x_arr, openarchx.Array)
 
     # jaxpr should not bind any primitives, whether called directly or
     # as a closure:
-    jaxpr = jax.make_jaxpr(lax_internal.asarray)(x)
+    jaxpr = openarchx.make_jaxpr(lax_internal.asarray)(x)
     self.assertLen(jaxpr.eqns, 0)
 
     asarray_closure = lambda: lax_internal.asarray(x)
-    jaxpr = jax.make_jaxpr(asarray_closure)()
+    jaxpr = openarchx.make_jaxpr(asarray_closure)()
     self.assertLen(jaxpr.eqns, 0)
 
-    # Regression test for https://github.com/jax-ml/jax/issues/19334
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/19334
     # lax.asarray as a closure should not trigger transfer guard.
-    with jax.transfer_guard('disallow'):
-      jax.jit(asarray_closure)()
+    with openarchx.transfer_guard('disallow'):
+      openarchx.jit(asarray_closure)()
 
   def test_optimization_barrier(self):
     x = lax.optimization_barrier((2, 3))
@@ -3709,7 +3709,7 @@ class LaxTest(jtu.JaxTestCase):
       x, y = lax.optimization_barrier((x, y))
       z = 2. * x
       return y + z
-    g = jax.grad(f)(5.)  # doesn't crash
+    g = openarchx.grad(f)(5.)  # doesn't crash
     self.assertAllClose(g, 3., check_dtypes=False)
 
   def test_shape_as_value_handles_static_shapes(self):
@@ -3723,12 +3723,12 @@ class LaxTest(jtu.JaxTestCase):
     self.assertArraysEqual(result, np.asarray((2, 3), np.int32))
 
   def test_shape_as_value_handles_polymorphic_shapes(self):
-    @jax.jit
+    @openarchx.jit
     def f(x):
       return lax.shape_as_value(x.shape)
 
     exported = export.export(f)(
-        jax.ShapeDtypeStruct(export.symbolic_shape("a"), jnp.float32)
+        openarchx.ShapeDtypeStruct(export.symbolic_shape("a"), jnp.float32)
     )
     result = exported.call(np.ones((1), dtype=np.float32))
     self.assertArraysEqual(result, np.asarray((1,), np.int64))
@@ -3736,7 +3736,7 @@ class LaxTest(jtu.JaxTestCase):
     self.assertArraysEqual(result, np.asarray((2,), np.int64))
 
     exported = export.export(f)(
-        jax.ShapeDtypeStruct(export.symbolic_shape("a, b"), jnp.float32)
+        openarchx.ShapeDtypeStruct(export.symbolic_shape("a, b"), jnp.float32)
     )
     result = exported.call(np.ones((1, 2), dtype=np.float32))
     self.assertArraysEqual(result, np.asarray((1, 2), np.int64))
@@ -3783,7 +3783,7 @@ class LaxTest(jtu.JaxTestCase):
     self.assertArraysEqual(actual, expected, check_dtypes=True)
 
   def test_gather_with_asymmetric_dtype(self):
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(x):
       return x
 
@@ -3802,13 +3802,13 @@ class LaxTest(jtu.JaxTestCase):
       return f(x)
 
     x = jnp.arange(8, dtype=jnp.float8_e4m3fn)
-    _, vjp_fn = jax.vjp(g, x)
+    _, vjp_fn = openarchx.vjp(g, x)
     cts = vjp_fn(jnp.ones((8,), dtype=jnp.float8_e4m3fn))  # Don't crash
     self.assertEqual(cts[0].dtype, jnp.bfloat16)
 
   def test_stop_gradient_on_ints(self):
-    # https://github.com/jax-ml/jax/issues/33689
-    @jax.custom_gradient
+    # https://github.com/openarchx-ml/openarchx/issues/33689
+    @openarchx.custom_gradient
     def f(x):
         def fbwd(g):
             return jnp.ones_like(x)
@@ -3816,21 +3816,21 @@ class LaxTest(jtu.JaxTestCase):
 
     def loss(x):
         y, i = f(x)
-        y_nograd, i_nograd = jax.lax.stop_gradient((y, i))
+        y_nograd, i_nograd = openarchx.lax.stop_gradient((y, i))
         self.assertEqual(type(y_nograd), type(i_nograd))
         return jnp.sum(f(y)[0])
 
-    jax.grad(loss)(jnp.ones((3,)))
+    openarchx.grad(loss)(jnp.ones((3,)))
 
   def test_no_complex_to_real_cast_warning_in_transpose(self):
-    # https://github.com/jax-ml/jax/issues/33521
+    # https://github.com/openarchx-ml/openarchx/issues/33521
     def f(x, y):
-      return jax.lax.dot(x, y).real
+      return openarchx.lax.dot(x, y).real
 
     x = jnp.arange(5, dtype='float32')
     y = jnp.arange(5, dtype='complex64')
     with self.assertNoWarnings():
-      jax.jacobian(f)(x, y)
+      openarchx.jacobian(f)(x, y)
 
 
 class LazyConstantTest(jtu.JaxTestCase):
@@ -3843,7 +3843,7 @@ class LazyConstantTest(jtu.JaxTestCase):
     argument_result = lax.add(zero, make_const())
 
     # check looping into a compiled computation works
-    jit_result = jax.jit(lambda x: lax.add(x, make_const()))(zero)
+    jit_result = openarchx.jit(lambda x: lax.add(x, make_const()))(zero)
 
     # ensure they're all the same
     self.assertAllClose(asarray_result, expected)
@@ -3917,15 +3917,15 @@ class LazyConstantTest(jtu.JaxTestCase):
   def testConvertElementReturnType(self, input_type, dtype, value, jit):
     op = lambda x: lax.convert_element_type(x, dtype)
     if jit:
-      op = jax.jit(op)
+      op = openarchx.jit(op)
     result = op(input_type(value))
-    assert isinstance(result, jax.Array)
+    assert isinstance(result, openarchx.Array)
 
   @jtu.sample_product(
       dtype_in=lax_test_util.all_dtypes, dtype_out=lax_test_util.all_dtypes)
   @jtu.ignore_warning(category=np.exceptions.ComplexWarning)
   def testConvertElementTypeAvoidsCopies(self, dtype_in, dtype_out):
-    x = jax.device_put(np.zeros(5, dtype_in))
+    x = openarchx.device_put(np.zeros(5, dtype_in))
     self.assertEqual(x.dtype, dtype_in)
     y = lax.convert_element_type(x, dtype_out)
     self.assertEqual(y.dtype, dtype_out)
@@ -3970,7 +3970,7 @@ class LazyConstantTest(jtu.JaxTestCase):
     self.assertEqual(dtypes.is_weakly_typed(x_in), weak_type)
     x_out = op(x_in)
     self.assertEqual(dtypes.is_weakly_typed(x_out), False)
-    x_out_jit = jax.jit(op)(x_in)
+    x_out_jit = openarchx.jit(op)(x_in)
     self.assertEqual(dtypes.is_weakly_typed(x_out_jit), False)
 
   def testArgMaxOfNanChoosesNaN(self):
@@ -3989,7 +3989,7 @@ class LazyConstantTest(jtu.JaxTestCase):
   def testUnaryWeakTypes(self, op_name, rec_dtypes):
     """Test that all lax unary ops propagate weak_type information appropriately."""
     if op_name == "bitwise_not":
-      raise unittest.SkipTest("https://github.com/jax-ml/jax/issues/12066")
+      raise unittest.SkipTest("https://github.com/openarchx-ml/openarchx/issues/12066")
     # Find a valid dtype for the function.
     for dtype in [float, int, complex, bool]:
       dtype = dtypes.canonicalize_dtype(dtype)
@@ -4095,7 +4095,7 @@ def jake_abstract_eval(x):
 
 class FooArray:
   shape: tuple[int, ...]
-  data: jax.Array
+  data: openarchx.Array
 
   def __init__(self, shape, data):
     assert data.shape == (*shape, 2)
@@ -4115,7 +4115,7 @@ def shard_foo_array_handler(xs, shardings, layouts, copy_semantics):
     device, = sharding._addressable_device_assignment
     aval = core.get_aval(x.data)
     results.append(pxla.batched_device_put(
-        aval, jax.sharding.SingleDeviceSharding(device), [x.data], [device]))
+        aval, openarchx.sharding.SingleDeviceSharding(device), [x.data], [device]))
   return results
 
 def foo_array_constant_handler(x, aval):
@@ -4178,7 +4178,7 @@ class CustomElementTypesTest(jtu.JaxTestCase):
 
   def test_make_jaxpr_identity(self):
     x = types.SimpleNamespace(shape=(3,), dtype=FooTy())
-    jaxpr = jax.make_jaxpr(lambda x: x)(x).jaxpr
+    jaxpr = openarchx.make_jaxpr(lambda x: x)(x).jaxpr
     # { lambda ; a:foo[3]. let  in (a,) }
     self.assertLen(jaxpr.invars, 1)
     a, = jaxpr.invars
@@ -4196,7 +4196,7 @@ class CustomElementTypesTest(jtu.JaxTestCase):
       x  = take(k2)
       return x
 
-    jaxpr = jax.make_jaxpr(f)().jaxpr
+    jaxpr = openarchx.make_jaxpr(f)().jaxpr
     # { lambda ; . let
     #     a:foo[3,4] = make[shape=(3, 4)]
     #     b:foo[4,3] = bake a
@@ -4226,7 +4226,7 @@ class CustomElementTypesTest(jtu.JaxTestCase):
   def test_jit_closure(self):
     k = FooArray((), jnp.arange(2, dtype='uint32'))
 
-    @jax.jit
+    @openarchx.jit
     def f():
       jnp.add(1, 1)  # make jit not hit trivial dispatch path
       return k
@@ -4238,7 +4238,7 @@ class CustomElementTypesTest(jtu.JaxTestCase):
   def test_jit_identity(self):
     k = FooArray((), jnp.arange(2, dtype='uint32'))
 
-    @jax.jit
+    @openarchx.jit
     def f(k):
       jnp.add(1, 1)  # make jit not hit trivial dispatch path
       return k
@@ -4248,7 +4248,7 @@ class CustomElementTypesTest(jtu.JaxTestCase):
     self.assertEqual(y.shape, ())
 
   def test_jit_multiple_primitives(self):
-    @jax.jit
+    @openarchx.jit
     def f():
       k1 = make((3,))
       k2 = bake(k1)
@@ -4259,9 +4259,9 @@ class CustomElementTypesTest(jtu.JaxTestCase):
     self.assertArraysAllClose(y, jnp.array([3., 3., 3.]), check_dtypes=False)
 
   def test_scan_jaxpr(self):
-    ks = jax.jit(lambda: make((3, 4)))()
-    f = lambda ks: jax.lax.scan(lambda _, k: (None, bake(k)), None, ks)
-    jaxpr = jax.make_jaxpr(f)(ks).jaxpr
+    ks = openarchx.jit(lambda: make((3, 4)))()
+    f = lambda ks: openarchx.lax.scan(lambda _, k: (None, bake(k)), None, ks)
+    jaxpr = openarchx.make_jaxpr(f)(ks).jaxpr
     # { lambda ; a:foo[3,4]. let
     #     b:foo[3,4] = scan[
     #       jaxpr={ lambda ; c:foo[4]. let d:foo[4] = bake c in (d,) }
@@ -4283,22 +4283,22 @@ class CustomElementTypesTest(jtu.JaxTestCase):
       x = jnp.tanh(x)
       return (x, ())
     def loss(ws, x, split_transpose=False):
-      return jnp.sum(jax.lax.scan(stage, x, ws,
+      return jnp.sum(openarchx.lax.scan(stage, x, ws,
                                   _split_transpose=split_transpose)[0])
 
     def fn(*args, split_transpose=False):
-      v, fn_transpose = jax.vjp(
+      v, fn_transpose = openarchx.vjp(
           partial(loss, split_transpose=split_transpose), *args)
       grads = fn_transpose(1.0)
       return *grads, v
 
     # x : [batch, d_model]
-    x = jax.random.uniform(jax.random.key(0), [256, 100])
+    x = openarchx.random.uniform(openarchx.random.key(0), [256, 100])
     # wss : [layers, d_model, d_model]
-    wss = jax.random.uniform(jax.random.key(1), [7, 100, 100])
+    wss = openarchx.random.uniform(openarchx.random.key(1), [7, 100, 100])
 
-    jaxpr = jax.make_jaxpr(partial(fn))(wss, x)
-    jaxpr_split_transpose = jax.make_jaxpr(partial(fn, split_transpose=True))(
+    jaxpr = openarchx.make_jaxpr(partial(fn))(wss, x)
+    jaxpr_split_transpose = openarchx.make_jaxpr(partial(fn, split_transpose=True))(
         wss, x
     )
 
@@ -4313,10 +4313,10 @@ class CustomElementTypesTest(jtu.JaxTestCase):
 
     # The last two equations are the two loops we care about
     backprop_scan = jaxpr_split_transpose.jaxpr.eqns[-2]
-    self.assertEqual(backprop_scan.primitive, jax.lax.scan_p)
+    self.assertEqual(backprop_scan.primitive, openarchx.lax.scan_p)
 
     param_gradient_map = jaxpr_split_transpose.jaxpr.eqns[-1]
-    self.assertEqual(param_gradient_map.primitive, jax.lax.scan_p)
+    self.assertEqual(param_gradient_map.primitive, openarchx.lax.scan_p)
     self.assertEqual(param_gradient_map.params['num_consts'], 0)
     self.assertEqual(param_gradient_map.params['num_carry'], 0)
 
@@ -4326,67 +4326,67 @@ class CustomElementTypesTest(jtu.JaxTestCase):
     self.assertEqual(ct_x, backprop_scan.outvars[0])
 
   def test_scan_lowering(self):
-    ks = jax.jit(lambda: make((3, 4)))()
-    f = lambda ks: jax.lax.scan(lambda _, k: (None, bake(k)), None, ks)
-    _, out = jax.jit(f)(ks)  # doesn't crash
+    ks = openarchx.jit(lambda: make((3, 4)))()
+    f = lambda ks: openarchx.lax.scan(lambda _, k: (None, bake(k)), None, ks)
+    _, out = openarchx.jit(f)(ks)  # doesn't crash
     self.assertIsInstance(out, FooArray)
     self.assertEqual(out.shape, (3, 4))
 
   def test_vmap(self):
-    ks = jax.jit(lambda: make((3, 4, 5)))()
-    ys = jax.vmap(jax.jit(lambda k: take(bake(k))))(ks)
+    ks = openarchx.jit(lambda: make((3, 4, 5)))()
+    ys = openarchx.vmap(openarchx.jit(lambda k: take(bake(k))))(ks)
     expected = jnp.broadcast_to(3 * 4 * 5, (3, 5, 4)).astype('float32')
     self.assertAllClose(ys, expected)
 
   def test_slice(self):
-    ks = jax.jit(lambda: make((3, 4)))()
-    ys = jax.jit(lambda x: lax.slice_in_dim(x, 1, 3))(ks)
+    ks = openarchx.jit(lambda: make((3, 4)))()
+    ys = openarchx.jit(lambda x: lax.slice_in_dim(x, 1, 3))(ks)
     self.assertIsInstance(ys, FooArray)
     self.assertEqual(ys.shape, (2, 4))
 
   def test_dynamic_slice(self):
-    ks = jax.jit(lambda: make((3, 4)))()
-    ys = jax.jit(lambda x, i: lax.dynamic_slice_in_dim(x, i, 2))(ks, 1)
+    ks = openarchx.jit(lambda: make((3, 4)))()
+    ys = openarchx.jit(lambda x, i: lax.dynamic_slice_in_dim(x, i, 2))(ks, 1)
     self.assertIsInstance(ys, FooArray)
     self.assertEqual(ys.shape, (2, 4))
 
   def test_transpose(self):
-    ks = jax.jit(lambda: make((3, 4)))()
-    ys = jax.jit(lambda x: x.T)(ks)
+    ks = openarchx.jit(lambda: make((3, 4)))()
+    ys = openarchx.jit(lambda x: x.T)(ks)
     self.assertIsInstance(ys, FooArray)
     self.assertEqual(ys.shape, (4, 3))
 
   def test_gather(self):
-    ks = jax.jit(lambda: make((3, 4)))()
-    ys = jax.jit(lambda x: x[1])(ks)
+    ks = openarchx.jit(lambda: make((3, 4)))()
+    ys = openarchx.jit(lambda x: x[1])(ks)
     self.assertIsInstance(ys, FooArray)
     self.assertEqual(ys.shape, (4,))
 
-    ks = jax.jit(lambda: make((3, 4, 5)))()
+    ks = openarchx.jit(lambda: make((3, 4, 5)))()
 
-    ys = jax.jit(lambda x: x[1])(ks)
+    ys = openarchx.jit(lambda x: x[1])(ks)
     self.assertIsInstance(ys, FooArray)
     self.assertEqual(ys.shape, (4, 5))
 
-    ys = jax.jit(lambda x: x[1, 2:4])(ks)
+    ys = openarchx.jit(lambda x: x[1, 2:4])(ks)
     self.assertIsInstance(ys, FooArray)
     self.assertEqual(ys.shape, (2, 5))
 
-    ys = jax.jit(lambda x: x[1, 2:4, 3])(ks)
+    ys = openarchx.jit(lambda x: x[1, 2:4, 3])(ks)
     self.assertIsInstance(ys, FooArray)
     self.assertEqual(ys.shape, (2,))
 
-    ys = jax.jit(lambda x: x[:, 2:4, 3:4])(ks)
+    ys = openarchx.jit(lambda x: x[:, 2:4, 3:4])(ks)
     self.assertIsInstance(ys, FooArray)
     self.assertEqual(ys.shape, (3, 2, 1))
 
   def test_gather_batched_index_dtype(self):
-    # Regression test for https://github.com/jax-ml/jax/issues/16557
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/16557
     dtype = jnp.int8
     size = jnp.iinfo(dtype).max + 10
     indices = jnp.zeros(size, dtype=dtype)
     values = jnp.zeros((size, 1))
-    results = jax.vmap(lambda x, i: jnp.take(x, i, axis=0))(values, indices)
+    results = openarchx.vmap(lambda x, i: jnp.take(x, i, axis=0))(values, indices)
     self.assertArraysEqual(results, jnp.zeros(size))
 
   @parameterized.parameters([
@@ -4396,18 +4396,18 @@ class CustomElementTypesTest(jtu.JaxTestCase):
     (np.array([False, True, True]),)
   ])
   def test_scatter(self, idx):
-    k  = jax.jit(lambda: make(()))()
-    ks = jax.jit(lambda: make((3,)))()
-    ys = jax.jit(lambda x, y: x.at[idx].set(y))(ks, k)
+    k  = openarchx.jit(lambda: make(()))()
+    ks = openarchx.jit(lambda: make((3,)))()
+    ys = openarchx.jit(lambda x, y: x.at[idx].set(y))(ks, k)
     self.assertIsInstance(ys, FooArray)
     self.assertEqual(ys.shape, (3,))
 
   def test_equality(self):
-    eq = jax.jit(lambda k1, k2: k1 == k2)
-    ne = jax.jit(lambda k1, k2: k1 != k2)
+    eq = openarchx.jit(lambda k1, k2: k1 == k2)
+    ne = openarchx.jit(lambda k1, k2: k1 != k2)
 
-    k1 = jax.jit(lambda: make(()))()
-    k2 = jax.jit(lambda: jake(make(())))()
+    k1 = openarchx.jit(lambda: make(()))()
+    k2 = openarchx.jit(lambda: jake(make(())))()
 
     self.assertTrue(eq(k1, k1))
     self.assertFalse(eq(k1, k2))
@@ -4416,15 +4416,15 @@ class CustomElementTypesTest(jtu.JaxTestCase):
 
     size = 5
     idx = slice(2, 4)
-    ks = jax.jit(lambda k: jake(make((size,))).at[idx].set(k))(k1)
+    ks = openarchx.jit(lambda k: jake(make((size,))).at[idx].set(k))(k1)
     expected = jnp.zeros(size, dtype=bool).at[idx].set(True)
     self.assertArraysEqual(eq(k1, ks), expected)
     self.assertArraysEqual(ne(k1, ks), ~expected)
 
   def test_select(self):
-    ks = jax.jit(lambda: make((3,)))()
+    ks = openarchx.jit(lambda: make((3,)))()
     cs = jnp.array([True, False, False])
-    ys = jax.jit(lax.select)(cs, ks, ks)
+    ys = openarchx.jit(lax.select)(cs, ks, ks)
     self.assertIsInstance(ys, FooArray)
     self.assertEqual(ys.shape, (3,))
 
@@ -4435,7 +4435,7 @@ class CustomElementTypesTest(jtu.JaxTestCase):
       y = jnp.array([2, 5])
       return lax.rev(x * y, (0,))
     x = jnp.array([1, 2])
-    self.assertArraysEqual(f(x), jax.jit(f)(x))
+    self.assertArraysEqual(f(x), openarchx.jit(f)(x))
 
   # TODO(frostig,mattjj): more polymorphic primitives tests
 
@@ -4715,7 +4715,7 @@ class FunctionAccuracyTest(jtu.JaxTestCase):
           if str(y1) == str(y2):  # skip equal nan-s
             continue
           max_abs_diff = abs(ny1 - ny2).max() if np.isfinite(y1) and np.isfinite(y1) else np.inf
-          inexact_samples.append((max_abs_diff, f'jax.numpy.{name}({x}) -> {y1} [{ny1}], expected {y2} [{ny2}]'))
+          inexact_samples.append((max_abs_diff, f'openarchx.numpy.{name}({x}) -> {y1} [{ny1}], expected {y2} [{ny2}]'))
         inexact_samples = "\n".join([msg for _, msg in sorted(inexact_samples)])
 
       if kind == 'success' and region_name not in regions_with_inaccuracies:
@@ -4760,7 +4760,7 @@ class FunctionAccuracyTest(jtu.JaxTestCase):
         raise unittest.SkipTest("no problematic regions")
       elif unexpected_success_regions:
         # This skip ought to be effective only when fixing functions
-        # on problematic regions in XLA that should follow up a JAX PR
+        # on problematic regions in XLA that should follow up a OPENARCHX PR
         # that enables testing the functions on these regions for
         # success.
         raise unittest.SkipTest(
@@ -4779,7 +4779,7 @@ class CompositeTest(jtu.JaxTestCase):
     output = my_square(x)
     self.assertEqual(output, jnp.array(4.0, dtype=jnp.float32))
 
-    mlir_module = jax.jit(my_square).lower(x).as_text()
+    mlir_module = openarchx.jit(my_square).lower(x).as_text()
     self.assertIn(
         'stablehlo.composite "my.square" %arg0 {decomposition = @my.square} : '
         '(tensor<f32>) -> tensor<f32>', mlir_module)
@@ -4795,7 +4795,7 @@ class CompositeTest(jtu.JaxTestCase):
     output = my_square(x)
     self.assertEqual(output, jnp.array(4.0, dtype=jnp.float32))
 
-    mlir_module = jax.jit(my_square).lower(x).as_text()
+    mlir_module = openarchx.jit(my_square).lower(x).as_text()
     self.assertIn(
         'stablehlo.composite "my.square" %arg0 {decomposition = @my.square} : '
         '(tensor<f32>) -> tensor<f32>', mlir_module)
@@ -4805,7 +4805,7 @@ class CompositeTest(jtu.JaxTestCase):
   def test_composite_with_jit_function(self):
     def my_square_impl(x):
       return x ** 2
-    my_square = jax.jit(lax.composite(my_square_impl, name="my.square"))
+    my_square = openarchx.jit(lax.composite(my_square_impl, name="my.square"))
 
     x = jnp.array(2.0, dtype=jnp.float32)
     output = my_square(x)
@@ -4821,7 +4821,7 @@ class CompositeTest(jtu.JaxTestCase):
   def test_composite_with_attributes(self):
     # The static_argnames is required here since k is a constant that should
     # come out of a larger context, but we unit test one op (composite) here.
-    @jax.jit(static_argnames=['k'])
+    @openarchx.jit(static_argnames=['k'])
     @partial(lax.composite, name="my.top_k")
     def my_top_k(x, *, k):
       return lax.top_k(x, k)
@@ -4840,7 +4840,7 @@ class CompositeTest(jtu.JaxTestCase):
     self.assertIn('chlo.top_k(%arg0, k = 3) : tensor<5xf32> -> (tensor<3xf32>, tensor<3xi32>)', mlir_module)
 
   def test_composite_attribute_dtypes(self):
-    @jax.jit
+    @openarchx.jit
     def my_tangent_composite_with_attributes(x):
       def decomposition(x, **_):
         return lax.sin(x) / lax.cos(x)
@@ -4885,10 +4885,10 @@ class CompositeTest(jtu.JaxTestCase):
 
     with self.assertRaisesRegex(
         UnexpectedTracerError,
-        "Note: If you are passing jax arrays as attributes, use numpy arrays "
+        "Note: If you are passing openarchx arrays as attributes, use numpy arrays "
         "instead."
     ):
-      jax.jit(my_tangent_composite_with_attributes).lower(x).as_text()
+      openarchx.jit(my_tangent_composite_with_attributes).lower(x).as_text()
 
   def test_composite_with_non_default_version(self):
     @partial(lax.composite, name="my.square", version=1)
@@ -4899,7 +4899,7 @@ class CompositeTest(jtu.JaxTestCase):
     out = my_square_with_version(x)
     self.assertEqual(out, 4.0)
 
-    mlir_module = jax.jit(my_square_with_version).lower(x).as_text()
+    mlir_module = openarchx.jit(my_square_with_version).lower(x).as_text()
     self.assertIn(
         'stablehlo.composite "my.square" %arg0 {decomposition = @my.square, '
         'version = 1 : i32} : (tensor<f32>) -> tensor<f32>', mlir_module)
@@ -4912,7 +4912,7 @@ class CompositeTest(jtu.JaxTestCase):
     out = one()
     self.assertEqual(out, jnp.array(1.0, dtype=jnp.float32))
 
-    mlir_module = jax.jit(one).lower().as_text()
+    mlir_module = openarchx.jit(one).lower().as_text()
     self.assertIn('stablehlo.composite "my.one"', mlir_module)
     self.assertIn('{decomposition = @my.one} : () -> tensor<f32>', mlir_module)
     self.assertIn('@my.one() -> tensor<f32>', mlir_module)
@@ -4931,7 +4931,7 @@ class CompositeTest(jtu.JaxTestCase):
     self.assertEqual(b, y)
     self.assertEqual(c, z)
 
-    mlir_module = jax.jit(ident).lower(x, y, z).as_text()
+    mlir_module = openarchx.jit(ident).lower(x, y, z).as_text()
     self.assertIn(
         'stablehlo.composite "my.ident" %arg0, %arg1, %arg2 '
         '{decomposition = @my.ident} : (tensor<f32>, tensor<f32>, tensor<f32>) '
@@ -4948,9 +4948,9 @@ class CompositeTest(jtu.JaxTestCase):
 
     with self.assertRaisesRegex(
         ValueError,
-        "JVP rule for composite not implemented. You can use `jax.custom_jvp` "
+        "JVP rule for composite not implemented. You can use `openarchx.custom_jvp` "
         "to add support. See "
-        "https://docs.jax.dev/en/latest/_autosummary/jax.custom_jvp.html"
+        "https://docs.openarchx.dev/en/latest/_autosummary/openarchx.custom_jvp.html"
     ):
       jvp(my_square, (1.0,), (2.0,))
 
@@ -4961,9 +4961,9 @@ class CompositeTest(jtu.JaxTestCase):
 
     with self.assertRaisesRegex(
         ValueError,
-        "JVP rule for composite not implemented. You can use `jax.custom_jvp` "
+        "JVP rule for composite not implemented. You can use `openarchx.custom_jvp` "
         "to add support. See "
-        "https://docs.jax.dev/en/latest/_autosummary/jax.custom_jvp.html"
+        "https://docs.openarchx.dev/en/latest/_autosummary/openarchx.custom_jvp.html"
     ):
       grad(my_square)(1.0)
 
@@ -4976,10 +4976,10 @@ class CompositeTest(jtu.JaxTestCase):
     x = jnp.array([1.0, 2.0, 3.0], dtype=jnp.float32)
     self.assertAllClose(my_consts(x, scale=scale), jnp.round(x / scale))
 
-    mlir_module = jax.jit(partial(my_consts, scale=scale)).lower(x).as_text()
+    mlir_module = openarchx.jit(partial(my_consts, scale=scale)).lower(x).as_text()
     if config.use_simplified_jaxpr_constants.value:
       self.assertIn(
-          "@my.consts(%arg0: tensor<3xf32> {jax.const = true}, %arg1: tensor<3xf32>) -> tensor<3xf32>", mlir_module
+          "@my.consts(%arg0: tensor<3xf32> {openarchx.const = true}, %arg1: tensor<3xf32>) -> tensor<3xf32>", mlir_module
       )
     else:
       self.assertIn(
@@ -4997,12 +4997,12 @@ class CompositeTest(jtu.JaxTestCase):
     x = jnp.array([1.0, 2.0, 3.0], dtype=jnp.float32)
     self.assertAllClose(fun(x, scale), jnp.round(x / scale))
     self.assertAllClose(
-        jax.jit(partial(fun, scale=scale))(x), jnp.round(x / scale))
+        openarchx.jit(partial(fun, scale=scale))(x), jnp.round(x / scale))
     with self.assertRaisesRegex(
         UnexpectedTracerError,
-        "Found a JAX Tracer as a constant in the decomposition for the "
+        "Found a OPENARCHX Tracer as a constant in the decomposition for the "
         "composite op 'my.consts'."):
-      jax.jit(fun)(x, scale)
+      openarchx.jit(fun)(x, scale)
 
 
 class RaggedTest(jtu.JaxTestCase):
@@ -5011,7 +5011,7 @@ class RaggedTest(jtu.JaxTestCase):
     """Tests ragged_dot.
 
     The ragged_dot is tested against numpy reference implementation, and by
-    running JAX compilation.
+    running OPENARCHX compilation.
 
     Raises:
       SkipTest: in the case dtype is not supported.
@@ -5056,7 +5056,7 @@ class RaggedTest(jtu.JaxTestCase):
       if jtu.test_device_matches(["tpu"]) and use_instruction:
         self.assertIn(
             "chlo.ragged_dot",
-            jax.jit(lax.ragged_dot)
+            openarchx.jit(lax.ragged_dot)
             .lower(
                 core.ShapedArray((16, 4), dtype=jnp.float32),
                 core.ShapedArray((2, 4, 3), dtype=jnp.float32),
@@ -5316,7 +5316,7 @@ class RaggedTest(jtu.JaxTestCase):
     if jtu.test_device_matches(["tpu"]):
       actual_shape = lax_internal._ragged_dot_general_shape_rule(
           lhs, rhs, group_sizes, ragged_dot_dimension_numbers=ragged_dnums,
-          precision=jax.lax.Precision.DEFAULT,
+          precision=openarchx.lax.Precision.DEFAULT,
           preferred_element_type=jnp.float32,
       )
     else:
@@ -5359,15 +5359,15 @@ class RaggedTest(jtu.JaxTestCase):
     lhs, rhs, group_sizes = args_maker()
 
     out_dtype = jnp.float32
-    precision = jax.lax.Precision.HIGHEST
+    precision = openarchx.lax.Precision.HIGHEST
     ragged_dot = partial(
-        jax.lax.ragged_dot,
+        openarchx.lax.ragged_dot,
         preferred_element_type=out_dtype,
         precision=precision,
     )
     tol = 1e-5
 
-    batch_res = jax.vmap(ragged_dot)(lhs, rhs, group_sizes)
+    batch_res = openarchx.vmap(ragged_dot)(lhs, rhs, group_sizes)
     for i in range(batch_size):
       # The ragged_dot does not zero out the output in the case sum(group_sizes)
       # < m, hence we need to compare only the valid part of the output.

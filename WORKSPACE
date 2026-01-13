@@ -55,12 +55,12 @@ python_init_repositories(
         "ml-dtypes*",
         "numpy*",
         "scipy*",
-        "jax-*",
-        "jaxlib*",
+        "openarchx-*",
+        "openarchxlib*",
         "jax_cuda*",
-        "jax-cuda*",
+        "openarchx-cuda*",
     ],
-    local_wheel_workspaces = ["//jaxlib:jax.bzl"],
+    local_wheel_workspaces = ["//openarchxlib:openarchx.bzl"],
     requirements = {
         "3.11": "//build:requirements_lock_3_11.txt",
         "3.12": "//build:requirements_lock_3_12.txt",
@@ -105,12 +105,12 @@ test_shard_count_repository(
     name = "test_shard_count",
 )
 
-load("//jaxlib:jax_python_wheel.bzl", "jax_python_wheel_repository")
+load("//openarchxlib:jax_python_wheel.bzl", "jax_python_wheel_repository")
 
 jax_python_wheel_repository(
     name = "jax_wheel",
     version_key = "_version",
-    version_source = "//jax:version.py",
+    version_source = "//openarchx:version.py",
 )
 
 load(

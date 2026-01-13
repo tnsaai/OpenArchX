@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors.
+# Copyright 2025 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -13,15 +13,15 @@
 # limitations under the License.
 
 from absl.testing import absltest
-import jax
-from jax._src import test_util as jtu
-from jax.experimental.pallas import tpu as pltpu
+import openarchx
+from openarchx._src import test_util as jtu
+from openarchx.experimental.pallas import tpu as pltpu
 
 
 class TpuInfoTest(jtu.JaxTestCase):
 
   def test_get_tpu_info(self):
-    device = jax.devices()[0]
+    device = openarchx.devices()[0]
     if not jtu.is_device_tpu():
       self.assertFalse(pltpu.is_tpu_device())
       return
@@ -48,5 +48,5 @@ class TpuInfoTest(jtu.JaxTestCase):
 
 
 if __name__ == "__main__":
-  jax.config.parse_flags_with_absl()
+  openarchx.config.parse_flags_with_absl()
   absltest.main(testLoader=jtu.JaxTestLoader())

@@ -1,4 +1,4 @@
-# Copyright 2022 The JAX Authors.
+# Copyright 2022 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -14,13 +14,13 @@
 
 from absl.testing import absltest
 
-import jax
-import jax.numpy as jnp
-from jax._src.tpu.linalg.stack import Stack
-from jax._src import test_util as jtu
+import openarchx
+import openarchx.numpy as jnp
+from openarchx._src.tpu.linalg.stack import Stack
+from openarchx._src import test_util as jtu
 
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 
 class StackTest(jtu.JaxTestCase):

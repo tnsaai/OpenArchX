@@ -1,4 +1,4 @@
-# Copyright 2024 The JAX Authors.
+# Copyright 2024 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -13,13 +13,13 @@
 # limitations under the License.
 from absl.testing import absltest
 from absl.testing import parameterized
-import jax
-from jax import lax
-from jax import numpy as jnp
-from jax._src import config
-from jax._src import test_util as jtu
-from jax._src.pallas import cost_estimate
-from jax._src.state import discharge
+import openarchx
+from openarchx import lax
+from openarchx import numpy as jnp
+from openarchx._src import config
+from openarchx._src import test_util as jtu
+from openarchx._src.pallas import cost_estimate
+from openarchx._src.state import discharge
 
 
 config.parse_flags_with_absl()
@@ -43,8 +43,8 @@ class PallasCostEstimateTest(jtu.JaxTestCase):
     m, k, n = 400_000, 800_000, 900_000
     cost = cost_estimate.estimate_cost(
         matmul,
-        jax.ShapeDtypeStruct((m, k), jnp.bfloat16),
-        jax.ShapeDtypeStruct((k, n), jnp.bfloat16))
+        openarchx.ShapeDtypeStruct((m, k), jnp.bfloat16),
+        openarchx.ShapeDtypeStruct((k, n), jnp.bfloat16))
     self.assertEqual(cost.flops, 2*m*k*n)
     self.assertEqual(cost.transcendentals, 0)
     self.assertEqual(cost.bytes_accessed, 2*(m*k + n*k + m*n))
@@ -55,8 +55,8 @@ class PallasCostEstimateTest(jtu.JaxTestCase):
     b, m, k, n = 7, 37, 91, 23
     cost = cost_estimate.estimate_cost(
         matmul,
-        jax.ShapeDtypeStruct((b, m, k), jnp.float32),
-        jax.ShapeDtypeStruct((b, k, n), jnp.float32))
+        openarchx.ShapeDtypeStruct((b, m, k), jnp.float32),
+        openarchx.ShapeDtypeStruct((b, k, n), jnp.float32))
     self.assertEqual(cost.flops, 2*b*m*k*n)
     self.assertEqual(cost.transcendentals, 0)
     self.assertEqual(cost.bytes_accessed, 4*(b*m*k + b*n*k + b*m*n))
@@ -71,8 +71,8 @@ class PallasCostEstimateTest(jtu.JaxTestCase):
       return jnp.einsum(pattern, a, b)
     cost = cost_estimate.estimate_cost(
         matmul,
-        jax.ShapeDtypeStruct(a_shape, jnp.float32),
-        jax.ShapeDtypeStruct(b_shape, jnp.float32))
+        openarchx.ShapeDtypeStruct(a_shape, jnp.float32),
+        openarchx.ShapeDtypeStruct(b_shape, jnp.float32))
     self.assertEqual(cost.flops, expected_flops)
 
   def test_attention(self):
@@ -81,7 +81,7 @@ class PallasCostEstimateTest(jtu.JaxTestCase):
     kv_len = 128
     q_len = 64
     def attention(q, k, v):
-      return jax.nn.softmax(q @ k.T, axis=-1) @ v
+      return openarchx.nn.softmax(q @ k.T, axis=-1) @ v
     cost = cost_estimate.estimate_cost(
         attention,
         jnp.zeros((q_len, qk_dim), dtype=jnp.float32),
@@ -113,7 +113,7 @@ class PallasCostEstimateTest(jtu.JaxTestCase):
       y = y_ref[:]
       z = x + y
       z_ref[:] = z
-    input_shape = jax.ShapeDtypeStruct((100,), jnp.float32)
+    input_shape = openarchx.ShapeDtypeStruct((100,), jnp.float32)
     cost = cost_estimate.estimate_cost(
         discharge.run_state(add_refs),
         (input_shape, input_shape, input_shape))

@@ -1,4 +1,4 @@
-# Copyright 2024 The JAX Authors.
+# Copyright 2024 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -18,19 +18,19 @@ import os
 import tempfile
 from absl.testing import absltest
 from absl.testing import parameterized
-import jax
-from jax import lax
-from jax._src import test_util as jtu
-from jax.experimental import mesh_utils
-from jax.experimental import pallas as pl
-from jax._src import shard_map
-from jax.experimental.pallas import tpu as pltpu
-import jax.numpy as jnp
+import openarchx
+from openarchx import lax
+from openarchx._src import test_util as jtu
+from openarchx.experimental import mesh_utils
+from openarchx.experimental import pallas as pl
+from openarchx._src import shard_map
+from openarchx.experimental.pallas import tpu as pltpu
+import openarchx.numpy as jnp
 import numpy as np
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
-P = jax.sharding.PartitionSpec
+P = openarchx.sharding.PartitionSpec
 
 partial = functools.partial
 
@@ -39,7 +39,7 @@ class PallasCallRemoteDMATest(parameterized.TestCase):
 
   def setUp(self):
     super().setUp()
-    if jax.device_count() < 2:
+    if openarchx.device_count() < 2:
       self.skipTest('Only >=2 devices are supported.')
     if not jtu.is_device_tpu(5, 'e'):
       self.skipTest('Only works with TPU v5e.')
@@ -77,12 +77,12 @@ class PallasCallRemoteDMATest(parameterized.TestCase):
           kernel,
           in_specs=[pl.BlockSpec(memory_space=mem)],
           out_specs=pl.BlockSpec(memory_space=mem),
-          out_shape=jax.ShapeDtypeStruct((8, 128), jnp.float32, vma=frozenset('x')),
+          out_shape=openarchx.ShapeDtypeStruct((8, 128), jnp.float32, vma=frozenset('x')),
       )(x)
 
-    devices = jax.devices()[:2]
-    mesh = jax.sharding.Mesh(devices, ['x'])
-    f = jax.jit(
+    devices = openarchx.devices()[:2]
+    mesh = openarchx.sharding.Mesh(devices, ['x'])
+    f = openarchx.jit(
         shard_map.shard_map(
             body, mesh=mesh, in_specs=P('x'), out_specs=P('x'),
         )
@@ -121,20 +121,20 @@ class PallasCallRemoteDMATest(parameterized.TestCase):
           kernel,
           in_specs=[pl.BlockSpec(memory_space=pl.ANY)],
           out_specs=pl.BlockSpec(memory_space=pl.ANY),
-          out_shape=jax.ShapeDtypeStruct((8, 128), jnp.float32),
+          out_shape=openarchx.ShapeDtypeStruct((8, 128), jnp.float32),
       )(x)
 
-    devices = jax.devices()[:2]
-    mesh = jax.sharding.Mesh(devices, ['x'])
-    f = jax.jit(
+    devices = openarchx.devices()[:2]
+    mesh = openarchx.sharding.Mesh(devices, ['x'])
+    f = openarchx.jit(
         shard_map.shard_map(
             body, mesh=mesh, in_specs=P('x'), out_specs=P('x'),
         )
     )
     with self.assertRaisesRegex(
         ValueError,
-        'When `check_vma=True` on `jax.shard_map`, `vma` on'
-        ' `jax.ShapeDtypeStruct` must not be `None`'):
+        'When `check_vma=True` on `openarchx.shard_map`, `vma` on'
+        ' `openarchx.ShapeDtypeStruct` must not be `None`'):
       f(x)
 
   @parameterized.named_parameters(
@@ -168,7 +168,7 @@ class PallasCallRemoteDMATest(parameterized.TestCase):
           pltpu.SemaphoreType.DMA,
       )
 
-    num_devices = jax.local_device_count()
+    num_devices = openarchx.local_device_count()
     x = jnp.arange(num_devices * 8 * 128).reshape((num_devices * 8, 128))
 
     def body(x):
@@ -180,9 +180,9 @@ class PallasCallRemoteDMATest(parameterized.TestCase):
       )(x)
 
     device_mesh = mesh_utils.create_device_mesh(
-        (jax.device_count(),), jax.devices())
-    mesh = jax.sharding.Mesh(device_mesh, ['x'])
-    y = jax.jit(
+        (openarchx.device_count(),), openarchx.devices())
+    mesh = openarchx.sharding.Mesh(device_mesh, ['x'])
+    y = openarchx.jit(
         shard_map.shard_map(
             body, mesh=mesh, in_specs=P('x'), out_specs=P('x'), check_vma=False
         )
@@ -222,7 +222,7 @@ class PallasCallRemoteDMATest(parameterized.TestCase):
           pltpu.SemaphoreType.DMA,
       )
 
-    axis_size = jax.device_count() // 2
+    axis_size = openarchx.device_count() // 2
     x = jnp.arange(axis_size * 8 * 128).reshape((axis_size * 8, 128))
 
     def body(x):
@@ -234,10 +234,10 @@ class PallasCallRemoteDMATest(parameterized.TestCase):
       )(x)
 
     device_mesh = mesh_utils.create_device_mesh(
-        (2, axis_size), jax.devices()
+        (2, axis_size), openarchx.devices()
     )
-    mesh = jax.sharding.Mesh(device_mesh, ['y', 'x'])
-    y = jax.jit(
+    mesh = openarchx.sharding.Mesh(device_mesh, ['y', 'x'])
+    y = openarchx.jit(
         shard_map.shard_map(
             body,
             mesh=mesh,
@@ -274,7 +274,7 @@ class PallasCallRemoteDMATest(parameterized.TestCase):
           pltpu.SemaphoreType.DMA,
       )
 
-    num_devices = jax.local_device_count()
+    num_devices = openarchx.local_device_count()
     x = jnp.arange(num_devices * 8 * 128).reshape((num_devices * 8, 128))
 
     def body(x):
@@ -287,9 +287,9 @@ class PallasCallRemoteDMATest(parameterized.TestCase):
       )(x)
 
     device_mesh = mesh_utils.create_device_mesh(
-        (jax.device_count(),), jax.devices())
-    mesh = jax.sharding.Mesh(device_mesh, ['x'])
-    y = jax.jit(
+        (openarchx.device_count(),), openarchx.devices())
+    mesh = openarchx.sharding.Mesh(device_mesh, ['x'])
+    y = openarchx.jit(
         shard_map.shard_map(
             body, mesh=mesh, in_specs=P('x'), out_specs=P('x'), check_vma=False
         )
@@ -318,9 +318,9 @@ class PallasCallRemoteDMATest(parameterized.TestCase):
       )(x)
 
     device_mesh = mesh_utils.create_device_mesh(
-        (jax.device_count(),), jax.devices())
-    mesh = jax.sharding.Mesh(device_mesh, ['x'])
-    y = jax.jit(
+        (openarchx.device_count(),), openarchx.devices())
+    mesh = openarchx.sharding.Mesh(device_mesh, ['x'])
+    y = openarchx.jit(
         shard_map.shard_map(
             body, mesh=mesh, in_specs=P('x'), out_specs=P('x'), check_vma=False
         )
@@ -329,40 +329,40 @@ class PallasCallRemoteDMATest(parameterized.TestCase):
 
   @parameterized.product(joint_axis=[True, False])
   def test_axis_dict_with_core_multi_device(self, joint_axis):
-    if jax.device_count() < 2:
+    if openarchx.device_count() < 2:
       self.skipTest('Requires at least 2 devices for DMAs.')
-    if (cdim := jax.devices()[0].num_cores) < 2:
+    if (cdim := openarchx.devices()[0].num_cores) < 2:
       self.skipTest('Requires a TPU with at least 2 cores.')
-    mesh = jax.make_mesh(
-        (jax.device_count(),),
+    mesh = openarchx.make_mesh(
+        (openarchx.device_count(),),
         ('device',),
-        axis_types=(jax.sharding.AxisType.Auto,),
+        axis_types=(openarchx.sharding.AxisType.Auto,),
     )
-    ddim = jax.device_count()
+    ddim = openarchx.device_count()
     tcmesh = pltpu.create_tensorcore_mesh('core')
     pspec = P('device', None)
-    sharding = jax.sharding.NamedSharding(mesh, pspec)
+    sharding = openarchx.sharding.NamedSharding(mesh, pspec)
 
     # Array is fully sharded.
     xlocal, ylocal = 8, 256
     input_arr = jnp.arange(xlocal * ddim * ylocal, dtype=jnp.int32).reshape(
         (xlocal * ddim, ylocal)
     )
-    input_arr = jax.device_put(input_arr, sharding)
+    input_arr = openarchx.device_put(input_arr, sharding)
 
     def core_copy(refs):
       in_ref, out_ref = refs
 
       @pl.core_map(tcmesh, compiler_params=pltpu.CompilerParams(collective_id=7))
       def _():
-        num_cores = jax.lax.axis_size('core')
+        num_cores = openarchx.lax.axis_size('core')
         slc_size = ylocal // num_cores
         vmem_shape = (xlocal, slc_size)
 
         # This runs on every core, for every vmem iterations
         def alloc(out_vmem_ref, sem, send_sem, recv_sem):
-          core_index = jax.lax.axis_index('core')
-          device_index = jax.lax.axis_index('device')
+          core_index = openarchx.lax.axis_index('core')
+          device_index = openarchx.lax.axis_index('device')
           slc = pl.ds(core_index * slc_size, slc_size)
 
           # Make sure all cores have entered run_scoped.
@@ -410,19 +410,19 @@ class PallasCallRemoteDMATest(parameterized.TestCase):
             *([pltpu.SemaphoreType.DMA] * 3),
         )
 
-    @partial(jax.shard_map, mesh=mesh, in_specs=pspec, out_specs=pspec, check_vma=False)
+    @partial(openarchx.shard_map, mesh=mesh, in_specs=pspec, out_specs=pspec, check_vma=False)
     def run_core_kernel(input):
       output = jnp.zeros_like(input)
       _, output = pl.run_state(core_copy)((input, output))
       return output
-    pallas_out = jax.jit(run_core_kernel)(input_arr)
+    pallas_out = openarchx.jit(run_core_kernel)(input_arr)
 
     # The device=1 core=1 slice was flushed with device=0 core=0 contents
     np.testing.assert_array_equal(pallas_out[8:16, 128:], input_arr[:8, :128])
     # Mask that slice out and all should be the same.
     mask = jnp.zeros((8, 128), jnp.int32)
-    masked_in = jax.lax.dynamic_update_slice(input_arr, mask, (8, 128))
-    masked_out = jax.lax.dynamic_update_slice(pallas_out, mask, (8, 128))
+    masked_in = openarchx.lax.dynamic_update_slice(input_arr, mask, (8, 128))
+    masked_out = openarchx.lax.dynamic_update_slice(pallas_out, mask, (8, 128))
     np.testing.assert_array_equal(masked_in, masked_out)
 
   def test_no_barrier_semaphore(self):
@@ -462,9 +462,9 @@ class PallasCallRemoteDMATest(parameterized.TestCase):
       )(x, sem)
 
     device_mesh = mesh_utils.create_device_mesh(
-        (jax.device_count(),), jax.devices())
-    mesh = jax.sharding.Mesh(device_mesh, ['x'])
-    y = jax.jit(
+        (openarchx.device_count(),), openarchx.devices())
+    mesh = openarchx.sharding.Mesh(device_mesh, ['x'])
+    y = openarchx.jit(
         shard_map.shard_map(
             body, mesh=mesh, in_specs=P('x'), out_specs=P('x'), check_vma=False
         )
@@ -481,9 +481,9 @@ class PallasCallRemoteDMAInterpretTest(parameterized.TestCase):
 
   @parameterized.parameters(('left',), ('right',))
   def test_interpret_remote_dma_ppermute(self, permutation):
-    if jax.device_count() <= 1:
+    if openarchx.device_count() <= 1:
       self.skipTest('Test requires multiple devices.')
-    num_devices = jax.device_count()
+    num_devices = openarchx.device_count()
     if permutation == 'left':
       permute_fn = lambda x: lax.rem(x + num_devices - 1, num_devices)
     else:
@@ -509,7 +509,7 @@ class PallasCallRemoteDMAInterpretTest(parameterized.TestCase):
       input_to_output_copy.start()
       input_to_output_copy.wait()
 
-    out_shape = (jax.ShapeDtypeStruct((8, 128), jnp.float32))
+    out_shape = (openarchx.ShapeDtypeStruct((8, 128), jnp.float32))
     grid_spec = pltpu.PrefetchScalarGridSpec(
             num_scalar_prefetch=0,
             in_specs=[
@@ -521,11 +521,11 @@ class PallasCallRemoteDMAInterpretTest(parameterized.TestCase):
         )
 
     devices = mesh_utils.create_device_mesh((num_devices,))
-    mesh = jax.sharding.Mesh(devices, 'x')
-    sharding = jax.sharding.NamedSharding(mesh, P(None, 'x'))
-    unsharded_arr = jax.random.normal(
-        jax.random.key(0), shape=(8, 128 * num_devices))
-    sharded_arr = jax.device_put(unsharded_arr, sharding)
+    mesh = openarchx.sharding.Mesh(devices, 'x')
+    sharding = openarchx.sharding.NamedSharding(mesh, P(None, 'x'))
+    unsharded_arr = openarchx.random.normal(
+        openarchx.random.key(0), shape=(8, 128 * num_devices))
+    sharded_arr = openarchx.device_put(unsharded_arr, sharding)
 
     kernel = pl.pallas_call(
         test_kernel,
@@ -533,7 +533,7 @@ class PallasCallRemoteDMAInterpretTest(parameterized.TestCase):
         grid_spec=grid_spec,
         interpret=True,
     )
-    compiled_func = jax.jit(shard_map.shard_map(
+    compiled_func = openarchx.jit(shard_map.shard_map(
       kernel,
       mesh=mesh,
       in_specs=P(None, 'x'),
@@ -542,10 +542,10 @@ class PallasCallRemoteDMAInterpretTest(parameterized.TestCase):
     result = compiled_func(sharded_arr)
 
     perm = tuple((src, permute_fn(src)) for src in range(num_devices))
-    perm = jax.tree_util.tree_map(int, perm)
+    perm = openarchx.tree_util.tree_map(int, perm)
     def lax_permute(x):
       return lax.ppermute(x, 'x', perm)
-    expected = jax.jit(shard_map.shard_map(lax_permute,
+    expected = openarchx.jit(shard_map.shard_map(lax_permute,
                                    mesh=mesh,
                                    in_specs=P(None, 'x'),
                                    out_specs=P(None, 'x')))(sharded_arr)
@@ -553,11 +553,11 @@ class PallasCallRemoteDMAInterpretTest(parameterized.TestCase):
 
   def test_interpret_remote_dma_asymmetrical_indexer(self):
     # Test DMAs where destination slices are not the same.
-    if jax.local_device_count() <= 1:
+    if openarchx.local_device_count() <= 1:
       self.skipTest('Test requires multiple devices.')
     if not jtu.is_device_tpu(5, 'e'):
       self.skipTest('Only works with TPU v5e.')
-    num_devices = jax.local_device_count()
+    num_devices = openarchx.local_device_count()
 
     def test_kernel(x_ref,
                output_ref,
@@ -604,7 +604,7 @@ class PallasCallRemoteDMAInterpretTest(parameterized.TestCase):
         remote_dma.start()
         remote_dma.wait()
 
-    out_shape = (jax.ShapeDtypeStruct((2, 8, 128), jnp.float32))
+    out_shape = (openarchx.ShapeDtypeStruct((2, 8, 128), jnp.float32))
     grid_spec = pltpu.PrefetchScalarGridSpec(
             num_scalar_prefetch=0,
             in_specs=[
@@ -619,11 +619,11 @@ class PallasCallRemoteDMAInterpretTest(parameterized.TestCase):
         )
 
     devices = mesh_utils.create_device_mesh(( num_devices,))
-    mesh = jax.sharding.Mesh(devices, P('x'))
-    sharding = jax.sharding.NamedSharding(mesh, P(None, 'x'))
-    unsharded_arr = jax.random.normal(
-        jax.random.key(0), shape=(8, 128 * num_devices))
-    sharded_arr = jax.device_put(unsharded_arr, sharding)
+    mesh = openarchx.sharding.Mesh(devices, P('x'))
+    sharding = openarchx.sharding.NamedSharding(mesh, P(None, 'x'))
+    unsharded_arr = openarchx.random.normal(
+        openarchx.random.key(0), shape=(8, 128 * num_devices))
+    sharded_arr = openarchx.device_put(unsharded_arr, sharding)
 
     # Compare interpret mode result to non-interpret mode result.
     kernel = pl.pallas_call(
@@ -632,7 +632,7 @@ class PallasCallRemoteDMAInterpretTest(parameterized.TestCase):
         grid_spec=grid_spec,
         interpret=True,
     )
-    compiled_func = jax.jit(shard_map.shard_map(
+    compiled_func = openarchx.jit(shard_map.shard_map(
       kernel,
       mesh=mesh,
       in_specs=P(None, 'x'),
@@ -659,7 +659,7 @@ class PallasCallRemoteDMAInterpretTest(parameterized.TestCase):
   def test_interpret_remote_dma_asymmetrical_refs(self):
     # Test DMAs where dst refs are not the same.
     self.skipTest('Known failure.')
-    num_devices = jax.local_device_count()
+    num_devices = openarchx.local_device_count()
 
     def test_kernel(x_ref,
                even_output,
@@ -697,7 +697,7 @@ class PallasCallRemoteDMAInterpretTest(parameterized.TestCase):
         remote_dma.start()
         remote_dma.wait()
 
-    out_shape = (jax.ShapeDtypeStruct((8, 128), jnp.float32))
+    out_shape = (openarchx.ShapeDtypeStruct((8, 128), jnp.float32))
     grid_spec = pltpu.PrefetchScalarGridSpec(
             num_scalar_prefetch=0,
             in_specs=[
@@ -713,11 +713,11 @@ class PallasCallRemoteDMAInterpretTest(parameterized.TestCase):
         )
 
     devices = mesh_utils.create_device_mesh((1, num_devices))
-    mesh = jax.sharding.Mesh(devices, P(None, 'x'))
-    sharding = jax.sharding.NamedSharding(mesh, P(None, 'x'))
-    unsharded_arr = jax.random.normal(
-        jax.random.key(0), shape=(8, 128 * num_devices))
-    sharded_arr = jax.device_put(unsharded_arr, sharding)
+    mesh = openarchx.sharding.Mesh(devices, P(None, 'x'))
+    sharding = openarchx.sharding.NamedSharding(mesh, P(None, 'x'))
+    unsharded_arr = openarchx.random.normal(
+        openarchx.random.key(0), shape=(8, 128 * num_devices))
+    sharded_arr = openarchx.device_put(unsharded_arr, sharding)
 
     # Compare interpret mode result to non-interpret mode result.
     kernel = pl.pallas_call(
@@ -726,7 +726,7 @@ class PallasCallRemoteDMAInterpretTest(parameterized.TestCase):
         grid_spec=grid_spec,
         interpret=True,
     )
-    compiled_func = jax.jit(shard_map.shard_map(
+    compiled_func = openarchx.jit(shard_map.shard_map(
       kernel,
       mesh=mesh,
       in_specs=P(None, 'x'),
@@ -739,7 +739,7 @@ class PallasCallRemoteDMAInterpretTest(parameterized.TestCase):
         out_shape=(out_shape, out_shape),
         grid_spec=grid_spec,
     )
-    compiled_func = jax.jit(shard_map.shard_map(
+    compiled_func = openarchx.jit(shard_map.shard_map(
       kernel,
       mesh=mesh,
       in_specs=P(None, 'x'),
@@ -758,9 +758,9 @@ class VerificationTest(jtu.JaxTestCase):
     self.skipTest(
         'TODO(b/455847773): Fix MLIR layout mismatch in tpu.memref_slice (dynamic offset issue).'
     )
-    if (num_devices := jax.local_device_count()) <= 1:
+    if (num_devices := openarchx.local_device_count()) <= 1:
       self.skipTest('Test requires multiple devices.')
-    if not jtu.is_device_tpu_at_least(4) or jax.devices()[0].num_cores > 1:
+    if not jtu.is_device_tpu_at_least(4) or openarchx.devices()[0].num_cores > 1:
       self.skipTest('Test requires a new single-core TPU.')
     def kernel_body(in_ref, out_ref, scratch_ref, send_sem, recv_sem, capacity_sem):
       my_id = lax.axis_index('x')
@@ -790,7 +790,7 @@ class VerificationTest(jtu.JaxTestCase):
 
     kernel = pl.pallas_call(
         kernel_body,
-        out_shape=jax.ShapeDtypeStruct((128, 128), jnp.float32),
+        out_shape=openarchx.ShapeDtypeStruct((128, 128), jnp.float32),
         scratch_shapes=[
             pltpu.VMEM((2, 128, 128), jnp.float32),
             pltpu.SemaphoreType.DMA,
@@ -799,15 +799,15 @@ class VerificationTest(jtu.JaxTestCase):
         ],
     )
     devices = mesh_utils.create_device_mesh((num_devices,))
-    mesh = jax.sharding.Mesh(devices, ['x'])
+    mesh = openarchx.sharding.Mesh(devices, ['x'])
     # This is just a smoke test to ensure that the verification does not crash.
     with tempfile.TemporaryDirectory() as tmpdir:
-      previous_config = jax.config.read('jax_pallas_dump_promela_to')
-      jax.config.update('jax_pallas_dump_promela_to', tmpdir)
+      previous_config = openarchx.config.read('jax_pallas_dump_promela_to')
+      openarchx.config.update('jax_pallas_dump_promela_to', tmpdir)
       shard_map.shard_map(
           kernel, mesh=mesh, in_specs=P('x'), out_specs=P(None), check_vma=False
       )(jnp.ones((8, 128, 128), jnp.float32))
-      jax.config.update('jax_pallas_dump_promela_to', previous_config)
+      openarchx.config.update('jax_pallas_dump_promela_to', previous_config)
       self.assertNotEmpty(os.listdir(tmpdir))
 
 
@@ -820,14 +820,14 @@ class PallasKernelMetadataDistributedTest(parameterized.TestCase):
   def test_mesh_axes_metadata_is_preserved(self, axis_names, op):
     if not jtu.is_device_tpu_at_least(4):
       self.skipTest('Remote async copy only supported on TPU v4+')
-    if len(jax.devices()) < 4:
+    if len(openarchx.devices()) < 4:
       self.skipTest('Not enough devices')
-    devices = np.array(jax.devices()[:4]).reshape((2, 2))
-    mesh = jax.sharding.Mesh(devices, ('x', 'y'))
+    devices = np.array(openarchx.devices()[:4]).reshape((2, 2))
+    mesh = openarchx.sharding.Mesh(devices, ('x', 'y'))
 
     def kernel(x_ref, out_ref):
       def body(send_sem, recv_sem, sem):
-        if len(jax.tree.leaves(axis_names)) > 0:
+        if len(openarchx.tree.leaves(axis_names)) > 0:
           device_id = {a: 0 for a in axis_names}
           if op == 'copy':
             pltpu.async_remote_copy(
@@ -849,22 +849,22 @@ class PallasKernelMetadataDistributedTest(parameterized.TestCase):
       )
 
     @functools.partial(
-        jax.jit,
-        out_shardings=jax.sharding.NamedSharding(
-            mesh, jax.sharding.PartitionSpec('x', 'y')
+        openarchx.jit,
+        out_shardings=openarchx.sharding.NamedSharding(
+            mesh, openarchx.sharding.PartitionSpec('x', 'y')
         ),
     )
     @functools.partial(
-        jax.shard_map,
+        openarchx.shard_map,
         mesh=mesh,
-        in_specs=jax.sharding.PartitionSpec('x', 'y'),
-        out_specs=jax.sharding.PartitionSpec('x', 'y'),
+        in_specs=openarchx.sharding.PartitionSpec('x', 'y'),
+        out_specs=openarchx.sharding.PartitionSpec('x', 'y'),
         check_vma=False,
     )
     def f(x):
       return pl.pallas_call(
           kernel,
-          out_shape=jax.ShapeDtypeStruct((1, 1, 1, 128), jnp.float32),
+          out_shape=openarchx.ShapeDtypeStruct((1, 1, 1, 128), jnp.float32),
           in_specs=[pl.BlockSpec(memory_space=pltpu.VMEM)],
           out_specs=pl.BlockSpec(memory_space=pltpu.VMEM),
       )(x)
@@ -872,7 +872,7 @@ class PallasKernelMetadataDistributedTest(parameterized.TestCase):
     x = jnp.zeros((2, 2, 1, 128), dtype=jnp.float32)
     hlo = f.lower(x).compile().as_text()
     axis_names_text = json.dumps(
-        json.dumps(sorted(jax.tree.leaves(axis_names)))
+        json.dumps(sorted(openarchx.tree.leaves(axis_names)))
     )
     self.assertIn(
         f'"mesh_axes":{axis_names_text}',

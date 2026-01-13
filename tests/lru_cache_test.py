@@ -1,4 +1,4 @@
-# Copyright 2024 The JAX Authors.
+# Copyright 2024 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -20,9 +20,9 @@ import time
 
 from absl.testing import absltest
 
-from jax._src import path as pathlib
-from jax._src.lru_cache import _ATIME_SUFFIX, _CACHE_SUFFIX, LRUCache
-import jax._src.test_util as jtu
+from openarchx._src import path as pathlib
+from openarchx._src.lru_cache import _ATIME_SUFFIX, _CACHE_SUFFIX, LRUCache
+import openarchx._src.test_util as jtu
 
 
 class LRUCacheTestCase(jtu.JaxTestCase):

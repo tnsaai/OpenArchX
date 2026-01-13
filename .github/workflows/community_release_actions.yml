@@ -9,20 +9,20 @@ permissions:
 
 jobs:
   discord_release:
-    if: github.repository_owner == 'jax-ml'
+    if: github.repository_owner == 'openarchx-ml'
     runs-on: ubuntu-latest
     steps:
       - name: Get release URL
         id: get-release-url
         run: |
-          URL="https://docs.jax.dev/en/latest/changelog.html"
+          URL="https://docs.openarchx.dev/en/latest/changelog.html"
           echo "::set-output name=URL::$URL"
       - name: Get content
         uses: 2428392/gh-truncate-string-action@b3ff790d21cf42af3ca7579146eedb93c8fb0757 # v1.4.1
         id: get-content
         with:
           stringToTruncate: |
-            JAX [${{ github.event.release.tag_name }}](<${{ steps.get-release-url.outputs.URL }}>) was just released!
+            OPENARCHX [${{ github.event.release.tag_name }}](<${{ steps.get-release-url.outputs.URL }}>) was just released!
 
             ${{ github.event.release.body }}
           maxLength: 2000

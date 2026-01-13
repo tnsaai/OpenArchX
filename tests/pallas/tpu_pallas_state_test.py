@@ -1,4 +1,4 @@
-# Copyright 2024 The JAX Authors.
+# Copyright 2024 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -15,16 +15,16 @@
 import functools
 from absl.testing import absltest
 from absl.testing import parameterized
-import jax
-from jax._src import test_util as jtu
-from jax._src.state.primitives import pin, unpin
-from jax.experimental import pallas as pl
-from jax.experimental.pallas import tpu as pltpu
-import jax.numpy as jnp
+import openarchx
+from openarchx._src import test_util as jtu
+from openarchx._src.state.primitives import pin, unpin
+from openarchx.experimental import pallas as pl
+from openarchx.experimental.pallas import tpu as pltpu
+import openarchx.numpy as jnp
 import numpy as np
 
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 
 class PallasCallStatefulTest(jtu.JaxTestCase):
@@ -48,7 +48,7 @@ class PallasCallStatefulTest(jtu.JaxTestCase):
       pl.pallas_call(functools.partial(copy_kernel, x_ref, y_ref),
                      out_shape=[])()
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       _, y = pl.run_state(f_stateful)((x, jnp.zeros_like(x)))
       return y
@@ -70,7 +70,7 @@ class PallasCallStatefulTest(jtu.JaxTestCase):
                      scratch_shapes=[pltpu.SemaphoreType.DMA],
                      out_shape=[])()
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       _, y = pl.run_state(f_stateful)((x, jnp.zeros_like(x)))
       return y
@@ -98,7 +98,7 @@ class PallasCallStatefulTest(jtu.JaxTestCase):
           out_shape=[],
       )(jnp.array([0]))
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       _, y = pl.run_state(f_stateful)((x[None], jnp.zeros_like(x)))
       return y
@@ -122,12 +122,12 @@ class PallasCallStatefulTest(jtu.JaxTestCase):
           in_specs=[pl.BlockSpec(memory_space=pl.ANY)],
           out_specs=pl.BlockSpec(memory_space=pl.ANY),
           scratch_shapes=[pltpu.SemaphoreType.DMA],
-          out_shape=jax.ShapeDtypeStruct(x_ref.shape, x_ref.dtype),
+          out_shape=openarchx.ShapeDtypeStruct(x_ref.shape, x_ref.dtype),
           input_output_aliases={0: 0},
       )(x_ref[...])
       o_ref[...] = x
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       _, y, o = pl.run_state(f_stateful)(
           (x, jnp.zeros_like(x), jnp.zeros_like(x))
@@ -184,8 +184,8 @@ class PallasCallStatefulTest(jtu.JaxTestCase):
       )
       return o
 
-    x = jax.random.normal(jax.random.key(0), (m, k), jnp.float32)
-    y = jax.random.normal(jax.random.key(1), (k, n), jnp.float32)
+    x = openarchx.random.normal(openarchx.random.key(0), (m, k), jnp.float32)
+    y = openarchx.random.normal(openarchx.random.key(1), (k, n), jnp.float32)
     o = matmul(x, y)
     atol = 0
     if jtu.is_device_tpu_at_least(6):
@@ -202,7 +202,7 @@ class PinnedBufferTest(jtu.JaxTestCase):
 
   def test_basic(self):
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       x_pinned = pin(x)
       x_pinned = pl.pallas_call(
@@ -219,7 +219,7 @@ class PinnedBufferTest(jtu.JaxTestCase):
 
   def test_error_if_not_aliased(self):
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       x_pinned = pin(x)
       x_pinned = pl.pallas_call(
@@ -258,7 +258,7 @@ class CoreMapTest(jtu.JaxTestCase):
       np.testing.assert_array_equal(result, x)
 
   def test_empty_core_map_raises_error(self):
-    @jax.jit
+    @openarchx.jit
     def f(x):
       y = jnp.zeros_like(x)
       def inner(refs):
@@ -274,20 +274,20 @@ class CoreMapTest(jtu.JaxTestCase):
       f(x)
 
   def test_can_signal_cores(self):
-    @jax.jit
+    @openarchx.jit
     def f(x):
-      x_ref = jax.new_ref(x)
-      y_ref = jax.new_ref(jnp.empty_like(x))
+      x_ref = openarchx.new_ref(x)
+      y_ref = openarchx.new_ref(jnp.empty_like(x))
       @pl.core_map(pltpu.create_tensorcore_mesh("x"))
       def _():
         @functools.partial(pl.run_scoped, sem=pltpu.SemaphoreType.REGULAR)
         def inner(sem):
-          s = jax.lax.axis_size("x")
+          s = openarchx.lax.axis_size("x")
           for i in range(s):
             pl.semaphore_signal(sem, device_id={"x": i})
           pl.semaphore_wait(sem, s)
           pltpu.sync_copy(x_ref, y_ref)
-      return jax.freeze(y_ref)
+      return openarchx.freeze(y_ref)
     x = jnp.arange(8 * 128, dtype=jnp.int32).reshape((8, 128))
     np.testing.assert_array_equal(f(x), x)
 
@@ -295,7 +295,7 @@ class CoreMapTest(jtu.JaxTestCase):
     mesh = pltpu.create_tensorcore_mesh("x")
     slc_size = 16 // mesh.shape["x"]
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       @pl.kernel(
           out_shape=x,
@@ -307,20 +307,20 @@ class CoreMapTest(jtu.JaxTestCase):
           ],
       )
       def kernel(x_ref, y_ref, x_vmem_ref, y_vmem_ref, sem):
-        num_cores = jax.lax.axis_size("x")
+        num_cores = openarchx.lax.axis_size("x")
         slc_size = 16 // num_cores
-        core_index = jax.lax.axis_index("x")
+        core_index = openarchx.lax.axis_index("x")
         slc = pl.ds(core_index * slc_size, slc_size)
         pltpu.async_copy(
             x_ref.at[slc],
             x_vmem_ref,
             sem,
         ).wait()
-        y = x_vmem_ref[...] + jax.lax.axis_index("x")
+        y = x_vmem_ref[...] + openarchx.lax.axis_index("x")
         y_vmem_ref[...] = y
         pltpu.async_copy(y_vmem_ref, y_ref.at[slc], sem).wait()
       return kernel(x)
-    num_cores = jax.devices()[0].num_cores
+    num_cores = openarchx.devices()[0].num_cores
     x = jnp.arange(16 * 128, dtype=jnp.int32).reshape((16, 128))
     expected_out = (
         x.reshape((num_cores, -1, 128)) + jnp.arange(num_cores)[..., None, None]
@@ -329,7 +329,7 @@ class CoreMapTest(jtu.JaxTestCase):
     np.testing.assert_array_equal(y, expected_out)
 
   def test_raises_on_captured_arrays(self):
-    @jax.jit
+    @openarchx.jit
     def f(x):
       y = jnp.zeros_like(x)
 
@@ -349,9 +349,9 @@ class CoreMapTest(jtu.JaxTestCase):
       f(x)
 
   def test_capture_scalar(self):
-    @jax.jit
+    @openarchx.jit
     def f(x, i):
-      @pl.kernel(out_shape=jax.ShapeDtypeStruct(x.shape[1:], jnp.int32),
+      @pl.kernel(out_shape=openarchx.ShapeDtypeStruct(x.shape[1:], jnp.int32),
                  mesh=pltpu.create_tensorcore_mesh("x", num_cores=1))
       def kernel(x_ref, out_ref):
         pltpu.sync_copy(x_ref.at[i], out_ref)
@@ -362,9 +362,9 @@ class CoreMapTest(jtu.JaxTestCase):
       out = f(x, i)
       np.testing.assert_array_equal(out, x[i])
 
-    @jax.jit
+    @openarchx.jit
     def g(x, i):
-      @pl.kernel(out_shape=jax.ShapeDtypeStruct((2, *x.shape[1:]), jnp.int32),
+      @pl.kernel(out_shape=openarchx.ShapeDtypeStruct((2, *x.shape[1:]), jnp.int32),
                  mesh=pltpu.create_tensorcore_mesh("x", num_cores=1))
       def kernel(x_ref, out_ref):
         pltpu.sync_copy(x_ref.at[pl.ds(i, 2)], out_ref)

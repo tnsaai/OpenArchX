@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors.
+# Copyright 2025 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -14,20 +14,20 @@
 
 from absl.testing import absltest
 from absl.testing import parameterized
-import jax
-from jax._src import dtypes
-from jax._src import test_util as jtu
-from jax.experimental import pallas as pl
-from jax.experimental.pallas.ops.tpu.ragged_paged_attention import (
+import openarchx
+from openarchx._src import dtypes
+from openarchx._src import test_util as jtu
+from openarchx.experimental import pallas as pl
+from openarchx.experimental.pallas.ops.tpu.ragged_paged_attention import (
     dynamic_validate_inputs,
     ragged_paged_attention,
     ref_ragged_paged_attention,
 )
-import jax.numpy as jnp
+import openarchx.numpy as jnp
 import numpy as np
 
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 
 @jtu.with_config(jax_numpy_dtype_promotion="standard")
@@ -68,9 +68,9 @@ class RaggedPagedAttentionKernelTest(jtu.JaxTestCase):
     pages_per_seq = pl.cdiv(max_kv_len, page_size)
     num_q_heads, num_kv_heads = num_heads
 
-    prng_key = jax.random.key(1234)
-    k0, k1 = jax.random.split(prng_key, 2)
-    q = jax.random.normal(
+    prng_key = openarchx.random.key(1234)
+    k0, k1 = openarchx.random.split(prng_key, 2)
+    q = openarchx.random.normal(
         k0,
         (max_num_batched_tokens, num_q_heads, head_dim),
         dtype=q_dtype,
@@ -82,14 +82,14 @@ class RaggedPagedAttentionKernelTest(jtu.JaxTestCase):
       if jnp.issubdtype(kv_dtype, jnp.integer):
         # random.randint doesn't support int4, so we use jnp.int32 here and then
         # convert to the desired dtype.
-        kv = jax.random.normal(
+        kv = openarchx.random.normal(
             k1,
             (kv_len, num_kv_heads * 2, head_dim),
             dtype=jnp.int32,
         )
         kv = kv.astype(kv_dtype)
       else:
-        kv = jax.random.normal(
+        kv = openarchx.random.normal(
             k1,
             (kv_len, num_kv_heads * 2, head_dim),
             dtype=kv_dtype,

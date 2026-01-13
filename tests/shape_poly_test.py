@@ -1,4 +1,4 @@
-# Copyright 2020 The JAX Authors.
+# Copyright 2020 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -31,31 +31,31 @@ import unittest
 from absl import logging
 from absl.testing import absltest
 
-import jax
-from jax import export
-from jax import lax
-import jax.numpy as jnp
-from jax import ops
-from jax import random
-from jax._src import config
-from jax._src import core
-from jax._src import dtypes
-from jax._src import test_util as jtu
-from jax._src.export import shape_poly
-from jax._src.export import shape_poly_decision
-from jax._src.lax import lax as lax_internal
-from jax._src.lax import control_flow as lax_control_flow
-from jax._src.lax import utils as lax_utils
-from jax._src.state import discharge
-from jax._src.state import primitives as ref_primitives
+import openarchx
+from openarchx import export
+from openarchx import lax
+import openarchx.numpy as jnp
+from openarchx import ops
+from openarchx import random
+from openarchx._src import config
+from openarchx._src import core
+from openarchx._src import dtypes
+from openarchx._src import test_util as jtu
+from openarchx._src.export import shape_poly
+from openarchx._src.export import shape_poly_decision
+from openarchx._src.lax import lax as lax_internal
+from openarchx._src.lax import control_flow as lax_control_flow
+from openarchx._src.lax import utils as lax_utils
+from openarchx._src.state import discharge
+from openarchx._src.state import primitives as ref_primitives
 
 import numpy as np
 
 config.parse_flags_with_absl()
 
 # Import after parsing flags
-from jax._src.internal_test_util import test_harnesses
-from jax._src.internal_test_util.test_harnesses import Harness, CustomArg, RandArg, StaticArg
+from openarchx._src.internal_test_util import test_harnesses
+from openarchx._src.internal_test_util.test_harnesses import Harness, CustomArg, RandArg, StaticArg
 
 _f32 = np.float32
 _i32 = np.int32
@@ -547,7 +547,7 @@ class DimExprTest(jtu.JaxTestCase):
                            lambda x: core.min_dim(a, x)]):
       with self.subTest(f"jit_{i}"):
         with self.assertRaisesRegex(core.ConcretizationTypeError, ""):
-          jax.jit(f)(1)
+          openarchx.jit(f)(1)
 
     arr = jnp.array([1], dtype=np.int32)
     for i, f in enumerate([lambda: core.max_dim(arr, a),
@@ -1042,8 +1042,8 @@ class DimExprTest(jtu.JaxTestCase):
     self.assertEqual(128 * b1 * (t1_ceil // 128), b1 * t1_ceil)
 
   def test_constraints_eq_bug_23456(self):
-    b, = jax.export.symbolic_shape('b', constraints=['b==5'])
-    jax.eval_shape(lambda k: jnp.tile(k, 3), jax.ShapeDtypeStruct((b,), jnp.float32))
+    b, = openarchx.export.symbolic_shape('b', constraints=['b==5'])
+    openarchx.eval_shape(lambda k: jnp.tile(k, 3), openarchx.ShapeDtypeStruct((b,), jnp.float32))
 
   def test_constraints_eq_bug_23437(self):
     def f1(x, y):
@@ -1051,8 +1051,8 @@ class DimExprTest(jtu.JaxTestCase):
 
     x = jnp.ones((4,), dtype=jnp.int32)
     y = jnp.ones((4,), dtype=jnp.int32)
-    args_specs = jax.export.symbolic_args_specs((x, y), ("a*2", "b*2"), constraints=("a==b",))
-    exp = jax.export.export(jax.jit(f1))(*args_specs)
+    args_specs = openarchx.export.symbolic_args_specs((x, y), ("a*2", "b*2"), constraints=("a==b",))
+    exp = openarchx.export.export(openarchx.jit(f1))(*args_specs)
     self.assertEqual(exp.in_avals[0], exp.in_avals[1])
 
   def test_constraints_eq_threefry(self):
@@ -1262,7 +1262,7 @@ class DimExprTest(jtu.JaxTestCase):
 class PolyHarness(Harness):
   """Tests a function with shape polymorphism.
 
-  Exports `fun` with shape polymorphism, then checks that the JAX native and
+  Exports `fun` with shape polymorphism, then checks that the OPENARCHX native and
   the exported function produce the same results.
   """
   def __init__(self,
@@ -1290,11 +1290,11 @@ class PolyHarness(Harness):
         polymorphism.
       check_result: specifies if we want to check that the result of invoking
         the shape polymorphic export produces the same result as the
-        native JAX function.
+        native OPENARCHX function.
       tol: the tolerance to use for checking results.
       limitations: a sequence of Limitation(s), used for obtaining the default
         tolerance (if `tol` is not specified).
-      override_jax_config_flags: jax.config flags to override for the duration
+      override_jax_config_flags: openarchx.config flags to override for the duration
         of the test.
     """
     super().__init__(group_name, name, fun, arg_descriptors,
@@ -1307,18 +1307,18 @@ class PolyHarness(Harness):
     self.limitations = limitations
     self.override_jax_config_flags = override_jax_config_flags
 
-  def run_test(self, tst: jtu.JaxTestCase) -> jax.Array | None:
+  def run_test(self, tst: jtu.JaxTestCase) -> openarchx.Array | None:
     def log_message(extra: str):
       return f"[{tst._testMethodName}]: {extra}"
 
-    # Check that we have overridden the jax.config flags
+    # Check that we have overridden the openarchx.config flags
     for fname, fvalue in self.override_jax_config_flags.items():
-      tst.assertEqual(getattr(jax.config, fname), fvalue, (
-          f"Flag {fname} current value {getattr(jax.config, fname)} != {fvalue}"))
+      tst.assertEqual(getattr(openarchx.config, fname), fvalue, (
+          f"Flag {fname} current value {getattr(openarchx.config, fname)} != {fvalue}"))
 
-    f_jax = jax.jit(self.dyn_fun)
+    f_jax = openarchx.jit(self.dyn_fun)
     args = self.dyn_args_maker(tst.rng())
-    args = jax.tree.map(jnp.array, args)
+    args = openarchx.tree.map(jnp.array, args)
     args_specs = export.symbolic_args_specs(args, self.polymorphic_shapes,
         constraints=self.symbolic_constraints)
 
@@ -1330,7 +1330,7 @@ class PolyHarness(Harness):
     exp = export.export(f_jax)(*args_specs)
     if not self.check_result:
       return None
-    # Run the JAX natively and then the exported function and compare
+    # Run the OPENARCHX natively and then the exported function and compare
     res_jax_native = f_jax(*args)
     res_jax_exported = exp.call(*args)
     custom_assert_lims = [
@@ -1362,9 +1362,9 @@ def check_shape_poly(tst, f_jax: Callable, *,
                      arg_descriptors: Sequence[test_harnesses.ArgDescriptor] = (),
                      polymorphic_shapes: Sequence[str | None] = (),
                      symbolic_constraints: Sequence[str] = (),
-                     expect_error=None) -> jax.Array | None:
+                     expect_error=None) -> openarchx.Array | None:
   # Builds a PolyHarness and runs the test. See PolyHarness documentation.
-  h = PolyHarness("", "", jax.jit(f_jax),
+  h = PolyHarness("", "", openarchx.jit(f_jax),
                   arg_descriptors=arg_descriptors,
                   polymorphic_shapes=polymorphic_shapes,
                   symbolic_constraints=symbolic_constraints,
@@ -1480,9 +1480,9 @@ class ShapePolyTest(jtu.JaxTestCase):
     def f_jax(x, *, y):
       return x + jnp.sin(y)
 
-    exp = export.export(jax.jit(f_jax))(
-        jax.ShapeDtypeStruct(export.symbolic_shape("b"), x.dtype),
-        y=jax.ShapeDtypeStruct(y.shape, y.dtype))
+    exp = export.export(openarchx.jit(f_jax))(
+        openarchx.ShapeDtypeStruct(export.symbolic_shape("b"), x.dtype),
+        y=openarchx.ShapeDtypeStruct(y.shape, y.dtype))
     self.assertAllClose(f_jax(x, y=y), exp.call(x, y=y))
 
   def test_arg_avals_errors(self):
@@ -1598,7 +1598,7 @@ class ShapePolyTest(jtu.JaxTestCase):
       return jnp.sin(x) + jnp.arange(x.shape[0] * x.shape[1],
                                      dtype=x.dtype).reshape(x.shape)
     check_shape_poly(self,
-                     lambda x: x + jax.jit(f_jax)(x),
+                     lambda x: x + openarchx.jit(f_jax)(x),
                      arg_descriptors=[RandArg((3, 4), _f32)],
                      polymorphic_shapes=["a, b"])
 
@@ -1708,8 +1708,8 @@ class ShapePolyTest(jtu.JaxTestCase):
         acc += jnp.sum(slice, axis=0)
       return acc
 
-    _ = export.export(jax.jit(f))(
-        jax.ShapeDtypeStruct(export.symbolic_shape("a, b"), np.int32))
+    _ = export.export(openarchx.jit(f))(
+        openarchx.ShapeDtypeStruct(export.symbolic_shape("a, b"), np.int32))
 
   def test_constraints_ge_compile_time_check(self):
     def f(x):  # x: i32[a]
@@ -1717,10 +1717,10 @@ class ShapePolyTest(jtu.JaxTestCase):
       assert _bounds(a) == (2, 4)
       return lax.dynamic_slice_in_dim(x, 1, 2, 0)
 
-    x_spec = jax.ShapeDtypeStruct(
+    x_spec = openarchx.ShapeDtypeStruct(
         export.symbolic_shape("a",
                               constraints=["a >= 2", "a <= 4"]), np.int32)
-    exp = export.export(jax.jit(f))(x_spec)
+    exp = export.export(openarchx.jit(f))(x_spec)
 
     x_2 = np.arange(2, dtype=np.int32)
     res_2 = exp.call(x_2)
@@ -1744,10 +1744,10 @@ class ShapePolyTest(jtu.JaxTestCase):
     def f(x):  # x: i32[a, b]
       return x
 
-    x_spec = jax.ShapeDtypeStruct(
+    x_spec = openarchx.ShapeDtypeStruct(
         export.symbolic_shape("a, b",
                               constraints=["max(a, b) == b"]), np.int32)
-    exp = export.export(jax.jit(f))(x_spec)
+    exp = export.export(openarchx.jit(f))(x_spec)
     with self.assertRaisesRegex(
         ValueError,
         re.escape("Expected 'max(a, b) - b' to be equal to 0, but found 1")):
@@ -1757,20 +1757,20 @@ class ShapePolyTest(jtu.JaxTestCase):
     def f(x):  # x: i32[a, b]
       return x
 
-    x_spec = jax.ShapeDtypeStruct(
+    x_spec = openarchx.ShapeDtypeStruct(
         export.symbolic_shape("a, b",
                               constraints=["a == b"]), np.int32)
-    exp = export.export(jax.jit(f))(x_spec)
+    exp = export.export(openarchx.jit(f))(x_spec)
     exp.call(np.ones((3, 3), dtype=np.int32))
 
   def test_constraints_eq_2_compile_time_check(self):
     def f(x):  # x: i32[a, b]
       return x
 
-    x_spec = jax.ShapeDtypeStruct(
+    x_spec = openarchx.ShapeDtypeStruct(
         export.symbolic_shape("a, b",
                               constraints=["max(a, b) == 4", "a == b"]), np.int32)
-    exp = export.export(jax.jit(f))(x_spec)
+    exp = export.export(openarchx.jit(f))(x_spec)
     with self.assertRaisesRegex(
         ValueError,
         re.escape("Expected 'max(a, b) - 4' to be equal to 0, but found -1")):
@@ -1779,32 +1779,32 @@ class ShapePolyTest(jtu.JaxTestCase):
   def test_caching_with_scopes(self):
     f_tracing_count = 0
     expected_a_bounds = (1, np.inf)
-    @jax.jit
+    @openarchx.jit
     def f(x):  # x: i32[a]
       nonlocal f_tracing_count
       f_tracing_count += 1
       a = x.shape[0]
       assert _bounds(a) == expected_a_bounds
 
-    x_spec = jax.ShapeDtypeStruct(export.symbolic_shape("a"), np.int32)
+    x_spec = openarchx.ShapeDtypeStruct(export.symbolic_shape("a"), np.int32)
     _ = export.export(f)(x_spec)
     self.assertEqual(1, f_tracing_count)
     _ = export.export(f)(x_spec)  # This hits the tracing cache
     self.assertEqual(1, f_tracing_count)
 
     # Recreate x_spec, with the same symbolic expressions, and the same scope
-    x_spec = jax.ShapeDtypeStruct(export.symbolic_shape("a",
+    x_spec = openarchx.ShapeDtypeStruct(export.symbolic_shape("a",
                                                         scope=x_spec.shape[0].scope), np.int32)
     _ = export.export(f)(x_spec)  # This hits the tracing cache
     self.assertEqual(1, f_tracing_count)
 
     # Recreate x_spec, with the same symbolic expressisions with a fresh scope
-    x_spec = jax.ShapeDtypeStruct(export.symbolic_shape("a"), np.int32)
+    x_spec = openarchx.ShapeDtypeStruct(export.symbolic_shape("a"), np.int32)
     _ = export.export(f)(x_spec)  # This is a cache miss
     self.assertEqual(2, f_tracing_count)
 
     # Now with constraints
-    x_spec = jax.ShapeDtypeStruct(export.symbolic_shape("a",
+    x_spec = openarchx.ShapeDtypeStruct(export.symbolic_shape("a",
                                                         constraints=["a >= 2"]),
                                   np.int32)
     expected_a_bounds = (2, np.inf)
@@ -1884,7 +1884,7 @@ class ShapePolyTest(jtu.JaxTestCase):
                               polymorphic_shapes=["(b,)"])
     self.assertAllClose(f(x), res_tf)
 
-  @jax.debug_key_reuse(False)
+  @openarchx.debug_key_reuse(False)
   def test_prng(self):
     # The PRNG implementation uses opaque types, test shape polymorphism
     with config.enable_custom_prng(True):
@@ -1905,7 +1905,7 @@ class ShapePolyTest(jtu.JaxTestCase):
         def f_vmap_jax(counts, xs):  # counts: i32[b1], xs: key<fry>[b1, b2]
           def inner(count, x):  # count i32, x: key<fry>[b2]
             return lax.fori_loop(0, count, lambda _, acc: acc, x)
-          return jax.vmap(inner)(counts, xs)
+          return openarchx.vmap(inner)(counts, xs)
 
         _ = f_vmap_jax(counts, xs)
         return x
@@ -1926,28 +1926,28 @@ class ShapePolyTest(jtu.JaxTestCase):
                                          polymorphic_shapes=["(b,)"]))
     self.assertAllClose(
         9.,
-        check_shape_poly(self, jax.jit(f),
+        check_shape_poly(self, openarchx.jit(f),
                          arg_descriptors=[x], polymorphic_shapes=["(b,)"]))
 
     res_primal, res_tangent = check_shape_poly(self,
-        lambda x, xt: jax.jvp(f, (x,), (xt,)),
+        lambda x, xt: openarchx.jvp(f, (x,), (xt,)),
         arg_descriptors=[x, np.array([0.1, 0.2, 0.3])],
         polymorphic_shapes=["b", "b"])
     self.assertAllClose((9., 1.8), (res_primal, res_tangent))
 
     self.assertAllClose(
         np.array([3., 3., 3.]),
-        check_shape_poly(self, jax.grad(f),
+        check_shape_poly(self, openarchx.grad(f),
                          arg_descriptors=[x],
                          polymorphic_shapes=["b"]))
 
     xv = np.arange(24.).reshape((2, 3, 4))
-    res_vmap = jax.vmap(f, in_axes=1)(xv)
+    res_vmap = openarchx.vmap(f, in_axes=1)(xv)
     # Implement by iteration
     res_iter = jnp.stack([f(xv[:, i, :]) for i in range(xv.shape[1])])
     self.assertAllClose(res_iter, res_vmap)
 
-    res_vmap_tf = check_shape_poly(self, jax.vmap(f, in_axes=1),
+    res_vmap_tf = check_shape_poly(self, openarchx.vmap(f, in_axes=1),
                                    arg_descriptors=[xv],
                                    polymorphic_shapes=["b1, b2, ..."])
     self.assertAllClose(res_iter, res_vmap_tf)
@@ -1968,7 +1968,7 @@ class ShapePolyTest(jtu.JaxTestCase):
 
       setattr(shape_poly._DimExpr, "__hash__", collision_hash)
       xs = [np.ones((3, 5, 6), dtype=np.float32)]
-      f_toconvert = jax.vmap(jax.jit(f_jax))
+      f_toconvert = openarchx.vmap(openarchx.jit(f_jax))
       res_1 = check_shape_poly(self, f_toconvert, arg_descriptors=xs,
                                polymorphic_shapes=["..."])
       res_2 = check_shape_poly(self, f_toconvert, arg_descriptors=xs,
@@ -2039,7 +2039,7 @@ class ShapePolyTest(jtu.JaxTestCase):
 
       if config.enable_x64.value:
         # Outside jax2tf, x.shape[0] is a Python (64-bit) integer and for most
-        # operations here JAX is not involved at all because the other operand
+        # operations here OPENARCHX is not involved at all because the other operand
         # is a Python or NumPy constant. So the result will be 64-bits. But under
         # jax2tf, x.shape[0] is rewritten to jnp.array(x.shape[0]) which when
         # used with int32 or float32 values will produce 32-bit values.
@@ -2064,7 +2064,7 @@ class ShapePolyTest(jtu.JaxTestCase):
 
   def test_dim_as_value_weak_type(self):
     def f_jax(x):  # x: f32[b]
-      d0 = jnp.array(x.shape[0])  # in JAX should have weak_type=True
+      d0 = jnp.array(x.shape[0])  # in OPENARCHX should have weak_type=True
       if isinstance(d0, core.Tracer):
         self.assertTrue(d0.aval.weak_type)
 
@@ -2090,7 +2090,7 @@ class ShapePolyTest(jtu.JaxTestCase):
       return lax.while_loop(cond_func, body_func, x)
 
     check_shape_poly(self,
-                     jax.vmap(f_jax),
+                     openarchx.vmap(f_jax),
                      arg_descriptors=[RandArg((5, 3), _f32)],
                      polymorphic_shapes=["b, ..."])
 
@@ -2100,14 +2100,14 @@ class ShapePolyTest(jtu.JaxTestCase):
     x = y = np.ones((3, 5), dtype=np.float32)
     with self.assertRaisesRegex(ValueError,
                                 "vmap got inconsistent sizes for array axes to be mapped"):
-      check_shape_poly(self, jax.vmap(lambda x, y: x + y),
+      check_shape_poly(self, openarchx.vmap(lambda x, y: x + y),
                        arg_descriptors=[x, y],
                        polymorphic_shapes=["b, ...", None])
 
     z = x
     with self.assertRaisesRegex(ValueError,
                                 "vmap got inconsistent sizes for array axes to be mapped"):
-      check_shape_poly(self, jax.vmap(lambda x, y, z: x + y + z),
+      check_shape_poly(self, openarchx.vmap(lambda x, y, z: x + y + z),
                        arg_descriptors=[x, y, z],
                        polymorphic_shapes=["b, ...", "c, ...", None])
 
@@ -2129,8 +2129,8 @@ class ShapePolyTest(jtu.JaxTestCase):
       x2 = x1 + ones
       ref_primitives.ref_set(x_ref, slc, x2)
 
-    exp = export.export(jax.jit(discharge.run_state(f)))(
-        jax.ShapeDtypeStruct((w,), dtype=_f32))
+    exp = export.export(openarchx.jit(discharge.run_state(f)))(
+        openarchx.ShapeDtypeStruct((w,), dtype=_f32))
     x = np.ones((32,), dtype=_f32)
     expected = np.copy(x)
     expected[slc] = 3.
@@ -2144,7 +2144,7 @@ _POLY_SHAPE_TEST_HARNESSES = [
                 arg_descriptors=[RandArg((3, 4), _f32), RandArg((2, 3, 4), _f32)],
                 polymorphic_shapes=["b, _", "_, b, _"]),
     PolyHarness("add_transpose", "",
-                jax.grad(lambda x: jnp.sum(
+                openarchx.grad(lambda x: jnp.sum(
                   jnp.expand_dims(jnp.sum(x, axis=0, keepdims=False), axis=0)
                   + jnp.sin(x))),
                 arg_descriptors=[RandArg((3, 4), _f32)],
@@ -2346,7 +2346,7 @@ _POLY_SHAPE_TEST_HARNESSES = [
                 arg_descriptors=[RandArg((3, 1, 4), _f32)],
                 polymorphic_shapes=["b1, _, b2"]),
     PolyHarness("broadcast_in_dim", "transpose",
-                jax.grad(lambda x: jnp.sum(
+                openarchx.grad(lambda x: jnp.sum(
                     lax.broadcast_in_dim(jnp.sin(x), [2, x.shape[0], 5, x.shape[2], 4],
                                          broadcast_dimensions=(1, 2, 3)))),
                 arg_descriptors=[RandArg((3, 1, 4), _f32)],
@@ -2365,7 +2365,7 @@ _POLY_SHAPE_TEST_HARNESSES = [
                 arg_descriptors=[RandArg((3, 4, 5), _f32)],
                 polymorphic_shapes=["b0, b1, _"]),
     PolyHarness("concatenate", "grad",
-                jax.grad(lambda x: jnp.sum(jnp.concatenate([x, jnp.sin(x)], axis=0))),
+                openarchx.grad(lambda x: jnp.sum(jnp.concatenate([x, jnp.sin(x)], axis=0))),
                 arg_descriptors=[RandArg((3, 4, 5), _f32)],
                 polymorphic_shapes=["b0, b1, _"]),
 
@@ -2413,7 +2413,7 @@ _POLY_SHAPE_TEST_HARNESSES = [
                 dimension_numbers=lax.ConvDimensionNumbers(lhs_spec=(0, 2, 1),
                                                            rhs_spec=(2, 1, 0),
                                                            out_spec=(0, 2, 1))
-              ).shape[1],  # should be 0 in JAX native
+              ).shape[1],  # should be 0 in OPENARCHX native
               arg_descriptors=[RandArg((1, 4, 16), _f32),
                                RandArg((8, 16, 16), _f32)],
               polymorphic_shapes=["_, b, _",
@@ -2644,17 +2644,17 @@ _POLY_SHAPE_TEST_HARNESSES = [
                 ],
                 polymorphic_shapes=["(t, )", "(3, 1)", "(t)"]),
     PolyHarness("image_resize", "linear_0",
-                lambda x: jax.image.resize(x, (x.shape[0], 2 * x.shape[1], 2 * x.shape[2], x.shape[3]),
+                lambda x: openarchx.image.resize(x, (x.shape[0], 2 * x.shape[1], 2 * x.shape[2], x.shape[3]),
                                            method="linear"),
                 arg_descriptors=[RandArg((3, 16, 32, 3), _f32)],
                 polymorphic_shapes=["_, b1, b2, ..."]),
     PolyHarness("image_resize", "linear_to_fixed_dim",
-                lambda x: jax.image.resize(x, (x.shape[0], 64, 64, x.shape[3]),
+                lambda x: openarchx.image.resize(x, (x.shape[0], 64, 64, x.shape[3]),
                                            method="linear"),
                 arg_descriptors=[RandArg((3, 16, 32, 3), _f32)],
                 polymorphic_shapes=["_, b1, b2, ..."]),
     PolyHarness("image_resize", "nearest_0",
-                lambda x: jax.image.resize(x, (x.shape[0], 2 * x.shape[1], 2 * x.shape[2], x.shape[3]),
+                lambda x: openarchx.image.resize(x, (x.shape[0], 2 * x.shape[1], 2 * x.shape[2], x.shape[3]),
                                            method="nearest"),
                 arg_descriptors=[RandArg((3, 5, 7, 3), _f32)],
                 polymorphic_shapes=["_, b1, b2, ..."]),
@@ -2733,11 +2733,11 @@ _POLY_SHAPE_TEST_HARNESSES = [
                 polymorphic_shapes=["b, ..."],
                 expect_error=expect_error_associative_scan),
     PolyHarness("one_hot", "poly_num_classes",
-                lambda x, y: jax.nn.one_hot(x, y.shape[0]),
+                lambda x, y: openarchx.nn.one_hot(x, y.shape[0]),
                 arg_descriptors=[np.arange(16, dtype=_i32), RandArg((16,), _f32)],
                 polymorphic_shapes=[None, "b0, ..."]),
     PolyHarness("one_hot", "all_poly",
-                lambda x, y: jax.nn.one_hot(x, y.shape[0]),
+                lambda x, y: openarchx.nn.one_hot(x, y.shape[0]),
                 arg_descriptors=[np.arange(16, dtype=_i32), RandArg((16,), _f32)],
                 polymorphic_shapes=["b, ...", "b, ..."]),
     PolyHarness("ones", "",
@@ -2981,44 +2981,44 @@ _POLY_SHAPE_TEST_HARNESSES = [
       # non-partitionable), and unsafe_rbg.
       [
         PolyHarness("random_gamma", f"{flags_name}",
-                    lambda key, a: jax.vmap(jax.random.gamma)(
-                      jax.random.wrap_key_data(key), a),
+                    lambda key, a: openarchx.vmap(openarchx.random.gamma)(
+                      openarchx.random.wrap_key_data(key), a),
                     arg_descriptors=[RandArg((3, key_size), np.uint32),
                                      RandArg((3, 4, 5), _f32)],
                     polymorphic_shapes=["b, ...", "b, w, ..."], tol=1E-5,
                     override_jax_config_flags=override_jax_config_flags),  # type: ignore
         PolyHarness("random_categorical", f"axis=0_{flags_name}",
-                    lambda key, a: jax.random.categorical(
-                      jax.random.wrap_key_data(key), a, axis=0),
+                    lambda key, a: openarchx.random.categorical(
+                      openarchx.random.wrap_key_data(key), a, axis=0),
                     arg_descriptors=[RandArg((key_size,), np.uint32),
                                      RandArg((3, 8), _f32)],
                     polymorphic_shapes=[None, "b0, b1"],
                     override_jax_config_flags=override_jax_config_flags),  # type: ignore
         PolyHarness("random_categorical", f"axis=1_{flags_name}",
-                    lambda key, a: jax.random.categorical(
-                        jax.random.wrap_key_data(key), a, axis=1),
+                    lambda key, a: openarchx.random.categorical(
+                        openarchx.random.wrap_key_data(key), a, axis=1),
                     arg_descriptors=[RandArg((key_size,), np.uint32),
                                      RandArg((3, 5, 8), _f32)],
                     polymorphic_shapes=[None, "b0, b1, b2"],
                     override_jax_config_flags=override_jax_config_flags),  # type: ignore
         PolyHarness("random_categorical", f"axis=1_then_reshape_{flags_name}",
-                    lambda key, a: jax.random.categorical(
-                        jax.random.wrap_key_data(key), a, axis=1).reshape(-1),
+                    lambda key, a: openarchx.random.categorical(
+                        openarchx.random.wrap_key_data(key), a, axis=1).reshape(-1),
                     arg_descriptors=[RandArg((key_size,), np.uint32),
                                      RandArg((3, 5, 8), _f32)],
                     polymorphic_shapes=[None, "b0, b1, b2"],
                     override_jax_config_flags=override_jax_config_flags),  # type: ignore
         PolyHarness("random_categorical", f"0_dim_{flags_name}",  # One axis has 0 size
-                    lambda key, a: jax.random.categorical(
-                        jax.random.wrap_key_data(key), a, axis=1),
+                    lambda key, a: openarchx.random.categorical(
+                        openarchx.random.wrap_key_data(key), a, axis=1),
                     arg_descriptors=[RandArg((key_size,), np.uint32),
                                      RandArg((3, 5, 0), _f32)],
                     polymorphic_shapes=[None, "b0, b1, ..."],
                     override_jax_config_flags=override_jax_config_flags),  # type: ignore
         [
             PolyHarness("random_choice", f"{flags_name}_arr_poly={arr_poly}_shape_poly={shape_poly}_replace={replace}_use_p={use_p}",
-                    lambda key, a, res_shape, use_p: jax.random.choice(
-                        jax.random.wrap_key_data(key),
+                    lambda key, a, res_shape, use_p: openarchx.random.choice(
+                        openarchx.random.wrap_key_data(key),
                         a,
                         shape=res_shape.shape,
                         p=jnp.full((a.shape[1],), 0.1, dtype=_f32) if use_p else None,
@@ -3049,8 +3049,8 @@ _POLY_SHAPE_TEST_HARNESSES = [
             for use_p in [True, False]
         ],
         PolyHarness("random_split", f"{flags_name}",
-                    lambda key, a: jax.random.key_data(
-                      jax.random.split(jax.random.wrap_key_data(key),
+                    lambda key, a: openarchx.random.key_data(
+                      openarchx.random.split(openarchx.random.wrap_key_data(key),
                                        2 * a.shape[0])),
                     arg_descriptors=[RandArg((key_size,), np.uint32),
                                      RandArg((3, 4), _f32)],
@@ -3058,19 +3058,19 @@ _POLY_SHAPE_TEST_HARNESSES = [
                     override_jax_config_flags=override_jax_config_flags),  # type: ignore
         # Works when the known dimensions are known to be even or odd.
         PolyHarness("random_uniform", f"even_1_{flags_name}",
-                    lambda key, a: jax.random.uniform(jax.random.wrap_key_data(key),
+                    lambda key, a: openarchx.random.uniform(openarchx.random.wrap_key_data(key),
                                                       a.shape, dtype=_f32),
                     arg_descriptors=[RandArg((key_size,), np.uint32), RandArg((3, 4, 5), _f32)],
                     polymorphic_shapes=[None, "b0, 4, 5"],
                     override_jax_config_flags=override_jax_config_flags),  # type: ignore
         PolyHarness("random_uniform", f"even_2_{flags_name}",
-                    lambda key, a: jax.random.uniform(jax.random.wrap_key_data(key),
+                    lambda key, a: openarchx.random.uniform(openarchx.random.wrap_key_data(key),
                                                       a.shape, dtype=_f32),
                     arg_descriptors=[RandArg((key_size,), np.uint32), RandArg((3, 4), _f32)],
                     polymorphic_shapes=[None, "b0, 2*b1"],
                     override_jax_config_flags=override_jax_config_flags),  # type: ignore
         PolyHarness("random_uniform", f"error_unknown_evenness_{flags_name}",
-                    lambda key, a: jax.random.uniform(jax.random.wrap_key_data(key),
+                    lambda key, a: openarchx.random.uniform(openarchx.random.wrap_key_data(key),
                                                       a.shape, dtype=_f32),
                     arg_descriptors=[RandArg((key_size,), np.uint32),
                                      RandArg((3, 5), _f32)],
@@ -3133,7 +3133,7 @@ _POLY_SHAPE_TEST_HARNESSES = [
                                             (2, x.shape[0]), (1, 1), "VALID"),
                 arg_descriptors=[RandArg((3, 8), _f32)],
                 polymorphic_shapes=["b, ..."]),
-    # https://github.com/jax-ml/jax/issues/11804
+    # https://github.com/openarchx-ml/openarchx/issues/11804
     # Use the reshape trick to simulate a polymorphic dimension of 16*b.
     # (See test "conv_general_dilated.1d_1" above for more details.)
     PolyHarness("reduce_window", "add_monoid_strides_window_size=static",
@@ -3171,7 +3171,7 @@ _POLY_SHAPE_TEST_HARNESSES = [
               polymorphic_shapes=["b, ...", "b, ..."]),
     # TODO(necula): not yet supported, but also unlikely to come up.
     # PolyHarness("random_uniform", "odd",
-    #               lambda key, a: jax.random.uniform(key, (2 * a.shape[0] + 1, a.shape[1]),
+    #               lambda key, a: openarchx.random.uniform(key, (2 * a.shape[0] + 1, a.shape[1]),
     #                                                 dtype=_f32),
     #               [RandArg((2,), np.uint32), RandArg((3, 5), _f32)],
     #               polymorphic_shapes=[None, "b0, ..."]),
@@ -3266,7 +3266,7 @@ _POLY_SHAPE_TEST_HARNESSES = [
                                  StaticArg(lax.ScatterDimensionNumbers((1,), (0,), (0, 1,)))],
                 polymorphic_shapes=["b, ...", "b, ...", "b, ..."]),
     PolyHarness("scatter_grad", "",
-                lambda *args: jax.grad(
+                lambda *args: openarchx.grad(
                     lambda *args:
                         jnp.sum(lax.scatter(  # type: ignore
                           *args,
@@ -3281,7 +3281,7 @@ _POLY_SHAPE_TEST_HARNESSES = [
                                ],
                 polymorphic_shapes=["b, ...", None, "b, ..."]),
     PolyHarness("scatter_grad", "poly_indices",
-                lambda *args: jax.grad(
+                lambda *args: openarchx.grad(
                   lambda *args:
                   jnp.sum(lax.scatter(  # type: ignore
                     *args,
@@ -3340,7 +3340,7 @@ _POLY_SHAPE_TEST_HARNESSES = [
                 polymorphic_shapes=["b, ..."]),
     PolyHarness("select", "1",
                 # x.shape = (b, 3); y.shape = (3,)
-                jax.vmap(lambda x, y: lax.select(x > 5., x, y), in_axes=[0, None]),
+                openarchx.vmap(lambda x, y: lax.select(x > 5., x, y), in_axes=[0, None]),
                 arg_descriptors=[RandArg((7, 3), _f32), RandArg((3,), _f32)],
                 polymorphic_shapes=["b, ...", None]),
     PolyHarness("slice", "entire_axis",
@@ -3376,7 +3376,7 @@ _POLY_SHAPE_TEST_HARNESSES = [
                 arg_descriptors=[RandArg((16,), _f32)],
                 polymorphic_shapes=["b"]),
     PolyHarness("jvp_sort", "",
-                lambda a: jax.jvp(lax.sort, (a,), (a,)),
+                lambda a: openarchx.jvp(lax.sort, (a,), (a,)),
                 arg_descriptors=[RandArg((16,), _f32)],
                 polymorphic_shapes=["b"]),
     PolyHarness("jnp_split", "idx_tuple_ct",
@@ -3400,7 +3400,7 @@ _POLY_SHAPE_TEST_HARNESSES = [
                 arg_descriptors=[RandArg((16,), _f32)],
                 polymorphic_shapes=["b + 4"],
                 expect_error=(ValueError,
-                              "jax.numpy.split with a symbolic number of sections is not supported")),
+                              "openarchx.numpy.split with a symbolic number of sections is not supported")),
     PolyHarness("squeeze", "axis=empty",
                 jnp.squeeze,
                 arg_descriptors=[RandArg((5,), _f32), StaticArg(())],
@@ -3448,7 +3448,7 @@ _POLY_SHAPE_TEST_HARNESSES = [
                 arg_descriptors=[RandArg((4, 2), _f32)],
                 polymorphic_shapes=["b, ..."]),
     PolyHarness("lax_top_k", "",
-                lambda x: jax.lax.top_k(x, x.shape[-1] - 1),
+                lambda x: openarchx.lax.top_k(x, x.shape[-1] - 1),
                 arg_descriptors=[RandArg((16,), _f32)],
                 polymorphic_shapes=["b, ..."]),
     PolyHarness("tri", "N=poly_M=None",
@@ -3559,7 +3559,7 @@ def _make_vmap_primitive_harnesses() -> Sequence[PolyHarness]:
   device = jtu.device_under_test()
 
   for h in all_h:
-    # Drop the JAX limitations
+    # Drop the OPENARCHX limitations
     if not h.filter(device_under_test=device, include_jax_unimpl=False):
       continue
     harness_groups[h.group_name].append(h)
@@ -3580,7 +3580,7 @@ def _make_vmap_primitive_harnesses() -> Sequence[PolyHarness]:
   batch_size = 3
   for h in selected_harnesses:
     if h.group_name in [
-        "tridiagonal_solve",  # batching not implemented in JAX
+        "tridiagonal_solve",  # batching not implemented in OPENARCHX
     ]:
       continue
 
@@ -3607,7 +3607,7 @@ def _make_vmap_primitive_harnesses() -> Sequence[PolyHarness]:
       continue
 
     vmap_harness = PolyHarness("vmap_" + h.group_name, h.name,
-                               jax.vmap(h.dyn_fun, in_axes=0, out_axes=0),
+                               openarchx.vmap(h.dyn_fun, in_axes=0, out_axes=0),
                                arg_descriptors=new_args,
                                polymorphic_shapes=["b, ..."] * len(new_args))
     vmap_harness.original_harness = h
@@ -3686,7 +3686,7 @@ class ShapePolyHarnessesTest(jtu.JaxTestCase):
       raise unittest.SkipTest("Need more dynamism for DynamicConvOp")
 
     if harness.group_name == "eig" and not jtu.test_device_matches(["cpu"]):
-      raise unittest.SkipTest("JAX implements eig only on CPU.")
+      raise unittest.SkipTest("OPENARCHX implements eig only on CPU.")
 
     if (harness.group_name in ("eigh", "svd") and
         not harness.polymorphic_shapes[0].endswith("...") and

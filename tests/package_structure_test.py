@@ -1,4 +1,4 @@
-# Copyright 2023 The JAX Authors.
+# Copyright 2023 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Tests of the JAX public package structure"""
+"""Tests of the OPENARCHX public package structure"""
 
 from collections.abc import Sequence
 import importlib
@@ -20,7 +20,7 @@ import types
 
 from absl.testing import absltest, parameterized
 
-from jax._src import test_util as jtu
+from openarchx._src import test_util as jtu
 
 
 def _mod(module_name: str, *, include: Sequence[str] = (), exclude: Sequence[str] = ()):
@@ -31,9 +31,9 @@ class PackageStructureTest(jtu.JaxTestCase):
 
   @parameterized.parameters([
       # TODO(jakevdp): expand test to other public modules.
-      _mod("jax.errors", exclude=["JaxRuntimeError"]),
+      _mod("openarchx.errors", exclude=["JaxRuntimeError"]),
       _mod(
-          "jax.numpy",
+          "openarchx.numpy",
           exclude=[
               "array_repr",
               "array_str",
@@ -67,10 +67,10 @@ class PackageStructureTest(jtu.JaxTestCase):
               "ComplexWarning",
           ],
       ),
-      _mod("jax.numpy.linalg"),
-      _mod("jax.nn.initializers"),
+      _mod("openarchx.numpy.linalg"),
+      _mod("openarchx.nn.initializers"),
       _mod(
-          "jax.tree_util",
+          "openarchx.tree_util",
           exclude=[
               "PyTreeDef",
               "default_registry",

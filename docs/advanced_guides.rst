@@ -106,5 +106,5 @@ operations.
 
    notebooks/convolutions
    xla_flags
-   jax-primitives
+   openarchx-primitives
    jaxpr

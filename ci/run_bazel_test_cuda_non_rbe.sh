@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright 2024 The JAX Authors.
+# Copyright 2024 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -15,8 +15,8 @@
 # ==============================================================================
 # Run Bazel GPU tests without RBE. This runs two commands: single accelerator
 # tests with one GPU a piece, multiaccelerator tests with all GPUS.
-# If $JAXCI_BUILD_JAXLIB=false, the job requires that jaxlib, jax-cuda-plugin,
-# and jax-cuda-pjrt wheels are stored inside the ../dist folder
+# If $JAXCI_BUILD_JAXLIB=false, the job requires that openarchxlib, openarchx-cuda-plugin,
+# and openarchx-cuda-pjrt wheels are stored inside the ../dist folder
 #
 # -e: abort script if one command fails
 # -u: error if undefined variable used
@@ -105,8 +105,8 @@ bazel test --config=$TEST_CONFIG \
       $CACHE_OPTION \
       --repo_env=HERMETIC_PYTHON_VERSION="$JAXCI_HERMETIC_PYTHON_VERSION" \
       --@rules_python//python/config_settings:py_freethreaded="$FREETHREADED_FLAG_VALUE" \
-      --//jax:build_jaxlib=$JAXCI_BUILD_JAXLIB \
-      --//jax:build_jax=$JAXCI_BUILD_JAX \
+      --//openarchx:build_jaxlib=$JAXCI_BUILD_JAXLIB \
+      --//openarchx:build_jax=$JAXCI_BUILD_JAX \
       --test_env=XLA_PYTHON_CLIENT_ALLOCATOR=platform \
       --run_under "$(pwd)/build/parallel_accelerator_execute.sh" \
       --test_output=errors \
@@ -135,8 +135,8 @@ bazel test --config=$TEST_CONFIG \
       $CACHE_OPTION \
       --repo_env=HERMETIC_PYTHON_VERSION="$JAXCI_HERMETIC_PYTHON_VERSION" \
       --@rules_python//python/config_settings:py_freethreaded="$FREETHREADED_FLAG_VALUE" \
-      --//jax:build_jaxlib=$JAXCI_BUILD_JAXLIB \
-      --//jax:build_jax=$JAXCI_BUILD_JAX \
+      --//openarchx:build_jaxlib=$JAXCI_BUILD_JAXLIB \
+      --//openarchx:build_jax=$JAXCI_BUILD_JAX \
       --test_env=XLA_PYTHON_CLIENT_ALLOCATOR=platform \
       --test_output=errors \
       $TEST_STRATEGY \

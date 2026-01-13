@@ -9,7 +9,7 @@ body:
 - type: markdown
   attributes:
     value: >
-      ## Thank you for helping us improve JAX!
+      ## Thank you for helping us improve OPENARCHX!
 
       * Please first verify that your issue is not already reported using the
       [Issue search][issue search].
@@ -20,11 +20,11 @@ body:
       * If you prefer a non-templated issue report, click [here][Raw report].
 
 
-      [Discussions]: https://github.com/jax-ml/jax/discussions
+      [Discussions]: https://github.com/openarchx-ml/openarchx/discussions
 
-      [issue search]: https://github.com/jax-ml/jax/search?q=is%3Aissue&type=issues
+      [issue search]: https://github.com/openarchx-ml/openarchx/search?q=is%3Aissue&type=issues
 
-      [Raw report]: https://github.com/jax-ml/jax/issues/new?template=none
+      [Raw report]: https://github.com/openarchx-ml/openarchx/issues/new?template=none
 - type: textarea
   attributes:
     label: Description
@@ -40,9 +40,9 @@ body:
     required: true
 - type: textarea
   attributes:
-    label: System info (python version, jaxlib version, accelerator, etc.)
+    label: System info (python version, openarchxlib version, accelerator, etc.)
     description: >-
-      Include the output of `import jax; jax.print_environment_info()`
+      Include the output of `import openarchx; openarchx.print_environment_info()`
     placeholder: |
       ```
       ...

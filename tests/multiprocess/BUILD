@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors.
+# Copyright 2025 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -13,7 +13,7 @@
 # limitations under the License.
 
 load(
-    "//jaxlib:jax.bzl",
+    "//openarchxlib:openarchx.bzl",
     "if_oss",
     "jax_multiprocess_generate_backend_suites",
     "jax_multiprocess_test",
@@ -35,7 +35,7 @@ jax_multiprocess_test(
     },
     enable_configs = ["cpu_megascale"],
     main = "all_reduce_test.py",
-    deps = ["//jax/_src:test_multiprocess"],
+    deps = ["//openarchx/_src:test_multiprocess"],
 )
 
 jax_multiprocess_test(
@@ -46,7 +46,7 @@ jax_multiprocess_test(
     },
     enable_configs = ["cpu_megascale"],
     main = "all_gather_test.py",
-    deps = ["//jax/_src:test_multiprocess"],
+    deps = ["//openarchx/_src:test_multiprocess"],
 )
 
 jax_multiprocess_test(
@@ -57,7 +57,7 @@ jax_multiprocess_test(
     },
     enable_configs = ["cpu_megascale"],
     main = "all_to_all_test.py",
-    deps = ["//jax/_src:test_multiprocess"],
+    deps = ["//openarchx/_src:test_multiprocess"],
 )
 
 jax_multiprocess_test(
@@ -65,7 +65,7 @@ jax_multiprocess_test(
     srcs = ["axis_index_test.py"],
     main = "axis_index_test.py",
     deps = [
-        "//jax/_src:test_multiprocess",
+        "//openarchx/_src:test_multiprocess",
     ],
 )
 
@@ -74,7 +74,7 @@ jax_multiprocess_test(
     srcs = ["array_test.py"],
     main = "array_test.py",
     deps = [
-        "//jax/_src:test_multiprocess",
+        "//openarchx/_src:test_multiprocess",
     ],
 )
 
@@ -82,14 +82,14 @@ jax_multiprocess_test(
     name = "colocated_python_test",
     srcs = ["colocated_python_test.py"],
     disable_configs = [
-        # This config has two cores per chip, and JAX distributed does not get
+        # This config has two cores per chip, and OPENARCHX distributed does not get
         # the correct number of logical devices per host.
         "tpu_v3_x4",
     ],
     main = "colocated_python_test.py",
     deps = [
-        "//jax/_src:test_multiprocess",
-        "//jax/experimental:colocated_python",
+        "//openarchx/_src:test_multiprocess",
+        "//openarchx/experimental:colocated_python",
     ],
 )
 
@@ -98,7 +98,7 @@ jax_multiprocess_test(
     srcs = ["device_id_test.py"],
     main = "device_id_test.py",
     deps = [
-        "//jax/_src:test_multiprocess",
+        "//openarchx/_src:test_multiprocess",
     ],
 )
 
@@ -107,9 +107,9 @@ jax_multiprocess_test(
     srcs = ["host_callback_test.py"],
     main = "host_callback_test.py",
     deps = [
-        "//jax/_src:test_multiprocess",
-        "//jax/experimental",
-        "//jax/experimental:multihost_utils",
+        "//openarchx/_src:test_multiprocess",
+        "//openarchx/experimental",
+        "//openarchx/experimental:multihost_utils",
     ],
 )
 
@@ -118,7 +118,7 @@ jax_multiprocess_test(
     srcs = ["key_value_store_test.py"],
     main = "key_value_store_test.py",
     deps = [
-        "//jax/_src:test_multiprocess",
+        "//openarchx/_src:test_multiprocess",
     ],
 )
 
@@ -137,7 +137,7 @@ jax_multiprocess_test(
     ),  # b/453057226
     main = "multihost_utils_test.py",
     deps = [
-        "//jax/_src:test_multiprocess",
+        "//openarchx/_src:test_multiprocess",
     ],
 )
 
@@ -146,7 +146,7 @@ jax_multiprocess_test(
     srcs = ["pjit_test.py"],
     main = "pjit_test.py",
     deps = [
-        "//jax/_src:test_multiprocess",
+        "//openarchx/_src:test_multiprocess",
     ],
 )
 
@@ -159,7 +159,7 @@ jax_multiprocess_test(
     enable_backends = ["gpu"],
     main = "pgle_test.py",
     deps = [
-        "//jax/_src:test_multiprocess",
+        "//openarchx/_src:test_multiprocess",
     ],
 )
 
@@ -171,7 +171,7 @@ jax_multiprocess_test(
     },
     main = "pmap_test.py",
     deps = [
-        "//jax/_src:test_multiprocess",
+        "//openarchx/_src:test_multiprocess",
     ],
 )
 
@@ -180,7 +180,7 @@ jax_multiprocess_test(
     srcs = ["thread_guard_test.py"],
     main = "thread_guard_test.py",
     deps = [
-        "//jax/_src:test_multiprocess",
+        "//openarchx/_src:test_multiprocess",
     ],
 )
 
@@ -190,7 +190,7 @@ jax_multiprocess_test(
     enable_backends = ["tpu"],
     main = "tpu_device_test.py",
     deps = [
-        "//jax/_src:test_multiprocess",
+        "//openarchx/_src:test_multiprocess",
     ],
 )
 
@@ -203,6 +203,6 @@ jax_multiprocess_test(
     ],
     main = "wait_barrier_test.py",
     deps = [
-        "//jax/_src:test_multiprocess",
+        "//openarchx/_src:test_multiprocess",
     ],
 )

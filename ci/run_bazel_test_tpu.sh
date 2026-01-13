@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright 2025 The JAX Authors.
+# Copyright 2025 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -14,7 +14,7 @@
 # limitations under the License.
 # ==============================================================================
 # Runs Bazel TPU tests. If $JAXCI_BUILD_JAXLIB=false and $JAXCI_BUILD_JAX=false,
-# the job requires that jax and jaxlib wheels are stored inside the ../dist
+# the job requires that openarchx and openarchxlib wheels are stored inside the ../dist
 # folder.
 #
 # -e: abort script if one command fails
@@ -79,7 +79,7 @@ IGNORE_TESTS_MULTIACCELERATOR="-//tests/multiprocess:array_test_tpu"
 if [[ "$JAXCI_RUN_FULL_TPU_TEST_SUITE" == "1" ]]; then
   # We're deselecting all Pallas TPU tests in the oldest libtpu build. Mosaic
   # TPU does not guarantee anything about forward compatibility (unless
-  # jax.export is used) and the 12 week compatibility window accumulates way
+  # openarchx.export is used) and the 12 week compatibility window accumulates way
   # too many failures.
   IGNORE_TESTS=""
   if [ "${libtpu_version_type:-""}" == "oldest_supported_libtpu" ]; then
@@ -95,8 +95,8 @@ if [[ "$JAXCI_RUN_FULL_TPU_TEST_SUITE" == "1" ]]; then
     $OVERRIDE_XLA_REPO \
     --config=ci_linux_x86_64 \
     --config=ci_rbe_cache \
-    --//jax:build_jaxlib=$JAXCI_BUILD_JAXLIB \
-    --//jax:build_jax=$JAXCI_BUILD_JAX \
+    --//openarchx:build_jaxlib=$JAXCI_BUILD_JAXLIB \
+    --//openarchx:build_jax=$JAXCI_BUILD_JAX \
     --run_under="$(pwd)/build/parallel_accelerator_execute.sh" \
     --test_env=JAX_ACCELERATOR_COUNT=${NB_TPUS} \
     --test_env=JAX_TESTS_PER_ACCELERATOR=${JOBS_PER_ACC} \
@@ -127,8 +127,8 @@ if [[ "$JAXCI_RUN_FULL_TPU_TEST_SUITE" == "1" ]]; then
     $OVERRIDE_XLA_REPO \
     --config=ci_linux_x86_64 \
     --config=ci_rbe_cache \
-    --//jax:build_jaxlib=$JAXCI_BUILD_JAXLIB \
-    --//jax:build_jax=$JAXCI_BUILD_JAXLIB \
+    --//openarchx:build_jaxlib=$JAXCI_BUILD_JAXLIB \
+    --//openarchx:build_jax=$JAXCI_BUILD_JAXLIB \
     --test_env=ALLOW_MULTIPLE_LIBTPU_LOAD=true \
     --strategy=TestRunner=local \
     --local_test_jobs=1 \
@@ -156,8 +156,8 @@ else
     $OVERRIDE_XLA_REPO \
     --config=ci_linux_x86_64 \
     --config=ci_rbe_cache \
-    --//jax:build_jaxlib=$JAXCI_BUILD_JAXLIB \
-    --//jax:build_jax=$JAXCI_BUILD_JAXLIB \
+    --//openarchx:build_jaxlib=$JAXCI_BUILD_JAXLIB \
+    --//openarchx:build_jax=$JAXCI_BUILD_JAXLIB \
     --run_under="$(pwd)/build/parallel_accelerator_execute.sh" \
     --test_env=JAX_ACCELERATOR_COUNT=${NB_TPUS} \
     --test_env=JAX_TESTS_PER_ACCELERATOR=${JOBS_PER_ACC} \
@@ -203,8 +203,8 @@ else
     $OVERRIDE_XLA_REPO \
     --config=ci_linux_x86_64 \
     --config=ci_rbe_cache \
-    --//jax:build_jaxlib=$JAXCI_BUILD_JAXLIB \
-    --//jax:build_jax=$JAXCI_BUILD_JAXLIB \
+    --//openarchx:build_jaxlib=$JAXCI_BUILD_JAXLIB \
+    --//openarchx:build_jax=$JAXCI_BUILD_JAXLIB \
     --test_env=ALLOW_MULTIPLE_LIBTPU_LOAD=true \
     --strategy=TestRunner=local \
     --local_test_jobs=1 \

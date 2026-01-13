@@ -1,4 +1,4 @@
-# Copyright 2018 The JAX Authors.
+# Copyright 2018 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -21,46 +21,46 @@ from absl.testing import absltest
 from absl.testing import parameterized
 import numpy as np
 
-import jax
-import jax.numpy as jnp
-from jax.typing import ArrayLike
-from jax._src import config
-from jax._src import test_util as jtu
+import openarchx
+import openarchx.numpy as jnp
+from openarchx.typing import ArrayLike
+from openarchx._src import config
+from openarchx._src import test_util as jtu
 
 
 config.parse_flags_with_absl()
 
 
-@jax.tree_util.register_dataclass
+@openarchx.tree_util.register_dataclass
 @dataclasses.dataclass
 class JaxArrayWrapper:
   """Class that provides a __jax_array__ method."""
   x: ArrayLike
 
-  def __jax_array__(self) -> jax.Array:
+  def __jax_array__(self) -> openarchx.Array:
     return jnp.asarray(self.x)
 
 
-@jax.tree_util.register_dataclass
+@openarchx.tree_util.register_dataclass
 @dataclasses.dataclass
 class NumpyArrayWrapper:
   """Pytree that provides an __array__ method."""
   x: ArrayLike
 
-  def __array__(self, dtype=None, copy=None) -> jax.Array:
+  def __array__(self, dtype=None, copy=None) -> openarchx.Array:
     return np.asarray(self.x, dtype=dtype, copy=copy)
 
 
-@jax.tree_util.register_dataclass
+@openarchx.tree_util.register_dataclass
 @dataclasses.dataclass
 class JaxArrayWrapperWithErroringNumpyArray:
   """Pytree that provides an __array__ method which fails."""
   x: ArrayLike
 
-  def __jax_array__(self) -> jax.Array:
+  def __jax_array__(self) -> openarchx.Array:
     return jnp.asarray(self.x)
 
-  def __array__(self, dtype=None, copy=None) -> jax.Array:
+  def __array__(self, dtype=None, copy=None) -> openarchx.Array:
     raise ValueError("__array__ method should not be called.")
 
 
@@ -70,12 +70,12 @@ class DuckTypedArrayWithErroringJaxArray:
   dtype = np.dtype('float32')
 
   def __jax_array__(self):
-    raise ValueError("jax array was called.")
+    raise ValueError("openarchx array was called.")
 
 
 class NumPyAPI(NamedTuple):
   fun: Callable[..., Any]
-  args: list[jax.ShapeDtypeStruct]
+  args: list[openarchx.ShapeDtypeStruct]
   kwargs: dict[str, Any]
   skip_on_devices: list[str] | None
 
@@ -84,7 +84,7 @@ class NumPyAPI(NamedTuple):
 
   def make_args(self, rng):
     rng = jtu.rand_default(rng)
-    return jax.tree.map(lambda arg: rng(arg.shape, arg.dtype), self.args)
+    return openarchx.tree.map(lambda arg: rng(arg.shape, arg.dtype), self.args)
 
   def with_skip_on_devices(self, disabled_devices: list[str]) -> 'NumPyAPI':
     return self._replace(skip_on_devices=disabled_devices)
@@ -97,11 +97,11 @@ class NumPyAPI(NamedTuple):
 class ShapeDtype:
   """Shortcut for specifying ShapeDtypeStruct."""
   def __init__(self, dtype):
-    self.dtype = jax.dtypes.canonicalize_dtype(dtype)
-  def __getitem__(self, shape) -> jax.ShapeDtypeStruct:
+    self.dtype = openarchx.dtypes.canonicalize_dtype(dtype)
+  def __getitem__(self, shape) -> openarchx.ShapeDtypeStruct:
     if isinstance(shape, int):
       shape = (shape,)
-    return jax.ShapeDtypeStruct(shape, self.dtype)
+    return openarchx.ShapeDtypeStruct(shape, self.dtype)
 
 Bool = ShapeDtype(bool)
 Int = ShapeDtype(int)
@@ -545,7 +545,7 @@ class JaxArrayTests(jtu.JaxTestCase):
       self.skipTest(f'{api.name()} not supported on {api.skip_on_devices}')
     fun = api.fun
     args = api.make_args(self.rng())
-    wrapped_args = jax.tree.map(JaxArrayWrapper, args)
+    wrapped_args = openarchx.tree.map(JaxArrayWrapper, args)
     kwargs = api.kwargs
 
     expected = fun(*args, **kwargs)
@@ -569,7 +569,7 @@ class JaxArrayTests(jtu.JaxTestCase):
     expected = fun(x)
     actual = fun(test_class(x))
 
-    self.assertIsInstance(actual, jax.Array)
+    self.assertIsInstance(actual, openarchx.Array)
     self.assertAllClose(actual, expected, atol=0, rtol=0)
 
   @parameterized.named_parameters(
@@ -588,7 +588,7 @@ class JaxArrayTests(jtu.JaxTestCase):
       jnp.asarray(obj)
 
     result = func(obj)
-    self.assertIsInstance(result, jax.Array)
+    self.assertIsInstance(result, openarchx.Array)
     self.assertEqual(result.shape, obj.shape)
     self.assertEqual(result.dtype, obj.dtype)
 
@@ -599,16 +599,16 @@ class JaxArrayTests(jtu.JaxTestCase):
   def test_einsum(self, args):
     rng = jtu.rand_default(self.rng())
     def make_arg(arg):
-      if isinstance(arg, jax.ShapeDtypeStruct):
+      if isinstance(arg, openarchx.ShapeDtypeStruct):
         return rng(arg.shape, arg.dtype)
       return arg
-    args = jax.tree.map(make_arg, args)
+    args = openarchx.tree.map(make_arg, args)
 
     def wrap_array(arg):
-      if isinstance(arg, (jax.Array, np.ndarray)):
+      if isinstance(arg, (openarchx.Array, np.ndarray)):
         return JaxArrayWrapper(arg)
       return arg
-    wrapped_args = jax.tree.map(wrap_array, args)
+    wrapped_args = openarchx.tree.map(wrap_array, args)
 
     expected = jnp.einsum(*args)
     actual = jnp.einsum(*wrapped_args)

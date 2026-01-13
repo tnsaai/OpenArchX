@@ -1,14 +1,14 @@
 from absl.testing import absltest
 import scipy.optimize
 
-import jax
-from jax import grad
-import jax.numpy as jnp
-import jax._src.test_util as jtu
-from jax._src.scipy.optimize.line_search import line_search
+import openarchx
+from openarchx import grad
+import openarchx.numpy as jnp
+import openarchx._src.test_util as jtu
+from openarchx._src.scipy.optimize.line_search import line_search
 
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 
 class TestLineSearch(jtu.JaxTestCase):
@@ -86,7 +86,7 @@ class TestLineSearch(jtu.JaxTestCase):
   @jtu.sample_product(
     name=['_line_func_1', '_line_func_2'],
   )
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def test_line_search_wolfe2(self, name):
     def bind_index(func, idx):
       # Remember Python's closure semantics!
@@ -149,12 +149,12 @@ class TestLineSearch(jtu.JaxTestCase):
     def f(x):
       return jnp.cos(jnp.sum(jnp.exp(-x)) ** 2)
 
-    # assert not line_search(jax.value_and_grad(f), np.ones(2), np.array([-0.5, -0.25])).failed
+    # assert not line_search(openarchx.value_and_grad(f), np.ones(2), np.array([-0.5, -0.25])).failed
     xk = jnp.ones(2)
     pk = jnp.array([-0.5, -0.25], dtype=xk.dtype)
     res = line_search(f, xk, pk, maxiter=100)
 
-    with jax.numpy_dtype_promotion('standard'):
+    with openarchx.numpy_dtype_promotion('standard'):
       scipy_res = scipy.optimize.line_search(f, grad(f), xk, pk)
 
     self.assertAllClose(scipy_res[0], res.a_k, atol=1e-5, check_dtypes=False)

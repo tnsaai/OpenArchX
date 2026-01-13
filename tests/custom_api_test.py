@@ -1,4 +1,4 @@
-# Copyright 2018 The JAX Authors.
+# Copyright 2018 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -25,25 +25,25 @@ import textwrap
 from absl.testing import absltest, parameterized
 import numpy as np
 
-import jax
-import jax.numpy as jnp
-from jax import float0, grad, jit
-from jax import lax
-from jax import tree_util
-import jax.custom_batching
-import jax.custom_derivatives
-import jax.custom_transpose
-import jax.experimental.custom_dce
-from jax.errors import UnexpectedTracerError
+import openarchx
+import openarchx.numpy as jnp
+from openarchx import float0, grad, jit
+from openarchx import lax
+from openarchx import tree_util
+import openarchx.custom_batching
+import openarchx.custom_derivatives
+import openarchx.custom_transpose
+import openarchx.experimental.custom_dce
+from openarchx.errors import UnexpectedTracerError
 
-from jax._src import api
-from jax._src import api_util
-from jax._src import config
-from jax._src import core
-from jax._src import custom_derivatives
-from jax._src import hijax
-from jax._src import test_util as jtu
-from jax._src.interpreters import partial_eval as pe
+from openarchx._src import api
+from openarchx._src import api_util
+from openarchx._src import config
+from openarchx._src import core
+from openarchx._src import custom_derivatives
+from openarchx._src import hijax
+from openarchx._src import test_util as jtu
+from openarchx._src.interpreters import partial_eval as pe
 
 config.parse_flags_with_absl()
 
@@ -51,7 +51,7 @@ config.parse_flags_with_absl()
 class CustomJVPTest(jtu.JaxTestCase):
 
   def test_basic(self):
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def f(x):
       return jnp.sin(x)
     def f_jvp(primals, tangents):
@@ -67,7 +67,7 @@ class CustomJVPTest(jtu.JaxTestCase):
     self.assertAllClose(api.grad(f)(x), 2 * jnp.cos(x))
 
   def test_invariance(self):
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def f(x):
       return jnp.cos(2 * x) / 2.
     def f_jvp(primals, tangents):
@@ -90,7 +90,7 @@ class CustomJVPTest(jtu.JaxTestCase):
                         check_dtypes=False)
 
   def test_python_control_flow(self):
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def f(x):
       if x > 0:
         return jnp.sin(x)
@@ -117,7 +117,7 @@ class CustomJVPTest(jtu.JaxTestCase):
     self.assertAllClose(api.grad(f)(-x), 3., check_dtypes=False)
 
   def test_vmap(self):
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def f(x):
       assert jnp.ndim(x) == 0
       return jnp.sin(x)
@@ -152,7 +152,7 @@ class CustomJVPTest(jtu.JaxTestCase):
                         (jnp.sin(xx), 2 * jnp.cos(xx) * xx))
 
   def test_jit(self):
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def f(x):
       return jnp.sin(x)
     def f_jvp(primals, tangents):
@@ -178,7 +178,7 @@ class CustomJVPTest(jtu.JaxTestCase):
                         check_dtypes=False)
 
   def test_pytrees(self):
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def f(x):
       return {'b': jnp.sin(x['a'])}
     def f_jvp(primals, tangents):
@@ -194,8 +194,8 @@ class CustomJVPTest(jtu.JaxTestCase):
                         check_dtypes=False)
 
   def test_kwargs(self):
-    # from https://github.com/jax-ml/jax/issues/1938
-    @jax.custom_jvp
+    # from https://github.com/openarchx-ml/openarchx/issues/1938
+    @openarchx.custom_jvp
     def my_fun(x, y, c=1.):
       return c * (x + y)
     def my_jvp(primals, tangents):
@@ -208,7 +208,7 @@ class CustomJVPTest(jtu.JaxTestCase):
     api.jvp(f, (10., 5.), (1., 1.))  # doesn't crash
 
   def test_initial_style(self):
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def f(x):
       return 3 * x
     def f_jvp(primals, tangents):
@@ -250,7 +250,7 @@ class CustomJVPTest(jtu.JaxTestCase):
     self.assertAllClose(ans, expected, check_dtypes=False)
 
   def test_initial_style_vmap(self):
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def f(x):
       assert jnp.ndim(x) == 0
       return 3 * x
@@ -298,7 +298,7 @@ class CustomJVPTest(jtu.JaxTestCase):
 
   def test_initial_style_vmap_with_collective(self):
 
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def f(x):
       return lax.psum(x, 'foo')
 
@@ -318,7 +318,7 @@ class CustomJVPTest(jtu.JaxTestCase):
 
   def test_closed_over_tracers_error_message(self):
     def f(x):
-      @jax.custom_jvp
+      @openarchx.custom_jvp
       def g(y):
         return x + y
       def g_jvp(primals, tangents):
@@ -330,7 +330,7 @@ class CustomJVPTest(jtu.JaxTestCase):
     self.assertRaises(UnexpectedTracerError, lambda: api.grad(f)(3.))
 
   def test_nondiff_argnums(self):
-    @partial(jax.custom_jvp, nondiff_argnums=(0,))
+    @partial(openarchx.custom_jvp, nondiff_argnums=(0,))
     def app(f, x):
       return f(x)
     def app_jvp(f, primals, tangents):
@@ -347,7 +347,7 @@ class CustomJVPTest(jtu.JaxTestCase):
     self.assertAllClose(ans, expected, check_dtypes=False)
 
   def test_nondiff_argnames(self):
-    @partial(jax.custom_jvp, nondiff_argnames=('f',))
+    @partial(openarchx.custom_jvp, nondiff_argnames=('f',))
     def app(f, x):
       return f(x)
 
@@ -364,7 +364,7 @@ class CustomJVPTest(jtu.JaxTestCase):
   def test_nondiff_arg_jit_tracer(self):
     # This test would pass with "final-style" JIT tracing, but that was
     # misleading: it doesn't work with "initial-style" staging, i.e. control
-    # flow primitives like jax.lax.scan or even pjit. The behavior isn't very
+    # flow primitives like openarchx.lax.scan or even pjit. The behavior isn't very
     # useful either: instead of using nondiff_argnums here, a user can just pass
     # such inputs as ordinary arguments, and ignore the corresponding tangents.
     # Then nondiff_argnums can be reserved for (1) non jaxtype data (like a
@@ -372,7 +372,7 @@ class CustomJVPTest(jtu.JaxTestCase):
     # rule) or (2) static data (e.g. integers which parameterize shapes).
     raise unittest.SkipTest("behavior no longer supported")
 
-    @partial(jax.custom_jvp, nondiff_argnums=(0,))
+    @partial(openarchx.custom_jvp, nondiff_argnums=(0,))
     def f(x, y):
       return x * y
     def f_jvp(x, primals, tangents):
@@ -389,7 +389,7 @@ class CustomJVPTest(jtu.JaxTestCase):
     self.assertAllClose(ans, expected, check_dtypes=False)
 
   def test_nondiff_arg_vmap_tracer(self):
-    @partial(jax.custom_jvp, nondiff_argnums=(0,))
+    @partial(openarchx.custom_jvp, nondiff_argnums=(0,))
     def f(x, y):
       return x * y
     def f_jvp(x, primals, tangents):
@@ -397,7 +397,7 @@ class CustomJVPTest(jtu.JaxTestCase):
       return f(x, y), 5 * t_y
     f.defjvp(f_jvp)
 
-    g = jax.vmap(f)
+    g = openarchx.vmap(f)
 
     ans = api.jvp(lambda y: g(jnp.array([2.]), y),
                   (jnp.array([3.]),), (jnp.array([1.]),))
@@ -406,7 +406,7 @@ class CustomJVPTest(jtu.JaxTestCase):
 
   def test_nondiff_arg_hiding_jvp_tracer(self):
     def f(x):
-      @partial(jax.custom_jvp, nondiff_argnums=(0,))
+      @partial(openarchx.custom_jvp, nondiff_argnums=(0,))
       def g(h, x):
         return h(x)
       @g.defjvp
@@ -427,7 +427,7 @@ class CustomJVPTest(jtu.JaxTestCase):
     raise unittest.SkipTest("TODO")  # TODO(mattjj): write test
 
   def test_missing_jvp_rule_error_message(self):
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def foo(x):
       return x ** 2
 
@@ -445,7 +445,7 @@ class CustomJVPTest(jtu.JaxTestCase):
         lambda: api.grad(foo)(2.))
 
   def test_jvp_rule_inconsistent_pytree_structures_error_message(self):
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def f(x):
       return (x**2,)
 
@@ -463,13 +463,13 @@ class CustomJVPTest(jtu.JaxTestCase):
             "must produce primal and tangent outputs "
             "with equal container (pytree) structures, but got "
             "{} and {} respectively.".format(
-                jax.tree.structure((1,)),
-                jax.tree.structure([1, 2]))
+                openarchx.tree.structure((1,)),
+                openarchx.tree.structure([1, 2]))
         ),
         lambda: api.jvp(f, (2.,), (1.,)))
 
   def test_primal_tangent_aval_disagreement_error_message(self):
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def f(x):
       return x ** 2
 
@@ -490,9 +490,9 @@ class CustomJVPTest(jtu.JaxTestCase):
 
 
   def test_jvp_rule_doesnt_return_pair_error_message(self):
-    # https://github.com/jax-ml/jax/issues/2516
+    # https://github.com/openarchx-ml/openarchx/issues/2516
 
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def f(x):
       return x ** 2
 
@@ -512,13 +512,13 @@ class CustomJVPTest(jtu.JaxTestCase):
         lambda: api.jvp(f, (2.,), (1.,)))
 
   def test_jvp_rule_primal_out_type_doesnt_match_primal_error_message(self):
-    # https://github.com/lucidrains/flash-attention-jax/issues/7
+    # https://github.com/lucidrains/flash-attention-openarchx/issues/7
 
     def scan_apply(f, x):
-      y, _ = jax.lax.scan(lambda x, _: (f(x), None), x, None, length=1)
+      y, _ = openarchx.lax.scan(lambda x, _: (f(x), None), x, None, length=1)
       return y
 
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def f(x):
       return x
 
@@ -542,7 +542,7 @@ class CustomJVPTest(jtu.JaxTestCase):
             "container/pytree structure:\n"
             "    float32[]."
         ),
-        lambda: jax.jvp(lambda x: scan_apply(f, x), (x,), (x,)))
+        lambda: openarchx.jvp(lambda x: scan_apply(f, x), (x,), (x,)))
 
     @f.defjvp
     def f_jvp2(primals, tangents):
@@ -563,10 +563,10 @@ class CustomJVPTest(jtu.JaxTestCase):
             " of:\n"
             "    float32[]"
         ),
-        lambda: jax.jvp(lambda x: scan_apply(f, x), (x,), (x,)))
+        lambda: openarchx.jvp(lambda x: scan_apply(f, x), (x,), (x,)))
 
   def test_multiple_rule_invocations(self):
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def expit(x):
       return 1 / (1 + lax.exp(-x))
 
@@ -588,14 +588,14 @@ class CustomJVPTest(jtu.JaxTestCase):
     # just make sure these don't crash
     foo(3.)
     grad(foo)(3.)
-    grad(lambda x: jax.vmap(foo)(x).sum())(jnp.arange(3.))
+    grad(lambda x: openarchx.vmap(foo)(x).sum())(jnp.arange(3.))
 
   def test_hard_stuff(self):
     arr = jnp.ones((5, 2, 2))
-    api.jit(jax.vmap(jnp.linalg.det))(arr)  # doesn't crash
+    api.jit(openarchx.vmap(jnp.linalg.det))(arr)  # doesn't crash
 
   def test_hard_stuff2(self):
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def f(x):
       return np.zeros(x.shape, x.dtype)
 
@@ -606,14 +606,14 @@ class CustomJVPTest(jtu.JaxTestCase):
       return f(x), t
 
     # don't crash
-    jax.jit(jax.vmap(f))(jnp.arange(3.))
-    jax.jit(jax.vmap(jax.grad(f)))(jnp.arange(3.))
-    jax.jit(jax.grad(lambda x: jax.vmap(f)(x).sum()))(jnp.arange(3.))
-    jax.grad(lambda x: jax.vmap(f)(x).sum())(jnp.arange(3.))
-    jax.jvp(jax.vmap(f), (jnp.arange(3.),), (jnp.ones(3),))
+    openarchx.jit(openarchx.vmap(f))(jnp.arange(3.))
+    openarchx.jit(openarchx.vmap(openarchx.grad(f)))(jnp.arange(3.))
+    openarchx.jit(openarchx.grad(lambda x: openarchx.vmap(f)(x).sum()))(jnp.arange(3.))
+    openarchx.grad(lambda x: openarchx.vmap(f)(x).sum())(jnp.arange(3.))
+    openarchx.jvp(openarchx.vmap(f), (jnp.arange(3.),), (jnp.ones(3),))
 
   def test_hard_stuff3(self):
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def relu(x):
       return jnp.maximum(x, 0)
 
@@ -632,14 +632,14 @@ class CustomJVPTest(jtu.JaxTestCase):
       return c[-1]
 
     # don't crash
-    jax.jit(jax.vmap(f))(jnp.arange(3.))
-    jax.jit(jax.vmap(jax.grad(f)))(jnp.arange(3.))
-    jax.jit(jax.grad(lambda x: jax.vmap(f)(x).sum()))(jnp.arange(3.))
-    jax.grad(lambda x: jax.vmap(f)(x).sum())(jnp.arange(3.))
-    jax.jvp(jax.jit(jax.vmap(f)), (jnp.arange(3.),), (jnp.ones(3),))
+    openarchx.jit(openarchx.vmap(f))(jnp.arange(3.))
+    openarchx.jit(openarchx.vmap(openarchx.grad(f)))(jnp.arange(3.))
+    openarchx.jit(openarchx.grad(lambda x: openarchx.vmap(f)(x).sum()))(jnp.arange(3.))
+    openarchx.grad(lambda x: openarchx.vmap(f)(x).sum())(jnp.arange(3.))
+    openarchx.jvp(openarchx.jit(openarchx.vmap(f)), (jnp.arange(3.),), (jnp.ones(3),))
 
   def test_eval_shape(self):
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def expit(x):
       return 1 / (1 + lax.exp(-x))
 
@@ -655,8 +655,8 @@ class CustomJVPTest(jtu.JaxTestCase):
     api.eval_shape(api.grad(lambda x: expit(x).sum()), jnp.ones((2, 3)))
 
   def test_jaxpr_zeros(self):
-    # from https://github.com/jax-ml/jax/issues/2657
-    @jax.custom_jvp
+    # from https://github.com/openarchx-ml/openarchx/issues/2657
+    @openarchx.custom_jvp
     def f(A, b):
       return A @ b
 
@@ -682,7 +682,7 @@ class CustomJVPTest(jtu.JaxTestCase):
     grad(experiment)(1.)  # doesn't crash
 
   def test_linear_in_scan(self):
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def f(x):
       return -x
 
@@ -701,8 +701,8 @@ class CustomJVPTest(jtu.JaxTestCase):
     self.assertAllClose(ans, expected, check_dtypes=False)
 
   def test_custom_jvps_first_rule_is_none(self):
-    # https://github.com/jax-ml/jax/issues/3389
-    @jax.custom_jvp
+    # https://github.com/openarchx-ml/openarchx/issues/3389
+    @openarchx.custom_jvp
     def f(x, y):
       return x ** 2 * y
 
@@ -712,14 +712,14 @@ class CustomJVPTest(jtu.JaxTestCase):
     self.assertAllClose(ans, expected, check_dtypes=False)
 
   def test_concurrent_initial_style(self):
-    # https://github.com/jax-ml/jax/issues/3843
+    # https://github.com/openarchx-ml/openarchx/issues/3843
     def unroll(param, sequence):
       def scan_f(prev_state, inputs):
-        return prev_state, jax.nn.sigmoid(param * inputs)
-      return jnp.sum(jax.lax.scan(scan_f, None, sequence)[1])
+        return prev_state, openarchx.nn.sigmoid(param * inputs)
+      return jnp.sum(openarchx.lax.scan(scan_f, None, sequence)[1])
 
     def run():
-      return jax.grad(unroll)(jnp.array(1.0), jnp.array([1.0]))
+      return openarchx.grad(unroll)(jnp.array(1.0), jnp.array([1.0]))
 
     expected = run()
 
@@ -734,10 +734,10 @@ class CustomJVPTest(jtu.JaxTestCase):
       self.assertAllClose(ans, expected)
 
   def test_nondiff_argnums_vmap_tracer(self):
-    # https://github.com/jax-ml/jax/issues/3964
-    @partial(jax.custom_jvp, nondiff_argnums=(0, 2))
+    # https://github.com/openarchx-ml/openarchx/issues/3964
+    @partial(openarchx.custom_jvp, nondiff_argnums=(0, 2))
     def sample(shape, param, seed):
-      return jax.random.uniform(key=seed, shape=shape, minval=param)
+      return openarchx.random.uniform(key=seed, shape=shape, minval=param)
 
     @sample.defjvp
     def sample_jvp(shape, seed, primals, tangents):
@@ -748,14 +748,14 @@ class CustomJVPTest(jtu.JaxTestCase):
       return samples, samples * dparam  # dummy jvp for proof of concept
 
     # check these don't crash
-    jax.vmap(lambda seed: sample((2,3), 1., seed))(
-        jax.random.split(jax.random.key(1), 10))
-    jax.jvp(lambda x: sample((2, 3), x, jax.random.key(1)),
+    openarchx.vmap(lambda seed: sample((2,3), 1., seed))(
+        openarchx.random.split(openarchx.random.key(1), 10))
+    openarchx.jvp(lambda x: sample((2, 3), x, openarchx.random.key(1)),
             (1.,), (1.,))
 
   def test_fun_with_nested_calls_2(self):
     def call(f, *args):
-      f = jax.custom_jvp(f)
+      f = openarchx.custom_jvp(f)
       f.defjvp(lambda primals, tangents: (f(*primals), sum(tangents)))
       return f(*args)
 
@@ -776,13 +776,13 @@ class CustomJVPTest(jtu.JaxTestCase):
     api.vmap(fun_with_nested_calls_2)(jnp.arange(3.))
 
   def test_closure_with_vmap(self):
-    # https://github.com/jax-ml/jax/issues/3822
+    # https://github.com/openarchx-ml/openarchx/issues/3822
     alpha = np.float32(2.)
 
     def sample(seed):
-      @jax.custom_jvp
+      @openarchx.custom_jvp
       def f(alpha):
-        return jax.random.gamma(seed, alpha, shape=[])
+        return openarchx.random.gamma(seed, alpha, shape=[])
 
       @f.defjvp
       def f_jvp(primal, tangent):
@@ -793,13 +793,13 @@ class CustomJVPTest(jtu.JaxTestCase):
         return sample, partial_alpha * dalpha
       return f(alpha)
 
-    api.vmap(sample)(jax.random.split(jax.random.key(1), 3))  # don't crash
+    api.vmap(sample)(openarchx.random.split(openarchx.random.key(1), 3))  # don't crash
 
   def test_closure_with_vmap2(self):
-    # https://github.com/jax-ml/jax/issues/8783
+    # https://github.com/openarchx-ml/openarchx/issues/8783
     def h(z):
       def f(x):
-        @jax.custom_jvp
+        @openarchx.custom_jvp
         def g(y):
           return x * y
 
@@ -811,20 +811,20 @@ class CustomJVPTest(jtu.JaxTestCase):
 
         return g(z)  # NOTE: no vmapped arg
 
-      return jax.vmap(f)(jnp.arange(3., dtype='float32'))
+      return openarchx.vmap(f)(jnp.arange(3., dtype='float32'))
 
-    primals, tangents = jax.jvp(h, (jnp.float32(1.),), (jnp.float32(2.),))
+    primals, tangents = openarchx.jvp(h, (jnp.float32(1.),), (jnp.float32(2.),))
     self.assertAllClose(primals ,     jnp.arange(3., dtype='float32'))
     self.assertAllClose(tangents, 2 * jnp.arange(3., dtype='float32'))
 
   def test_float0(self):
     scalar_float0 = jnp.zeros((), dtype=float0)
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def f(x, y):
       return x, y
     def f_jvp(primals, _):
       x, y = primals
-      return (x, y), (2., jax.custom_derivatives.zero_from_primal(y))
+      return (x, y), (2., openarchx.custom_derivatives.zero_from_primal(y))
     f.defjvp(f_jvp)
 
     primals = (2., 3)
@@ -835,12 +835,12 @@ class CustomJVPTest(jtu.JaxTestCase):
 
   def test_float0_initial_style(self):
     scalar_float0 = jnp.zeros((), dtype=float0)
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def f(x, y):
       return x, y
     def f_jvp(primals, _):
       x, y = primals
-      return (x, y), (2., jax.custom_derivatives.zero_from_primal(y))
+      return (x, y), (2., openarchx.custom_derivatives.zero_from_primal(y))
     f.defjvp(f_jvp)
 
     def foo(x, y):
@@ -855,7 +855,7 @@ class CustomJVPTest(jtu.JaxTestCase):
                         (primals, expected_tangents))
 
   def test_remat(self):
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def f(x):
       return jnp.sin(x)
     def f_jvp(primals, tangents):
@@ -864,7 +864,7 @@ class CustomJVPTest(jtu.JaxTestCase):
       return f(x), 2 * jnp.cos(x) * g
     f.defjvp(f_jvp)
 
-    @jax.remat
+    @openarchx.remat
     def g(x):
       return f(f(x))
 
@@ -877,7 +877,7 @@ class CustomJVPTest(jtu.JaxTestCase):
     self.assertAllClose(ans, expected, check_dtypes=False)
 
   def test_remat_higher_order(self):
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def f(x):
       return jnp.sin(x)
     def f_jvp(primals, tangents):
@@ -889,15 +889,15 @@ class CustomJVPTest(jtu.JaxTestCase):
     def g(x):
       return f(f(x))
 
-    ans = api.grad(api.grad(jax.checkpoint(g)))(2.)
+    ans = api.grad(api.grad(openarchx.checkpoint(g)))(2.)
     expected = api.grad(api.grad(g))(2.)
     self.assertAllClose(ans, expected, check_dtypes=False)
 
-    ans = api.grad(jax.checkpoint(api.grad(g)))(2.)
+    ans = api.grad(openarchx.checkpoint(api.grad(g)))(2.)
     expected = api.grad(api.grad(g))(2.)
     self.assertAllClose(ans, expected, check_dtypes=False)
 
-    ans = api.grad(api.grad(api.grad(jax.checkpoint(g))))(2.)
+    ans = api.grad(api.grad(api.grad(openarchx.checkpoint(g))))(2.)
     expected = api.grad(api.grad(api.grad(g)))(2.)
     self.assertAllClose(ans, expected, check_dtypes=False)
 
@@ -906,7 +906,7 @@ class CustomJVPTest(jtu.JaxTestCase):
     # over an array constant.
     y = jnp.arange(1., 4.)
 
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def f(x):
       assert jnp.ndim(x) == 0
       return 3 * x * jnp.sum(y)
@@ -941,7 +941,7 @@ class CustomJVPTest(jtu.JaxTestCase):
     self.assertAllClose(ans, expected, check_dtypes=False)
 
   def test_custom_jvp_vmap_broadcasting_interaction(self):
-    # https://github.com/jax-ml/jax/issues/6452
+    # https://github.com/openarchx-ml/openarchx/issues/6452
     def f2(y, z):
       v1 = z
       v2 = jnp.sum(y) + z
@@ -959,8 +959,8 @@ class CustomJVPTest(jtu.JaxTestCase):
     self.assertEqual(g.shape, ())
 
   def test_custom_jvp_vmap_broadcasting_interaction_2(self):
-    # https://github.com/jax-ml/jax/issues/5849
-    @jax.custom_jvp
+    # https://github.com/openarchx-ml/openarchx/issues/5849
+    @openarchx.custom_jvp
     def transform(box, R):
       if jnp.isscalar(box) or box.size == 1:
         return R * box
@@ -986,8 +986,8 @@ class CustomJVPTest(jtu.JaxTestCase):
     scalar_box = 1.0
     displacement = periodic_general(scalar_box)
 
-    key = jax.random.key(0)
-    R = jax.random.uniform(key, (N, 2))
+    key = openarchx.random.key(0)
+    R = openarchx.random.uniform(key, (N, 2))
 
     def energy_fn(box):
       d = partial(displacement, box=box)
@@ -997,12 +997,12 @@ class CustomJVPTest(jtu.JaxTestCase):
     self.assertEqual(grad(energy_fn)(scalar_box).shape, ())
 
   def test_custom_jvp_implicit_broadcasting(self):
-    # https://github.com/jax-ml/jax/issues/6357
+    # https://github.com/openarchx-ml/openarchx/issues/6357
     if config.enable_x64.value:
       raise unittest.SkipTest("test only applies when x64 is disabled")
 
-    @jax.custom_jvp
-    def projection_unit_simplex(x: jax.Array) -> jax.Array:
+    @openarchx.custom_jvp
+    def projection_unit_simplex(x: openarchx.Array) -> openarchx.Array:
       """Projection onto the unit simplex."""
       s = 1.0
       n_features = x.shape[0]
@@ -1012,7 +1012,7 @@ class CustomJVPTest(jtu.JaxTestCase):
       cond = u - cssv / ind > 0
       idx = jnp.count_nonzero(cond)
       threshold = cssv[idx - 1] / idx.astype(x.dtype)
-      return jax.nn.relu(x - threshold)
+      return openarchx.nn.relu(x - threshold)
 
 
     @projection_unit_simplex.defjvp
@@ -1028,8 +1028,8 @@ class CustomJVPTest(jtu.JaxTestCase):
     rng = self.rng()
     x = rng.rand(5).astype(np.float32)
 
-    J_rev = jax.jacrev(projection_unit_simplex)(x)
-    J_fwd = jax.jacfwd(projection_unit_simplex)(x)
+    J_rev = openarchx.jacrev(projection_unit_simplex)(x)
+    J_fwd = openarchx.jacfwd(projection_unit_simplex)(x)
 
     p = projection_unit_simplex(x)
     support = (p > 0).astype(jnp.float32)
@@ -1038,7 +1038,7 @@ class CustomJVPTest(jtu.JaxTestCase):
     self.assertAllClose(J_true, J_fwd)
     self.assertAllClose(J_true, J_rev)
 
-    proj = jax.vmap(projection_unit_simplex)
+    proj = openarchx.vmap(projection_unit_simplex)
 
     def fun(X):
       return jnp.sum(proj(X) ** 2)
@@ -1051,16 +1051,16 @@ class CustomJVPTest(jtu.JaxTestCase):
 
     eps = 1e-3
     dir_deriv_num = (fun(X + eps * U) - fun(X - eps * U)) / (2 * eps)
-    dir_deriv = jnp.vdot(jax.grad(fun)(X), U)
+    dir_deriv = jnp.vdot(openarchx.grad(fun)(X), U)
     self.assertAllClose(dir_deriv, dir_deriv_num, atol=1e-3)
 
   def test_vmap_inside_defjvp(self):
-    # https://github.com/jax-ml/jax/issues/3201
+    # https://github.com/openarchx-ml/openarchx/issues/3201
     seed = 47
-    key = jax.random.key(seed)
-    mat = jax.random.normal(key, (2, 3))
+    key = openarchx.random.key(seed)
+    mat = openarchx.random.normal(key, (2, 3))
 
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def f(mat, aux):
       num_rows, num_cols = mat.shape
       return jnp.ones((num_rows, 1)) / num_cols
@@ -1092,7 +1092,7 @@ class CustomJVPTest(jtu.JaxTestCase):
         return buf * val[None, :]
       # -----
       # Vertorizing will raise shape error
-      bd_buf = jax.vmap(operate, in_axes=(0, 0), out_axes=0)(bd_mat, bd_vec)
+      bd_buf = openarchx.vmap(operate, in_axes=(0, 0), out_axes=0)(bd_mat, bd_vec)
       # -----
       bd_buf = bd_buf / aux
       jvp = jnp.sum(bd_buf, axis=0)
@@ -1101,13 +1101,13 @@ class CustomJVPTest(jtu.JaxTestCase):
       # JVP ends successfully, but still raise an error
       return (output, jvp)
 
-    jax.grad(lambda mat, aux: jnp.sum(f(mat, aux)))(mat, 0.5)  # doesn't crash
+    openarchx.grad(lambda mat, aux: jnp.sum(f(mat, aux)))(mat, 0.5)  # doesn't crash
 
   def test_custom_jvp_unbroadcasting(self):
-    # https://github.com/jax-ml/jax/issues/3056
+    # https://github.com/openarchx-ml/openarchx/issues/3056
     a = jnp.array([1., 1.])
 
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def f(x):
       return a * x
 
@@ -1122,8 +1122,8 @@ class CustomJVPTest(jtu.JaxTestCase):
 
   def test_maybe_perturbed_internal_helper_function(self):
     # This is a unit test for an internal API. We include it so as not to
-    # regress https://github.com/jax-ml/jax/issues/9567. For an explanation of
-    # this helper function, see https://github.com/jax-ml/jax/issues/6415.
+    # regress https://github.com/openarchx-ml/openarchx/issues/9567. For an explanation of
+    # this helper function, see https://github.com/openarchx-ml/openarchx/issues/6415.
     def f(x):
       def g(y, _):
         z = y * x
@@ -1132,12 +1132,12 @@ class CustomJVPTest(jtu.JaxTestCase):
       g(1, None)
       return lax.scan(g, 1, xs=None, length=1)[0]
 
-    jax.jvp(f, (1.0,), (1.0,))  # assertions inside f
+    openarchx.jvp(f, (1.0,), (1.0,))  # assertions inside f
 
   def test_maybe_perturbed_int_regression(self):
-    # see https://github.com/jax-ml/jax/discussions/9951
+    # see https://github.com/openarchx-ml/openarchx/discussions/9951
 
-    @jax.jit
+    @openarchx.jit
     def f():
       x = jnp.array(1)
       _, aux_args = custom_derivatives.closure_convert(lambda: x)
@@ -1145,21 +1145,21 @@ class CustomJVPTest(jtu.JaxTestCase):
     f()
 
   def test_sinc_constant_function_batching(self):
-    # https://github.com/jax-ml/jax/pull/10756
+    # https://github.com/openarchx-ml/openarchx/pull/10756
     batch_data = jnp.arange(15.).reshape(5, 3)
 
-    @jax.vmap
+    @openarchx.vmap
     def f(x):
-      return jax.lax.map(jnp.sinc, x)
+      return openarchx.lax.map(jnp.sinc, x)
     g = lambda param: f(param * batch_data).sum()
 
-    @jax.vmap
+    @openarchx.vmap
     def f_ref(x):
       return jnp.stack([jnp.sinc(x_) for x_ in x])
     g_ref = lambda param: f_ref(param * batch_data).sum()
 
-    grad     = jax.grad(g    )(0.1)  # doesn't crash
-    grad_ref = jax.grad(g_ref)(0.1)
+    grad     = openarchx.grad(g    )(0.1)  # doesn't crash
+    grad_ref = openarchx.grad(g_ref)(0.1)
     self.assertAllClose(grad, grad_ref, check_dtypes=False)
 
   @parameterized.named_parameters(
@@ -1183,20 +1183,20 @@ class CustomJVPTest(jtu.JaxTestCase):
 
     def _vmap(fun):
       def _fun(*args):
-        args = jax.tree.map(_pack, args)
-        out = jax.vmap(fun)(*args)
-        out = jax.tree.map(_unpack, out)
+        args = openarchx.tree.map(_pack, args)
+        out = openarchx.vmap(fun)(*args)
+        out = openarchx.tree.map(_unpack, out)
         return out
       return _fun
 
-    f = jax.custom_jvp(f)
+    f = openarchx.custom_jvp(f)
 
     @partial(f.defjvp, symbolic_zeros=True)
     def f_jvp(primals, tangents):
       static_scalar, *_ = primals
       t_static, t_static_arr, t_dyn_scalar, t_dyn_array = tangents
-      self.assertIs(type(t_static)    , jax.custom_derivatives.SymbolicZero)
-      self.assertIs(type(t_static_arr), jax.custom_derivatives.SymbolicZero)
+      self.assertIs(type(t_static)    , openarchx.custom_derivatives.SymbolicZero)
+      self.assertIs(type(t_static_arr), openarchx.custom_derivatives.SymbolicZero)
       self.assertEqual(t_static.shape, ())
       self.assertEqual(t_static_arr.shape, (2,))
       return f(*primals), (static_scalar + 90, t_dyn_array + 91)
@@ -1209,28 +1209,28 @@ class CustomJVPTest(jtu.JaxTestCase):
       return f_(1., jnp.array([2., 3.]), dyn_scalar, dyn_array)
 
     def run(primal_ins, tangent_ins):
-      return jax.jvp(g, primal_ins, tangent_ins)
+      return openarchx.jvp(g, primal_ins, tangent_ins)
 
     if maybe_jit:
-      run = jax.jit(run)
+      run = openarchx.jit(run)
 
     primal_ins = (4., jnp.array([5., 6.]))
     tangent_ins = (7., jnp.array([8., 9.]))
     primal_outs, tangent_outs = run(primal_ins, tangent_ins)
     primal_out1, primal_out2 = primal_outs
     tangent_out1, tangent_out2 = tangent_outs
-    scalar_type = jax.Array if maybe_jit or maybe_vmap else float
+    scalar_type = openarchx.Array if maybe_jit or maybe_vmap else float
     self.assertIsInstance(primal_out1, scalar_type)
     self.assertAllClose(primal_out1, 5.)
     self.assertIsInstance(tangent_out1, scalar_type)
     self.assertAllClose(tangent_out1, 91.)
-    self.assertIsInstance(primal_out2, jax.Array)
+    self.assertIsInstance(primal_out2, openarchx.Array)
     self.assertArraysAllClose(primal_out2, jnp.array([7., 9.]))
-    self.assertIsInstance(tangent_out2, jax.Array)
+    self.assertIsInstance(tangent_out2, openarchx.Array)
     self.assertArraysAllClose(tangent_out2, jnp.array([99., 100.]))
 
   def test_symbolic_zero_custom_jvp_vmap_output(self):
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def f(x, y):
       return x * y
 
@@ -1238,16 +1238,16 @@ class CustomJVPTest(jtu.JaxTestCase):
     def f_jvp(primals, tangents):
       x, y = primals
       x_dot, y_dot = tangents
-      self.assertIs(type(y_dot), jax.custom_derivatives.SymbolicZero)
+      self.assertIs(type(y_dot), openarchx.custom_derivatives.SymbolicZero)
       return f(x, y), y_dot
 
-    jax.grad(lambda x, y: jax.vmap(f)(x, y).sum())(jnp.ones(3), jnp.ones(3))
+    openarchx.grad(lambda x, y: openarchx.vmap(f)(x, y).sum())(jnp.ones(3), jnp.ones(3))
 
   def test_symbolic_zeros_memoization_caching(self):
     # Tests multiple zero patterns for partial_eval._memoize, and also tests
     # that we're okay with stores being occupied with equal values.
 
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def f(x, y):
       return x * y
 
@@ -1257,15 +1257,15 @@ class CustomJVPTest(jtu.JaxTestCase):
       x_dot, y_dot = tangents
       return f(x, y), y_dot
 
-    f_ = core.jaxpr_as_fun(jax.make_jaxpr(f)(2., 3.))
-    _ = jax.linearize(f_, 2., 3.)
-    _ = jax.linearize(lambda x: f_(x, 3.), 2.)  # don't crash!
+    f_ = core.jaxpr_as_fun(openarchx.make_jaxpr(f)(2., 3.))
+    _ = openarchx.linearize(f_, 2., 3.)
+    _ = openarchx.linearize(lambda x: f_(x, 3.), 2.)  # don't crash!
 
   def test_symbolic_zeros_under_jit(self):
-    # https://github.com/jax-ml/jax/issues/14833
-    Zero = jax.custom_derivatives.SymbolicZero
+    # https://github.com/openarchx-ml/openarchx/issues/14833
+    Zero = openarchx.custom_derivatives.SymbolicZero
 
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def f(x, y):
         return x * y
 
@@ -1279,7 +1279,7 @@ class CustomJVPTest(jtu.JaxTestCase):
             tx if type(ty) is Zero else
             tx + ty)
 
-    jax.jacfwd(jax.jit(f))(0.1, 0.2)  # don't crash
+    openarchx.jacfwd(openarchx.jit(f))(0.1, 0.2)  # don't crash
 
   def test_custom_jvp_functools_partial(self):
     def fun(x, y, a):
@@ -1288,17 +1288,17 @@ class CustomJVPTest(jtu.JaxTestCase):
     fun_wrapped = functools.partial(fun, a = 0.1)
 
     def jvp_fn(primals, tangents):
-      return jax.jvp(fun_wrapped, primals, tangents)
+      return openarchx.jvp(fun_wrapped, primals, tangents)
 
-    fn = jax.custom_jvp(fun_wrapped)
+    fn = openarchx.custom_jvp(fun_wrapped)
     fn.defjvp(jvp_fn)
 
-    self.assertEqual((1.0, 0.1), jax.grad(lambda args: fn(*args))((1.0, 2.0)))
+    self.assertEqual((1.0, 0.1), openarchx.grad(lambda args: fn(*args))((1.0, 2.0)))
 
   def test_run_rules_more_than_once(self):
-    # https://github.com/jax-ml/jax/issues/16614
+    # https://github.com/openarchx-ml/openarchx/issues/16614
 
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def f(x, y):
       return x
 
@@ -1312,7 +1312,7 @@ class CustomJVPTest(jtu.JaxTestCase):
       x, y = x_y
       return (f(x, y), x), None
 
-    @jax.grad
+    @openarchx.grad
     def g(x):
       (out, _), _ = lax.scan(body, (x, 1.), xs=None, length=2)
       return out
@@ -1320,7 +1320,7 @@ class CustomJVPTest(jtu.JaxTestCase):
     g(1.)  # doesn't crash
 
   def test_dce(self):
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def f(x, y):
       return jnp.sin(x), x + jnp.cos(y)
 
@@ -1342,7 +1342,7 @@ class CustomJVPTest(jtu.JaxTestCase):
         assert all(eqn.primitive != prim for eqn in call_jaxpr.eqns)
 
     x, y = 0.1, -1.3
-    jaxpr = jax.make_jaxpr(f)(x, y).jaxpr
+    jaxpr = openarchx.make_jaxpr(f)(x, y).jaxpr
     check_jaxpr(jaxpr, [True, True], [lax.sin_p, lax.cos_p], [])
     check_jaxpr(jaxpr, [True, False], [lax.sin_p], [lax.cos_p])
     check_jaxpr(jaxpr, [False, True], [lax.cos_p], [lax.sin_p])
@@ -1365,8 +1365,8 @@ class CustomJVPTest(jtu.JaxTestCase):
         api.jvp(f1, (x, y), (0.0, 1.0)), (f1(x, y), -0.5 * jnp.sin(y)))
 
   def test_dce_symbolic_zeros(self):
-    # https://github.com/jax-ml/jax/issues/31448
-    @jax.custom_jvp
+    # https://github.com/openarchx-ml/openarchx/issues/31448
+    @openarchx.custom_jvp
     def f(x):
       return x
 
@@ -1376,15 +1376,15 @@ class CustomJVPTest(jtu.JaxTestCase):
       tx, = tangents
       return f(x), tx
 
-    @jax.jacfwd
-    @jax.jacrev
+    @openarchx.jacfwd
+    @openarchx.jacrev
     def f_wrapped(x):
-        return jax.jit(f)((x, 3.))
+        return openarchx.jit(f)((x, 3.))
 
     f_wrapped(jnp.zeros(2))  # doesn't crash
 
   def test_resolve_kwargs_error_message(self):
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def f(x, y, *, z=None):
       return jnp.sin(x), x + jnp.cos(y)
 
@@ -1407,13 +1407,13 @@ class CustomJVPTest(jtu.JaxTestCase):
       f(0.5, 0.1, z=1.0)
 
   def test_symbolic_zero_custom_jvp_vmap_doesnt_instantiate(self):
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def f(x, y):
       return y
 
     def f_jvp(primals, tangents):
       (x, y), (x_dot, y_dot) = primals, tangents
-      assert type(y_dot) is jax.custom_derivatives.SymbolicZero
+      assert type(y_dot) is openarchx.custom_derivatives.SymbolicZero
       return y, y_dot
 
     f.defjvp(f_jvp, symbolic_zeros=True)
@@ -1421,11 +1421,11 @@ class CustomJVPTest(jtu.JaxTestCase):
     def g(x):
       return f(x, f(x, 1.))
 
-    jax.jvp(jax.vmap(g), (jnp.ones(3),), (jnp.ones(3),))  # don't crash
+    openarchx.jvp(openarchx.vmap(g), (jnp.ones(3),), (jnp.ones(3),))  # don't crash
 
   def test_symbolic_zero_under_vmap_of_jit(self):
-    # https://github.com/jax-ml/jax/issues/28144
-    @jax.custom_jvp
+    # https://github.com/openarchx-ml/openarchx/issues/28144
+    @openarchx.custom_jvp
     def f(x):
         return x + 1
 
@@ -1433,14 +1433,14 @@ class CustomJVPTest(jtu.JaxTestCase):
     def f_jvp(x, t):
         (x,) = x
         (t,) = t
-        z = jax.custom_derivatives.zero_from_primal(x, symbolic_zeros=True)
+        z = openarchx.custom_derivatives.zero_from_primal(x, symbolic_zeros=True)
         return f(x), z
 
     x = jnp.arange(3.0)
-    jax.jvp(jax.vmap(jax.jit(f)), (x,), (x,))  # doesn't crash
+    openarchx.jvp(openarchx.vmap(openarchx.jit(f)), (x,), (x,))  # doesn't crash
 
   def test_pretty_print(self):
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def f(x):
       return x + 1
 
@@ -1449,7 +1449,7 @@ class CustomJVPTest(jtu.JaxTestCase):
       return f(*primals), tangents[0]
 
     x = jnp.array([4.2], dtype=jnp.float32)
-    jaxpr = jax.make_jaxpr(f)(x)
+    jaxpr = openarchx.make_jaxpr(f)(x)
     actual = jaxpr.pretty_print(use_color=False)
     expected = textwrap.dedent(
         """
@@ -1465,7 +1465,7 @@ class CustomJVPTest(jtu.JaxTestCase):
     self.assertEqual(actual, expected)
 
   def test_custom_jvp_transpose_vjp3(self):
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def div(x, y):
       return x / y
     @div.defjvp
@@ -1478,7 +1478,7 @@ class CustomJVPTest(jtu.JaxTestCase):
     self.assertAllClose(ans, 1./2, check_dtypes=False)
 
   def test_ensure_compile_time_eval(self):
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def f(x):
       assert x == 0.  # concrete!
       return x
@@ -1487,28 +1487,28 @@ class CustomJVPTest(jtu.JaxTestCase):
       (x,), (x_dot,) = primals, tangents
       assert x == 0.  # concrete!
 
-    @jax.jit
+    @openarchx.jit
     def g():
-      with jax.ensure_compile_time_eval():
+      with openarchx.ensure_compile_time_eval():
         return f(0.)
 
     g()  # don't crash
 
     # TODO(mattjj): do we want to support autodiff here too?
     # def h(x):
-    #   @jax.jit
+    #   @openarchx.jit
     #   def hh():
-    #     with jax.ensure_compile_time_eval():
+    #     with openarchx.ensure_compile_time_eval():
     #       return f(x)
     #   return hh()
 
-    # jax.grad(h)(0.)  # don't crash
+    # openarchx.grad(h)(0.)  # don't crash
 
 
 class CustomVJPTest(jtu.JaxTestCase):
 
   def test_basic(self):
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(x):
       return jnp.sin(x)
     def f_fwd(x):
@@ -1524,7 +1524,7 @@ class CustomVJPTest(jtu.JaxTestCase):
                         (jnp.sin(x), 2 * jnp.cos(x)))
 
   def test_invariance(self):
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(x):
       return jnp.cos(2 * x) / 2.
     def f_fwd(x):
@@ -1547,7 +1547,7 @@ class CustomVJPTest(jtu.JaxTestCase):
                         check_dtypes=False)
 
   def test_python_control_flow(self):
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(x):
       if x > 0:
         return jnp.sin(x)
@@ -1573,7 +1573,7 @@ class CustomVJPTest(jtu.JaxTestCase):
                         check_dtypes=False)
 
   def test_vmap(self):
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(x):
       assert jnp.ndim(x) == 0
       return jnp.sin(x)
@@ -1610,7 +1610,7 @@ class CustomVJPTest(jtu.JaxTestCase):
                         2 * jnp.cos(xx))
 
   def test_jit(self):
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(x):
       return jnp.sin(x)
     def f_fwd(x):
@@ -1634,7 +1634,7 @@ class CustomVJPTest(jtu.JaxTestCase):
                         check_dtypes=False)
 
   def test_pytrees(self):
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(x):
       return {'b': jnp.sin(x['a'])}
     def f_fwd(x):
@@ -1649,7 +1649,7 @@ class CustomVJPTest(jtu.JaxTestCase):
                         {'a': 2 * jnp.cos(x['a'])})
 
   def test_jvp_error(self):
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(x):
       return jnp.sin(x)
     def f_fwd(x):
@@ -1672,8 +1672,8 @@ class CustomVJPTest(jtu.JaxTestCase):
         lambda: api.jvp(jit(f), (3.,), (1.,)))
 
   def test_kwargs(self):
-    # from https://github.com/jax-ml/jax/issues/1938
-    @jax.custom_vjp
+    # from https://github.com/openarchx-ml/openarchx/issues/1938
+    @openarchx.custom_vjp
     def my_fun(x, y, c=1.):
       return c * (x + y)
     my_fun.defvjp(lambda x, y, c=1.: (my_fun(c, y, c), None),
@@ -1683,7 +1683,7 @@ class CustomVJPTest(jtu.JaxTestCase):
     api.grad(f)(10., 5.)  # doesn't crash
 
   def test_initial_style(self):
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(x):
       return jnp.sin(x)
     def f_fwd(x):
@@ -1705,7 +1705,7 @@ class CustomVJPTest(jtu.JaxTestCase):
     self.assertAllClose(ans, expected)
 
   def test_initial_style_vmap(self):
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(x):
       assert jnp.ndim(x) == 0
       return 3 * x
@@ -1728,7 +1728,7 @@ class CustomVJPTest(jtu.JaxTestCase):
     self.assertAllClose(ans, expected, check_dtypes=False)
 
   def test_nondiff_argnums(self):
-    @partial(jax.custom_vjp, nondiff_argnums=(0,))
+    @partial(openarchx.custom_vjp, nondiff_argnums=(0,))
     def app(f, x):
       return f(x)
     def app_fwd(f, x):
@@ -1746,7 +1746,7 @@ class CustomVJPTest(jtu.JaxTestCase):
     self.assertAllClose(ans, expected, check_dtypes=False)
 
   def test_nondiff_argnames(self):
-    @partial(jax.custom_vjp, nondiff_argnames=('f',))
+    @partial(openarchx.custom_vjp, nondiff_argnames=('f',))
     def app(f, x):
       return f(x)
     def app_fwd(f, x):
@@ -1764,7 +1764,7 @@ class CustomVJPTest(jtu.JaxTestCase):
     self.assertAllClose(ans, expected, check_dtypes=False)
 
   def test_nondiff_argnums_argnames(self):
-    @partial(jax.custom_vjp, nondiff_argnums=(0,), nondiff_argnames=('g',))
+    @partial(openarchx.custom_vjp, nondiff_argnums=(0,), nondiff_argnames=('g',))
     def app(f, g, x):
       return f(x) + g(x)
     def app_fwd(f, g, x):
@@ -1792,7 +1792,7 @@ class CustomVJPTest(jtu.JaxTestCase):
     # tracers in nondiff_argnums to greatly simplify bookkeeping while still
     # supporting the cases for which it is necessary.
     def outer(x):
-      @jax.custom_vjp
+      @openarchx.custom_vjp
       def f(y):
         return x * y
       def f_fwd(y):
@@ -1816,7 +1816,7 @@ class CustomVJPTest(jtu.JaxTestCase):
 
   def test_closed_over_vmap_tracer(self):
     def outer(x):
-      @jax.custom_vjp
+      @openarchx.custom_vjp
       def f(y):
         return x * y
       def f_fwd(y):
@@ -1836,7 +1836,7 @@ class CustomVJPTest(jtu.JaxTestCase):
 
   def test_closed_over_tracer3(self):
     def outer(x):
-      @jax.custom_vjp
+      @openarchx.custom_vjp
       def f(y):
         return x * y
       def f_fwd(y):
@@ -1859,7 +1859,7 @@ class CustomVJPTest(jtu.JaxTestCase):
     # This is similar to the old (now skipped) test_nondiff_arg_tracer, except
     # we're testing for the error message that usage pattern now raises.
 
-    @partial(jax.custom_vjp, nondiff_argnums=(0,))
+    @partial(openarchx.custom_vjp, nondiff_argnums=(0,))
     def f(x, y):
       return x * y
     def f_fwd(x, y):
@@ -1884,7 +1884,7 @@ class CustomVJPTest(jtu.JaxTestCase):
     raise unittest.SkipTest("TODO")  # TODO(mattjj): write test
 
   def test_missing_vjp_rule_error(self):
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def foo(x):
       return x ** 2
 
@@ -1898,7 +1898,7 @@ class CustomVJPTest(jtu.JaxTestCase):
         lambda: api.grad(foo)(2.))
 
   def test_vjp_rule_inconsistent_pytree_structures_error(self):
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(x):
       return x
 
@@ -1919,13 +1919,13 @@ class CustomVJPTest(jtu.JaxTestCase):
             "and in particular must produce a tuple of length equal to the "
             "number of arguments to the primal function, but got bwd output "
             "structure {} for primal input structure {}.".format(
-                jax.tree.structure((1, 1)),
-                jax.tree.structure((1,)))
+                openarchx.tree.structure((1, 1)),
+                openarchx.tree.structure((1,)))
         ),
         lambda: api.grad(f)(2.))
 
   def test_vjp_bwd_returns_non_tuple_error(self):
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(x):
       return x
 
@@ -1940,13 +1940,13 @@ class CustomVJPTest(jtu.JaxTestCase):
       api.grad(f)(3.)
 
   def test_fwd_rule_primal_out_type_doesnt_match_primal_error_message(self):
-    # https://github.com/lucidrains/flash-attention-jax/issues/7
+    # https://github.com/lucidrains/flash-attention-openarchx/issues/7
 
     def scan_apply(f, x):
-      y, _ = jax.lax.scan(lambda x, _: (f(x), None), x, None, length=1)
+      y, _ = openarchx.lax.scan(lambda x, _: (f(x), None), x, None, length=1)
       return y
 
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(x):
       return x
 
@@ -1973,7 +1973,7 @@ class CustomVJPTest(jtu.JaxTestCase):
             "container/pytree structure:\n"
             "    float32[]."
         ),
-        lambda: jax.grad(lambda x: scan_apply(f, x))(jnp.float32(1.)))
+        lambda: openarchx.grad(lambda x: scan_apply(f, x))(jnp.float32(1.)))
 
     def f_fwd2(x):
       return jnp.zeros((3, *x.shape), x.dtype), None
@@ -1998,7 +1998,7 @@ class CustomVJPTest(jtu.JaxTestCase):
             "shapes/dtypes of:\n"
             "    float32[]"
         ),
-        lambda: jax.grad(lambda x: scan_apply(f, x))(jnp.float32(1.)))
+        lambda: openarchx.grad(lambda x: scan_apply(f, x))(jnp.float32(1.)))
 
   def test_issue2511(self):
     arr = jnp.ones((5, 2, 2))
@@ -2006,21 +2006,21 @@ class CustomVJPTest(jtu.JaxTestCase):
     api.jit(foo)(arr)  # doesn't crash
 
   def test_lowering_out_of_traces(self):
-    # https://github.com/jax-ml/jax/issues/2578
+    # https://github.com/openarchx-ml/openarchx/issues/2578
 
     class F(collections.namedtuple("F", ["a"])):
       def __call__(self, x):
-        return jax.nn.relu(self.a) * x
+        return openarchx.nn.relu(self.a) * x
 
-    @jax.jit
+    @openarchx.jit
     def g(f, x):
       return f(x)
 
-    jax.grad(g, argnums=(1,))(F(2.0), 0.)  # doesn't crash
+    openarchx.grad(g, argnums=(1,))(F(2.0), 0.)  # doesn't crash
 
   def test_clip_gradient(self):
-    # https://github.com/jax-ml/jax/issues/2784
-    @jax.custom_vjp
+    # https://github.com/openarchx-ml/openarchx/issues/2784
+    @openarchx.custom_vjp
     def _clip_gradient(lo, hi, x):
       return x  # identity function when not differentiating
 
@@ -2038,15 +2038,15 @@ class CustomVJPTest(jtu.JaxTestCase):
       hi = x + 0.1
       return _clip_gradient(lo, hi, x)
 
-    g = jax.grad(clip_gradient)(0.1)  # doesn't crash
+    g = openarchx.grad(clip_gradient)(0.1)  # doesn't crash
     self.assertAllClose(g, jnp.array(0.2))
 
   def test_nestable_vjp(self):
-    # Verify that https://github.com/jax-ml/jax/issues/3667 is resolved.
+    # Verify that https://github.com/openarchx-ml/openarchx/issues/3667 is resolved.
     def f(x):
       return x ** 2
 
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def g(x):
       return f(x)
 
@@ -2075,11 +2075,11 @@ class CustomVJPTest(jtu.JaxTestCase):
     self.assertAllClose(y, jnp.array(6.0))
 
   def test_initial_style_vmap_2(self):
-    # https://github.com/jax-ml/jax/issues/4173
+    # https://github.com/openarchx-ml/openarchx/issues/4173
     x = jnp.ones((10, 3))
 
     # Create the custom function
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def custom_fun(x):
       return x.sum()
 
@@ -2110,7 +2110,7 @@ class CustomVJPTest(jtu.JaxTestCase):
     # over an array constant.
     y = jnp.arange(1., 4.)
 
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(x):
       assert jnp.ndim(x) == 0
       return 3 * x * jnp.sum(y)
@@ -2134,7 +2134,7 @@ class CustomVJPTest(jtu.JaxTestCase):
 
   def test_initial_style_vmap_with_collective(self):
 
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(x):
       return lax.psum(x, 'foo')
 
@@ -2155,7 +2155,7 @@ class CustomVJPTest(jtu.JaxTestCase):
 
   def test_bwd_closes_over_tracer(self):
     def f(y):
-      @jax.custom_vjp
+      @openarchx.custom_vjp
       def f(x):
         return 2. * jnp.sin(x)
 
@@ -2167,26 +2167,26 @@ class CustomVJPTest(jtu.JaxTestCase):
 
       f.defvjp(fwd, bwd)
 
-      return jax.grad(f)(1.)
+      return openarchx.grad(f)(1.)
 
-    ans = jax.jit(f)(2.)
+    ans = openarchx.jit(f)(2.)
     self.assertAllClose(ans, 2. * jnp.cos(2.))
 
-    ans = jax.vmap(f)(jnp.arange(3.))
+    ans = openarchx.vmap(f)(jnp.arange(3.))
     self.assertAllClose(ans, 2. * jnp.cos(jnp.arange(3.)))
 
-    ans = jax.jit(jax.vmap(f))(jnp.arange(3.))
+    ans = openarchx.jit(openarchx.vmap(f))(jnp.arange(3.))
     self.assertAllClose(ans, 2. * jnp.cos(jnp.arange(3.)))
 
-    ans = jax.vmap(jax.jit(f))(jnp.arange(3.))
+    ans = openarchx.vmap(openarchx.jit(f))(jnp.arange(3.))
     self.assertAllClose(ans, 2. * jnp.cos(jnp.arange(3.)))
 
-    ans = jax.grad(f)(4.)
+    ans = openarchx.grad(f)(4.)
     self.assertAllClose(ans, -2. * jnp.sin(4.))
 
   def test_fwd_closes_over_tracer(self):
     def f(y):
-      @jax.custom_vjp
+      @openarchx.custom_vjp
       def f(x):
         return 2. * jnp.sin(x)
 
@@ -2198,25 +2198,25 @@ class CustomVJPTest(jtu.JaxTestCase):
 
       f.defvjp(fwd, bwd)
 
-      return jax.grad(f)(1.)
+      return openarchx.grad(f)(1.)
 
-    ans = jax.jit(f)(2.)
+    ans = openarchx.jit(f)(2.)
     self.assertAllClose(ans, 2. * jnp.cos(2.))
 
-    ans = jax.vmap(f)(jnp.arange(3.))
+    ans = openarchx.vmap(f)(jnp.arange(3.))
     self.assertAllClose(ans, 2. * jnp.cos(jnp.arange(3.)))
 
-    ans = jax.jit(jax.vmap(f))(jnp.arange(3.))
+    ans = openarchx.jit(openarchx.vmap(f))(jnp.arange(3.))
     self.assertAllClose(ans, 2. * jnp.cos(jnp.arange(3.)))
 
-    ans = jax.vmap(jax.jit(f))(jnp.arange(3.))
+    ans = openarchx.vmap(openarchx.jit(f))(jnp.arange(3.))
     self.assertAllClose(ans, 2. * jnp.cos(jnp.arange(3.)))
 
-    ans = jax.grad(f)(4.)
+    ans = openarchx.grad(f)(4.)
     self.assertAllClose(ans, -2. * jnp.sin(4.))
 
   def test_float0(self):
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(x, _):
       return x
     def f_fwd(x, _):
@@ -2232,7 +2232,7 @@ class CustomVJPTest(jtu.JaxTestCase):
                      (2., np.zeros(shape=(), dtype=float0)))
 
   def test_float0_initial_style(self):
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(x):
       return x
     def f_fwd(x):
@@ -2251,7 +2251,7 @@ class CustomVJPTest(jtu.JaxTestCase):
                      (2., np.zeros(shape=(), dtype=float0)))
 
   def test_remat(self):
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(x):
       return jnp.sin(x)
     def f_fwd(x):
@@ -2260,7 +2260,7 @@ class CustomVJPTest(jtu.JaxTestCase):
       return (2 * cos_x * g,)
     f.defvjp(f_fwd, f_rev)
 
-    @jax.remat
+    @openarchx.remat
     def g(x):
       return f(f(x))
 
@@ -2273,7 +2273,7 @@ class CustomVJPTest(jtu.JaxTestCase):
     self.assertAllClose(ans, expected, check_dtypes=False)
 
   def test_remat_higher_order(self):
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(x):
       return jnp.sin(x)
     def f_fwd(x):
@@ -2285,20 +2285,20 @@ class CustomVJPTest(jtu.JaxTestCase):
     def g(x):
       return f(f(x))
 
-    ans = api.grad(api.grad(jax.remat(g)))(2.)
+    ans = api.grad(api.grad(openarchx.remat(g)))(2.)
     expected = api.grad(api.grad(g))(2.)
     self.assertAllClose(ans, expected, check_dtypes=False)
 
-    ans = api.grad(jax.remat(api.grad(g)))(2.)
+    ans = api.grad(openarchx.remat(api.grad(g)))(2.)
     expected = api.grad(api.grad(g))(2.)
     self.assertAllClose(ans, expected, check_dtypes=False)
 
-    ans = api.grad(api.grad(api.grad(jax.remat(g))))(2.)
+    ans = api.grad(api.grad(api.grad(openarchx.remat(g))))(2.)
     expected = api.grad(api.grad(api.grad(g)))(2.)
     self.assertAllClose(ans, expected, check_dtypes=False)
 
   def test_bwd_nones(self):
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(x, y):
       return x * jnp.sin(y)
     def f_fwd(x, y):
@@ -2312,7 +2312,7 @@ class CustomVJPTest(jtu.JaxTestCase):
     self.assertAllClose(ans, expected, check_dtypes=False)
 
   def test_bwd_nones_vmap(self):
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(x, y):
       return x * jnp.sin(y)
     def f_fwd(x, y):
@@ -2326,7 +2326,7 @@ class CustomVJPTest(jtu.JaxTestCase):
     self.assertAllClose(ans, expected, check_dtypes=False)
 
   def test_bwd_nones_pytree(self):
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(xs, y):
       x1, x2 = xs
       return x1 * x2 * jnp.sin(y)
@@ -2341,8 +2341,8 @@ class CustomVJPTest(jtu.JaxTestCase):
     self.assertAllClose(ans, expected, check_dtypes=False)
 
   def test_custom_vjp_closure_4521(self):
-    # https://github.com/jax-ml/jax/issues/4521
-    @jax.custom_vjp
+    # https://github.com/openarchx-ml/openarchx/issues/4521
+    @openarchx.custom_vjp
     def g(x, y):
       return None
     def g_fwd(x, y):
@@ -2365,7 +2365,7 @@ class CustomVJPTest(jtu.JaxTestCase):
     lax.scan(scan_body, jnp.ones(5), None, 100)  # doesn't crash
 
   def test_float0_bwd_none(self):
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(i, x):
       return jnp.sin(x)
     def f_fwd(i, x):
@@ -2379,7 +2379,7 @@ class CustomVJPTest(jtu.JaxTestCase):
     self.assertAllClose(ans, expected, check_dtypes=False)
 
   def test_custom_gradient(self):
-    @jax.custom_gradient
+    @openarchx.custom_gradient
     def f(x):
       return x ** 2, lambda g: (g * x,)
 
@@ -2388,7 +2388,7 @@ class CustomVJPTest(jtu.JaxTestCase):
     self.assertAllClose(api.grad(api.grad(f))(3.), 1., check_dtypes=False)
 
   def test_custom_gradient_2(self):
-    @jax.custom_gradient
+    @openarchx.custom_gradient
     def f(x, y):
       return x * y, lambda g: (y, x)
 
@@ -2397,7 +2397,7 @@ class CustomVJPTest(jtu.JaxTestCase):
                         check_dtypes=False)
 
   def test_custom_gradient_3(self):
-    @jax.custom_gradient
+    @openarchx.custom_gradient
     def f(x):
       vjp = lambda g: (jnp.cos(x) * jnp.arange(3., 6.),)
       return jnp.sum(jnp.sin(x)), vjp
@@ -2410,7 +2410,7 @@ class CustomVJPTest(jtu.JaxTestCase):
         check_dtypes=False)
 
   def test_custom_gradient_can_return_singleton_value_in_vjp(self):
-    @jax.custom_gradient
+    @openarchx.custom_gradient
     def f(x):
       return x ** 2, lambda g: g * x
 
@@ -2420,11 +2420,11 @@ class CustomVJPTest(jtu.JaxTestCase):
 
   def test_closure_convert(self):
     def cos_after(fn, x):
-      converted_fn, aux_args = jax.closure_convert(fn, x)
+      converted_fn, aux_args = openarchx.closure_convert(fn, x)
       self.assertLessEqual(len(aux_args), 1)
       return _cos_after(converted_fn, x, *aux_args)
 
-    @partial(jax.custom_vjp, nondiff_argnums=(0,))
+    @partial(openarchx.custom_vjp, nondiff_argnums=(0,))
     def _cos_after(fn, x, *args):
       return jnp.cos(fn(x, *args))
 
@@ -2458,14 +2458,14 @@ class CustomVJPTest(jtu.JaxTestCase):
   def test_closure_convert_mixed_consts(self):
     # Like test_closure_convert, but close over values that
     # participate in AD as well as values that do not.
-    # See https://github.com/jax-ml/jax/issues/6415
+    # See https://github.com/openarchx-ml/openarchx/issues/6415
 
     def cos_after(fn, x):
-      converted_fn, aux_args = jax.closure_convert(fn, x)
+      converted_fn, aux_args = openarchx.closure_convert(fn, x)
       self.assertLessEqual(len(aux_args), 1)
       return _cos_after(converted_fn, x, *aux_args)
 
-    @partial(jax.custom_vjp, nondiff_argnums=(0,))
+    @partial(openarchx.custom_vjp, nondiff_argnums=(0,))
     def _cos_after(fn, x, *args):
       return jnp.cos(fn(x, *args))
 
@@ -2497,20 +2497,20 @@ class CustomVJPTest(jtu.JaxTestCase):
     self.assertAllClose(g_x, 17. * x, check_dtypes=False)
 
   def test_closure_convert_pytree_mismatch(self):
-    # See https://github.com/jax-ml/jax/issues/23588
+    # See https://github.com/openarchx-ml/openarchx/issues/23588
     def f(x, z):
       return z * x
 
     x, z = 2.0, 3.0
     _, vjp = api.vjp(f, x, z)
-    vjp_pure, vjp_aux_args = jax.closure_convert(vjp, x)
+    vjp_pure, vjp_aux_args = openarchx.closure_convert(vjp, x)
     vjp_pure(x, *vjp_aux_args)
     with self.assertRaisesRegex(
         TypeError, "The inputs to the closure produced by closure_convert"):
       vjp_pure(x, vjp_aux_args)
 
   def test_float0_cotangents_automatically_handled(self):
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(x, y):
       return x
 
@@ -2522,11 +2522,11 @@ class CustomVJPTest(jtu.JaxTestCase):
 
     f.defvjp(f_fwd, f_bwd)
 
-    jax.jit(lambda x: jax.vjp(f, 0., x)[1](1.))(1)  # doesn't crash
+    openarchx.jit(lambda x: openarchx.vjp(f, 0., x)[1](1.))(1)  # doesn't crash
 
   def test_custom_vjp_scan_batching_edge_case(self):
-    # https://github.com/jax-ml/jax/issues/5832
-    @jax.custom_vjp
+    # https://github.com/openarchx-ml/openarchx/issues/5832
+    @openarchx.custom_vjp
     def mul(x, coeff): return x * coeff
     def mul_fwd(x, coeff): return mul(x, coeff), (x, coeff)
     def mul_bwd(res, g):
@@ -2539,27 +2539,27 @@ class CustomVJPTest(jtu.JaxTestCase):
     def scan_over_mul(x, coeff):
       def f_(x, t):
         return mul(x, coeff), None
-      y, _ = jax.lax.scan(f_, x, jnp.arange(3))
+      y, _ = openarchx.lax.scan(f_, x, jnp.arange(3))
       return y
 
-    key = jax.random.key(0)
-    key1, key2 = jax.random.split(key, 2)
-    x_batch = jax.random.normal(key1, (3, 2))
-    covector_batch = jax.random.normal(key2, (3, 2))
+    key = openarchx.random.key(0)
+    key1, key2 = openarchx.random.split(key, 2)
+    x_batch = openarchx.random.normal(key1, (3, 2))
+    covector_batch = openarchx.random.normal(key2, (3, 2))
     coeff = jnp.array(1., dtype=x_batch.dtype)
 
-    batched_scan_over_mul = jax.vmap(scan_over_mul, in_axes=(0, None), out_axes=0)
-    res, vjp_fun = jax.vjp(batched_scan_over_mul, x_batch, coeff)
+    batched_scan_over_mul = openarchx.vmap(scan_over_mul, in_axes=(0, None), out_axes=0)
+    res, vjp_fun = openarchx.vjp(batched_scan_over_mul, x_batch, coeff)
     vjp_fun(covector_batch)  # doesn't crash
 
     jtu.check_grads(batched_scan_over_mul, (x_batch, coeff), order=2,
                     modes=['rev'])
 
   def test_closure_with_vmap2(self):
-    # https://github.com/jax-ml/jax/issues/8783
+    # https://github.com/openarchx-ml/openarchx/issues/8783
     def h(z):
       def f(x):
-        @jax.custom_vjp
+        @openarchx.custom_vjp
         def g(y):
           return x * y
 
@@ -2572,7 +2572,7 @@ class CustomVJPTest(jtu.JaxTestCase):
 
         return g(z)
 
-      return jax.vmap(f)(jnp.arange(3., dtype='float32')).sum()
+      return openarchx.vmap(f)(jnp.arange(3., dtype='float32')).sum()
 
     jtu.check_grads(h, (jnp.float32(3.14),), order=1, modes=['rev'])
 
@@ -2586,7 +2586,7 @@ class CustomVJPTest(jtu.JaxTestCase):
 
     tree_util.register_pytree_node(A, lambda x: (x, None), unflatten)
 
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(x):
       return x[0]
     def f_fwd(x):
@@ -2595,39 +2595,39 @@ class CustomVJPTest(jtu.JaxTestCase):
       return A([g]),
     f.defvjp(f_fwd, f_bwd)
 
-    jax.grad(f)(A([1.]))  # doesn't crash
+    openarchx.grad(f)(A([1.]))  # doesn't crash
 
   def test_vmap_vjp_called_twice(self):
-    # https://github.com/jax-ml/jax/pull/14728
-    @jax.custom_vjp
+    # https://github.com/openarchx-ml/openarchx/pull/14728
+    @openarchx.custom_vjp
     def f(x):
       return x
     f.defvjp(lambda x: (x, None), lambda _, y_bar: (y_bar,))
 
-    _, f_vjp = jax.vjp(jax.vmap(f), jnp.array([3.]))
+    _, f_vjp = openarchx.vjp(openarchx.vmap(f), jnp.array([3.]))
     f_vjp(jnp.array([3.]))
     f_vjp(jnp.array([3.]))  # doesn't crash
 
   def test_symbolic_zero_custom_vjp_basic(self):
-    ZERO = jax.custom_derivatives.SymbolicZero
+    ZERO = openarchx.custom_derivatives.SymbolicZero
 
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(x, y, z):
       return x, x
 
     def fwd(x, y, z):
-      self.assertIsInstance(x, jax.custom_derivatives.CustomVJPPrimal)
-      self.assertIsInstance(y, jax.custom_derivatives.CustomVJPPrimal)
-      self.assertIsInstance(z, jax.custom_derivatives.CustomVJPPrimal)
+      self.assertIsInstance(x, openarchx.custom_derivatives.CustomVJPPrimal)
+      self.assertIsInstance(y, openarchx.custom_derivatives.CustomVJPPrimal)
+      self.assertIsInstance(z, openarchx.custom_derivatives.CustomVJPPrimal)
       self.assertTrue(x.perturbed)
       self.assertFalse(y.perturbed)
       self.assertFalse(z.perturbed)
       return (x.value, x.value), None
 
     def fwd_all(x, y, z):
-      self.assertIsInstance(x, jax.custom_derivatives.CustomVJPPrimal)
-      self.assertIsInstance(y, jax.custom_derivatives.CustomVJPPrimal)
-      self.assertIsInstance(z, jax.custom_derivatives.CustomVJPPrimal)
+      self.assertIsInstance(x, openarchx.custom_derivatives.CustomVJPPrimal)
+      self.assertIsInstance(y, openarchx.custom_derivatives.CustomVJPPrimal)
+      self.assertIsInstance(z, openarchx.custom_derivatives.CustomVJPPrimal)
       self.assertTrue(x.perturbed)
       self.assertTrue(y.perturbed)
       self.assertTrue(z.perturbed)
@@ -2656,31 +2656,31 @@ class CustomVJPTest(jtu.JaxTestCase):
     zero = np.array(0.)
 
     f.defvjp(fwd, bwd_all, symbolic_zeros=True)
-    h = jax.jit(f)
-    jax.jacrev(h)(x, y, z)
-    jax.jacrev(lambda x: h(x, y, z))(x)
-    jax.jacrev(h, argnums=(0, 1, 2), allow_int=True)(x, i, i)
+    h = openarchx.jit(f)
+    openarchx.jacrev(h)(x, y, z)
+    openarchx.jacrev(lambda x: h(x, y, z))(x)
+    openarchx.jacrev(h, argnums=(0, 1, 2), allow_int=True)(x, i, i)
 
     f.defvjp(fwd_all, bwd_fst, symbolic_zeros=True)
     fst_f = lambda *xs: f(*xs)[0]
-    _, vjp = jax.vjp(fst_f, x, y, z)
+    _, vjp = openarchx.vjp(fst_f, x, y, z)
     _, _, gz = vjp(x)
     self.assertArraysAllClose(gz, zero)
 
     f.defvjp(fwd_all, bwd_snd, symbolic_zeros=True)
     snd_f = lambda *xs: f(*xs)[1]
-    _, vjp = jax.vjp(snd_f, x, y, z)
+    _, vjp = openarchx.vjp(snd_f, x, y, z)
     gx, gy, _ = vjp(x)
     self.assertArraysAllClose(gx, zero)
     self.assertArraysAllClose(gy, zero)
 
     f.defvjp(fwd, bwd_snd, symbolic_zeros=True)
-    _, vjp = jax.vjp(lambda x: snd_f(x, y, z), x)
+    _, vjp = openarchx.vjp(lambda x: snd_f(x, y, z), x)
     gx, = vjp(x)
     self.assertArraysAllClose(gx, zero)
 
   def test_symbolic_zero_custom_vjp_bwd_shape_error(self):
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(x, y, z):
       return x, y, z
 
@@ -2696,7 +2696,7 @@ class CustomVJPTest(jtu.JaxTestCase):
     with self.assertRaisesRegex(
         ValueError,
         r'Consider just returning a None here'):
-      jax.grad(lambda x, y, z: f(x, y, z)[2].sum())(
+      openarchx.grad(lambda x, y, z: f(x, y, z)[2].sum())(
         jnp.ones(1), jnp.ones(2), jnp.ones(3))
 
   @parameterized.named_parameters(
@@ -2711,7 +2711,7 @@ class CustomVJPTest(jtu.JaxTestCase):
     # * static_array will be static in, but dynamic out
     # * dyn_scalar and dyn_array will be dynamic in and out
 
-    ZERO = jax.custom_derivatives.SymbolicZero
+    ZERO = openarchx.custom_derivatives.SymbolicZero
 
     def f(static_scalar, static_array, dyn_scalar, dyn_array):
       out1 = static_scalar + dyn_scalar
@@ -2727,13 +2727,13 @@ class CustomVJPTest(jtu.JaxTestCase):
 
     def _vmap(fun):
       def _fun(*args):
-        args = jax.tree.map(_pack, args)
-        out = jax.vmap(fun)(*args)
-        out = jax.tree.map(_unpack, out)
+        args = openarchx.tree.map(_pack, args)
+        out = openarchx.vmap(fun)(*args)
+        out = openarchx.tree.map(_unpack, out)
         return out
       return _fun
 
-    f = jax.custom_vjp(f)
+    f = openarchx.custom_vjp(f)
 
     def fwd(*args):
       xs, pert = [x.value for x in args], [x.perturbed for x in args]
@@ -2768,36 +2768,36 @@ class CustomVJPTest(jtu.JaxTestCase):
       return outs[1:]
 
     def run(primal_ins, cotangent_outs):
-      primal_outs, vjp = jax.vjp(g, *primal_ins)
+      primal_outs, vjp = openarchx.vjp(g, *primal_ins)
       cotangent_ins = vjp(cotangent_outs)
       return primal_outs, cotangent_ins
 
     if maybe_jit:
-      run = jax.jit(run)
+      run = openarchx.jit(run)
 
-    scalar_type = jax.Array if maybe_jit or maybe_vmap else float
+    scalar_type = openarchx.Array if maybe_jit or maybe_vmap else float
     primal_ins = (4., jnp.array([5., 6.]))
     cotangent_outs = (jnp.array([10., 11.]), 7., jnp.array([8., 9.]))
     primal_outs, cotangent_ins = run(primal_ins, cotangent_outs)
 
     primal_out1, primal_out2, primal_out3 = primal_outs
-    self.assertIsInstance(primal_out1, jax.Array)
+    self.assertIsInstance(primal_out1, openarchx.Array)
     self.assertAllClose(primal_out1, jnp.array([2., 3.]))
     if self.__class__ is CustomVJPTest:
       # TODO(mattjj): we don't yet support this behavior for CustomVJPTraced
       self.assertIsInstance(primal_out2, scalar_type)
     self.assertAllClose(primal_out2, 5.)
-    self.assertIsInstance(primal_out3, jax.Array)
+    self.assertIsInstance(primal_out3, openarchx.Array)
     self.assertAllClose(primal_out3, jnp.array([7., 9.]))
 
     ct_in1, ct_in2 = cotangent_ins
     self.assertIsInstance(ct_in1, scalar_type)
     self.assertAllClose(ct_in1, 99.)
-    self.assertIsInstance(ct_in2, jax.Array)
+    self.assertIsInstance(ct_in2, openarchx.Array)
     self.assertArraysAllClose(ct_in2, jnp.array([101., 102.]))
 
   def test_symbolic_zero_custom_vjp_vmap_output(self):
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(x, y):
       return x, y
 
@@ -2808,14 +2808,14 @@ class CustomVJPTest(jtu.JaxTestCase):
 
     def bwd(_, g):
       _, ct_y = g
-      self.assertIs(type(ct_y), jax.custom_derivatives.SymbolicZero)
+      self.assertIs(type(ct_y), openarchx.custom_derivatives.SymbolicZero)
       return g
 
     f.defvjp(fwd, bwd, symbolic_zeros=True)
-    jax.grad(lambda x, y: jax.vmap(f)(x, y)[0].sum())(jnp.ones(3), jnp.ones(3))
+    openarchx.grad(lambda x, y: openarchx.vmap(f)(x, y)[0].sum())(jnp.ones(3), jnp.ones(3))
 
   def test_symbolic_zero_custom_vjp_custom_pytree(self):
-    tree_values = jax.custom_derivatives.custom_vjp_primal_tree_values
+    tree_values = openarchx.custom_derivatives.custom_vjp_primal_tree_values
 
     @tree_util.register_pytree_node_class
     class Box:
@@ -2837,7 +2837,7 @@ class CustomVJPTest(jtu.JaxTestCase):
 
     x, y = Box(False, jnp.array(72.)), jnp.array(73.)
 
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(box, y):
       return box.x * y
 
@@ -2862,9 +2862,9 @@ class CustomVJPTest(jtu.JaxTestCase):
       return y * g, box.x * g
 
     f.defvjp(fwd0, bwd0, symbolic_zeros=True)
-    jax.grad(f, argnums=0)(x, y)
+    openarchx.grad(f, argnums=0)(x, y)
     f.defvjp(fwd1, bwd1, symbolic_zeros=True)
-    jax.grad(f, argnums=1)(x, y)
+    openarchx.grad(f, argnums=1)(x, y)
 
     def fwd_strict(box, y):
       return f(box, y), (box, y)
@@ -2874,12 +2874,12 @@ class CustomVJPTest(jtu.JaxTestCase):
       return y * g, box.x * g
 
     f.defvjp(fwd_strict, bwd_strict)
-    jax.grad(f)(x, y)
+    openarchx.grad(f)(x, y)
 
   def test_symbolic_zeros_memoization_caching(self):
     # Tests multiple zero patterns for partial_eval._memoize, and also tests
     # that we're okay with stores being occupied with equal values.
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(x, y):
       return x * y
 
@@ -2891,14 +2891,14 @@ class CustomVJPTest(jtu.JaxTestCase):
 
     f.defvjp(f_fwd, f_bwd, symbolic_zeros=True)
 
-    f_ = core.jaxpr_as_fun(jax.make_jaxpr(f)(2., 3.))
-    _ = jax.linearize(f_, 2., 3.)
-    _ = jax.linearize(lambda x: f_(x, 3.), 2.)  # don't crash!
+    f_ = core.jaxpr_as_fun(openarchx.make_jaxpr(f)(2., 3.))
+    _ = openarchx.linearize(f_, 2., 3.)
+    _ = openarchx.linearize(lambda x: f_(x, 3.), 2.)  # don't crash!
 
   def test_run_rules_more_than_once(self):
-    # https://github.com/jax-ml/jax/issues/16614
+    # https://github.com/openarchx-ml/openarchx/issues/16614
 
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(x, y):
       return x + y
 
@@ -2918,7 +2918,7 @@ class CustomVJPTest(jtu.JaxTestCase):
       x, y = x_y
       return (f(x, y), x), None
 
-    @jax.grad
+    @openarchx.grad
     def g(x):
       (out, _), _ = lax.scan(body, (x, 1.), xs=None, length=2)
       return out
@@ -2926,8 +2926,8 @@ class CustomVJPTest(jtu.JaxTestCase):
     g(1.)  # doesn't crash
 
   def test_nones_representing_zeros_in_subtrees_returned_by_bwd(self):
-    # https://github.com/jax-ml/jax/issues/8356
-    @jax.custom_vjp
+    # https://github.com/openarchx-ml/openarchx/issues/8356
+    @openarchx.custom_vjp
     def f(x):
       return x[0]
 
@@ -2939,10 +2939,10 @@ class CustomVJPTest(jtu.JaxTestCase):
 
     f.defvjp(f_fwd, f_bwd)
 
-    jax.grad(f)((1.0, (2.0, 3.0)))  # don't crash
+    openarchx.grad(f)((1.0, (2.0, 3.0)))  # don't crash
 
   def test_pytree_nones_returned_by_bwd(self):
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(x):
       return x[0]
 
@@ -2954,10 +2954,10 @@ class CustomVJPTest(jtu.JaxTestCase):
 
     f.defvjp(f_fwd, f_bwd)
 
-    jax.grad(f)((1.0, (2.0, None)))  # don't crash
+    openarchx.grad(f)((1.0, (2.0, None)))  # don't crash
 
   def test_bwd_rule_shape_mismatch(self):
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def foo(x, y):
       return x
 
@@ -2972,11 +2972,11 @@ class CustomVJPTest(jtu.JaxTestCase):
     with self.assertRaisesRegex(
         ValueError,
         r'output\[1\] the bwd rule produced an output of type float..\[3\]'):
-      jax.grad(lambda x, y: foo(x, y * y).sum(), 1)(jnp.ones(3), jnp.ones(4))
+      openarchx.grad(lambda x, y: foo(x, y * y).sum(), 1)(jnp.ones(3), jnp.ones(4))
 
   def test_bwd_rule_shape_mismatch_disable(self):
     # TODO(mattjj): remove this test when the config option is removed
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def foo(x, y):
       return x
 
@@ -2989,10 +2989,10 @@ class CustomVJPTest(jtu.JaxTestCase):
     foo.defvjp(foo_fwd, foo_bwd)
 
     with config.disable_bwd_checks(True):
-      jax.grad(lambda x, y: foo(x, y).sum(), 1)(jnp.ones(3), jnp.ones(4))
+      openarchx.grad(lambda x, y: foo(x, y).sum(), 1)(jnp.ones(3), jnp.ones(4))
 
   def test_bwd_rule_can_produce_list_or_tuple(self):
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(x, y):
       return x * y
 
@@ -3005,7 +3005,7 @@ class CustomVJPTest(jtu.JaxTestCase):
 
     f.defvjp(f_fwd, f_bwd)
 
-    jax.grad(f)(1., 2.)  # don't crash
+    openarchx.grad(f)(1., 2.)  # don't crash
 
   def test_optimize_remat(self):
     def fun(x):
@@ -3020,8 +3020,8 @@ class CustomVJPTest(jtu.JaxTestCase):
         fun, api_util.debug_info("custom_vjp fun", fun, (x,), {}),
         fwd, api_util.debug_info("custom_vjp fwd", fwd, (x,), {}))
 
-    self.assertAllClose(jax.jit(fwd)(x)[0], 2*x*x)  # Shouldn't hit custom DCE
-    self.assertAllClose(jax.jit(lambda x: fwd(x)[0])(x), x)  # Should be DCEed
+    self.assertAllClose(openarchx.jit(fwd)(x)[0], 2*x*x)  # Shouldn't hit custom DCE
+    self.assertAllClose(openarchx.jit(lambda x: fwd(x)[0])(x), x)  # Should be DCEed
 
   def test_optimize_remat_vmap(self):
     def fun(x):
@@ -3032,8 +3032,8 @@ class CustomVJPTest(jtu.JaxTestCase):
     fwd = custom_derivatives.optimize_remat_of_custom_vjp_fwd(
         fun, api_util.debug_info("custom_vjp fun", fun, (x,), {}),
         fwd, api_util.debug_info("custom_vjp fwd", fwd, (x,), {}))
-    self.assertAllClose(jax.jit(jax.vmap(fwd))(x)[0], 2*x*x)
-    self.assertAllClose(jax.jit(lambda x: jax.vmap(fwd)(x)[0])(x), x)
+    self.assertAllClose(openarchx.jit(openarchx.vmap(fwd))(x)[0], 2*x*x)
+    self.assertAllClose(openarchx.jit(lambda x: openarchx.vmap(fwd)(x)[0])(x), x)
 
   def test_optimize_remat_cond(self):
     def fun(x):
@@ -3047,10 +3047,10 @@ class CustomVJPTest(jtu.JaxTestCase):
         fwd, api_util.debug_info("custom_vjp fwd", fwd, (x,), {}))
 
     def g(x):
-      return jax.lax.cond(True, fwd, lambda x: (2.0 * x, (x,)), x)
+      return openarchx.lax.cond(True, fwd, lambda x: (2.0 * x, (x,)), x)
 
-    self.assertAllClose(jax.jit(g)(x)[0], x*x)
-    self.assertAllClose(jax.jit(lambda x: g(x)[0])(x), x)
+    self.assertAllClose(openarchx.jit(g)(x)[0], x*x)
+    self.assertAllClose(openarchx.jit(lambda x: g(x)[0])(x), x)
 
   def test_optimize_remat_jvp(self):
     def fun(x):
@@ -3061,20 +3061,20 @@ class CustomVJPTest(jtu.JaxTestCase):
     fwd = custom_derivatives.optimize_remat_of_custom_vjp_fwd(
         fun, api_util.debug_info("custom_vjp fun", fun, (3.2,), {}),
         fwd_, api_util.debug_info("custom_vjp fwd", fwd_, (3.2,), {}))
-    calc = jax.jvp(fwd, (3.2,), (1.0,))
-    expected = jax.jvp(fwd_, (3.2,), (1.0,))
+    calc = openarchx.jvp(fwd, (3.2,), (1.0,))
+    expected = openarchx.jvp(fwd_, (3.2,), (1.0,))
     self.assertAllClose(calc, expected)
 
-    @jax.jit
+    @openarchx.jit
     def g(x, t):
-      (y, r), (y_dot, r_dot) = jax.jvp(fwd, (x,), (t,))
+      (y, r), (y_dot, r_dot) = openarchx.jvp(fwd, (x,), (t,))
       return y, y_dot
     calc = g(3.2, 1.0)
-    expected = jax.jvp(fun, (3.2,), (1.0,))
+    expected = openarchx.jvp(fun, (3.2,), (1.0,))
     self.assertAllClose(calc, expected)
 
   def test_optimize_remat_gh21303(self):
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(x):
       return jnp.tan(x)
 
@@ -3089,18 +3089,18 @@ class CustomVJPTest(jtu.JaxTestCase):
     f.defvjp(f_fwd, f_bwd, optimize_remat=True)
 
     def temp(x):
-      out = jax.remat(f)(x)
+      out = openarchx.remat(f)(x)
       out = out ** 2
       return out
 
-    v, g = jax.value_and_grad(temp)(3.2)
+    v, g = openarchx.value_and_grad(temp)(3.2)
     self.assertAllClose(v, jnp.tan(3.2)**2)
 
   def test_optimize_remat_multiple_args(self):
     def f_(x, y):
       return jnp.sin(x) * y
 
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(x, y):
       return f_(x, y)
 
@@ -3113,10 +3113,10 @@ class CustomVJPTest(jtu.JaxTestCase):
 
     f.defvjp(f_fwd, f_bwd, optimize_remat=True)
     x, y = 3.2, 1.0
-    self.assertAllClose(jax.grad(f)(x, y), jax.grad(f_)(x, y))
+    self.assertAllClose(openarchx.grad(f)(x, y), openarchx.grad(f_)(x, y))
 
   def test_optimize_remat_kwargs(self):
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(x, y):
       return jnp.sin(x) * y
 
@@ -3130,15 +3130,15 @@ class CustomVJPTest(jtu.JaxTestCase):
 
     f.defvjp(f_fwd, f_bwd, optimize_remat=True)
     x, y = 3.2, 1.0
-    jax.grad(f)(x, y)  # Doesn't error
+    openarchx.grad(f)(x, y)  # Doesn't error
 
   def test_optimize_remat_custom_vmap(self):
-    # See https://github.com/jax-ml/jax/pull/23000
-    @jax.custom_vjp
+    # See https://github.com/openarchx-ml/openarchx/pull/23000
+    @openarchx.custom_vjp
     def f(x, y):
       return jnp.sin(x) * y
 
-    @jax.custom_batching.custom_vmap
+    @openarchx.custom_batching.custom_vmap
     def f_fwd(x, y):
       return f(x, y), (jnp.cos(x), jnp.sin(x), y)
 
@@ -3155,10 +3155,10 @@ class CustomVJPTest(jtu.JaxTestCase):
 
     f.defvjp(f_fwd, f_bwd, optimize_remat=True)
     x, y = jnp.linspace(0.0, 1.0, 5), jnp.linspace(2.0, 5.0, 5)
-    jax.jit(jax.vmap(jax.grad(f)))(x, y)  # Doesn't error
+    openarchx.jit(openarchx.vmap(openarchx.grad(f)))(x, y)  # Doesn't error
 
   def test_dce(self):
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(x, y):
       return jnp.sin(x), x + jnp.cos(y)
 
@@ -3184,7 +3184,7 @@ class CustomVJPTest(jtu.JaxTestCase):
         assert all(eqn.primitive != prim for eqn in call_jaxpr.eqns)
 
     x, y = 0.1, -1.3
-    jaxpr = jax.make_jaxpr(f)(x, y).jaxpr
+    jaxpr = openarchx.make_jaxpr(f)(x, y).jaxpr
     check_jaxpr(jaxpr, [True, True], [lax.sin_p, lax.cos_p], [])
     check_jaxpr(jaxpr, [True, False], [lax.sin_p], [lax.cos_p])
     check_jaxpr(jaxpr, [False, True], [lax.cos_p], [lax.sin_p])
@@ -3203,7 +3203,7 @@ class CustomVJPTest(jtu.JaxTestCase):
         api.grad(f1, argnums=(0, 1))(x, y), (1.5, -0.5 * jnp.sin(y)))
 
   def test_resolve_kwargs_error_message(self):
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(x, y, *, z=None):
       return jnp.sin(x), x + jnp.cos(y)
 
@@ -3230,7 +3230,7 @@ class CustomVJPTest(jtu.JaxTestCase):
       f(0.5, 0.1, z=1.0)
 
   def test_pretty_print(self):
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(x):
       return x + 1
 
@@ -3242,7 +3242,7 @@ class CustomVJPTest(jtu.JaxTestCase):
     f.defvjp(f_fwd, f_bwd)
 
     x = jnp.array([4.2], dtype=jnp.float32)
-    jaxpr = jax.make_jaxpr(f)(x)
+    jaxpr = openarchx.make_jaxpr(f)(x)
     actual = jaxpr.pretty_print(use_color=False)
     expected = textwrap.dedent(
         """
@@ -3259,7 +3259,7 @@ class CustomVJPTest(jtu.JaxTestCase):
     self.assertEqual(actual, expected)
 
   def test_custom_lin_pretty_print(self):
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(x):
       return x + 1
 
@@ -3271,7 +3271,7 @@ class CustomVJPTest(jtu.JaxTestCase):
     f.defvjp(f_fwd, f_bwd)
 
     x = jnp.array([4.2], dtype=jnp.float32)
-    jaxpr = jax.make_jaxpr(lambda x: jax.jvp(f, (x,), (x,)))(x)
+    jaxpr = openarchx.make_jaxpr(lambda x: openarchx.jvp(f, (x,), (x,)))(x)
     jaxpr, _ = pe.dce_jaxpr(jaxpr.jaxpr, [False, True])
     actual = jaxpr.pretty_print(use_color=False)
     expected = textwrap.dedent(
@@ -3290,10 +3290,10 @@ class CustomVJPTest(jtu.JaxTestCase):
 @unittest.skip("delete this when running manually, doesn't work in CI")
 class CustomVJP3Test(CustomVJPTest):
   def setUp(self):
-    self.prev, jax.custom_vjp = jax.custom_vjp, hijax.custom_vjp3
+    self.prev, openarchx.custom_vjp = openarchx.custom_vjp, hijax.custom_vjp3
 
   def tearDown(self):
-    jax.custom_vjp = self.prev
+    openarchx.custom_vjp = self.prev
 
   # closure, which ones of these do we care about?
   def test_closed_over_vmap_tracer(self): pass  # not sure if we care
@@ -3343,13 +3343,13 @@ def transpose_unary(f, x_example):
   return transposed
 
 
-# This class wraps jax.custom_transpose.custom_transpose in order to pass in a
+# This class wraps openarchx.custom_transpose.custom_transpose in order to pass in a
 # particular tree of output type on each call. Otherwise it forwards
 # all attribute access.
 class _custom_transpose:
   def __init__(self, out_types, fun):
     self.out_types = out_types
-    self.fun = jax.custom_transpose.custom_transpose(fun)
+    self.fun = openarchx.custom_transpose.custom_transpose(fun)
 
   def __getattr__(self, name):
     return getattr(self.fun, name)
@@ -3371,7 +3371,7 @@ def custom_transpose(example_out):
     return _custom_transpose(out_type, example_out)
   return partial(
       _custom_transpose,
-      jax.tree.map(
+      openarchx.tree.map(
           lambda x: core.get_aval(x).to_tangent_aval(), example_out))
 
 
@@ -3381,7 +3381,7 @@ class CustomTransposeTest(jtu.JaxTestCase):
     def f(x, y):
       def fn(r, x): return x / r
       def tp(r, t): return t / r
-      return x + jax.custom_derivatives.linear_call(fn, tp, y, x)
+      return x + openarchx.custom_derivatives.linear_call(fn, tp, y, x)
 
     def f_ref(x, y):
       return x + x / y
@@ -3399,7 +3399,7 @@ class CustomTransposeTest(jtu.JaxTestCase):
     def f(x, y):
       def fn(r, x): return x / r
       def tp(r, t): return t / (2. * r)  # nb: not the true transpose
-      return x + jax.custom_derivatives.linear_call(fn, tp, y, x)
+      return x + openarchx.custom_derivatives.linear_call(fn, tp, y, x)
 
     def f_ref(x, y):
       return x + x / y
@@ -3417,7 +3417,7 @@ class CustomTransposeTest(jtu.JaxTestCase):
     def fn(r, x): return x / r
     def tp(r, t): return t / (2. * r)  # nb: untrue transpose
     def f_(x, y):
-      return x + jax.custom_derivatives.linear_call(fn, tp, y, x)
+      return x + openarchx.custom_derivatives.linear_call(fn, tp, y, x)
 
     x = jnp.ones(2) * 6.
     y = jnp.ones(2) * 3.
@@ -3438,7 +3438,7 @@ class CustomTransposeTest(jtu.JaxTestCase):
         t1, t2 = t
         return t1 + t2
 
-      return jax.custom_derivatives.linear_call(fn, tp, (), c * x)
+      return openarchx.custom_derivatives.linear_call(fn, tp, (), c * x)
 
     def f_ref(c, x):
       return [c * x, c * x]
@@ -3454,7 +3454,7 @@ class CustomTransposeTest(jtu.JaxTestCase):
     def id_(x):
       def f(_, x): return x
       def t(_, t): return 0.
-      return jax.custom_derivatives.linear_call(f, t, (), x)
+      return openarchx.custom_derivatives.linear_call(f, t, (), x)
 
     # identity function with an untrue transpose of 7, and where both
     # forward and transpose have custom transpositions that should
@@ -3462,7 +3462,7 @@ class CustomTransposeTest(jtu.JaxTestCase):
     def f(x):
       def f_(_, x): return id_(x)
       def t_(_, t): return id_(7.)
-      return jax.custom_derivatives.linear_call(f_, t_, (), x)
+      return openarchx.custom_derivatives.linear_call(f_, t_, (), x)
 
     x = 5.
     id_t  = transpose_unary(id_,  x)
@@ -3484,21 +3484,21 @@ class CustomTransposeTest(jtu.JaxTestCase):
     def f(x, y):
       def fn(r, x): return x / r
       def tp(r, t): return t / r
-      return x + jax.custom_derivatives.linear_call(fn, tp, y, x)
+      return x + openarchx.custom_derivatives.linear_call(fn, tp, y, x)
 
     x = jnp.ones(2) * 6.
     y = jnp.ones(2) * 3.
-    self.assertAllClose(f(x, y), jax.jit(f)(x, y))
+    self.assertAllClose(f(x, y), openarchx.jit(f)(x, y))
 
     f1 = lambda x: f(x, y)
     self.assertAllClose(transpose_unary(f1, x)(x),
-                        jax.jit(transpose_unary(f1, x))(x))
+                        openarchx.jit(transpose_unary(f1, x))(x))
 
   def test_linear_call_type_mismatch(self):
     def f(x, y):
       def fn(r, x): return x / r
       def tp(r, t): return None
-      return x + jax.custom_derivatives.linear_call(fn, tp, y, x)
+      return x + openarchx.custom_derivatives.linear_call(fn, tp, y, x)
 
     x = jnp.ones(2) * 6.
     y = jnp.ones(2) * 3.
@@ -3510,21 +3510,21 @@ class CustomTransposeTest(jtu.JaxTestCase):
     def f(x):
       def fn(_, x): return x
       def tp(_, t): return f(t)
-      return jax.custom_derivatives.linear_call(fn, tp, None, x)
-    jax.jit(f)(0.1)
+      return openarchx.custom_derivatives.linear_call(fn, tp, None, x)
+    openarchx.jit(f)(0.1)
 
   def test_linear_call_grad(self):
     def f(x, y):
       def fn(r, x): return x / r
       def tp(r, t): return t / r
-      return x + jax.custom_derivatives.linear_call(fn, tp, y, x)
+      return x + openarchx.custom_derivatives.linear_call(fn, tp, y, x)
 
     def f_ref(x, y):
       return x + x / y
 
     x = jnp.array(6.)
     y = jnp.array(3.)
-    self.assertAllClose(jax.grad(f)(x, y), jax.grad(f_ref)(x, y))
+    self.assertAllClose(openarchx.grad(f)(x, y), openarchx.grad(f_ref)(x, y))
 
   def test_basic(self):
     def f(x, y):
@@ -3795,14 +3795,14 @@ class CustomTransposeTest(jtu.JaxTestCase):
 
     x = jnp.ones(2) * 6.
     y = jnp.ones(2) * 3.
-    self.assertAllClose(f(x, y), jax.jit(f)(x, y))
+    self.assertAllClose(f(x, y), openarchx.jit(f)(x, y))
 
     f_ = lambda x: f(x, y)
     f_t = transpose_unary(f_, x)
-    g_ = jax.jit(f_)
+    g_ = openarchx.jit(f_)
     g_t = transpose_unary(g_, x)
-    self.assertAllClose(f_(x), jax.jit(f_)(x))
-    self.assertAllClose(f_t(x), jax.jit(f_t)(x))
+    self.assertAllClose(f_(x), openarchx.jit(f_)(x))
+    self.assertAllClose(f_t(x), openarchx.jit(f_t)(x))
     self.assertAllClose(f_(x), g_(x))
     self.assertAllClose(f_t(x), g_t(x))
 
@@ -3817,14 +3817,14 @@ class CustomTransposeTest(jtu.JaxTestCase):
 
     x = jnp.ones(2) * 6.
     y = jnp.ones(2) * 3.
-    self.assertAllClose(f(x, y), jax.jit(f)(x, y))
+    self.assertAllClose(f(x, y), openarchx.jit(f)(x, y))
 
     f_ = lambda x: f(x, y)
     f_t = transpose_unary(f_, x)
-    g_ = jax.jit(f_)
+    g_ = openarchx.jit(f_)
     g_t = transpose_unary(g_, x)
-    self.assertAllClose(f_(x), jax.jit(f_)(x))
-    self.assertAllClose(f_t(x), jax.jit(f_t)(x))
+    self.assertAllClose(f_(x), openarchx.jit(f_)(x))
+    self.assertAllClose(f_t(x), openarchx.jit(f_t)(x))
     self.assertAllClose(f_(x), g_(x))
     self.assertAllClose(f_t(x), g_t(x))
 
@@ -3877,7 +3877,7 @@ class CustomTransposeTest(jtu.JaxTestCase):
     self.assertAllClose(f_t(x), g_t(x))
 
   def test_compose_custom_jvp(self):
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def f(x):
       return jnp.sin(x)
 
@@ -3896,11 +3896,11 @@ class CustomTransposeTest(jtu.JaxTestCase):
       return jnp.cos(x) * t
 
     with config.use_direct_linearize(True):
-      self.assertAllClose(jax.grad(f)(0.5), jnp.cos(0.5))
+      self.assertAllClose(openarchx.grad(f)(0.5), jnp.cos(0.5))
 
   def test_input_none(self):
-    # ref: https://github.com/jax-ml/jax/issues/29009
-    @jax.custom_jvp
+    # ref: https://github.com/openarchx-ml/openarchx/issues/29009
+    @openarchx.custom_jvp
     def f(x, y): return y
     @f.defjvp
     def f_jvp(p, t): return f(*p), g(p, t)
@@ -3910,13 +3910,13 @@ class CustomTransposeTest(jtu.JaxTestCase):
     @g.def_transpose
     def gt(r, t): return None, jnp.zeros_like(r[1])
 
-    jax.grad(f, argnums=(1,))(None, jnp.float32(2))  # doesn't crash
+    openarchx.grad(f, argnums=(1,))(None, jnp.float32(2))  # doesn't crash
 
 
 class CustomDceTest(jtu.JaxTestCase):
 
   def test_basic(self):
-    @jax.experimental.custom_dce.custom_dce
+    @openarchx.experimental.custom_dce.custom_dce
     def f(x):
       return jnp.sin(x), jnp.cos(x)
 
@@ -3928,11 +3928,11 @@ class CustomDceTest(jtu.JaxTestCase):
       )
 
     x = jnp.array(1.1234)
-    self.assertAllClose(jax.jit(lambda x: f(x)[0])(x), jnp.exp(x))
-    self.assertAllClose(jax.jit(lambda x: f(x)[1])(x), jnp.sqrt(x))
+    self.assertAllClose(openarchx.jit(lambda x: f(x)[0])(x), jnp.exp(x))
+    self.assertAllClose(openarchx.jit(lambda x: f(x)[1])(x), jnp.sqrt(x))
 
   def test_recursive(self):
-    @jax.experimental.custom_dce.custom_dce
+    @openarchx.experimental.custom_dce.custom_dce
     def f(x):
       return jnp.exp(x), 10 * jnp.sqrt(x)
 
@@ -3942,11 +3942,11 @@ class CustomDceTest(jtu.JaxTestCase):
 
     x = 1.1234
     expected = f(x)
-    self.assertAllClose(jax.jit(lambda x: f(x)[0])(x), 2 * expected[0])
-    self.assertAllClose(jax.jit(lambda x: f(x)[1])(x), 2 * expected[1])
+    self.assertAllClose(openarchx.jit(lambda x: f(x)[0])(x), 2 * expected[0])
+    self.assertAllClose(openarchx.jit(lambda x: f(x)[1])(x), 2 * expected[1])
 
   def test_multiple_rounds(self):
-    @jax.experimental.custom_dce.custom_dce
+    @openarchx.experimental.custom_dce.custom_dce
     def f(x, y, z):
       return jnp.sin(x), jnp.sin(y), jnp.sin(z)
 
@@ -3960,7 +3960,7 @@ class CustomDceTest(jtu.JaxTestCase):
 
     patterns = []
     x, y, z = jnp.array(1.), jnp.array(2.), jnp.array(3.)
-    jaxpr = jax.make_jaxpr(f)(x, y, z).jaxpr
+    jaxpr = openarchx.make_jaxpr(f)(x, y, z).jaxpr
     new_jaxpr, used_ins = pe.dce_jaxpr(jaxpr, [True, False, True])
     assert used_ins == [True, False, True]
     new_jaxpr, used_ins = pe.dce_jaxpr(new_jaxpr, [True, False])
@@ -3968,7 +3968,7 @@ class CustomDceTest(jtu.JaxTestCase):
     assert patterns == [(True, False, True), (True, False, False)], patterns
 
   def test_batching(self):
-    @jax.experimental.custom_dce.custom_dce
+    @openarchx.experimental.custom_dce.custom_dce
     def f(x, y):
       return jnp.sin(x), jnp.sin(y)
 
@@ -3981,25 +3981,25 @@ class CustomDceTest(jtu.JaxTestCase):
 
     x = jnp.linspace(-0.1, 0.2, 5)
     y = jnp.linspace(3.0, 4.0, 5)
-    self.assertAllClose(jax.vmap(f)(x, y), f(x, y))
+    self.assertAllClose(openarchx.vmap(f)(x, y), f(x, y))
     self.assertAllClose(
-        jax.jit(lambda *args: jax.vmap(f)(*args)[0])(x, y), jnp.cos(x)
+        openarchx.jit(lambda *args: openarchx.vmap(f)(*args)[0])(x, y), jnp.cos(x)
     )
     self.assertAllClose(
-        jax.vmap(jax.jit(lambda *args: f(*args)[0]))(x, y), jnp.cos(x)
+        openarchx.vmap(openarchx.jit(lambda *args: f(*args)[0]))(x, y), jnp.cos(x)
     )
     self.assertAllClose(
-        jax.jit(lambda *args: jax.vmap(f)(*args)[1])(x, y), jnp.cos(y)
+        openarchx.jit(lambda *args: openarchx.vmap(f)(*args)[1])(x, y), jnp.cos(y)
     )
     self.assertAllClose(
-        jax.vmap(jax.jit(lambda *args: f(*args)[1]))(x, y), jnp.cos(y)
+        openarchx.vmap(openarchx.jit(lambda *args: f(*args)[1]))(x, y), jnp.cos(y)
     )
 
   def test_composes_with_custom_vjp(self):
     # custom_dce must be the "outer" decorator (for now!) because custom_vjp
     # doesn't pass through DCE.
-    @jax.experimental.custom_dce.custom_dce
-    @jax.custom_vjp
+    @openarchx.experimental.custom_dce.custom_dce
+    @openarchx.custom_vjp
     def f(x, y):
       return jnp.sin(x) * y, x * jnp.sin(y)
 
@@ -4021,16 +4021,16 @@ class CustomDceTest(jtu.JaxTestCase):
     f.defvjp(f_fwd, f_bwd)
 
     x, y = jnp.array(1.), jnp.array(2.)
-    self.assertAllClose(jax.jit(lambda *args: f(*args)[0])(x, y),
+    self.assertAllClose(openarchx.jit(lambda *args: f(*args)[0])(x, y),
                         jnp.cos(x) * y)
-    jax.grad(lambda *args: f(*args)[0])(x, y)  # Doesn't crash.
+    openarchx.grad(lambda *args: f(*args)[0])(x, y)  # Doesn't crash.
 
   def test_can_optimize_remat(self):
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(x):
       return jnp.tan(x)
 
-    @jax.experimental.custom_dce.custom_dce
+    @openarchx.experimental.custom_dce.custom_dce
     def f_fwd(x):
       return jnp.sin(x), (x,)
 
@@ -4051,15 +4051,15 @@ class CustomDceTest(jtu.JaxTestCase):
     f.defvjp(f_fwd, f_bwd)
 
     def temp(x):
-      out = jax.remat(f)(x)
+      out = openarchx.remat(f)(x)
       out = out ** 2
       return out
 
-    v, g = jax.value_and_grad(temp)(3.2)
+    v, g = openarchx.value_and_grad(temp)(3.2)
     self.assertAllClose(v, jnp.tan(3.2)**2)
 
   def test_static_argnums(self):
-    @partial(jax.experimental.custom_dce.custom_dce, static_argnums=(0,))
+    @partial(openarchx.experimental.custom_dce.custom_dce, static_argnums=(0,))
     def g(f, x):
       return f(x), 10 * f(x)
 
@@ -4071,11 +4071,11 @@ class CustomDceTest(jtu.JaxTestCase):
     x = 1.1234
     f = lambda x: jnp.exp(x)
     expected = g(f, x)
-    self.assertAllClose(jax.jit(lambda x: g(f, x)[0])(x), 2 * expected[0])
-    self.assertAllClose(jax.jit(lambda x: g(f, x)[1])(x), 2 * expected[1])
+    self.assertAllClose(openarchx.jit(lambda x: g(f, x)[0])(x), 2 * expected[0])
+    self.assertAllClose(openarchx.jit(lambda x: g(f, x)[1])(x), 2 * expected[1])
 
   def test_shape_mismatch_error(self):
-    @jax.experimental.custom_dce.custom_dce
+    @openarchx.experimental.custom_dce.custom_dce
     def f(x):
       return jnp.stack((x, x)), jnp.cos(x)
 
@@ -4091,15 +4091,15 @@ class CustomDceTest(jtu.JaxTestCase):
         ValueError,
         r'Custom DCE rule .* same shapes/dtypes .* output\[0\]',
     ):
-      jax.jit(lambda x: f(x)[0])(x)
+      openarchx.jit(lambda x: f(x)[0])(x)
     with self.assertRaisesRegex(
         ValueError,
         r'Custom DCE rule .* same shapes/dtypes .* output\[1\]',
     ):
-      jax.jit(lambda x: f(x)[1])(x)
+      openarchx.jit(lambda x: f(x)[1])(x)
 
   def test_missing_output_error(self):
-    @jax.experimental.custom_dce.custom_dce
+    @openarchx.experimental.custom_dce.custom_dce
     def f(x):
       return jnp.sin(x), jnp.cos(x)
 
@@ -4112,10 +4112,10 @@ class CustomDceTest(jtu.JaxTestCase):
         ValueError,
         r'Custom DCE rule .* produce values for all .* output\[0\]',
     ):
-      jax.jit(lambda x: f(x)[0])(x)
+      openarchx.jit(lambda x: f(x)[0])(x)
 
   def test_consts(self):
-    @jax.experimental.custom_dce.custom_dce
+    @openarchx.experimental.custom_dce.custom_dce
     def f(x):
       return np.eye(1) * jnp.sin(x), jnp.cos(x)
 
@@ -4128,11 +4128,11 @@ class CustomDceTest(jtu.JaxTestCase):
 
     x = jnp.array(1.1234)
     expected = rule([True, True], x)
-    self.assertAllClose(jax.jit(lambda x: f(x)[0])(x), expected[0])
-    self.assertAllClose(jax.jit(lambda x: f(x)[1])(x), expected[1])
+    self.assertAllClose(openarchx.jit(lambda x: f(x)[0])(x), expected[0])
+    self.assertAllClose(openarchx.jit(lambda x: f(x)[1])(x), expected[1])
 
   def test_resolve_kwargs_error_message(self):
-    @jax.experimental.custom_dce.custom_dce
+    @openarchx.experimental.custom_dce.custom_dce
     def f(x, y, *, z=None):
       return jnp.sin(x) * y, x * jnp.sin(y)
 
@@ -4158,7 +4158,7 @@ class CustomDceTest(jtu.JaxTestCase):
 class CustomVmapTest(jtu.JaxTestCase):
 
   def test_basic(self):
-    @jax.custom_batching.custom_vmap
+    @openarchx.custom_batching.custom_vmap
     def f(x): return jnp.sin(x)
 
     @f.def_vmap
@@ -4174,11 +4174,11 @@ class CustomVmapTest(jtu.JaxTestCase):
     ys = api.vmap(f)(xs)
     self.assertAllClose(ys, jnp.cos(xs))
 
-  @jax.numpy_dtype_promotion('standard')
+  @openarchx.numpy_dtype_promotion('standard')
   def test_closure(self):
     z = jnp.array([2., 1., 3.])
 
-    @jax.custom_batching.custom_vmap
+    @openarchx.custom_batching.custom_vmap
     def f(x): return z + jnp.sin(x)
 
     @f.def_vmap
@@ -4198,7 +4198,7 @@ class CustomVmapTest(jtu.JaxTestCase):
     self.assertAllClose(ys, z + jnp.cos(xs))
 
   def test_rule_multi_output(self):
-    @jax.custom_batching.custom_vmap
+    @openarchx.custom_batching.custom_vmap
     def f(x): return jnp.sin(x), jnp.cos(x)
 
     @f.def_vmap
@@ -4214,7 +4214,7 @@ class CustomVmapTest(jtu.JaxTestCase):
     self.assertAllClose(ys2, jnp.sin(xs))
 
   def test_nary(self):
-    @jax.custom_batching.custom_vmap
+    @openarchx.custom_batching.custom_vmap
     def f(x, y): return jnp.sin(x) + y ** 2.
 
     @f.def_vmap
@@ -4230,7 +4230,7 @@ class CustomVmapTest(jtu.JaxTestCase):
     self.assertAllClose(zs, jnp.cos(xs) + ys ** 2.)
 
   def test_nary_mixed_batching(self):
-    @jax.custom_batching.custom_vmap
+    @openarchx.custom_batching.custom_vmap
     def vector_dot(u, v):
       self.assertEqual(u.ndim, 1)
       self.assertEqual(v.ndim, 1)
@@ -4280,7 +4280,7 @@ class CustomVmapTest(jtu.JaxTestCase):
     self.assertEqual(in_batched_log[3], [True, True])
 
   def test_rule_input_signature(self):
-    @jax.custom_batching.custom_vmap
+    @openarchx.custom_batching.custom_vmap
     def f(x): return jnp.sin(x)
 
     rule_args = []
@@ -4298,7 +4298,7 @@ class CustomVmapTest(jtu.JaxTestCase):
     self.assertEqual(len(in_batched), 1)
 
   def test_rule_output_vs_batching_output_mismatch(self):
-    @jax.custom_batching.custom_vmap
+    @openarchx.custom_batching.custom_vmap
     def f(x): return jnp.sin(x)
 
     @f.def_vmap
@@ -4313,7 +4313,7 @@ class CustomVmapTest(jtu.JaxTestCase):
         lambda: api.vmap(f)(xs))
 
   def test_rule_vs_call_output_mismatch(self):
-    @jax.custom_batching.custom_vmap
+    @openarchx.custom_batching.custom_vmap
     def f(x): return jnp.sin(x)
 
     @f.def_vmap
@@ -4328,7 +4328,7 @@ class CustomVmapTest(jtu.JaxTestCase):
         lambda: api.vmap(f)(xs))
 
   def test_jvp_basic(self):
-    @jax.custom_batching.custom_vmap
+    @openarchx.custom_batching.custom_vmap
     def f(x): return jnp.sin(x)
 
     @f.def_vmap
@@ -4354,12 +4354,12 @@ class CustomVmapTest(jtu.JaxTestCase):
     self.assertAllClose(ys, jnp.cos(xs))
     self.assertAllClose(tys, -jnp.sin(xs) * txs)
 
-  @jax.numpy_dtype_promotion('standard')
+  @openarchx.numpy_dtype_promotion('standard')
   def test_jvp_closure(self):
     z = jnp.array([2., 1., 3.])
     def bcast(x): return z + x - z
 
-    @jax.custom_batching.custom_vmap
+    @openarchx.custom_batching.custom_vmap
     def f(x): return z + jnp.sin(x)
 
     @f.def_vmap
@@ -4386,7 +4386,7 @@ class CustomVmapTest(jtu.JaxTestCase):
     self.assertAllClose(tys, bcast(-jnp.sin(xs)) * txs)
 
   def test_jvp_nary(self):
-    @jax.custom_batching.custom_vmap
+    @openarchx.custom_batching.custom_vmap
     def f(x, y): return jnp.sin(x) + y
 
     @f.def_vmap
@@ -4409,7 +4409,7 @@ class CustomVmapTest(jtu.JaxTestCase):
     self.assertAllClose(tzs, -jnp.sin(xs) * txs + tys)
 
   def test_jvp_extra_batched_tangents(self):
-    @jax.custom_batching.custom_vmap
+    @openarchx.custom_batching.custom_vmap
     def f(x): return jnp.sin(x)
 
     @f.def_vmap
@@ -4429,7 +4429,7 @@ class CustomVmapTest(jtu.JaxTestCase):
   def test_jacfwd(self):
     # jacfwd is another way to exercise extra-batched tangents
 
-    @jax.custom_batching.custom_vmap
+    @openarchx.custom_batching.custom_vmap
     def f(x): return jnp.sin(x)
 
     @f.def_vmap
@@ -4443,7 +4443,7 @@ class CustomVmapTest(jtu.JaxTestCase):
     self.assertAllClose(j, -jnp.diag(jnp.sin(x)))
 
   def test_jvp_extra_batched_primals(self):
-    @jax.custom_batching.custom_vmap
+    @openarchx.custom_batching.custom_vmap
     def f(x): return jnp.sin(x)
 
     @f.def_vmap
@@ -4461,22 +4461,22 @@ class CustomVmapTest(jtu.JaxTestCase):
     self.assertAllClose(tys, -jnp.sin(xs) * tx)
 
   def test_jvp_extra_batched_primals_with_linear_vmap_rule(self):
-    # When a function is linear, its Jacobian is constant. JAX's JVP
+    # When a function is linear, its Jacobian is constant. OPENARCHX's JVP
     # of linear functions takes advantage of this: when mapping over a
     # batch of primals relative to a fixed (i.e. symbolically
     # replicated) tangent, output tangents remain replicated as well
-    # (i.e. JAX will not broadcast them). This is true in general, and
+    # (i.e. OPENARCHX will not broadcast them). This is true in general, and
     # this test checks that vmapped JVPs continue to behave this way
     # when custom_vmap is involved and the custom vmap rule is linear.
 
-    @jax.custom_batching.custom_vmap
+    @openarchx.custom_batching.custom_vmap
     def f_linear(x): return 7. * x
 
     @f_linear.def_vmap
     def linear_rule(axis_size, in_batched, xs):
       return 11. * xs, in_batched[0]
 
-    @jax.custom_batching.custom_vmap
+    @openarchx.custom_batching.custom_vmap
     def f_nonlinear(x): return jnp.sin(x)
 
     @f_nonlinear.def_vmap
@@ -4506,7 +4506,7 @@ class CustomVmapTest(jtu.JaxTestCase):
     # depend on input tangents, extra-batched input tangents can
     # create batched output primals, as this test checks.
 
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def cos_with_invalid_dataflow_jvp(x): return jnp.cos(x)
 
     @cos_with_invalid_dataflow_jvp.defjvp
@@ -4514,7 +4514,7 @@ class CustomVmapTest(jtu.JaxTestCase):
       [x], [tx] = x, tx
       return jnp.cos(x * tx), tx
 
-    @jax.custom_batching.custom_vmap
+    @openarchx.custom_batching.custom_vmap
     def f(x): return jnp.sin(x)
 
     @f.def_vmap
@@ -4537,21 +4537,21 @@ class CustomVmapTest(jtu.JaxTestCase):
             f_jvp, in_axes=(None, 0), out_axes=(None, 0))(x, txs))
 
   def test_tree(self):
-    tree_sin = partial(jax.tree.map, jnp.sin)
-    tree_cos = partial(jax.tree.map, jnp.cos)
+    tree_sin = partial(openarchx.tree.map, jnp.sin)
+    tree_cos = partial(openarchx.tree.map, jnp.cos)
 
     x, xs = jnp.array(1.), jnp.arange(3)
     x  = (x,  [x  + 1, x  + 2], [x  + 3], x  + 4)
     xs = (xs, [xs + 1, xs + 2], [xs + 3], xs + 4)
-    in_batched_ref = jax.tree.map(lambda _: True, x)
+    in_batched_ref = openarchx.tree.map(lambda _: True, x)
 
-    @jax.custom_batching.custom_vmap
+    @openarchx.custom_batching.custom_vmap
     def f(xs): return tree_sin(xs)
 
     @f.def_vmap
     def rule(axis_size, in_batched, xs):
       self.assertEqual(in_batched, [in_batched_ref])
-      sz, = {z.shape[0] for z in jax.tree.leaves(xs)}
+      sz, = {z.shape[0] for z in openarchx.tree.leaves(xs)}
       self.assertEqual(axis_size, sz)
       return tree_cos(xs), in_batched[0]
 
@@ -4561,21 +4561,21 @@ class CustomVmapTest(jtu.JaxTestCase):
     self.assertAllClose(ys, tree_cos(xs))
 
   def test_tree_with_nones(self):
-    tree_sin = partial(jax.tree.map, jnp.sin)
-    tree_cos = partial(jax.tree.map, jnp.cos)
+    tree_sin = partial(openarchx.tree.map, jnp.sin)
+    tree_cos = partial(openarchx.tree.map, jnp.cos)
 
     x, xs = jnp.array(1.), jnp.arange(3)
     x  = (x,  [x  + 1, None], [x  + 3], None)
     xs = (xs, [xs + 1, None], [xs + 3], None)
-    in_batched_ref = jax.tree.map(lambda _: True, x)
+    in_batched_ref = openarchx.tree.map(lambda _: True, x)
 
-    @jax.custom_batching.custom_vmap
+    @openarchx.custom_batching.custom_vmap
     def f(xs): return tree_sin(xs)
 
     @f.def_vmap
     def rule(axis_size, in_batched, xs):
       self.assertEqual(in_batched, [in_batched_ref])
-      sz, = {z.shape[0] for z in jax.tree.leaves(xs)}
+      sz, = {z.shape[0] for z in openarchx.tree.leaves(xs)}
       self.assertEqual(axis_size, sz)
       return tree_cos(xs), in_batched[0]
 
@@ -4585,7 +4585,7 @@ class CustomVmapTest(jtu.JaxTestCase):
     self.assertAllClose(ys, tree_cos(xs))
 
   def test_jit(self):
-    @jax.custom_batching.custom_vmap
+    @openarchx.custom_batching.custom_vmap
     def f(x): return jnp.sin(x)
 
     @f.def_vmap
@@ -4600,7 +4600,7 @@ class CustomVmapTest(jtu.JaxTestCase):
     self.assertAllClose(api.vmap(jit(f))(xs), api.vmap(f)(xs))
 
   def test_sequential_vmap_basic(self):
-    @jax.custom_batching.sequential_vmap
+    @openarchx.custom_batching.sequential_vmap
     def f(x):
       return x + 1.
 
@@ -4614,7 +4614,7 @@ class CustomVmapTest(jtu.JaxTestCase):
     self.assertEqual(str(jaxpr), str(jaxpr_ref))
 
   def test_sequential_vmap_nary_same_batching(self):
-    @jax.custom_batching.sequential_vmap
+    @openarchx.custom_batching.sequential_vmap
     def f(x, y):
       return x + y
 
@@ -4628,7 +4628,7 @@ class CustomVmapTest(jtu.JaxTestCase):
     self.assertEqual(str(jaxpr), str(jaxpr_ref))
 
   def test_sequential_vmap_nary_mixed_batching(self):
-    @jax.custom_batching.sequential_vmap
+    @openarchx.custom_batching.sequential_vmap
     def f(x, y):
       return x + y
 
@@ -4654,7 +4654,7 @@ class CustomVmapTest(jtu.JaxTestCase):
       return x**2
 
     x = np.arange(16)
-    y = jax.lax.map(f, x, batch_size=batch_size)
+    y = openarchx.lax.map(f, x, batch_size=batch_size)
 
     np.testing.assert_array_equal(y, x**2)
 
@@ -4670,10 +4670,10 @@ class CustomVmapTest(jtu.JaxTestCase):
     inputs = {'a': np.arange(16)}
     expected = np.arange(16) ** 2
 
-    outputs = jax.lax.map(f, inputs, batch_size=batch_size)
+    outputs = openarchx.lax.map(f, inputs, batch_size=batch_size)
     self.assertAllClose(outputs['b'], expected)
 
-    outputs = jax.lax.map(
+    outputs = openarchx.lax.map(
       f, inputs, batch_size=batch_size
     )
     self.assertAllClose(outputs['b'], expected)
@@ -4684,19 +4684,19 @@ class CustomVmapTest(jtu.JaxTestCase):
       self.assertEqual(x.shape, (4,))
       return (x + a)**2
 
-    x = jax.random.randint(jax.random.key(0), (16, 4), -10, 10)
-    a = jax.random.randint(jax.random.key(1), (16, 4), -10, 10)
+    x = openarchx.random.randint(openarchx.random.key(0), (16, 4), -10, 10)
+    a = openarchx.random.randint(openarchx.random.key(1), (16, 4), -10, 10)
 
-    @jax.jit
+    @openarchx.jit
     def g(x, a):
-      return jax.lax.map(f, (x, a), batch_size=8)
+      return openarchx.lax.map(f, (x, a), batch_size=8)
 
     y = g(x, a)
 
     self.assertAllClose(y, (x + a)**2)
 
   def test_undefined_rule(self):
-    @jax.custom_batching.custom_vmap
+    @openarchx.custom_batching.custom_vmap
     def f(x): return jnp.sin(x)
 
     with self.assertRaisesRegex(
@@ -4704,7 +4704,7 @@ class CustomVmapTest(jtu.JaxTestCase):
       f(0.5)
 
   def test_kwargs(self):
-    @jax.custom_batching.custom_vmap
+    @openarchx.custom_batching.custom_vmap
     def f(x): return jnp.sin(x)
 
     @f.def_vmap
@@ -4721,7 +4721,7 @@ class CustomVmapTest(jtu.JaxTestCase):
     self.assertAllClose(ys, jnp.cos(xs))
 
   def test_partial_eval_raises(self):
-    @jax.custom_batching.custom_vmap
+    @openarchx.custom_batching.custom_vmap
     def f(x):
       return jnp.sin(x)
 
@@ -4734,11 +4734,11 @@ class CustomVmapTest(jtu.JaxTestCase):
         ValueError,
         "Linearization failed to produce known values for all output primals",
     ):
-      jax.grad(f)(0.5)
+      openarchx.grad(f)(0.5)
 
   def test_compose_custom_vjp(self):
-    @jax.custom_vjp
-    @jax.custom_batching.custom_vmap
+    @openarchx.custom_vjp
+    @openarchx.custom_batching.custom_vmap
     def f(x, y):
       return jnp.sin(x) * y
 
@@ -4757,32 +4757,32 @@ class CustomVmapTest(jtu.JaxTestCase):
 
     xs = jnp.linspace(0, 1, 5)
     ys = jnp.linspace(-0.1, 0.1, 5)
-    self.assertAllClose(jax.vmap(f)(xs, ys), jnp.cos(xs) * ys)
-    jax.grad(f)(xs[0], ys[0])  # Doesn't crash.
+    self.assertAllClose(openarchx.vmap(f)(xs, ys), jnp.cos(xs) * ys)
+    openarchx.grad(f)(xs[0], ys[0])  # Doesn't crash.
 
   def test_compose_custom_vjp_bwd_rule(self):
     # This tests the case where both the forward and backward rules are wrapped
     # in custom_vmap.
-    @jax.custom_batching.sequential_vmap
+    @openarchx.custom_batching.sequential_vmap
     def fun_fwd(x, y):
       return jnp.sin(x) * y, (x, y)
 
-    @jax.custom_batching.sequential_vmap
+    @openarchx.custom_batching.sequential_vmap
     def fun_bwd(res, ct):
       x, y = res
       return x * ct, y * ct
 
-    fun = jax.custom_vjp(lambda *args: fun_fwd(*args)[0])
+    fun = openarchx.custom_vjp(lambda *args: fun_fwd(*args)[0])
     fun.defvjp(fun_fwd, fun_bwd)
 
     xs = jnp.linspace(0, 1, 5)
     y = jnp.array(0.5, dtype=xs.dtype)
-    f = jax.vmap(jax.jit(fun), in_axes=(0, None))
-    out, f_vjp = jax.vjp(f, xs, y)
+    f = openarchx.vmap(openarchx.jit(fun), in_axes=(0, None))
+    out, f_vjp = openarchx.vjp(f, xs, y)
     f_vjp(out)  # Doesn't crash.
 
   def test_resolve_kwargs_error_message(self):
-    @jax.custom_batching.custom_vmap
+    @openarchx.custom_batching.custom_vmap
     def f(x, y, *, z=None):
       return jnp.sin(x) * y
 
@@ -4809,9 +4809,9 @@ class CustomApiTest(jtu.JaxTestCase):
   """Test interactions among the custom_{vmap,jvp,vjp,transpose,*} APIs"""
 
   def test_method_forwarding(self):
-    @jax.custom_batching.custom_vmap
-    @jax.custom_jvp
-    @jax.custom_transpose.custom_transpose
+    @openarchx.custom_batching.custom_vmap
+    @openarchx.custom_jvp
+    @openarchx.custom_transpose.custom_transpose
     def f(x): return 2. * x
 
     # none of these err:
@@ -4824,7 +4824,7 @@ class CustomApiTest(jtu.JaxTestCase):
 
   def test_def_method_forwarding_all_permutations(self):
     for wraps in it.permutations([
-        jax.custom_jvp, jax.custom_transpose.custom_transpose, jax.custom_batching.custom_vmap]):
+        openarchx.custom_jvp, openarchx.custom_transpose.custom_transpose, openarchx.custom_batching.custom_vmap]):
       f = lambda x: x + 1.
       for wrap in wraps:
         f = wrap(f)
@@ -4833,7 +4833,7 @@ class CustomApiTest(jtu.JaxTestCase):
           self.assertIsInstance(getattr(f, method), Callable)
 
     for decorators in it.permutations([
-        jax.custom_vjp, jax.custom_transpose.custom_transpose, jax.custom_batching.custom_vmap]):
+        openarchx.custom_vjp, openarchx.custom_transpose.custom_transpose, openarchx.custom_batching.custom_vmap]):
       f = lambda x: x + 1.
       for decorator in decorators:
         f = decorator(f)

@@ -1,4 +1,4 @@
-# Copyright 2023 The JAX Authors.
+# Copyright 2023 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -14,20 +14,20 @@
 
 from absl.testing import absltest
 
-import jax
-import jax.extend as jex
-import jax.numpy as jnp
+import openarchx
+import openarchx.extend as jex
+import openarchx.numpy as jnp
 
-from jax._src import abstract_arrays
-from jax._src import api
-from jax._src import linear_util
-from jax._src import prng
-from jax._src import test_util as jtu
-from jax._src import xla_bridge
-from jax._src.interpreters import mlir
-from jax._src.lib import xla_client
+from openarchx._src import abstract_arrays
+from openarchx._src import api
+from openarchx._src import linear_util
+from openarchx._src import prng
+from openarchx._src import test_util as jtu
+from openarchx._src import xla_bridge
+from openarchx._src.interpreters import mlir
+from openarchx._src.lib import xla_client
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 
 class ExtendTest(jtu.JaxTestCase):
@@ -75,24 +75,24 @@ class RandomTest(jtu.JaxTestCase):
 
   def test_key_make_with_custom_impl(self):
     impl = self.make_custom_impl(shape=(4, 2, 7), seed=True)
-    k = jax.random.key(42, impl=impl)
+    k = openarchx.random.key(42, impl=impl)
     self.assertEqual(k.shape, ())
-    self.assertEqual(impl, jax.random.key_impl(k))
+    self.assertEqual(impl, openarchx.random.key_impl(k))
 
   def test_key_wrap_with_custom_impl(self):
     shape = (4, 2, 7)
     impl = self.make_custom_impl(shape=shape)
     data = jnp.ones((3, *shape), dtype=jnp.dtype('uint32'))
-    k = jax.random.wrap_key_data(data, impl=impl)
+    k = openarchx.random.wrap_key_data(data, impl=impl)
     self.assertEqual(k.shape, (3,))
-    self.assertEqual(impl, jax.random.key_impl(k))
+    self.assertEqual(impl, openarchx.random.key_impl(k))
 
   def test_key_impl_is_spec(self):
     # this is counterpart to random_test.py:
     # KeyArrayTest.test_key_impl_builtin_is_string_name
     spec_ref = self.make_custom_impl(shape=(4, 2, 7), seed=True)
-    key = jax.random.key(42, impl=spec_ref)
-    spec = jax.random.key_impl(key)
+    key = openarchx.random.key(42, impl=spec_ref)
+    spec = openarchx.random.key_impl(key)
     self.assertEqual(repr(spec), f"PRNGSpec({spec_ref._impl.name!r})")
 
 

@@ -1,4 +1,4 @@
-# Copyright 2024 The JAX Authors.
+# Copyright 2024 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -18,18 +18,18 @@ from typing import Any
 
 from absl.testing import absltest
 from absl.testing import parameterized
-import jax
-from jax._src import test_util as jtu
-import jax.experimental.pallas.ops.tpu.megablox as mblx
-import jax.numpy as jnp
+import openarchx
+from openarchx._src import test_util as jtu
+import openarchx.experimental.pallas.ops.tpu.megablox as mblx
+import openarchx.numpy as jnp
 import numpy as np
 
 import hypothesis as hp
 import hypothesis.strategies as hps
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
-P = jax.sharding.PartitionSpec
+P = openarchx.sharding.PartitionSpec
 
 partial = functools.partial
 
@@ -97,13 +97,13 @@ GROUPED_MATMUL_TESTS = (
 
 def random_dense(
     shape: tuple[int, ...],
-    key: jax.Array,
+    key: openarchx.Array,
     dtype: jnp.dtype,
     limit: int | None = None,
 ) -> jnp.ndarray:
   if limit is None:
     limit = 1 / np.prod(shape)
-  x = jax.random.uniform(key, shape, dtype, minval=-limit, maxval=limit)  # pylint: disable=invalid-unary-operand-type
+  x = openarchx.random.uniform(key, shape, dtype, minval=-limit, maxval=limit)  # pylint: disable=invalid-unary-operand-type
   return x.astype(jnp.bfloat16).astype(dtype)
 
 def dot(
@@ -115,7 +115,7 @@ def dot(
 ) -> jnp.ndarray:
   lhs = jnp.transpose(lhs) if transpose_lhs else lhs
   rhs = jnp.transpose(rhs) if transpose_rhs else rhs
-  return jax.lax.dot(lhs, rhs, preferred_element_type=preferred_element_type)
+  return openarchx.lax.dot(lhs, rhs, preferred_element_type=preferred_element_type)
 
 def reference_gmm(
     lhs: jnp.ndarray,
@@ -177,7 +177,7 @@ class GroupedMatmulTest(jtu.JaxTestCase):
       self.skipTest("Test requires TPU device.")
 
     super().setUp()
-    self.key = jax.random.PRNGKey(1234)
+    self.key = openarchx.random.PRNGKey(1234)
 
   def assert_allclose(
       self,
@@ -211,13 +211,13 @@ class GroupedMatmulTest(jtu.JaxTestCase):
     )
     transpose_rhs = data.draw(hps.booleans())
 
-    key = jax.random.key(seed)
-    k1, k2 = jax.random.split(key, 2)
+    key = openarchx.random.key(seed)
+    k1, k2 = openarchx.random.split(key, 2)
     lhs = random_dense((m, k), k1, lhs_dtype, limit=1)
     rhs = random_dense((num_groups, k, n), k2, rhs_dtype, limit=1)
     group_sizes = data.draw(group_sizes_strategy(m=m, num_groups=num_groups))
 
-    out, vjpfun = jax.vjp(
+    out, vjpfun = openarchx.vjp(
         partial(
             mblx.gmm,
             preferred_element_type=out_dtype,
@@ -235,7 +235,7 @@ class GroupedMatmulTest(jtu.JaxTestCase):
           lhs, rhs, group_sizes, preferred_element_type=preferred_element_type
       )
 
-    expected_out, reference_vjpfun = jax.vjp(
+    expected_out, reference_vjpfun = openarchx.vjp(
         partial(reference_fn, preferred_element_type=out_dtype),
         lhs,
         rhs.swapaxes(1, 2) if transpose_rhs else rhs,
@@ -300,13 +300,13 @@ class GroupedMatmulTest(jtu.JaxTestCase):
         for _ in range(3)
     )
 
-    key = jax.random.key(seed)
-    k1, k2 = jax.random.split(key, 2)
+    key = openarchx.random.key(seed)
+    k1, k2 = openarchx.random.split(key, 2)
     lhs = random_dense((m, k), k1, lhs_dtype, limit=1)
     rhs = random_dense((num_groups, k, n), k2, rhs_dtype, limit=1)
     group_sizes = data.draw(group_sizes_strategy(m=m, num_groups=num_groups))
 
-    out, shard_vjpfun = jax.vjp(
+    out, shard_vjpfun = openarchx.vjp(
         partial(mblx.gmm, preferred_element_type=out_dtype),
         lhs,
         rhs[0:group_stride],
@@ -314,7 +314,7 @@ class GroupedMatmulTest(jtu.JaxTestCase):
     )
     vjpfuns = [shard_vjpfun]
     for group_offset in range(group_stride, num_groups, group_stride):
-      out, shard_vjpfun = jax.vjp(
+      out, shard_vjpfun = openarchx.vjp(
           lambda lhs, rhs, group_sizes, out: mblx.gmm(
               lhs,
               rhs,
@@ -330,7 +330,7 @@ class GroupedMatmulTest(jtu.JaxTestCase):
       )
       vjpfuns.append(shard_vjpfun)
 
-    expected_out, reference_vjpfun = jax.vjp(
+    expected_out, reference_vjpfun = openarchx.vjp(
         partial(reference_gmm, preferred_element_type=out_dtype),
         lhs,
         rhs,

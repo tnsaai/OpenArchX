@@ -1,4 +1,4 @@
-# Copyright 2024 The JAX Authors.
+# Copyright 2024 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -24,13 +24,13 @@ os.environ["XLA_PYTHON_CLIENT_MEM_FRACTION"] = "0.5"
 from absl.testing import absltest
 from absl.testing import parameterized
 
-import jax
-from jax._src import config
-from jax._src import test_util as jtu
-from jax._src.pallas import pallas_call
-import jax.numpy as jnp
-from jax.experimental import pallas as pl
-from jax import export
+import openarchx
+from openarchx._src import config
+from openarchx._src import test_util as jtu
+from openarchx._src.pallas import pallas_call
+import openarchx.numpy as jnp
+from openarchx.experimental import pallas as pl
+from openarchx import export
 import numpy as np
 
 
@@ -52,10 +52,10 @@ def matmul_kernel(x_ref, y_ref, o_ref):
   o_ref[...] += x_ref[...] @ y_ref[...]
 
 
-@functools.partial(jax.jit, static_argnames=['block_shape'])
+@functools.partial(openarchx.jit, static_argnames=['block_shape'])
 def matmul(
-    x: jax.Array,
-    y: jax.Array,
+    x: openarchx.Array,
+    y: openarchx.Array,
     *,
     block_shape=(128, 128, 128)
 ):
@@ -69,7 +69,7 @@ def matmul(
   grid = (m // block_m, n // block_n, l // block_l)
   fused_matmul = pl.pallas_call(
       functools.partial(matmul_kernel),
-      out_shape=jax.ShapeDtypeStruct((m, n), jnp.float32),
+      out_shape=openarchx.ShapeDtypeStruct((m, n), jnp.float32),
       in_specs=[
           pl.BlockSpec((block_m, block_l), lambda i, j, k: (i, k)),
           pl.BlockSpec((block_l, block_n), lambda i, j, k: (k, j)),
@@ -85,7 +85,7 @@ class ShapePolyTest(jtu.JaxTestCase,
                     parameterized.TestCase):
 
   def setUp(self):
-    if jax.config.x64_enabled:
+    if openarchx.config.x64_enabled:
       self.skipTest("Only works in 32-bit")
     if (jtu.test_device_matches(["cuda"]) and
         not jtu.is_cuda_compute_capability_at_least("8.0")):
@@ -109,7 +109,7 @@ class ShapePolyTest(jtu.JaxTestCase,
               (x.shape[1] + 1) // block_shape[1])
       return pl.pallas_call(
           copy_kernel,
-          out_shape=jax.ShapeDtypeStruct(x.shape, x.dtype),
+          out_shape=openarchx.ShapeDtypeStruct(x.shape, x.dtype),
           in_specs=[pl.BlockSpec(block_shape, lambda i, j: (i, j))],
           out_specs=pl.BlockSpec(block_shape, lambda i, j: (i, j)),
           grid=grid,
@@ -123,8 +123,8 @@ class ShapePolyTest(jtu.JaxTestCase,
 
     w, h = export.symbolic_shape("w, h")
     exp = export.export(
-        jax.jit(f),
-        platforms=["tpu"])(jax.ShapeDtypeStruct((w, h), jnp.int32))
+        openarchx.jit(f),
+        platforms=["tpu"])(openarchx.ShapeDtypeStruct((w, h), jnp.int32))
 
     if jtu.test_device_matches(["tpu"]):
       res_exp_1 = exp.call(x1)
@@ -140,8 +140,8 @@ class ShapePolyTest(jtu.JaxTestCase,
         NotImplementedError,
         "dynamic grid bounds not supported in the Triton backend"):
       export.export(
-          jax.jit(functools.partial(f, backend="triton")),
-          platforms=["cuda"])(jax.ShapeDtypeStruct((w, h), jnp.int32))
+          openarchx.jit(functools.partial(f, backend="triton")),
+          platforms=["cuda"])(openarchx.ShapeDtypeStruct((w, h), jnp.int32))
 
   def test_block_sizes_must_be_static_no_grid(self):
     def f(x, *, eager=False):  # x: f32[w, h]
@@ -149,7 +149,7 @@ class ShapePolyTest(jtu.JaxTestCase,
         o_ref[...] = x_ref[...]
       return pl.pallas_call(
           copy_one,
-          out_shape=jax.ShapeDtypeStruct(x.shape, x.dtype),
+          out_shape=openarchx.ShapeDtypeStruct(x.shape, x.dtype),
           interpret=eager and jtu.test_device_matches(["cpu"]))(x)
     shape1 = (128, 256)
     x1 = jnp.arange(math.prod(shape1), dtype=np.int32).reshape(shape1)
@@ -161,8 +161,8 @@ class ShapePolyTest(jtu.JaxTestCase,
         ValueError,
         "shape polymorphism for Pallas does not support dynamically-shaped blocks"):
       export.export(
-          jax.jit(f),
-          platforms=["tpu"])(jax.ShapeDtypeStruct((w, h), jnp.int32))
+          openarchx.jit(f),
+          platforms=["tpu"])(openarchx.ShapeDtypeStruct((w, h), jnp.int32))
 
   def test_block_sizes_must_be_static(self):
     def f(x, *, eager=False):  # x: f32[w, h]
@@ -172,7 +172,7 @@ class ShapePolyTest(jtu.JaxTestCase,
       block_shape = (x.shape[0] // grid[0], x.shape[1] // grid[1])
       return pl.pallas_call(
           copy_one,
-          out_shape=jax.ShapeDtypeStruct(x.shape, x.dtype),
+          out_shape=openarchx.ShapeDtypeStruct(x.shape, x.dtype),
           in_specs=[pl.BlockSpec(block_shape, lambda i, j: (i, j))],
           out_specs=pl.BlockSpec(block_shape, lambda i, j: (i, j)),
           grid=grid,
@@ -188,18 +188,18 @@ class ShapePolyTest(jtu.JaxTestCase,
         "shape polymorphism for Pallas does not support dynamically-shaped blocks"):
 
       export.export(
-          jax.jit(f),
-          platforms=["tpu"])(jax.ShapeDtypeStruct((w, h), jnp.int32))
+          openarchx.jit(f),
+          platforms=["tpu"])(openarchx.ShapeDtypeStruct((w, h), jnp.int32))
 
   @jtu.run_on_devices("tpu")
   def test_matmul(self):
     x_shape = (1024, 256)
     y_shape = (256, 2048)
 
-    key = jax.random.key(42)
-    key1, key2 = jax.random.split(key, 2)
-    x = jax.random.normal(key1, x_shape, dtype=np.float32)
-    y = jax.random.normal(key2, y_shape, dtype=np.float32)
+    key = openarchx.random.key(42)
+    key1, key2 = openarchx.random.split(key, 2)
+    x = openarchx.random.normal(key1, x_shape, dtype=np.float32)
+    y = openarchx.random.normal(key2, y_shape, dtype=np.float32)
 
     res = matmul(x, y)
     self.assertAllClose(res, x @ y, atol=1e-4)
@@ -211,8 +211,8 @@ class ShapePolyTest(jtu.JaxTestCase,
     exp = export.export(
         matmul,
         platforms=["tpu"])(
-            jax.ShapeDtypeStruct((m, l), jnp.float32),
-            jax.ShapeDtypeStruct((l, n), jnp.float32))
+            openarchx.ShapeDtypeStruct((m, l), jnp.float32),
+            openarchx.ShapeDtypeStruct((l, n), jnp.float32))
     if jtu.test_device_matches(["tpu"]):
       res_exp = exp.call(x, y)
       self.assertAllClose(res_exp, x @ y, atol=1e-4)

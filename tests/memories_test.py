@@ -1,4 +1,4 @@
-# Copyright 2023 The JAX Authors.
+# Copyright 2023 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -21,22 +21,22 @@ from absl.testing import parameterized
 from absl import flags
 import unittest
 
-import jax
-from jax import lax
-from jax._src import core
-from jax._src import test_util as jtu
-from jax._src import xla_bridge as xb
-from jax._src.layout import Layout as DLL, Format
-from jax._src import config
-import jax.numpy as jnp
-from jax.ad_checkpoint import checkpoint_name, Offloadable, Recompute
-from jax._src.sharding import common_devices_indices_map
-from jax._src.sharding_impls import (
+import openarchx
+from openarchx import lax
+from openarchx._src import core
+from openarchx._src import test_util as jtu
+from openarchx._src import xla_bridge as xb
+from openarchx._src.layout import Layout as DLL, Format
+from openarchx._src import config
+import openarchx.numpy as jnp
+from openarchx.ad_checkpoint import checkpoint_name, Offloadable, Recompute
+from openarchx._src.sharding import common_devices_indices_map
+from openarchx._src.sharding_impls import (
     NamedSharding, SingleDeviceSharding, GSPMDSharding, PartitionSpec as P)
-from jax._src.xla_metadata import set_xla_metadata
-from jax.experimental.compute_on import compute_on
-from jax._src.compute_on import compute_on2
-from jax._src.shard_map import shard_map
+from openarchx._src.xla_metadata import set_xla_metadata
+from openarchx.experimental.compute_on import compute_on
+from openarchx._src.compute_on import compute_on2
+from openarchx._src.shard_map import shard_map
 import numpy as np
 
 config.parse_flags_with_absl()
@@ -52,7 +52,7 @@ def _create_inputs(shape, pspec, mem_kind=None):
   mesh = jtu.create_mesh((2, 2), ("x", "y"))
   np_inp = np.arange(math.prod(shape)).reshape(shape)
   s = NamedSharding(mesh, pspec, memory_kind=mem_kind)
-  inp = jax.device_put(np_inp, s)
+  inp = openarchx.device_put(np_inp, s)
   return mesh, s, np_inp, inp
 
 
@@ -73,11 +73,11 @@ class ShardingMemoriesTest(jtu.JaxTestCase):
       ns = NamedSharding(mesh, P("x"))
       self.assertEqual(ns.memory_kind, self._default_memory_kind)
     elif name == "single_device_sharding":
-      ss = SingleDeviceSharding(jax.devices()[0])
+      ss = SingleDeviceSharding(openarchx.devices()[0])
       self.assertEqual(ss.memory_kind, self._default_memory_kind)
     else:
       assert name == "gspmd_sharding"
-      gs = GSPMDSharding.get_replicated(jax.devices())
+      gs = GSPMDSharding.get_replicated(openarchx.devices())
       self.assertEqual(gs.memory_kind, self._default_memory_kind)
 
   @parameterized.named_parameters(
@@ -98,13 +98,13 @@ class ShardingMemoriesTest(jtu.JaxTestCase):
           "Could not find memory addressable by device.*Device.*"
           " can address the following memory kinds.*",
       ):
-        SingleDeviceSharding(jax.devices()[0], memory_kind="host")
+        SingleDeviceSharding(openarchx.devices()[0], memory_kind="host")
     else:
       assert name == "gspmd_sharding"
       with self.assertRaisesRegex(
           ValueError, "Could not find memory addressable by device.*"
       ):
-        GSPMDSharding.get_replicated(jax.devices(), memory_kind="my_host")
+        GSPMDSharding.get_replicated(openarchx.devices(), memory_kind="my_host")
 
   @parameterized.named_parameters(
       ("named_sharding", "named_sharding"),
@@ -119,10 +119,10 @@ class ShardingMemoriesTest(jtu.JaxTestCase):
       mesh = jtu.create_mesh((1,), ("x",))
       NamedSharding(mesh, P("x"), memory_kind=self._default_memory_kind)
     elif name == "single_device_sharding":
-      SingleDeviceSharding(jax.devices()[0], memory_kind="unpinned_host")
+      SingleDeviceSharding(openarchx.devices()[0], memory_kind="unpinned_host")
     else:
       assert name == "gspmd_sharding"
-      GSPMDSharding.get_replicated(jax.devices(), memory_kind="unpinned_host")
+      GSPMDSharding.get_replicated(openarchx.devices(), memory_kind="unpinned_host")
 
   @parameterized.named_parameters(
       ("named_sharding", "named_sharding"),
@@ -136,12 +136,12 @@ class ShardingMemoriesTest(jtu.JaxTestCase):
       s2 = NamedSharding(mesh, P("x"), memory_kind=self._default_memory_kind)
       self.assertEqual(s1, s2)
     elif name == "single_device_sharding":
-      s1 = SingleDeviceSharding(jax.devices()[0])
-      s2 = SingleDeviceSharding(jax.devices()[0], memory_kind=self._default_memory_kind)
+      s1 = SingleDeviceSharding(openarchx.devices()[0])
+      s2 = SingleDeviceSharding(openarchx.devices()[0], memory_kind=self._default_memory_kind)
       self.assertEqual(s1, s2)
     elif name == "gspmd_sharding":
-      s1 = GSPMDSharding.get_replicated(jax.devices())
-      s2 = GSPMDSharding.get_replicated(jax.devices(), memory_kind=self._default_memory_kind)
+      s1 = GSPMDSharding.get_replicated(openarchx.devices())
+      s2 = GSPMDSharding.get_replicated(openarchx.devices(), memory_kind=self._default_memory_kind)
       self.assertEqual(s1, s2)
 
   def test_sharding_equivalent(self):
@@ -162,7 +162,7 @@ class ShardingMemoriesTest(jtu.JaxTestCase):
     self.assertTrue(ns2.is_equivalent_to(gs2, ndim))
 
   def test_default_memory_kind(self):
-    dev = jax.devices()[0]
+    dev = openarchx.devices()[0]
     self.assertEqual(dev.default_memory().kind, self._default_memory_kind)
 
 
@@ -193,11 +193,11 @@ class DevicePutTest(jtu.JaxTestCase):
     s_host = NamedSharding(mesh, P("y"), memory_kind=host_memory_kind)
     np_inp = np.arange(16).reshape(8, 2)
 
-    out_on_host = jax.device_put(np_inp, s_host)
+    out_on_host = openarchx.device_put(np_inp, s_host)
     self.assertEqual(out_on_host.sharding, s_host)
 
     s_hbm = s_host.with_memory_kind("device")
-    out_on_hbm = jax.device_put(out_on_host, s_hbm)
+    out_on_hbm = openarchx.device_put(out_on_host, s_hbm)
     self._check_device_put_addressable_shards(
         out_on_hbm, np_inp, s_hbm, "device")
 
@@ -209,12 +209,12 @@ class DevicePutTest(jtu.JaxTestCase):
     s_host = NamedSharding(mesh, P("y"), memory_kind=host_memory_kind)
     inp = jnp.arange(16).reshape(8, 2)
 
-    out_on_host = jax.device_put(inp, s_host)
+    out_on_host = openarchx.device_put(inp, s_host)
     self._check_device_put_addressable_shards(
         out_on_host, inp, s_host, host_memory_kind)
 
-    sharded_inp = jax.device_put(inp, s_host.with_memory_kind("device"))
-    sharded_out_on_host = jax.device_put(sharded_inp, s_host)
+    sharded_inp = openarchx.device_put(inp, s_host.with_memory_kind("device"))
+    sharded_out_on_host = openarchx.device_put(sharded_inp, s_host)
     self._check_device_put_addressable_shards(
         sharded_out_on_host, sharded_inp, s_host, host_memory_kind)
 
@@ -224,15 +224,15 @@ class DevicePutTest(jtu.JaxTestCase):
   ):
     if jtu.test_device_matches(["gpu"]) and host_memory_kind == "unpinned_host":
       self.skipTest("unpinned_host does not work on GPU backend.")
-    if jax.device_count() < 3:
+    if openarchx.device_count() < 3:
       raise unittest.SkipTest("Test requires >=3 devices")
 
-    out_host0 = jax.device_put(
+    out_host0 = openarchx.device_put(
         jnp.arange(8),
-        SingleDeviceSharding(jax.devices()[0], memory_kind=host_memory_kind))
+        SingleDeviceSharding(openarchx.devices()[0], memory_kind=host_memory_kind))
 
-    dev2 = jax.devices()[2]
-    out_hbm1 = jax.device_put(
+    dev2 = openarchx.devices()[2]
+    out_hbm1 = openarchx.device_put(
         out_host0, SingleDeviceSharding(dev2, memory_kind="device"))
     self.assertEqual(out_hbm1.sharding.memory_kind, "device")
     self.assertEqual(out_hbm1.sharding._device, dev2)
@@ -246,13 +246,13 @@ class DevicePutTest(jtu.JaxTestCase):
   ):
     if jtu.test_device_matches(["gpu"]) and host_memory_kind == "unpinned_host":
       self.skipTest("unpinned_host does not work on GPU backend.")
-    if jax.device_count() < 3:
+    if openarchx.device_count() < 3:
       raise unittest.SkipTest("Test requires >=3 devices")
 
     out_hbm0 = jnp.arange(8)
 
-    dev2 = jax.devices()[2]
-    out_host1 = jax.device_put(
+    dev2 = openarchx.devices()[2]
+    out_host1 = openarchx.device_put(
         out_hbm0, SingleDeviceSharding(dev2, memory_kind=host_memory_kind))
     self.assertEqual(out_host1.sharding.memory_kind, host_memory_kind)
     self.assertEqual(out_host1.sharding._device, dev2)
@@ -267,22 +267,22 @@ class DevicePutTest(jtu.JaxTestCase):
       self, host_memory_kind: str):
     if jtu.test_device_matches(["gpu"]) and host_memory_kind == "unpinned_host":
       self.skipTest("unpinned_host does not work on GPU backend.")
-    if len(jax.devices()) < 2:
+    if len(openarchx.devices()) < 2:
       raise unittest.SkipTest("Test requires >=2 devices.")
 
     np_inp = np.arange(16).reshape(8, 2)
 
-    s_hbm_dev_0 = SingleDeviceSharding(jax.devices()[0], memory_kind="device")
-    s_hbm_dev_1 = SingleDeviceSharding(jax.devices()[1], memory_kind="device")
-    inp_hbm_dev0 = jax.device_put(np_inp, s_hbm_dev_0)
-    out_hbm_dev_1 = jax.device_put(inp_hbm_dev0, s_hbm_dev_1)
+    s_hbm_dev_0 = SingleDeviceSharding(openarchx.devices()[0], memory_kind="device")
+    s_hbm_dev_1 = SingleDeviceSharding(openarchx.devices()[1], memory_kind="device")
+    inp_hbm_dev0 = openarchx.device_put(np_inp, s_hbm_dev_0)
+    out_hbm_dev_1 = openarchx.device_put(inp_hbm_dev0, s_hbm_dev_1)
     self._check_device_put_addressable_shards(
         out_hbm_dev_1, np_inp, s_hbm_dev_1, "device")
 
-    inp_host_dev0 = jax.device_put(
+    inp_host_dev0 = openarchx.device_put(
         np_inp, s_hbm_dev_0.with_memory_kind(host_memory_kind))
     s_host_dev_1 = s_hbm_dev_1.with_memory_kind(host_memory_kind)
-    out_host_dev_1 = jax.device_put(inp_host_dev0, s_host_dev_1)
+    out_host_dev_1 = openarchx.device_put(inp_host_dev0, s_host_dev_1)
     self._check_device_put_addressable_shards(
         out_host_dev_1, np_inp, s_host_dev_1, host_memory_kind)
 
@@ -294,20 +294,20 @@ class DevicePutTest(jtu.JaxTestCase):
   #   np_inp = np.arange(16).reshape(8, 2)
 
   #   # Reshard single device array on HBM to multi device on host
-  #   sds_inp_hbm = jax.device_put(
+  #   sds_inp_hbm = openarchx.device_put(
   #       jnp.arange(16).reshape(8, 2),
-  #       SingleDeviceSharding(jax.devices()[0], memory_kind="device"))
+  #       SingleDeviceSharding(openarchx.devices()[0], memory_kind="device"))
   #   # device_put on host
-  #   out_sharded_host = jax.device_put(sds_inp_hbm, s_host)
+  #   out_sharded_host = openarchx.device_put(sds_inp_hbm, s_host)
   #   self._check_device_put_addressable_shards(
   #       out_sharded_host, np_inp, s_host, "unpinned_host")
 
   #   # Reshard single device array on host to multi device on hbm
-  #   sds_inp_host = jax.device_put(
+  #   sds_inp_host = openarchx.device_put(
   #       jnp.arange(16).reshape(8, 2),
-  #       SingleDeviceSharding(jax.devices()[0], memory_kind="unpinned_host"))
+  #       SingleDeviceSharding(openarchx.devices()[0], memory_kind="unpinned_host"))
   #   # device_put on hbm
-  #   out_sharded_hbm = jax.device_put(sds_inp_host, s_hbm)
+  #   out_sharded_hbm = openarchx.device_put(sds_inp_host, s_hbm)
   #   self._check_device_put_addressable_shards(
   #       out_sharded_hbm, np_inp, s_hbm, "device")
 
@@ -320,10 +320,10 @@ class DevicePutTest(jtu.JaxTestCase):
     s_hbm = NamedSharding(mesh, P(("x", "y")), memory_kind="device")
     s_host = s_hbm.with_memory_kind(host_memory_kind)
 
-    out_hbm = jax.device_put(np_inp, s_hbm)
+    out_hbm = openarchx.device_put(np_inp, s_hbm)
     self._check_device_put_addressable_shards(out_hbm, np_inp, s_hbm, "device")
 
-    out_host = jax.device_put(np_inp, s_host)
+    out_host = openarchx.device_put(np_inp, s_host)
     self._check_device_put_addressable_shards(
         out_host, np_inp, s_host, host_memory_kind)
 
@@ -332,13 +332,13 @@ class DevicePutTest(jtu.JaxTestCase):
     if jtu.test_device_matches(["gpu"]) and host_memory_kind == "unpinned_host":
       self.skipTest("unpinned_host does not work on GPU backend.")
     np_inp = np.float32(8)
-    s_hbm = SingleDeviceSharding(jax.devices()[0], memory_kind="device")
+    s_hbm = SingleDeviceSharding(openarchx.devices()[0], memory_kind="device")
     s_host = s_hbm.with_memory_kind(host_memory_kind)
 
-    out_hbm = jax.device_put(np_inp, s_hbm)
+    out_hbm = openarchx.device_put(np_inp, s_hbm)
     self._check_device_put_addressable_shards(out_hbm, np_inp, s_hbm, "device")
 
-    out_host = jax.device_put(np_inp, s_host)
+    out_host = openarchx.device_put(np_inp, s_host)
     self._check_device_put_addressable_shards(
         out_host, np_inp, s_host, host_memory_kind)
 
@@ -347,14 +347,14 @@ class DevicePutTest(jtu.JaxTestCase):
     if jtu.test_device_matches(["gpu"]) and host_memory_kind == "unpinned_host":
       self.skipTest("unpinned_host does not work on GPU backend.")
     py_scalar = float(8)
-    s_hbm = SingleDeviceSharding(jax.devices()[0], memory_kind="device")
+    s_hbm = SingleDeviceSharding(openarchx.devices()[0], memory_kind="device")
     s_host = s_hbm.with_memory_kind(host_memory_kind)
 
-    out_hbm = jax.device_put(py_scalar, s_hbm)
+    out_hbm = openarchx.device_put(py_scalar, s_hbm)
     self._check_device_put_addressable_shards(
         out_hbm, py_scalar, s_hbm, "device", index=False)
 
-    out_host = jax.device_put(py_scalar, s_host)
+    out_host = openarchx.device_put(py_scalar, s_host)
     self._check_device_put_addressable_shards(
         out_host, py_scalar, s_host, host_memory_kind, index=False)
 
@@ -363,14 +363,14 @@ class DevicePutTest(jtu.JaxTestCase):
     if jtu.test_device_matches(["gpu"]) and host_memory_kind == "unpinned_host":
       self.skipTest("unpinned_host does not work on GPU backend.")
     py_inp = 8
-    s_hbm = SingleDeviceSharding(jax.devices()[0], memory_kind="device")
+    s_hbm = SingleDeviceSharding(openarchx.devices()[0], memory_kind="device")
     s_host = s_hbm.with_memory_kind(host_memory_kind)
 
-    out_hbm = jax.device_put(py_inp, s_hbm)
+    out_hbm = openarchx.device_put(py_inp, s_hbm)
     self._check_device_put_addressable_shards(
         out_hbm, py_inp, s_hbm, "device", index=False)
 
-    out_host = jax.device_put(py_inp, s_host)
+    out_host = openarchx.device_put(py_inp, s_host)
     self._check_device_put_addressable_shards(
         out_host, py_inp, s_host, host_memory_kind, index=False)
 
@@ -379,9 +379,9 @@ class DevicePutTest(jtu.JaxTestCase):
         (8, 2), P("x", "y"), mem_kind="pinned_host")
     s_dev = s_host.with_memory_kind("device")
 
-    @jax.jit
+    @openarchx.jit
     def f(a, b):
-      x, y = jax.device_put((a, b), s_dev)
+      x, y = openarchx.device_put((a, b), s_dev)
       return x * y
 
     out = f(inp_host, inp_host)
@@ -392,12 +392,12 @@ class DevicePutTest(jtu.JaxTestCase):
     _, s_host, np_inp, inp_host = _create_inputs(
         (8, 2), P("x", "y"), mem_kind="pinned_host")
     s_dev = s_host.with_memory_kind('device')
-    inp_dev = jax.device_put(np_inp, s_dev)
+    inp_dev = openarchx.device_put(np_inp, s_dev)
 
-    @functools.partial(jax.jit, out_shardings=s_host)
+    @functools.partial(openarchx.jit, out_shardings=s_host)
     def f(a, b):
       x = b * 2
-      y = jax.device_put(a, s_dev)
+      y = openarchx.device_put(a, s_dev)
       z = x * y
       return z * 4, z
 
@@ -418,9 +418,9 @@ class DevicePutTest(jtu.JaxTestCase):
         (0,), P(), mem_kind="pinned_host")
     s_dev = s_host.with_memory_kind('device')
 
-    @functools.partial(jax.jit, out_shardings=s_host)
+    @functools.partial(openarchx.jit, out_shardings=s_host)
     def f(a):
-      b = jax.device_put(a, s_dev)
+      b = openarchx.device_put(a, s_dev)
       return b
 
     compiled = f.lower(inp_host).compile()  # doesn't crash
@@ -436,11 +436,11 @@ class DevicePutTest(jtu.JaxTestCase):
     scalar_inp = 1
     s_host = NamedSharding(mesh, P(), memory_kind="pinned_host")
 
-    @functools.partial(jax.jit, out_shardings=s_host)
+    @functools.partial(openarchx.jit, out_shardings=s_host)
     def f(scalar_input):
-      y = jax.device_put(scalar_input, s_host)
+      y = openarchx.device_put(scalar_input, s_host)
       z = 2
-      w = jax.device_put(z, s_host)
+      w = openarchx.device_put(z, s_host)
       return y, w
 
     compiled = f.lower(scalar_inp).compile()  # doesn't crash
@@ -461,9 +461,9 @@ class DevicePutTest(jtu.JaxTestCase):
     mesh = jtu.create_mesh((2, 2), ("x", "y"))
     np_inp = np.arange(16).reshape(8, 2)
     s_host = NamedSharding(mesh, P("x", "y"), memory_kind="pinned_host")
-    inp_host = jax.device_put(np_inp, s_host)
+    inp_host = openarchx.device_put(np_inp, s_host)
 
-    @functools.partial(jax.jit, out_shardings=(s_host, s_host))
+    @functools.partial(openarchx.jit, out_shardings=(s_host, s_host))
     def f(x):
       return (x, x)
 
@@ -484,13 +484,13 @@ class DevicePutTest(jtu.JaxTestCase):
     if xb.backend_xla_version() is not None and xb.backend_xla_version() < 2:
       self.skipTest("This test requires an xla_version >= 2.")
 
-    mesh = jax.sharding.Mesh(jax.devices(), "axis")
-    s_host = jax.sharding.NamedSharding(
-        mesh, jax.sharding.PartitionSpec(), memory_kind="pinned_host"
+    mesh = openarchx.sharding.Mesh(openarchx.devices(), "axis")
+    s_host = openarchx.sharding.NamedSharding(
+        mesh, openarchx.sharding.PartitionSpec(), memory_kind="pinned_host"
     )
     scalar_inp = 1
 
-    @functools.partial(jax.jit, out_shardings=(s_host, s_host))
+    @functools.partial(openarchx.jit, out_shardings=(s_host, s_host))
     def f(x):
       return (x, x)
 
@@ -512,17 +512,17 @@ class DevicePutTest(jtu.JaxTestCase):
     np_inp = np.arange(16).reshape(8, 2)
     s_host = NamedSharding(mesh, P('x', 'y'), memory_kind='pinned_host')
     s_dev = s_host.with_memory_kind('device')
-    arr_host = jax.device_put(np_inp, s_host)
-    arr_dev = jax.device_put(np_inp, s_dev)
+    arr_host = openarchx.device_put(np_inp, s_host)
+    arr_dev = openarchx.device_put(np_inp, s_dev)
 
     # pinned_host -> device
-    f = jax.jit(lambda x: x, out_shardings=s_dev)
+    f = openarchx.jit(lambda x: x, out_shardings=s_dev)
     out_dev = f(arr_host)
     self.assertArraysEqual(out_dev, np_inp)
     self.assertEqual(out_dev.sharding, s_dev)
 
     # device -> pinned_host
-    g = jax.jit(lambda x: x, out_shardings=s_host)
+    g = openarchx.jit(lambda x: x, out_shardings=s_host)
     out_host = g(arr_dev)
     self.assertArraysEqual(out_host, np_inp)
     self.assertEqual(out_host.sharding, s_host)
@@ -531,15 +531,15 @@ class DevicePutTest(jtu.JaxTestCase):
     mesh = jtu.create_mesh((1, 1, 2), ("x", "y", "z"))
     np_inp = np.arange(4096.0).reshape(16, 16, 16)
     s_host = NamedSharding(mesh, P("x", "y", "z"), memory_kind="pinned_host")
-    arr_host = jax.device_put(np_inp, s_host)
+    arr_host = openarchx.device_put(np_inp, s_host)
 
-    @jax.jit
+    @openarchx.jit
     def f(xs):
       def body(carry, x):
-        x_tpu = jax.device_put(x, jax.memory.Space.Device)
+        x_tpu = openarchx.device_put(x, openarchx.memory.Space.Device)
         return carry, x_tpu + carry
 
-      return jax.lax.scan(body, 1.0, xs)
+      return openarchx.lax.scan(body, 1.0, xs)
 
     _, out_hbm = f(arr_host)
     self.assertArraysEqual(out_hbm, np_inp + 1.0)
@@ -550,12 +550,12 @@ class DevicePutTest(jtu.JaxTestCase):
   def test_diff_mem_space_error(self):
     mesh = jtu.create_mesh((2,), ("x",))
     np_inp = np.arange(16.0).reshape(8, 2)
-    arr_hbm = jax.device_put(
+    arr_hbm = openarchx.device_put(
         np_inp, NamedSharding(mesh, P("x"), memory_kind="device"))
-    arr_host = jax.device_put(
+    arr_host = openarchx.device_put(
         np_inp, NamedSharding(mesh, P("x"), memory_kind="pinned_host"))
 
-    @jax.jit
+    @openarchx.jit
     def f(x, y):
       return x + y
 
@@ -568,9 +568,9 @@ class DevicePutTest(jtu.JaxTestCase):
     np_inp = np.arange(16.0).reshape(8, 2)
     s_hbm = NamedSharding(mesh, P("x", "y"), memory_kind="device")
     s_host = NamedSharding(mesh, P("x", "y"), memory_kind="pinned_host")
-    arr_hbm = jax.device_put(np_inp, s_hbm)
+    arr_hbm = openarchx.device_put(np_inp, s_hbm)
 
-    @functools.partial(jax.jit, out_shardings=s_host)
+    @functools.partial(openarchx.jit, out_shardings=s_host)
     def f(xs):
       out_tpu = xs + 1.0
       return out_tpu
@@ -584,11 +584,11 @@ class DevicePutTest(jtu.JaxTestCase):
         (8, 2), P("x", "y"), mem_kind="device")
     s_host = s_dev.with_memory_kind('pinned_host')
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       x = x * 2
       self.assertEqual(x.aval.memory_space, core.MemorySpace.Device)
-      y = jax.device_put(x, s_host)
+      y = openarchx.device_put(x, s_host)
       self.assertEqual(y.aval.memory_space, core.MemorySpace.Host)
       return y
 
@@ -602,15 +602,15 @@ class DevicePutTest(jtu.JaxTestCase):
     mesh = jtu.create_mesh((1, 1, 2), ("x", "y", "z"))
     np_inp = np.arange(4096).reshape(16, 16, 16)
     s_hbm = NamedSharding(mesh, P(None, "y", "z"), memory_kind="device")
-    arr_hbm = jax.device_put(np_inp, s_hbm)
+    arr_hbm = openarchx.device_put(np_inp, s_hbm)
 
-    @jax.jit
+    @openarchx.jit
     def f(xs):
       def body(carry, x):
         out_tpu = x + carry
-        return carry, jax.device_put(
+        return carry, openarchx.device_put(
             out_tpu, NamedSharding(mesh, P("y", "z"), memory_kind="pinned_host"))
-      _, res = jax.lax.scan(body, 1, xs)
+      _, res = openarchx.lax.scan(body, 1, xs)
       self.assertEqual(res.aval.memory_space, core.MemorySpace.Host)
       return res
 
@@ -621,10 +621,10 @@ class DevicePutTest(jtu.JaxTestCase):
   def test_deepcopy(self):
     if xb.backend_xla_version() is not None and xb.backend_xla_version() < 2:
       self.skipTest("This test requires an xla_version >= 2.")
-    mesh = jax.sharding.Mesh(jax.devices(), "x")
+    mesh = openarchx.sharding.Mesh(openarchx.devices(), "x")
     s_host = NamedSharding(mesh, P(), memory_kind="pinned_host")
 
-    t = jax.device_put(jnp.zeros((8, 2)), s_host)
+    t = openarchx.device_put(jnp.zeros((8, 2)), s_host)
     t_copy = copy.deepcopy(t)
     self.assertArraysEqual(t, t_copy)
     self.assertEqual(t.shape, t_copy.shape)
@@ -635,9 +635,9 @@ class DevicePutTest(jtu.JaxTestCase):
         (8, 2), P("x", "y"), mem_kind="pinned_host")
     s_dev = s_host.with_memory_kind('device')
 
-    @functools.partial(jax.jit, out_shardings=s_dev)
+    @functools.partial(openarchx.jit, out_shardings=s_dev)
     def f():
-      y = jax.device_put(inp_host, s_dev)
+      y = openarchx.device_put(inp_host, s_dev)
       z = y * 2
       return z
 
@@ -647,7 +647,7 @@ class DevicePutTest(jtu.JaxTestCase):
   @jtu.run_on_devices('tpu')
   def test_ragged_copy_on_host(self):
     mesh = jtu.create_mesh((2,), ('x'))
-    sharding = jax.sharding.NamedSharding(mesh, P('x'))
+    sharding = openarchx.sharding.NamedSharding(mesh, P('x'))
     cpu_sharding = sharding.with_memory_kind('pinned_host')
 
     num_pages = 512 * 1024
@@ -662,52 +662,52 @@ class DevicePutTest(jtu.JaxTestCase):
     chunk_size = 8
     def inner(state):
       idx, x, output = state
-      chunk = jax.lax.dynamic_slice_in_dim(x, idx * chunk_size, chunk_size)
-      chunk_host = jax.device_put(chunk, jax.memory.Space.Host)
-      output = jax.lax.dynamic_update_slice_in_dim(
+      chunk = openarchx.lax.dynamic_slice_in_dim(x, idx * chunk_size, chunk_size)
+      chunk_host = openarchx.device_put(chunk, openarchx.memory.Space.Host)
+      output = openarchx.lax.dynamic_update_slice_in_dim(
           output, chunk_host, idx * chunk_size, axis=0)
       return (idx + 1, x, output)
 
     def cond(state):
       idx, x, _ = state
-      chunk = jax.lax.dynamic_slice_in_dim(x, idx * chunk_size, chunk_size)
+      chunk = openarchx.lax.dynamic_slice_in_dim(x, idx * chunk_size, chunk_size)
       return (idx * chunk_size < x.shape[0]) & jnp.any(chunk > 0)
 
     def foo(x):
-      output = jax.device_put(jnp.zeros_like(x),
-                              jax.memory.Space.Host)
-      _, _, cpu_x = jax.lax.while_loop(cond, inner, (0, x, output))
+      output = openarchx.device_put(jnp.zeros_like(x),
+                              openarchx.memory.Space.Host)
+      _, _, cpu_x = openarchx.lax.while_loop(cond, inner, (0, x, output))
       return cpu_x
 
-    fn = jax.jit(shard_map(foo, mesh=mesh, in_specs=P(('x'),),
+    fn = openarchx.jit(shard_map(foo, mesh=mesh, in_specs=P(('x'),),
                            out_specs=P('x'), check_vma=False),
                  out_shardings=cpu_sharding)
     y = fn(x)
-    jax.block_until_ready(y)
+    openarchx.block_until_ready(y)
 
   def test_disallow_alias_copies_arrays(self):
     mesh = jtu.create_mesh((2,), ("x",))
     np_inp = np.arange(16).reshape(8, 2)
     s = NamedSharding(mesh, P("x"), memory_kind="pinned_host")
-    inp_host = jax.device_put(np_inp, s)
+    inp_host = openarchx.device_put(np_inp, s)
 
-    inp_host_copy = jax.device_put(inp_host, may_alias=False)
+    inp_host_copy = openarchx.device_put(inp_host, may_alias=False)
 
-    for a in jax.tree.leaves(inp_host):
+    for a in openarchx.tree.leaves(inp_host):
       a.delete()
 
-    jax.block_until_ready(inp_host_copy)
+    openarchx.block_until_ready(inp_host_copy)
 
   def test_device_put_memory_space(self):
     mesh = jtu.create_mesh((2,), ("x",))
     np_inp = np.arange(16).reshape(8, 2)
-    arr = jax.device_put(np_inp, NamedSharding(mesh, P("x")))
+    arr = openarchx.device_put(np_inp, NamedSharding(mesh, P("x")))
 
-    out = jax.device_put(arr, jax.memory.Space.Host)
+    out = openarchx.device_put(arr, openarchx.memory.Space.Host)
     self.assertEqual(out.sharding,
                      NamedSharding(mesh, P("x"), memory_kind='pinned_host'))
 
-    out = jax.device_put(arr, jax.memory.Space.Device)
+    out = openarchx.device_put(arr, openarchx.memory.Space.Device)
     self.assertEqual(out.sharding,
                      NamedSharding(mesh, P("x"), memory_kind='device'))
 
@@ -715,29 +715,29 @@ class DevicePutTest(jtu.JaxTestCase):
     mesh = jtu.create_mesh((2,), ("x",))
     np_inp = np.arange(16).reshape(8, 2)
     s = NamedSharding(mesh, P("x"), memory_kind="pinned_host")
-    inp_host = jax.device_put(np_inp, s)
+    inp_host = openarchx.device_put(np_inp, s)
 
-    inp_host_donate = jax.jit(lambda x: x, donate_argnums=0)(inp_host)
+    inp_host_donate = openarchx.jit(lambda x: x, donate_argnums=0)(inp_host)
 
-    inp_host_donate_copy = jax.device_put(inp_host_donate, may_alias=False)
+    inp_host_donate_copy = openarchx.device_put(inp_host_donate, may_alias=False)
 
-    for a in jax.tree.leaves(inp_host_donate):
+    for a in openarchx.tree.leaves(inp_host_donate):
       a.delete()
 
-    jax.block_until_ready(inp_host_donate_copy)
+    openarchx.block_until_ready(inp_host_donate_copy)
 
   def test_host_to_device_transfer(self):
     orig = np.arange(8)
-    d = jax.device_put(orig, jax.memory.Space.Device)
+    d = openarchx.device_put(orig, openarchx.memory.Space.Device)
     self.assertTrue(d.committed)
 
     for _ in range(2):
-      h = jax.device_put(d, jax.memory.Space.Host)
+      h = openarchx.device_put(d, openarchx.memory.Space.Host)
       self.assertTrue(h.committed)
       self.assertEqual(h.sharding.memory_kind, 'pinned_host')
       self.assertArraysEqual(h, orig)
 
-      d = jax.device_put(h, jax.memory.Space.Device)
+      d = openarchx.device_put(h, openarchx.memory.Space.Device)
       self.assertTrue(d.committed)
       self.assertEqual(d.sharding.memory_kind, 'device')
       self.assertArraysEqual(d, orig)
@@ -762,10 +762,10 @@ class ComputeOffload(jtu.BufferDonationTestCase):
     tpu_sharding = NamedSharding(mesh, P('data'))
     cpu_sharding = NamedSharding(mesh, P('data'), memory_kind='pinned_host')
 
-    @functools.partial(jax.jit, out_shardings=(tpu_sharding, cpu_sharding))
+    @functools.partial(openarchx.jit, out_shardings=(tpu_sharding, cpu_sharding))
     def init():
-      tpu_array = jax.random.normal(jax.random.key(42), (16,16))
-      cpu_array = jax.random.normal(jax.random.key(42), (16,16))
+      tpu_array = openarchx.random.normal(openarchx.random.key(42), (16,16))
+      cpu_array = openarchx.random.normal(openarchx.random.key(42), (16,16))
       return tpu_array, cpu_array
 
     tpu_array, cpu_array = init()
@@ -778,10 +778,10 @@ class ComputeOffload(jtu.BufferDonationTestCase):
     tpu_sharding = NamedSharding(mesh, P('data'))
     cpu_sharding = NamedSharding(mesh, P(), memory_kind='pinned_host')
 
-    @functools.partial(jax.jit, out_shardings=(tpu_sharding, cpu_sharding))
+    @functools.partial(openarchx.jit, out_shardings=(tpu_sharding, cpu_sharding))
     def init():
-      tpu_array = jax.random.normal(jax.random.key(42), (16, 16))
-      cpu_array = jax.random.normal(jax.random.key(42), (16, 16))
+      tpu_array = openarchx.random.normal(openarchx.random.key(42), (16, 16))
+      cpu_array = openarchx.random.normal(openarchx.random.key(42), (16, 16))
       return tpu_array, cpu_array
 
     tpu_array, cpu_array = init()
@@ -789,14 +789,14 @@ class ComputeOffload(jtu.BufferDonationTestCase):
     self.assertEqual(cpu_array.sharding, cpu_sharding)
 
   def test_compute_on_basic(self):
-    out_s = SingleDeviceSharding(jax.devices()[0], memory_kind='pinned_host')
+    out_s = SingleDeviceSharding(openarchx.devices()[0], memory_kind='pinned_host')
 
     @compute_on2(compute_type='device_host',
-                 out_memory_spaces=jax.memory.Space.Device)
+                 out_memory_spaces=openarchx.memory.Space.Device)
     def g(x):
       return x * 2
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       y = g(x)
       return y * 3
@@ -808,7 +808,7 @@ class ComputeOffload(jtu.BufferDonationTestCase):
     lowered_text = f.lower(jnp.arange(8)).as_text()
     self.assertIn('_xla_compute_type', lowered_text)
 
-    @functools.partial(jax.jit, out_shardings=out_s)
+    @functools.partial(openarchx.jit, out_shardings=out_s)
     def h(x):
       y = g(x)
       return y * 3
@@ -818,14 +818,14 @@ class ComputeOffload(jtu.BufferDonationTestCase):
     self.assertEqual(out2.sharding.memory_kind, "pinned_host")
 
   def test_compute_on_2d(self):
-    out_s = SingleDeviceSharding(jax.devices()[0], memory_kind="pinned_host")
+    out_s = SingleDeviceSharding(openarchx.devices()[0], memory_kind="pinned_host")
 
     @compute_on("device_host")
-    @jax.jit
+    @openarchx.jit
     def g(x):
       return x * 2
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       y = g(x)
       return y * 3
@@ -838,7 +838,7 @@ class ComputeOffload(jtu.BufferDonationTestCase):
     lowered_text = f.lower(inp).as_text()
     self.assertIn("_xla_compute_type", lowered_text)
 
-    @functools.partial(jax.jit, out_shardings=out_s)
+    @functools.partial(openarchx.jit, out_shardings=out_s)
     def h(x):
       y = g(x)
       return y * 3
@@ -853,16 +853,16 @@ class ComputeOffload(jtu.BufferDonationTestCase):
     host_sharding = device_sharding.with_memory_kind("pinned_host")
 
     @compute_on("device_host")
-    @jax.jit
+    @openarchx.jit
     def host_func(x, y):
-      y = jax.device_put(y, host_sharding)
+      y = openarchx.device_put(y, host_sharding)
       out1 = x * y
       out2 = (x ** 2) * (y ** 2)
-      return (jax.device_put(out1, host_sharding),
-              jax.device_put(out2, device_sharding))
+      return (openarchx.device_put(out1, host_sharding),
+              openarchx.device_put(out2, device_sharding))
 
     @functools.partial(
-        jax.jit,
+        openarchx.jit,
         out_shardings=(host_sharding, device_sharding),
         donate_argnums=(0),
     )
@@ -872,11 +872,11 @@ class ComputeOffload(jtu.BufferDonationTestCase):
       host_data, device_data = host_func(host_data, device_data)
       return host_data, device_data
 
-    input_host = jax.device_put(jnp.ones(8), host_sharding)
+    input_host = openarchx.device_put(jnp.ones(8), host_sharding)
 
     input_device = jnp.arange(8)
     input_device = jnp.where(input_device < 4, 0, 1)
-    input_device = jax.device_put(input_device, device_sharding)
+    input_device = openarchx.device_put(input_device, device_sharding)
 
     output_host, output_device = device_func(input_host, input_device)
     self.assertEqual(output_host.sharding.memory_kind, 'pinned_host')
@@ -886,16 +886,16 @@ class ComputeOffload(jtu.BufferDonationTestCase):
 
   def test_compute_on_basic_inline(self):
     @compute_on('device_host')
-    @jax.jit
+    @openarchx.jit
     def g(x):
       return x * 2
 
-    @functools.partial(jax.jit, inline=True)
+    @functools.partial(openarchx.jit, inline=True)
     def h(x):
       y = g(x)
       return y * 3
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       return h(x)
 
@@ -908,16 +908,16 @@ class ComputeOffload(jtu.BufferDonationTestCase):
                      'to_apply=g.*frontend_attributes={_xla_compute_type="host"}')
 
   def test_compute_on_reduction(self):
-    out_s = SingleDeviceSharding(jax.devices()[0], memory_kind='pinned_host')
+    out_s = SingleDeviceSharding(openarchx.devices()[0], memory_kind='pinned_host')
 
     @compute_on('device_host')
-    @jax.jit
+    @openarchx.jit
     def g(x):
       # Reduction generates multiple host computations (inside a single host
       # computation module): the main one and a reduction body.
       return jnp.sum(x)
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       y = g(x)
       z = jnp.sum(x)
@@ -930,7 +930,7 @@ class ComputeOffload(jtu.BufferDonationTestCase):
     lowered_text = f.lower(jnp.arange(8)).as_text()
     self.assertIn('_xla_compute_type', lowered_text)
 
-    @functools.partial(jax.jit, out_shardings=out_s)
+    @functools.partial(openarchx.jit, out_shardings=out_s)
     def h(x):
       y = g(x)
       z = jnp.sum(x)
@@ -942,30 +942,30 @@ class ComputeOffload(jtu.BufferDonationTestCase):
 
   def test_compute_host_loop(self):
     @compute_on('device_host')
-    @jax.jit
+    @openarchx.jit
     def fn():
-      k = jax.random.key(0)
-      return jax.nn.initializers.lecun_normal()(k, (2, 2), jnp.float32)
+      k = openarchx.random.key(0)
+      return openarchx.nn.initializers.lecun_normal()(k, (2, 2), jnp.float32)
     fn()  # doesn't crash
 
     @compute_on('device_host')
     def fn():
-      k = jax.random.key(0)
-      return jax.nn.initializers.lecun_normal()(k, (2, 2), jnp.float32)
+      k = openarchx.random.key(0)
+      return openarchx.nn.initializers.lecun_normal()(k, (2, 2), jnp.float32)
     fn()  # doesn't crash
 
   def test_nested_compute_error(self):
     @compute_on('device')
-    @jax.jit
+    @openarchx.jit
     def f0(x):
       return x * 2
 
     @compute_on('device_host')
-    @jax.jit
+    @openarchx.jit
     def f1(x):
       return f0(x)
 
-    @jax.jit
+    @openarchx.jit
     def f2(x):
       return f1(x)
 
@@ -977,7 +977,7 @@ class ComputeOffload(jtu.BufferDonationTestCase):
 
   def test_compute_on_grad(self):
     @compute_on2(compute_type='device_host',
-                 out_memory_spaces=jax.memory.Space.Device)
+                 out_memory_spaces=openarchx.memory.Space.Device)
     def g(x):
       return jnp.sin(x)
 
@@ -986,7 +986,7 @@ class ComputeOffload(jtu.BufferDonationTestCase):
       return jnp.sum(y)
 
     inp = jnp.arange(8.)
-    jf = jax.jit(jax.grad(f))
+    jf = openarchx.jit(openarchx.grad(f))
 
     jtu.check_grads(jf, (inp,), order=2)
 
@@ -1001,20 +1001,20 @@ class ComputeOffload(jtu.BufferDonationTestCase):
       return Recompute
 
     @compute_on2(compute_type='device_host',
-                 out_memory_spaces=jax.memory.Space.Device)
+                 out_memory_spaces=openarchx.memory.Space.Device)
     def g(x):
       x = jnp.sin(x)
       x = jnp.sin(x)
       x = jnp.sin(x)
       return x
 
-    @functools.partial(jax.remat, policy=policy)
+    @functools.partial(openarchx.remat, policy=policy)
     def f(x):
       x = g(x)
       return jnp.sum(x)
 
     # Execution test.
-    jf = jax.jit(jax.grad(f))
+    jf = openarchx.jit(openarchx.grad(f))
     jf(inp)  # doesn't crash
 
     lowered_text = jf.lower(inp).as_text('hlo')
@@ -1025,20 +1025,20 @@ class ComputeOffload(jtu.BufferDonationTestCase):
     mesh = jtu.create_mesh((2, 2), ('x', 'y'))
     s = NamedSharding(mesh, P('x', 'y'))
     np_inp = np.arange(16).reshape(8, 2)
-    arr = jax.device_put(np_inp, s)
+    arr = openarchx.device_put(np_inp, s)
 
     @compute_on('device_host')
-    @jax.jit
+    @openarchx.jit
     def f0(x):
       return x * 2
 
     @compute_on('device_host')
-    @jax.jit
+    @openarchx.jit
     def f1(x):
       x = x * 3
       return f0(x)
 
-    @jax.jit
+    @openarchx.jit
     def f2(x):
       return f1(x)
 
@@ -1050,14 +1050,14 @@ class ComputeOffload(jtu.BufferDonationTestCase):
     mesh = jtu.create_mesh((2, 2), ('x', 'y'))
     s = NamedSharding(mesh, P('x', 'y'))
     np_inp = np.arange(16).reshape(8, 2)
-    arr = jax.device_put(np_inp, s)
+    arr = openarchx.device_put(np_inp, s)
 
     @compute_on2(compute_type='device_host',
-                 out_memory_spaces=jax.memory.Space.Device)
+                 out_memory_spaces=openarchx.memory.Space.Device)
     def g(x, y):
       return x * y
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       x = x * 3
       return g(x, x)
@@ -1070,28 +1070,28 @@ class ComputeOffload(jtu.BufferDonationTestCase):
   def test_host_offload_in_custom_vjp(self):
     if xb.backend_xla_version() is not None and xb.backend_xla_version() < 2:
       self.skipTest("This test requires an xla_version >= 2.")
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(x):
       return jnp.sin(x)
 
     @compute_on('device_host')
-    @jax.jit
+    @openarchx.jit
     def eq(x, y):
       return (x == y).astype(jnp.float32)
 
     def f_fwd(x):
       y = x * 2
-      z = jax.device_put(y, jax.memory.Space.Host)
+      z = openarchx.device_put(y, openarchx.memory.Space.Host)
       return y, (x, z)
 
     def f_bwd(res, tx):
       x, z = res
       y = x * 2
-      z2 = jax.device_put(y, jax.memory.Space.Host)
+      z2 = openarchx.device_put(y, openarchx.memory.Space.Host)
       return (eq(z, z2),)
 
     f.defvjp(f_fwd, f_bwd)
-    g = jax.jit(jax.grad(lambda x: f(x).sum()))
+    g = openarchx.jit(openarchx.grad(lambda x: f(x).sum()))
 
     x = jnp.ones(3) * 4
     all_true = jnp.ones(3, jnp.float32)
@@ -1103,57 +1103,57 @@ class ComputeOffload(jtu.BufferDonationTestCase):
     mesh = jtu.create_mesh((2, 2), ("x", "y"))
     s = NamedSharding(mesh, P('x'))
 
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(x):
       return jnp.sin(x)
 
     @compute_on('device_host')
-    @jax.jit
+    @openarchx.jit
     def eq(x, y):
       return (x == y).astype(jnp.float32)
 
     def f_fwd(x):
       y = x * 2
-      z = jax.device_put(y, s.with_memory_kind('pinned_host'))
+      z = openarchx.device_put(y, s.with_memory_kind('pinned_host'))
       return y, (x, z)
 
     def f_bwd(res, tx):
       x, z = res
       y = x * 2
-      z2 = jax.device_put(y, s.with_memory_kind('pinned_host'))
+      z2 = openarchx.device_put(y, s.with_memory_kind('pinned_host'))
       return (eq(z, z2),)
 
     f.defvjp(f_fwd, f_bwd)
-    g = jax.jit(jax.grad(lambda x: f(x).sum()))
+    g = openarchx.jit(openarchx.grad(lambda x: f(x).sum()))
 
-    arr = jax.device_put(jnp.ones(4) * 4, s)
+    arr = openarchx.device_put(jnp.ones(4) * 4, s)
     all_true = jnp.ones(4, dtype=jnp.float32)
     self.assertArraysEqual(g(arr), all_true)
 
   def test_scan_offload(self):
     np_inp = jnp.arange(4096).reshape(16, 16, 16)
 
-    @jax.jit
+    @openarchx.jit
     def f(xs):
       def body(carry, x):
         with compute_on('device_host'):
           out_tpu = x + carry
         return carry, out_tpu
-      _, res = jax.lax.scan(body, 1, xs)
+      _, res = openarchx.lax.scan(body, 1, xs)
       return res
 
     out = f(np_inp)
     self.assertArraysEqual(out, np_inp + 1)
 
     @compute_on('device_host')
-    @jax.jit
+    @openarchx.jit
     def body2(carry, x):
       out_tpu = x + carry
       return carry, out_tpu
 
-    @jax.jit
+    @openarchx.jit
     def f2(xs):
-      _, res = jax.lax.scan(body2, 1, xs)
+      _, res = openarchx.lax.scan(body2, 1, xs)
       return res
 
     out2 = f2(np_inp)
@@ -1166,10 +1166,10 @@ class ComputeOffload(jtu.BufferDonationTestCase):
     def g(x):
       return jnp.copy(x) * 2
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       if jit_compute_fn:
-        y = compute_on("device_host")(jax.jit(g))(x)
+        y = compute_on("device_host")(openarchx.jit(g))(x)
       else:
         y = compute_on("device_host")(g)(x)
       return y * 3
@@ -1187,14 +1187,14 @@ class ComputeOffload(jtu.BufferDonationTestCase):
     mesh = jtu.create_mesh((2, 2), ('x', 'y'))
     s = NamedSharding(mesh, P('x', 'y'), memory_kind='pinned_host')
     np_inp = np.arange(16).reshape(8, 2)
-    arr_host = jax.device_put(np_inp, s)
+    arr_host = openarchx.device_put(np_inp, s)
 
     @compute_on('device_host')
-    @jax.jit
+    @openarchx.jit
     def g(x):
       return x * x
 
-    @functools.partial(jax.jit, out_shardings=s)
+    @functools.partial(openarchx.jit, out_shardings=s)
     def f(x):
       return g(x)
 
@@ -1214,9 +1214,9 @@ class ComputeOffload(jtu.BufferDonationTestCase):
     mesh = jtu.create_mesh((2, 2), ("x", "y"))
     s = NamedSharding(mesh, P("x", "y"))
     np_inp = np.arange(16.).reshape(8, 2)
-    arr = jax.device_put(np_inp, s)
+    arr = openarchx.device_put(np_inp, s)
 
-    @jax.jit
+    @openarchx.jit
     @compute_on('device_host')
     def f(x):
       return jnp.sin(x * 2)
@@ -1233,11 +1233,11 @@ class ComputeOffload(jtu.BufferDonationTestCase):
       self.skipTest("This test requires an xla_version >= 2.")
     _, s, np_inp, inp = _create_inputs((8, 2), P("x"))
 
-    @jax.jit
+    @openarchx.jit
     def f(x, y):
       x, y = jnp.sin(x), jnp.cos(y)
-      x = jax.device_put(x, s.with_memory_kind("pinned_host"))
-      y = jax.device_put(y, s.with_memory_kind("device"))
+      x = openarchx.device_put(x, s.with_memory_kind("pinned_host"))
+      y = openarchx.device_put(y, s.with_memory_kind("device"))
       return x, y
 
     out1, out2 = f(inp, inp)
@@ -1251,7 +1251,7 @@ class ComputeOffload(jtu.BufferDonationTestCase):
     mesh, _, _, inp = _create_inputs((8, 2), P("x", "y"))
     out_s = NamedSharding(mesh, P(), memory_kind="pinned_host")
 
-    @functools.partial(jax.jit, out_shardings=out_s)
+    @functools.partial(openarchx.jit, out_shardings=out_s)
     def g(x):
       return jnp.sum(x * 2)
 
@@ -1260,10 +1260,10 @@ class ComputeOffload(jtu.BufferDonationTestCase):
     executable_mk = get_memory_kinds_from_executable(g, [inp])
     self._check_mem_kind(executable_mk[0], out.sharding, "pinned_host")
 
-    @jax.jit
+    @openarchx.jit
     def h(x):
       x = jnp.sum(x * 2)
-      out = jax.device_put(x, out_s)
+      out = openarchx.device_put(x, out_s)
       return out
 
     out = h(inp)
@@ -1274,25 +1274,25 @@ class ComputeOffload(jtu.BufferDonationTestCase):
   def test_jit_in_shardings(self):
     _, s, np_inp, inp = _create_inputs((8, 2), P("x", "y"))
 
-    @functools.partial(jax.jit, in_shardings=s.with_memory_kind("pinned_host"))
+    @functools.partial(openarchx.jit, in_shardings=s.with_memory_kind("pinned_host"))
     def f(x):
       return x * 2
 
     with self.assertRaisesRegex(
         ValueError,
-        "Memory kinds passed to jax.jit does not match memory kind on the"
+        "Memory kinds passed to openarchx.jit does not match memory kind on the"
         " respective arg. Got jit memory kind: pinned_host, arg memory kind:"
         " device for arg.*"):
       f(jnp.arange(16).reshape(8, 2))  # uncommitted inp also raises error
 
     with self.assertRaisesRegex(
         ValueError,
-        "Memory kinds passed to jax.jit does not match memory kind on the"
+        "Memory kinds passed to openarchx.jit does not match memory kind on the"
         " respective arg. Got jit memory kind: pinned_host, arg memory kind:"
         " device for arg.*"):
       f(inp)  # committed inp raises error.
 
-    @functools.partial(jax.jit, in_shardings=s.with_memory_kind("device"))
+    @functools.partial(openarchx.jit, in_shardings=s.with_memory_kind("device"))
     def g(x):
       return x * 2
 
@@ -1305,7 +1305,7 @@ class ComputeOffload(jtu.BufferDonationTestCase):
     mesh, s, np_inp, inp = _create_inputs((8, 2), P("x", "y"), mem_kind="device")
     out_s = NamedSharding(mesh, P(), memory_kind="device")
 
-    @functools.partial(jax.jit, in_shardings=s, out_shardings=out_s)
+    @functools.partial(openarchx.jit, in_shardings=s, out_shardings=out_s)
     def f(x):
       return jnp.sum(x)
 
@@ -1315,7 +1315,7 @@ class ComputeOffload(jtu.BufferDonationTestCase):
     self._check_mem_kind(executable_kind[0], out.sharding, "device")
 
     @functools.partial(
-        jax.jit,
+        openarchx.jit,
         in_shardings=s,
         out_shardings=out_s.with_memory_kind("pinned_host"),
     )
@@ -1330,10 +1330,10 @@ class ComputeOffload(jtu.BufferDonationTestCase):
   def test_device_put_different_devices(self):
     _, _, _, inp = _create_inputs((8, 2), P("x", "y"))
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
-      return jax.device_put(
-          x, SingleDeviceSharding(jax.devices()[0], memory_kind="pinned_host"))
+      return openarchx.device_put(
+          x, SingleDeviceSharding(openarchx.devices()[0], memory_kind="pinned_host"))
 
     with self.assertRaisesRegex(
         ValueError, "Received incompatible devices for jitted computation"):
@@ -1341,10 +1341,10 @@ class ComputeOffload(jtu.BufferDonationTestCase):
 
   def test_jit_cpp_cache_hit(self):
     mesh, _, np_inp, inp = _create_inputs((8, 2), P("x", "y"))
-    inp2 = jax.device_put(
+    inp2 = openarchx.device_put(
         np_inp, NamedSharding(mesh, P("x", "y"), memory_kind="device"))
 
-    f = jax.jit(lambda x: x @ x.T)
+    f = openarchx.jit(lambda x: x @ x.T)
 
     with jtu.count_pjit_cpp_cache_miss() as count:
       out = f(inp)
@@ -1358,13 +1358,13 @@ class ComputeOffload(jtu.BufferDonationTestCase):
     if config.use_shardy_partitioner.value:
       self.skipTest("Shardy doesn't support GSPMDSharding")
     mesh, s, np_inp, inp = _create_inputs((8, 2), P("x", "y"))
-    inp2 = jax.device_put(
+    inp2 = openarchx.device_put(
         np_inp, GSPMDSharding(tuple(mesh.devices.flat),
                               s._to_xla_hlo_sharding(inp.ndim),
                               memory_kind="device")
     )
 
-    f = jax.jit(lambda x: x @ x.T)
+    f = openarchx.jit(lambda x: x @ x.T)
 
     with (jtu.count_pjit_cpp_cache_miss() as cpp_count,
           jtu.count_jit_and_pmap_lowerings() as lowering_count):
@@ -1376,7 +1376,7 @@ class ComputeOffload(jtu.BufferDonationTestCase):
   def test_jit_cpp_cache_output_hit(self):
     _, _, _, inp = _create_inputs((8, 2), P("x"), mem_kind="device")
 
-    @jax.jit
+    @openarchx.jit
     def mul_two(x):
       return x * 2
 
@@ -1392,8 +1392,8 @@ class ComputeOffload(jtu.BufferDonationTestCase):
     def mul(x):
       return x @ x.T
 
-    f = jax.jit(mul, in_shardings=s)
-    g = jax.jit(mul, in_shardings=s2)
+    f = openarchx.jit(mul, in_shardings=s)
+    g = openarchx.jit(mul, in_shardings=s2)
 
     with jtu.count_jit_and_pmap_lowerings() as count:
       out = f(np_inp)
@@ -1421,9 +1421,9 @@ class ComputeOffload(jtu.BufferDonationTestCase):
     np_inp = np.arange(16).reshape(8, 2)
     s_hbm = NamedSharding(mesh, P("x"))
     s_host = s_hbm.with_memory_kind("pinned_host")
-    inp = jax.device_put(np_inp, s_hbm)
+    inp = openarchx.device_put(np_inp, s_hbm)
 
-    @functools.partial(jax.jit, out_shardings=s_host, donate_argnums=0)
+    @functools.partial(openarchx.jit, out_shardings=s_host, donate_argnums=0)
     def f(x):
       return x * 2
 
@@ -1439,11 +1439,11 @@ class ComputeOffload(jtu.BufferDonationTestCase):
     mesh = jtu.create_mesh((2,), "x")
     s = NamedSharding(mesh, P())
 
-    @functools.partial(jax.jit, out_shardings=s, donate_argnums=0)
+    @functools.partial(openarchx.jit, out_shardings=s, donate_argnums=0)
     def f(inp1):
       return inp1 * 2
 
-    x = jax.device_put(np.arange(16).reshape(8, 2), s)
+    x = openarchx.device_put(np.arange(16).reshape(8, 2), s)
 
     f(x)
 
@@ -1455,10 +1455,10 @@ class ComputeOffload(jtu.BufferDonationTestCase):
     mesh = jtu.create_mesh((2, 2), ('x', 'y'))
     s = NamedSharding(mesh, P('x', 'y'))
     np_inp = np.arange(16).reshape(8, 2)
-    arr = jax.device_put(np_inp, s)
+    arr = openarchx.device_put(np_inp, s)
 
     @compute_on('device_host')
-    @jax.jit
+    @openarchx.jit
     def g(x):
       return x * 2
 
@@ -1467,7 +1467,7 @@ class ComputeOffload(jtu.BufferDonationTestCase):
       y = g(x)
       return y * 4
 
-    out = jax.jit(shard_map(f, mesh=mesh, in_specs=P('x', 'y'),
+    out = openarchx.jit(shard_map(f, mesh=mesh, in_specs=P('x', 'y'),
                             out_specs=P('x', 'y')))(arr)
     self.assertArraysEqual(out, np_inp * 24)
 
@@ -1484,11 +1484,11 @@ class ComputeOffload(jtu.BufferDonationTestCase):
     operand = jnp.reshape(jnp.arange(math.prod(shape), dtype=dtype), shape)
 
     @compute_on("device_host")
-    @jax.jit
+    @openarchx.jit
     def g(x):
       return lax.linalg.qr(x, full_matrices=True)
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       x, _ = lax.linalg.qr(x, full_matrices=True)
       x, _ = g(x)
@@ -1500,7 +1500,7 @@ class ComputeOffload(jtu.BufferDonationTestCase):
     if jtu.test_device_matches(["tpu"]):
       self.assertIn("@Qr", lowered_text)
 
-    @jax.jit
+    @openarchx.jit
     def h(x):
       x, _ = lax.linalg.qr(x, full_matrices=True)
       x, _ = lax.linalg.qr(x, full_matrices=True)
@@ -1515,14 +1515,14 @@ class ComputeOffload(jtu.BufferDonationTestCase):
     s = NamedSharding(mesh, P(), memory_kind='pinned_host')
     s_dev = s.with_memory_kind('device')
 
-    @functools.partial(jax.jit, out_shardings=(s, s_dev), donate_argnums=(0, 1))
+    @functools.partial(openarchx.jit, out_shardings=(s, s_dev), donate_argnums=(0, 1))
     @compute_on('device_host')
     def f(inp1, inp2):
       return inp1 * 2, inp2 * 2
 
     np_inp = np.arange(16).reshape(8, 2)
-    x = jax.device_put(np_inp, s)
-    x_dev = jax.device_put(np_inp, s_dev)
+    x = openarchx.device_put(np_inp, s)
+    x_dev = openarchx.device_put(np_inp, s_dev)
 
     f(x, x_dev)
 
@@ -1536,12 +1536,12 @@ class ComputeOffload(jtu.BufferDonationTestCase):
     mesh = jtu.create_mesh((2,), "x")
     s = NamedSharding(mesh, P(), memory_kind=mem_kind)
 
-    @functools.partial(jax.jit, out_shardings=s, donate_argnums=0)
+    @functools.partial(openarchx.jit, out_shardings=s, donate_argnums=0)
     def f(inp):
       return inp
 
     np_inp = np.arange(16).reshape(8, 2)
-    x = jax.device_put(np_inp, s)
+    x = openarchx.device_put(np_inp, s)
 
     f(x)
 
@@ -1550,13 +1550,13 @@ class ComputeOffload(jtu.BufferDonationTestCase):
     self.assertDeleted(x)
 
   def test_compute_offload_with_donation(self):
-    sharding = jax.sharding.SingleDeviceSharding(jax.devices()[0])
-    p_sharding = jax.sharding.SingleDeviceSharding(
-        jax.devices()[0], memory_kind="pinned_host"
+    sharding = openarchx.sharding.SingleDeviceSharding(openarchx.devices()[0])
+    p_sharding = openarchx.sharding.SingleDeviceSharding(
+        openarchx.devices()[0], memory_kind="pinned_host"
     )
 
     @compute_on("device_host")
-    @jax.jit
+    @openarchx.jit
     def host_fn(x_in, y_in):
       return x_in * x_in, y_in + y_in
 
@@ -1566,12 +1566,12 @@ class ComputeOffload(jtu.BufferDonationTestCase):
 
     x = jnp.arange(0, 1024, dtype=jnp.float32)
     y = jnp.arange(0, 1024, dtype=jnp.float32)
-    y = jax.device_put(y, p_sharding)
+    y = openarchx.device_put(y, p_sharding)
 
     x1 = jnp.arange(0, 1024, dtype=jnp.float32)
     y1 = jnp.arange(0, 1024, dtype=jnp.float32)
 
-    jit_fn = jax.jit(
+    jit_fn = openarchx.jit(
         test_fn,
         in_shardings=(sharding, p_sharding),
         out_shardings=(sharding, p_sharding),
@@ -1584,13 +1584,13 @@ class ComputeOffload(jtu.BufferDonationTestCase):
   def test_compute_offload_with_linear_layout(self):
     if jtu.test_device_matches(["gpu"]):
       self.skipTest("GPU does not support tiling.")
-    sharding = jax.sharding.SingleDeviceSharding(jax.devices()[0])
-    p_sharding = jax.sharding.SingleDeviceSharding(
-        jax.devices()[0], memory_kind="pinned_host"
+    sharding = openarchx.sharding.SingleDeviceSharding(openarchx.devices()[0])
+    p_sharding = openarchx.sharding.SingleDeviceSharding(
+        openarchx.devices()[0], memory_kind="pinned_host"
     )
 
     @compute_on("device_host")
-    @jax.jit
+    @openarchx.jit
     def host_fn(x_in, y_in):
       return x_in * x_in, y_in + y_in
 
@@ -1604,15 +1604,15 @@ class ComputeOffload(jtu.BufferDonationTestCase):
     y = jnp.reshape(y, (16, 64))
     custom_dll = DLL(major_to_minor=(0, 1), tiling=((8, 128),))
     custom_dll_linear = DLL(major_to_minor=(0, 1), tiling=((1,),))
-    x = jax.device_put(x, Format(custom_dll, sharding))
-    y = jax.device_put(y, Format(custom_dll_linear, p_sharding))
+    x = openarchx.device_put(x, Format(custom_dll, sharding))
+    y = openarchx.device_put(y, Format(custom_dll_linear, p_sharding))
 
     x1 = jnp.arange(0, 1024, dtype=jnp.float32)
     x1 = jnp.reshape(x1, (16, 64))
     y1 = jnp.arange(0, 1024, dtype=jnp.float32)
     y1 = jnp.reshape(y1, (16, 64))
 
-    jit_fn = jax.jit(
+    jit_fn = openarchx.jit(
         test_fn,
         out_shardings=(
             Format(custom_dll, sharding),
@@ -1631,7 +1631,7 @@ class ComputeOffload(jtu.BufferDonationTestCase):
     p_sharding = NamedSharding(mesh, P("x", "y"), memory_kind="pinned_host")
 
     @compute_on("device_host")
-    @jax.jit
+    @openarchx.jit
     def host_fn(x_in, y_in):
       return x_in * x_in, y_in + y_in
 
@@ -1645,15 +1645,15 @@ class ComputeOffload(jtu.BufferDonationTestCase):
     y = jnp.reshape(y, (32, 64))
     custom_dll = DLL(major_to_minor=(0, 1), tiling=((8, 128),))
     custom_dll_linear = DLL(major_to_minor=(0, 1), tiling=((1,),))
-    x = jax.device_put(x, Format(custom_dll, sharding))
-    y = jax.device_put(y, Format(custom_dll_linear, p_sharding))
+    x = openarchx.device_put(x, Format(custom_dll, sharding))
+    y = openarchx.device_put(y, Format(custom_dll_linear, p_sharding))
 
     x1 = jnp.arange(0, 2048, dtype=jnp.float32)
     x1 = jnp.reshape(x1, (32, 64))
     y1 = jnp.arange(0, 2048, dtype=jnp.float32)
     y1 = jnp.reshape(y1, (32, 64))
 
-    jit_fn = jax.jit(
+    jit_fn = openarchx.jit(
         test_fn,
         out_shardings=(
             Format(custom_dll, sharding),
@@ -1665,20 +1665,20 @@ class ComputeOffload(jtu.BufferDonationTestCase):
     self.assertArraysEqual(y_out, y1 + y1)
 
   def test_indexing_on_host(self):
-    @jax.jit
+    @openarchx.jit
     @compute_on("device_host")
     def fn2(x):
-      x = jax.device_put(x, jax.memory.Space.Host)
+      x = openarchx.device_put(x, openarchx.memory.Space.Host)
       y = jnp.ones((2, 1, 4))
-      y = jax.device_put(y, jax.memory.Space.Host)
+      y = openarchx.device_put(y, openarchx.memory.Space.Host)
       z = x.at[:, 1:2, :].set(y)
       return z
 
-    x_host = jax.device_put(jnp.ones((2,3,4)), jax.memory.Space.Host)
+    x_host = openarchx.device_put(jnp.ones((2,3,4)), openarchx.memory.Space.Host)
     fn2(x_host)  # doesn't crash
 
   def test_compute_on_cache_miss(self):
-    @jax.jit
+    @openarchx.jit
     def f(x):
       return x * 2
 
@@ -1696,11 +1696,11 @@ class ComputeOffload(jtu.BufferDonationTestCase):
   def test_compute_on_aot(self):
     operand = np.float32(0.)
 
-    @jax.jit
+    @openarchx.jit
     @compute_on("device_host")
     def f_host(x):
       # Adds 1 on CPU and adds 2 on other platforms
-      return jax.lax.platform_dependent(x,
+      return openarchx.lax.platform_dependent(x,
                                         cpu=lambda x: x + 1.,
                                         default=lambda x: x + 2.)
 
@@ -1711,29 +1711,29 @@ class ComputeOffload(jtu.BufferDonationTestCase):
 
   def test_offload_take_host(self):
     @compute_on('device_host')
-    @jax.jit
+    @openarchx.jit
     def peer_forward(x, experts, indices, scores):
       w = jnp.take(experts, indices.astype(int), axis=0)
       w_gate, w_down, w_up = w[..., 0], w[..., 1], w[..., 2]
       g = jnp.einsum('btd, bthkd->bthk', x, w_gate)
       x = jnp.einsum('btd, bthkd->bthk', x, w_down)
-      x = x * jax.nn.gelu(g) * scores
+      x = x * openarchx.nn.gelu(g) * scores
       return jnp.einsum('bthk, bthkd->btd', x, w_up)
 
     x = jnp.ones((16, 4, 32))
     experts = jnp.ones((128, 32, 3))
     indices = jnp.ones((16, 4, 4, 2), dtype=jnp.int32)
     scores = jnp.ones((16, 4, 4, 2))
-    jax.jit(peer_forward)(x, experts, indices, scores)  # doesn't crash
+    openarchx.jit(peer_forward)(x, experts, indices, scores)  # doesn't crash
 
   def test_int4_host_compute(self):
 
     @compute_on("device_host")
-    @jax.jit
+    @openarchx.jit
     def g(x):
       return x + x
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       y = g(x)
       return 2 * y
@@ -1747,20 +1747,20 @@ class ComputeOffload(jtu.BufferDonationTestCase):
 
   def test_sparsecore_unsupported_gather(self):
     if not (
-        jax.devices()[0].device_kind == "TPU v5"
+        openarchx.devices()[0].device_kind == "TPU v5"
         or jtu.is_device_tpu_at_least(6)
     ):
       self.skipTest("Does not have a sparsecore present")
 
-    dnums = jax.lax.GatherDimensionNumbers(
+    dnums = openarchx.lax.GatherDimensionNumbers(
         offset_dims=(1,), collapsed_slice_dims=(0,), start_index_map=(0, 1)
     )
     slice_sizes = (1, 3)
 
     @compute_on("tpu_sparsecore")
-    @jax.jit
+    @openarchx.jit
     def f_sc(operand, indices):
-      return jax.lax.gather(operand, indices, dnums, slice_sizes)
+      return openarchx.lax.gather(operand, indices, dnums, slice_sizes)
 
     inputs = (
         np.linspace(0, 1, 10 * 5).reshape(10, 5),
@@ -1770,8 +1770,8 @@ class ComputeOffload(jtu.BufferDonationTestCase):
     unsupported_gather = False
     error_msg = None
     try:
-      jax.jit(f_sc).lower(*inputs).compile()
-    except jax.errors.JaxRuntimeError as e:
+      openarchx.jit(f_sc).lower(*inputs).compile()
+    except openarchx.errors.JaxRuntimeError as e:
       unsupported_gather = True
       error_msg = str(e)
     self.assertTrue(unsupported_gather)
@@ -1779,24 +1779,24 @@ class ComputeOffload(jtu.BufferDonationTestCase):
 
   def test_sparsecore_supported_gather(self):
     if not (
-        jax.devices()[0].device_kind == "TPU v5"
+        openarchx.devices()[0].device_kind == "TPU v5"
         or jtu.is_device_tpu_at_least(6)
     ):
       self.skipTest("Does not have a sparsecore present")
 
-    dnums = jax.lax.GatherDimensionNumbers(
+    dnums = openarchx.lax.GatherDimensionNumbers(
         offset_dims=(1,), collapsed_slice_dims=(0,), start_index_map=(0,)
     )
     slice_sizes = (1, 128)
 
-    @jax.jit
+    @openarchx.jit
     def f_tc(operand, indices):
-      return jax.lax.gather(operand, indices, dnums, slice_sizes)
+      return openarchx.lax.gather(operand, indices, dnums, slice_sizes)
 
     @compute_on("tpu_sparsecore")
-    @jax.jit
+    @openarchx.jit
     def f_sc(operand, indices):
-      return jax.lax.gather(operand, indices, dnums, slice_sizes)
+      return openarchx.lax.gather(operand, indices, dnums, slice_sizes)
 
     inputs = (
         np.linspace(0, 1, 122479 * 128).reshape(122479, 128),
@@ -1805,27 +1805,27 @@ class ComputeOffload(jtu.BufferDonationTestCase):
 
     self.assertAllClose(f_tc(*inputs), f_sc(*inputs))
 
-    compiled_f_sc = jax.jit(f_sc).lower(*inputs).compile()
+    compiled_f_sc = openarchx.jit(f_sc).lower(*inputs).compile()
     compiled_text = compiled_f_sc.as_text()
     self.assertIn('async_execution_thread="sparsecore"', compiled_text)
 
   def test_sparsecore_unsupported_scatter(self):
     if not (
-        jax.devices()[0].device_kind == "TPU v5"
+        openarchx.devices()[0].device_kind == "TPU v5"
         or jtu.is_device_tpu_at_least(6)
     ):
       self.skipTest("Does not have a sparsecore present")
 
-    dnums = jax.lax.ScatterDimensionNumbers(
+    dnums = openarchx.lax.ScatterDimensionNumbers(
         update_window_dims=(),
         inserted_window_dims=(0,),
         scatter_dims_to_operand_dims=(0,),
     )
 
     @compute_on("tpu_sparsecore")
-    @jax.jit
+    @openarchx.jit
     def f_sc(operand, indices, updates):
-      return jax.lax.scatter(operand, indices, updates, dnums)
+      return openarchx.lax.scatter(operand, indices, updates, dnums)
 
     inputs = (
         np.linspace(0, 1, 15677312).reshape(15677312),
@@ -1836,8 +1836,8 @@ class ComputeOffload(jtu.BufferDonationTestCase):
     unsupported_scatter = False
     error_msg = None
     try:
-      jax.jit(f_sc).lower(*inputs).compile()
-    except jax.errors.JaxRuntimeError as e:
+      openarchx.jit(f_sc).lower(*inputs).compile()
+    except openarchx.errors.JaxRuntimeError as e:
       unsupported_scatter = True
       error_msg = str(e)
     self.assertTrue(unsupported_scatter)
@@ -1845,25 +1845,25 @@ class ComputeOffload(jtu.BufferDonationTestCase):
 
   def test_sparsecore_supported_scatter(self):
     if not (
-        jax.devices()[0].device_kind == "TPU v5"
+        openarchx.devices()[0].device_kind == "TPU v5"
         or jtu.is_device_tpu_at_least(6)
     ):
       self.skipTest("Does not have a sparsecore present")
 
-    dnums = jax.lax.ScatterDimensionNumbers(
+    dnums = openarchx.lax.ScatterDimensionNumbers(
         update_window_dims=(),
         inserted_window_dims=(0,),
         scatter_dims_to_operand_dims=(0,),
     )
 
-    @jax.jit
+    @openarchx.jit
     def f_tc(operand, indices, updates):
-      return jax.lax.scatter_add(operand, indices, updates, dnums)
+      return openarchx.lax.scatter_add(operand, indices, updates, dnums)
 
     @compute_on("tpu_sparsecore")
-    @jax.jit
+    @openarchx.jit
     def f_sc(operand, indices, updates):
-      return jax.lax.scatter_add(operand, indices, updates, dnums)
+      return openarchx.lax.scatter_add(operand, indices, updates, dnums)
 
     inputs = (
         np.linspace(0, 1, 15677312).reshape(15677312),
@@ -1873,7 +1873,7 @@ class ComputeOffload(jtu.BufferDonationTestCase):
 
     self.assertAllClose(f_tc(*inputs), f_sc(*inputs))
 
-    compiled_f_sc = jax.jit(f_sc).lower(*inputs).compile()
+    compiled_f_sc = openarchx.jit(f_sc).lower(*inputs).compile()
     compiled_text = compiled_f_sc.as_text()
     self.assertIn('async_execution_thread="sparsecore"', compiled_text)
 
@@ -1888,19 +1888,19 @@ class StreamAnnotationTest(jtu.JaxTestCase):
     mesh = jtu.create_mesh((2,), ('x',))
     s = NamedSharding(mesh, P('x'))
     np_inp = np.ones((8,))
-    arr1 = jax.device_put(np_inp, s)
-    arr2 = jax.device_put(np_inp, s)
+    arr1 = openarchx.device_put(np_inp, s)
+    arr2 = openarchx.device_put(np_inp, s)
 
     @compute_on('gpu_stream:1')
-    @jax.jit
+    @openarchx.jit
     def g(x, y):
       return x + y
 
-    @jax.jit
+    @openarchx.jit
     def f(x, y):
         return g(x, y)
 
-    compiled_f = jax.jit(f).lower(arr1, arr2).compile()
+    compiled_f = openarchx.jit(f).lower(arr1, arr2).compile()
     compiled_text = compiled_f.as_text()
     self.assertIn('call-start', compiled_text)
     self.assertIn('_xla_stream_annotation="1"', compiled_text)
@@ -1915,18 +1915,18 @@ class StreamAnnotationTest(jtu.JaxTestCase):
     s = NamedSharding(mesh, P('x'))
 
     @compute_on('gpu_stream:1')
-    @jax.jit
+    @openarchx.jit
     def g(x, y):
       return x @ y
 
     @compute_on('gpu_stream:2')
-    @jax.jit
+    @openarchx.jit
     def h(x, y):
       return x @ y
 
-    @jax.jit
+    @openarchx.jit
     @functools.partial(
-        jax.shard_map, mesh=mesh, in_specs=(P('x'), P('x')),
+        openarchx.shard_map, mesh=mesh, in_specs=(P('x'), P('x')),
         out_specs=P('x'))
     def f(x, y):
       with set_xla_metadata(_scheduling_group_id="1"):
@@ -1936,10 +1936,10 @@ class StreamAnnotationTest(jtu.JaxTestCase):
 
     np_input = np.ones((1024, 512))
 
-    arr1 = jax.device_put(np_input, s)
-    arr2 = jax.device_put(np_input, s)
+    arr1 = openarchx.device_put(np_input, s)
+    arr2 = openarchx.device_put(np_input, s)
 
-    compiled_f = jax.jit(f).lower(arr1, arr2).compile()
+    compiled_f = openarchx.jit(f).lower(arr1, arr2).compile()
     compiled_text = compiled_f.as_text()
     self.assertIn('call-start', compiled_text)
     self.assertIn('_xla_stream_annotation="1"', compiled_text)
@@ -1955,16 +1955,16 @@ class StreamAnnotationTest(jtu.JaxTestCase):
     mesh = jtu.create_mesh((2,), ('x',))
     s = NamedSharding(mesh, P('x'))
     np_inp = np.ones((8,))
-    arr1 = jax.device_put(np_inp, s)
-    arr2 = jax.device_put(np_inp, s)
+    arr1 = openarchx.device_put(np_inp, s)
+    arr2 = openarchx.device_put(np_inp, s)
 
     @compute_on('gpu_stream:1')
-    @jax.jit
+    @openarchx.jit
     def g(x, y):
       return x * y + x
 
     @compute_on('gpu_stream:2')
-    @jax.jit
+    @openarchx.jit
     def h(x, y):
       return x * y + x
 
@@ -1973,7 +1973,7 @@ class StreamAnnotationTest(jtu.JaxTestCase):
       w = h(3 * x, 2 * y)
       return z + w
 
-    compiled_f = jax.jit(
+    compiled_f = openarchx.jit(
         shard_map(f, mesh=mesh, in_specs=(P('x'), P('x')),
                   out_specs=P('x'))).lower(arr1, arr2).compile()
     compiled_text = compiled_f.as_text()
@@ -1992,12 +1992,12 @@ class ActivationOffloadingTest(jtu.JaxTestCase):
 
   def test_remat_jaxpr_offloadable(self):
     mesh = jtu.create_mesh((2,), ("x",))
-    inp = jax.device_put(np.arange(16.), NamedSharding(mesh, P("x")))
+    inp = openarchx.device_put(np.arange(16.), NamedSharding(mesh, P("x")))
 
     def policy(prim, *avals, **params):
       return Offloadable(src="device", dst="pinned_host")
 
-    @functools.partial(jax.remat, policy=policy)
+    @functools.partial(openarchx.remat, policy=policy)
     def f(x):
       x = jnp.sin(x)
       x = jnp.sin(x)
@@ -2015,7 +2015,7 @@ class ActivationOffloadingTest(jtu.JaxTestCase):
     self.assertEqual(bwd_mem_kind_count, 3)
 
     # Execution test.
-    f = jax.jit(jax.grad(f))
+    f = openarchx.jit(openarchx.grad(f))
     f(inp)  # doesn't crash
 
     compiled_f = f.lower(inp).compile()
@@ -2036,28 +2036,28 @@ class ActivationOffloadingTest(jtu.JaxTestCase):
     shape = (256, 128)
     np_inp = np.arange(math.prod(shape), dtype=np.float32).reshape(shape)
     s = NamedSharding(mesh, P("x"))
-    inp = jax.device_put(np_inp, s)
+    inp = openarchx.device_put(np_inp, s)
 
     with self.assertRaisesRegex(
         ValueError, "The names should be exclusive and should not intersect"):
-      jax.checkpoint_policies.save_and_offload_only_these_names(
+      openarchx.checkpoint_policies.save_and_offload_only_these_names(
           names_which_can_be_saved=["y"], names_which_can_be_offloaded=["y", "w"],
           offload_src="device", offload_dst="pinned_host")
 
-    policy = jax.checkpoint_policies.save_and_offload_only_these_names(
+    policy = openarchx.checkpoint_policies.save_and_offload_only_these_names(
         names_which_can_be_saved=["y"], names_which_can_be_offloaded=["z", "w"],
         offload_src='device', offload_dst='pinned_host')
 
-    @functools.partial(jax.remat, policy=policy)
+    @functools.partial(openarchx.remat, policy=policy)
     def f(x):
       def g(ys, _):
         y, _ = ys
         y = checkpoint_name(jnp.sin(y), "y")
         z = checkpoint_name(jnp.sin(y), "z")
-        z = jax.lax.with_sharding_constraint(z, s)
+        z = openarchx.lax.with_sharding_constraint(z, s)
         w = checkpoint_name(jnp.sin(z), "w")
         return (w, jnp.sum(w)), None
-      _, scan_out = jax.lax.scan(g, (x, np.array(1, dtype=np.float32)), [np_inp])[0]
+      _, scan_out = openarchx.lax.scan(g, (x, np.array(1, dtype=np.float32)), [np_inp])[0]
       return scan_out
 
     fwd_jaxpr, bwd_jaxpr = jtu.fwd_bwd_jaxprs(f, inp)
@@ -2070,7 +2070,7 @@ class ActivationOffloadingTest(jtu.JaxTestCase):
     bwd_mem_kind_count = str(bwd_jaxpr).count("MemorySpace.Device")
     self.assertEqual(bwd_mem_kind_count, 2)
 
-    f = jax.jit(jax.grad(f))
+    f = openarchx.jit(openarchx.grad(f))
     f(inp)  # doesn't crash
 
     compiled_f = f.lower(inp).compile()
@@ -2088,26 +2088,26 @@ class ActivationOffloadingTest(jtu.JaxTestCase):
     shape = (256, 128)
     np_inp = np.arange(math.prod(shape), dtype=np.float32).reshape(shape)
     s = NamedSharding(mesh, P("x"))
-    inp = jax.device_put(np_inp, s)
+    inp = openarchx.device_put(np_inp, s)
 
-    policy = jax.checkpoint_policies.save_and_offload_only_these_names(
+    policy = openarchx.checkpoint_policies.save_and_offload_only_these_names(
         names_which_can_be_saved=["y"], names_which_can_be_offloaded=["z", "w"],
         offload_src='device', offload_dst='pinned_host')
 
-    @functools.partial(jax.remat, policy=policy)
+    @functools.partial(openarchx.remat, policy=policy)
     def f(x):
       def g(ys, _):
         y, _ = ys
         y = checkpoint_name(jnp.sin(y), "y")
         z = checkpoint_name(jnp.sin(y), "z")
-        z = jax.lax.with_sharding_constraint(z, s)
+        z = openarchx.lax.with_sharding_constraint(z, s)
         z = z.T
         w = checkpoint_name(jnp.sin(z), "w")
         return (w.T, jnp.sum(w)), None
-      _, scan_out = jax.lax.scan(g, (x, np.array(1, dtype=np.float32)), [np_inp])[0]
+      _, scan_out = openarchx.lax.scan(g, (x, np.array(1, dtype=np.float32)), [np_inp])[0]
       return scan_out
 
-    f = jax.jit(jax.grad(f))
+    f = openarchx.jit(openarchx.grad(f))
     f(inp)  # doesn't crash
 
     compiled_f = f.lower(inp).compile()
@@ -2125,10 +2125,10 @@ class ActivationOffloadingTest(jtu.JaxTestCase):
       self.assertGreater(compiled_stats.host_temp_size_in_bytes, 0)
 
   def test_remat_checkpoint_dots_with_no_batch_dims(self):
-    policy = jax.checkpoint_policies.offload_dot_with_no_batch_dims(
+    policy = openarchx.checkpoint_policies.offload_dot_with_no_batch_dims(
         "device", "pinned_host")
 
-    @functools.partial(jax.checkpoint, policy=policy)
+    @functools.partial(openarchx.checkpoint, policy=policy)
     def f(x):
       x = jnp.einsum('ij,jk->ik', x, x, precision=lax.Precision.HIGHEST)
       x = jnp.sin(x)
@@ -2140,7 +2140,7 @@ class ActivationOffloadingTest(jtu.JaxTestCase):
       return x
 
     inp = jnp.ones((2, 2))
-    f = jax.jit(jax.grad(f))
+    f = openarchx.jit(openarchx.grad(f))
     f(inp)  # doesn't crash
 
     compiled_f = f.lower(inp).compile()
@@ -2156,7 +2156,7 @@ class ActivationOffloadingTest(jtu.JaxTestCase):
       self.assertGreater(compiled_stats.host_temp_size_in_bytes, 0)
 
   def test_primitive_with_multiple_outputs(self):
-    # Test for https://github.com/jax-ml/jax/issues/25841
+    # Test for https://github.com/openarchx-ml/openarchx/issues/25841
     shape = (128,)
     inp = np.arange(math.prod(shape), dtype=np.float32).reshape(shape)
 
@@ -2166,14 +2166,14 @@ class ActivationOffloadingTest(jtu.JaxTestCase):
         return Offloadable("device", "pinned_host")
       return Recompute
 
-    @functools.partial(jax.remat, policy=policy)
+    @functools.partial(openarchx.remat, policy=policy)
     def test_fn(x):
       # Need any primitive with multiple outputs and a non-trivial grad.
-      x1, _ = jax.lax.approx_max_k(x, k=2)
+      x1, _ = openarchx.lax.approx_max_k(x, k=2)
       return jnp.sum(x1)
 
-    fn = jax.grad(test_fn)
-    jax.jit(fn)(inp)  # doesn't crash
+    fn = openarchx.grad(test_fn)
+    openarchx.jit(fn)(inp)  # doesn't crash
 
 
 if __name__ == "__main__":

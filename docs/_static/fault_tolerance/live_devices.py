@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors.
+# Copyright 2025 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -24,9 +24,9 @@ os.environ['XLA_PYTHON_CLIENT_USE_TFRT_GPU_CLIENT'] = '1'
 from absl import app
 from absl import flags
 from collections.abc import Sequence
-from jax.experimental.multihost_utils import live_devices
-import jax
-import jax.numpy as jnp
+from openarchx.experimental.multihost_utils import live_devices
+import openarchx
+import openarchx.numpy as jnp
 import time
 
 _PROCESS_ID = flags.DEFINE_integer("i", -1, "Process id")
@@ -34,24 +34,24 @@ _NUM_PROCESSES = flags.DEFINE_integer("n", -1, "Number of processes")
 
 
 def main(_: Sequence[str]) -> None:
-  jax.config.update("jax_enable_recoverability", True)
-  jax.distributed.initialize(
+  openarchx.config.update("jax_enable_recoverability", True)
+  openarchx.distributed.initialize(
       coordinator_address="localhost:9000",
       num_processes=_NUM_PROCESSES.value,
       process_id=_PROCESS_ID.value,
       local_device_ids=[_PROCESS_ID.value],
       heartbeat_timeout_seconds=10,
   )
-  print(f'{jax.devices()=}')
-  print(f'{jax.local_devices()=}')
+  print(f'{openarchx.devices()=}')
+  print(f'{openarchx.local_devices()=}')
 
   while True:
     try:
-      with live_devices(jax.devices()) as devices:
+      with live_devices(openarchx.devices()) as devices:
         print(f'{devices=}')
         n = len(devices)
-        jax.set_mesh(jax.make_mesh((n,), ("i",), devices=devices))
-        x = jax.device_put(jnp.arange(n), jax.P("i"))
+        openarchx.set_mesh(openarchx.make_mesh((n,), ("i",), devices=devices))
+        x = openarchx.device_put(jnp.arange(n), openarchx.P("i"))
         print(jnp.sum(x))
     except Exception as e:
       print('FAIL:', e)

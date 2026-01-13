@@ -1,4 +1,4 @@
-# Copyright 2020 The JAX Authors.
+# Copyright 2020 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -16,14 +16,14 @@ import io
 import unittest
 
 from absl.testing import absltest
-from jax._src import test_util as jtu
+from openarchx._src import test_util as jtu
 
-import jax
-from jax._src import config as jax_config
-from jax._src.lib.mlir import ir
-from jax import numpy as jnp
+import openarchx
+from openarchx._src import config as jax_config
+from openarchx._src.lib.mlir import ir
+from openarchx import numpy as jnp
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 
 def module_to_string(module: ir.Module) -> str:
@@ -36,16 +36,16 @@ def module_to_string(module: ir.Module) -> str:
 class MetadataTest(jtu.JaxTestCase):
 
   def test_jit_metadata(self):
-    hlo = module_to_string(jax.jit(jnp.sin).lower(1.).compiler_ir())
+    hlo = module_to_string(openarchx.jit(jnp.sin).lower(1.).compiler_ir())
     self.assertRegex(hlo, r'loc\("jit\(sin\)/sin"')
     def foo(x):
       return jnp.sin(x)
-    hlo = module_to_string(jax.jit(foo).lower(1.).compiler_ir())
+    hlo = module_to_string(openarchx.jit(foo).lower(1.).compiler_ir())
     self.assertRegex(hlo, r'loc\("jit\(foo\)/sin"')
 
   @unittest.skip("TODO") # TODO(jekbradbury)
   def test_nested_jit_metadata(self):
-    @jax.jit
+    @openarchx.jit
     def foo(x):
       return jnp.sin(x)
     def bar(x):
@@ -55,7 +55,7 @@ class MetadataTest(jtu.JaxTestCase):
     assert self.op_names[-2] == 'jit(foo)/sin'
     assert self.op_types[-1] == 'cos'
     assert self.op_names[-1] == 'cos'
-    _ = jax.jit(bar)(1.)
+    _ = openarchx.jit(bar)(1.)
     assert self.op_types[-3] == 'xla_call'
     assert self.op_names[-3] == 'jit(bar)/xla_call[ backend=None\n' \
                                 '                   device=None\n' \
@@ -66,10 +66,10 @@ class MetadataTest(jtu.JaxTestCase):
     assert self.op_names[-1] == 'jit(bar)/cos'
 
   def test_grad_jit_metadata(self):
-    @jax.jit
+    @openarchx.jit
     def foo(x):
       return jnp.sin(x)
-    hlo = module_to_string(jax.jit(jax.grad(foo)).lower(1.).compiler_ir())
+    hlo = module_to_string(openarchx.jit(openarchx.grad(foo)).lower(1.).compiler_ir())
     self.assertRegex(hlo, r'loc\(".*jvp\(jit\(foo\)\)"')
     self.assertRegex(hlo, r'loc\(".*transpose\(jvp\(jit\(foo\)\)\)"')
 
@@ -79,15 +79,15 @@ class MetadataTest(jtu.JaxTestCase):
     def false_fun(x):
       return jnp.cos(x)
     def f(which, x):
-      return jax.lax.cond(which, true_fun, false_fun, x)
-    hlo = module_to_string(jax.jit(f).lower(True, 1.).compiler_ir())
+      return openarchx.lax.cond(which, true_fun, false_fun, x)
+    hlo = module_to_string(openarchx.jit(f).lower(True, 1.).compiler_ir())
     self.assertRegex(hlo, r'loc\(".*cond/branch_0_fun/cos"')
     self.assertRegex(hlo, r'loc\(".*cond/branch_1_fun/sin"')
 
   def test_argmax(self):
     def f(x):
       return jnp.argmax(x)
-    hlo = module_to_string(jax.jit(f).lower(jnp.arange(8.0)).compiler_ir())
+    hlo = module_to_string(openarchx.jit(f).lower(jnp.arange(8.0)).compiler_ir())
     self.assertNotRegex(hlo, r'<.* at 0x[0-9a-fA-F]+>')
 
   @unittest.skip('b/352539562')
@@ -95,7 +95,7 @@ class MetadataTest(jtu.JaxTestCase):
 
     def make_hlo():
       return module_to_string(
-          jax.jit(jnp.sin).lower(jnp.arange(8.0)).compiler_ir()
+          openarchx.jit(jnp.sin).lower(jnp.arange(8.0)).compiler_ir()
       )
 
     # Sanity check

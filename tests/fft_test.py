@@ -1,4 +1,4 @@
-# Copyright 2019 The JAX Authors.
+# Copyright 2019 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -20,14 +20,14 @@ import numpy as np
 from absl.testing import absltest
 from absl.testing import parameterized
 
-import jax
-from jax import lax
-from jax import numpy as jnp
-from jax._src import config
-from jax._src import dtypes
-from jax._src import test_util as jtu
-from jax._src.numpy.util import promote_dtypes_complex
-from jax._src.numpy.fft import _fft_norm
+import openarchx
+from openarchx import lax
+from openarchx import numpy as jnp
+from openarchx._src import config
+from openarchx._src import dtypes
+from openarchx._src import test_util as jtu
+from openarchx._src.numpy.util import promote_dtypes_complex
+from openarchx._src.numpy.fft import _fft_norm
 
 config.parse_flags_with_absl()
 
@@ -173,9 +173,9 @@ class FftTest(jtu.JaxTestCase):
     self.assertEqual(dtype, expected_dtype)
 
   def testIrfftTranspose(self):
-    # regression test for https://github.com/jax-ml/jax/issues/6223
+    # regression test for https://github.com/openarchx-ml/openarchx/issues/6223
     def build_matrix(linear_func, size):
-      return jax.vmap(linear_func)(jnp.eye(size, size))
+      return openarchx.vmap(linear_func)(jnp.eye(size, size))
 
     def func(x):
       x, = promote_dtypes_complex(x)
@@ -183,7 +183,7 @@ class FftTest(jtu.JaxTestCase):
                                             x[:2] + 1j*x[2:]]))
 
     def func_transpose(x):
-      return jax.linear_transpose(func, x)(x)[0]
+      return openarchx.linear_transpose(func, x)(x)[0]
 
     matrix = build_matrix(func, 4)
     matrix2 = build_matrix(func_transpose, 4).T
@@ -203,7 +203,7 @@ class FftTest(jtu.JaxTestCase):
     func = _get_fftn_func(jnp.fft, inverse, real)
     self.assertRaisesRegex(
         ValueError,
-        f"jax.numpy.fft.{name} does not support repeated axes. Got axes \\[1, 1\\].",
+        f"openarchx.numpy.fft.{name} does not support repeated axes. Got axes \\[1, 1\\].",
         lambda: func(rng([2, 3], dtype=np.float64), axes=[1, 1]))
     self.assertRaises(
         ValueError, lambda: func(rng([2, 3], dtype=np.float64), axes=[2]))
@@ -263,14 +263,14 @@ class FftTest(jtu.JaxTestCase):
 
     self.assertRaisesRegex(
       ValueError,
-      f"jax.numpy.fft.{name} does not support multiple axes. "
-      f"Please use jax.numpy.fft.{name}n. Got axis = \\[1, 1\\].",
+      f"openarchx.numpy.fft.{name} does not support multiple axes. "
+      f"Please use openarchx.numpy.fft.{name}n. Got axis = \\[1, 1\\].",
       lambda: func(rng([2, 3], dtype=np.float64), axis=[1, 1])
     )
     self.assertRaisesRegex(
       ValueError,
-      f"jax.numpy.fft.{name} does not support multiple axes. "
-      f"Please use jax.numpy.fft.{name}n. Got axis = \\(1, 1\\).",
+      f"openarchx.numpy.fft.{name} does not support multiple axes. "
+      f"Please use openarchx.numpy.fft.{name}n. Got axis = \\(1, 1\\).",
       lambda: func(rng([2, 3], dtype=np.float64), axis=(1, 1))
     )
     self.assertRaises(
@@ -320,13 +320,13 @@ class FftTest(jtu.JaxTestCase):
 
     self.assertRaisesRegex(
       ValueError,
-      "jax.numpy.fft.{} only supports 2 axes. "
+      "openarchx.numpy.fft.{} only supports 2 axes. "
       "Got axes = \\[0\\].".format(name),
       lambda: func(rng([2, 3], dtype=np.float64), axes=[0])
     )
     self.assertRaisesRegex(
       ValueError,
-      "jax.numpy.fft.{} only supports 2 axes. "
+      "openarchx.numpy.fft.{} only supports 2 axes. "
       "Got axes = \\(0, 1, 2\\).".format(name),
       lambda: func(rng([2, 3, 3], dtype=np.float64), axes=(0, 1, 2))
     )
@@ -345,7 +345,7 @@ class FftTest(jtu.JaxTestCase):
     rng = jtu.rand_default(self.rng())
     args_maker = lambda: (rng([size], dtype),)
     if device is not None:
-      device = jax.devices()[device]
+      device = openarchx.devices()[device]
     jnp_fn = lambda a: jnp.fft.fftfreq(size, d=d, device=device, dtype=dtype)
     np_fn = lambda a: np.fft.fftfreq(size, d=d).astype(dtype)
     # Numpy promotes to complex128 aggressively.
@@ -366,13 +366,13 @@ class FftTest(jtu.JaxTestCase):
     func = jnp.fft.fftfreq
     self.assertRaisesRegex(
       ValueError,
-      "The n argument of jax.numpy.fft.{} only takes an int. "
+      "The n argument of openarchx.numpy.fft.{} only takes an int. "
       "Got n = \\[0, 1, 2\\].".format(name),
       lambda: func(n=n)
     )
     self.assertRaisesRegex(
       ValueError,
-      "The d argument of jax.numpy.fft.{} only takes a single value. "
+      "The d argument of openarchx.numpy.fft.{} only takes a single value. "
       "Got d = \\[0, 1, 2\\].".format(name),
       lambda: func(n=10, d=n)
     )
@@ -389,7 +389,7 @@ class FftTest(jtu.JaxTestCase):
     jnp_op = jnp.fft.rfftfreq
     np_op = np.fft.rfftfreq
     if device is not None:
-      device = jax.devices()[device]
+      device = openarchx.devices()[device]
     jnp_fn = lambda a: jnp_op(size, d=d, device=device)
     np_fn = lambda a: np_op(size, d=d)
     # Numpy promotes to complex128 aggressively.
@@ -411,13 +411,13 @@ class FftTest(jtu.JaxTestCase):
     func = jnp.fft.rfftfreq
     self.assertRaisesRegex(
       ValueError,
-      "The n argument of jax.numpy.fft.{} only takes an int. "
+      "The n argument of openarchx.numpy.fft.{} only takes an int. "
       "Got n = \\[0, 1, 2\\].".format(name),
       lambda: func(n=n)
     )
     self.assertRaisesRegex(
       ValueError,
-      "The d argument of jax.numpy.fft.{} only takes a single value. "
+      "The d argument of openarchx.numpy.fft.{} only takes a single value. "
       "Got d = \\[0, 1, 2\\].".format(name),
       lambda: func(n=10, d=n)
     )
@@ -468,7 +468,7 @@ class FftTest(jtu.JaxTestCase):
     self.assertArraysAllClose(jax_norm, np_norm, rtol=3e-8, check_dtypes=False)
 
   def testFftNormalizationPrecision(self):
-    # reported in https://github.com/jax-ml/jax/issues/23827
+    # reported in https://github.com/openarchx-ml/openarchx/issues/23827
     if not config.enable_x64.value:
       raise self.skipTest("requires jax_enable_x64=true")
     n = 31

@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors. All Rights Reserved.
+# Copyright 2025 The OPENARCHX Authors. All Rights Reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -16,26 +16,26 @@
 import os
 
 from absl.testing import parameterized
-import jax
-from jax._src import config
-from jax._src import test_util as jtu
-from jax._src import test_multiprocess as jt_multiprocess
-from jax._src.interpreters import mlir
-from jax._src.lib.mlir import ir
-from jax._src.lib.mlir.dialects import arith
-from jax._src.lib.mlir.dialects import memref
-from jax._src.lib.mlir.dialects import vector
-from jax.experimental.mosaic.gpu import dialect as mgpu_dialect  # pylint: disable=g-importing-member
-from jax.experimental import multihost_utils
-import jax.numpy as jnp
+import openarchx
+from openarchx._src import config
+from openarchx._src import test_util as jtu
+from openarchx._src import test_multiprocess as jt_multiprocess
+from openarchx._src.interpreters import mlir
+from openarchx._src.lib.mlir import ir
+from openarchx._src.lib.mlir.dialects import arith
+from openarchx._src.lib.mlir.dialects import memref
+from openarchx._src.lib.mlir.dialects import vector
+from openarchx.experimental.mosaic.gpu import dialect as mgpu_dialect  # pylint: disable=g-importing-member
+from openarchx.experimental import multihost_utils
+import openarchx.numpy as jnp
 import numpy as np
-import jax.experimental.mosaic.gpu as mgpu
-import jax.experimental.mosaic.gpu.fragmented_array as fa
+import openarchx.experimental.mosaic.gpu as mgpu
+import openarchx.experimental.mosaic.gpu.fragmented_array as fa
 
 
 # ruff: noqa: F405
 # pylint: disable=g-complex-comprehension
-P = jax.sharding.PartitionSpec
+P = openarchx.sharding.PartitionSpec
 
 
 class TestCase(parameterized.TestCase):
@@ -48,9 +48,9 @@ class TestCase(parameterized.TestCase):
       self.skipTest("NVSHMEM library unavailable.")
     if os.environ.get("XLA_PYTHON_CLIENT_ALLOCATOR", "") == "platform":
       self.skipTest("NVSHMEM doesn't work with the platform allocator.")
-    if jax.process_count() == 1:
+    if openarchx.process_count() == 1:
       self.skipTest("Test requires multiple processes.")
-    if jax.device_count() != jax.process_count():
+    if openarchx.device_count() != openarchx.process_count():
       self.skipTest("Need 1 device per process")
     super().setUp()
     self.prng = np.random.default_rng(1234)
@@ -69,13 +69,13 @@ class ProfilerTest(TestCase):
     def kernel(ctx, dst, _):
       device_id = ctx.device_id()
       memref.store(device_id, dst, [arith.constant(index, 0)])
-    mesh = jax.make_mesh(
-        (jax.device_count(),), ("x",), axis_types=(jax.sharding.AxisType.Explicit,)
+    mesh = openarchx.make_mesh(
+        (openarchx.device_count(),), ("x",), axis_types=(openarchx.sharding.AxisType.Explicit,)
     )
-    with jax.set_mesh(mesh):
-      out_shape = jax.ShapeDtypeStruct((1,), jnp.int32)
-      y = jax.jit(
-          jax.shard_map(
+    with openarchx.set_mesh(mesh):
+      out_shape = openarchx.ShapeDtypeStruct((1,), jnp.int32)
+      y = openarchx.jit(
+          openarchx.shard_map(
               mgpu.as_gpu_kernel(
                   kernel, (1, 1, 1), (128, 1, 1), (), out_shape, ()
               ),
@@ -84,7 +84,7 @@ class ProfilerTest(TestCase):
           )
       )()
       y_np = multihost_utils.process_allgather(y, tiled=True)
-      np.testing.assert_array_equal(y_np, np.arange(jax.device_count()))
+      np.testing.assert_array_equal(y_np, np.arange(openarchx.device_count()))
 
   def test_remote_async_copy_basic(self):
     i32 = ir.IntegerType.get_signless(32)
@@ -102,15 +102,15 @@ class ProfilerTest(TestCase):
       my_sem = mgpu.SemaphoreRef(mgpu.utils.memref_ptr(sem))
       my_sem.wait(1)
 
-    mesh = jax.make_mesh(
-        (2,), ("x",), axis_types=(jax.sharding.AxisType.Explicit,)
+    mesh = openarchx.make_mesh(
+        (2,), ("x",), axis_types=(openarchx.sharding.AxisType.Explicit,)
     )
-    with jax.set_mesh(mesh):
+    with openarchx.set_mesh(mesh):
       x_np = np.arange(64 * 64, dtype=jnp.float32).reshape(64, 64)
-      x = jax.sharding.reshard(x_np, P("x"))
-      sem = jax.sharding.reshard(jnp.zeros((1,), dtype=jnp.int32), P())
-      y, _ = jax.jit(
-          jax.shard_map(
+      x = openarchx.sharding.reshard(x_np, P("x"))
+      sem = openarchx.sharding.reshard(jnp.zeros((1,), dtype=jnp.int32), P())
+      y, _ = openarchx.jit(
+          openarchx.shard_map(
               lambda x, sem: mgpu.as_gpu_kernel(
                   kernel, (1, 1, 1), (128, 1, 1), x, x, (x, mgpu.TMABarrier()), inout_shape=sem
               )(x, sem),
@@ -144,15 +144,15 @@ class ProfilerTest(TestCase):
       other_sem.signal(1)
       my_sem.wait(1)
 
-    mesh = jax.make_mesh(
-        (2,), ("x",), axis_types=(jax.sharding.AxisType.Explicit,)
+    mesh = openarchx.make_mesh(
+        (2,), ("x",), axis_types=(openarchx.sharding.AxisType.Explicit,)
     )
-    with jax.set_mesh(mesh):
+    with openarchx.set_mesh(mesh):
       x_np = np.arange(64 * 64, dtype=jnp.float32).reshape(64, 64)
-      x = jax.sharding.reshard(x_np, P("x"))
-      sem = jax.sharding.reshard(jnp.zeros((1,), dtype=jnp.int32), P())
-      y, _ = jax.jit(
-          jax.shard_map(
+      x = openarchx.sharding.reshard(x_np, P("x"))
+      sem = openarchx.sharding.reshard(jnp.zeros((1,), dtype=jnp.int32), P())
+      y, _ = openarchx.jit(
+          openarchx.shard_map(
               lambda x, sem: mgpu.as_gpu_kernel(
                   kernel, (1, 1, 1), (128, 1, 1), x, x, (x, mgpu.TMABarrier()), inout_shape=sem
               )(x, sem),
@@ -181,13 +181,13 @@ class ProfilerTest(TestCase):
       def wait_loop(i, _):
         my_sem.wait(1)
 
-    mesh = jax.make_mesh(
-        (2,), ("x",), axis_types=(jax.sharding.AxisType.Explicit,)
+    mesh = openarchx.make_mesh(
+        (2,), ("x",), axis_types=(openarchx.sharding.AxisType.Explicit,)
     )
-    with jax.set_mesh(mesh):
-      sem = jax.sharding.reshard(jnp.zeros((1,), dtype=jnp.int32), P())
-      out_sem = jax.jit(
-          jax.shard_map(
+    with openarchx.set_mesh(mesh):
+      sem = openarchx.sharding.reshard(jnp.zeros((1,), dtype=jnp.int32), P())
+      out_sem = openarchx.jit(
+          openarchx.shard_map(
               mgpu.as_gpu_kernel(
                   kernel, (1, 1, 1), (128, 1, 1), (), (), (), inout_shape=sem
               ),
@@ -216,14 +216,14 @@ class ProfilerTest(TestCase):
       other_sem.signal(arith.constant(i32, 1))
       my_sem.wait(1)
 
-    mesh = jax.make_mesh(
-        (2,), ("x",), axis_types=(jax.sharding.AxisType.Explicit,)
+    mesh = openarchx.make_mesh(
+        (2,), ("x",), axis_types=(openarchx.sharding.AxisType.Explicit,)
     )
-    with jax.set_mesh(mesh):
-      sem = jax.sharding.reshard(jnp.zeros((1,), dtype=jnp.int32), P())
-      out_shape = jax.ShapeDtypeStruct((vector_length,), jnp.int32)
-      out, out_sem = jax.jit(
-          jax.shard_map(
+    with openarchx.set_mesh(mesh):
+      sem = openarchx.sharding.reshard(jnp.zeros((1,), dtype=jnp.int32), P())
+      out_shape = openarchx.ShapeDtypeStruct((vector_length,), jnp.int32)
+      out, out_sem = openarchx.jit(
+          openarchx.shard_map(
               mgpu.as_gpu_kernel(
                   kernel, (1, 1, 1), (128, 1, 1), (), out_shape, (), inout_shape=sem
               ),
@@ -250,14 +250,14 @@ class ProfilerTest(TestCase):
       other_sem.signal(arith.constant(i32, 1))
       my_sem.wait(1)
 
-    mesh = jax.make_mesh(
-        (2,), ("x",), axis_types=(jax.sharding.AxisType.Explicit,)
+    mesh = openarchx.make_mesh(
+        (2,), ("x",), axis_types=(openarchx.sharding.AxisType.Explicit,)
     )
-    with jax.set_mesh(mesh):
-      sem = jax.sharding.reshard(jnp.zeros((1,), dtype=jnp.int32), P())
-      x = jax.sharding.reshard(jnp.arange(2048, dtype=jnp.int32).reshape(64, 32), P())
-      y, out_sem = jax.jit(
-          jax.shard_map(
+    with openarchx.set_mesh(mesh):
+      sem = openarchx.sharding.reshard(jnp.zeros((1,), dtype=jnp.int32), P())
+      x = openarchx.sharding.reshard(jnp.arange(2048, dtype=jnp.int32).reshape(64, 32), P())
+      y, out_sem = openarchx.jit(
+          openarchx.shard_map(
               mgpu.as_gpu_kernel(
                   kernel, (1, 1, 1), (128, 1, 1), x, x, (), inout_shape=sem
               ),
@@ -289,14 +289,14 @@ class ProfilerTest(TestCase):
       other_sem.signal(arith.constant(i32, 1))
       my_sem.wait(1)
 
-    mesh = jax.make_mesh(
-        (2,), ("x",), axis_types=(jax.sharding.AxisType.Explicit,)
+    mesh = openarchx.make_mesh(
+        (2,), ("x",), axis_types=(openarchx.sharding.AxisType.Explicit,)
     )
-    with jax.set_mesh(mesh):
-      sem = jax.sharding.reshard(jnp.zeros((1,), dtype=jnp.int32), P())
-      x = jax.sharding.reshard(jnp.arange(2048, dtype=jnp.int32).reshape(64, 32), P())
-      y, out_sem = jax.jit(
-          jax.shard_map(
+    with openarchx.set_mesh(mesh):
+      sem = openarchx.sharding.reshard(jnp.zeros((1,), dtype=jnp.int32), P())
+      x = openarchx.sharding.reshard(jnp.arange(2048, dtype=jnp.int32).reshape(64, 32), P())
+      y, out_sem = openarchx.jit(
+          openarchx.shard_map(
               mgpu.as_gpu_kernel(
                   kernel, (1, 1, 1), (128, 1, 1), x, x, x, inout_shape=sem
               ),
@@ -356,13 +356,13 @@ class ProfilerTest(TestCase):
       other_sem.signal(arith.constant(i32, 1))
       my_sem.wait(1)
 
-    mesh = jax.make_mesh(
-        (2,), ("x",), axis_types=(jax.sharding.AxisType.Explicit,)
+    mesh = openarchx.make_mesh(
+        (2,), ("x",), axis_types=(openarchx.sharding.AxisType.Explicit,)
     )
-    with jax.set_mesh(mesh):
-      sem = jax.sharding.reshard(jnp.zeros((1,), dtype=jnp.int32), P())
+    with openarchx.set_mesh(mesh):
+      sem = openarchx.sharding.reshard(jnp.zeros((1,), dtype=jnp.int32), P())
       # The rounding we see in low precision types seems to be different from
-      # what JAX/XLA use.
+      # what OPENARCHX/XLA use.
       match jnp.dtype(dtype).itemsize:
         case 4:
           bound = 800000
@@ -372,16 +372,16 @@ class ProfilerTest(TestCase):
           bound = 4
         case _:
           raise ValueError(f"Unsupported dtype: {dtype}")
-      x_local = jax.random.randint(
-          jax.random.key(1234), (128, 32), dtype=jnp.int32, minval=-bound, maxval=bound
+      x_local = openarchx.random.randint(
+          openarchx.random.key(1234), (128, 32), dtype=jnp.int32, minval=-bound, maxval=bound
       ).astype(dtype)
-      x = jax.sharding.reshard(x_local, P("x"))
-      x_shard = jax.ShapeDtypeStruct((64, 32), dtype)
+      x = openarchx.sharding.reshard(x_local, P("x"))
+      x_shard = openarchx.ShapeDtypeStruct((64, 32), dtype)
       # TODO(b/448323639): We don't need x to be inout here, but without aliasing
       # XLA doesn't actually insert the copy that puts the operand in symmetric
       # memory, which causes the kernel to crash.
-      y, _, out_sem = jax.jit(
-          jax.shard_map(
+      y, _, out_sem = openarchx.jit(
+          openarchx.shard_map(
               mgpu.as_gpu_kernel(
                   kernel, (1, 1, 1), (128, 1, 1), (), x_shard, (), inout_shape=(x_shard, sem)
               ),

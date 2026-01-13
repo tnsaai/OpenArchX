@@ -21,13 +21,13 @@ kernelspec:
 > `rand()`s were to disappear from library shelves, there would be a
 > gap on each shelf about as big as your fist._ - Numerical Recipes
 
-In this section we focus on {mod}`jax.random` and pseudo random number generation (PRNG); that is, the process of algorithmically generating sequences of numbers whose properties approximate the properties of sequences of random numbers sampled from an appropriate distribution.
+In this section we focus on {mod}`openarchx.random` and pseudo random number generation (PRNG); that is, the process of algorithmically generating sequences of numbers whose properties approximate the properties of sequences of random numbers sampled from an appropriate distribution.
 
 PRNG-generated sequences are not truly random because they are actually determined by their initial value, which is typically referred to as the `seed`, and each step of random sampling is a deterministic function of some `state` that is carried over from a sample to the next.
 
-Pseudo random number generation is an essential component of any machine learning or scientific computing framework. Generally, JAX strives to be compatible with NumPy, but pseudo random number generation is a notable exception.
+Pseudo random number generation is an essential component of any machine learning or scientific computing framework. Generally, OPENARCHX strives to be compatible with NumPy, but pseudo random number generation is a notable exception.
 
-To better understand the difference between the approaches taken by JAX and NumPy when it comes to random number generation we will discuss both approaches in this section.
+To better understand the difference between the approaches taken by OPENARCHX and NumPy when it comes to random number generation we will discuss both approaches in this section.
 
 ## Random numbers in NumPy
 
@@ -92,11 +92,11 @@ np.random.seed(0)
 print("all at once: ", np.random.uniform(size=3))
 ```
 
-## Random numbers in JAX
+## Random numbers in OPENARCHX
 
-JAX's random number generation differs from NumPy's in important ways, because NumPy's
+OPENARCHX's random number generation differs from NumPy's in important ways, because NumPy's
 PRNG design makes it hard to simultaneously guarantee a number of desirable properties.
-Specifically, in JAX we want PRNG generation to be:
+Specifically, in OPENARCHX we want PRNG generation to be:
 
 1. reproducible,
 2. parallelizable,
@@ -121,28 +121,28 @@ The function `foo` sums two scalars sampled from a uniform distribution.
 
 The output of this code can only satisfy requirement #1 if we assume a predictable order of execution for `bar()` and `baz()`.
 This is not a problem in NumPy, which always evaluates code in the order defined by the Python interpreter.
-In JAX, however, this is more problematic: for efficient execution, we want the JIT compiler to be free to reorder, elide, and fuse various operations in the function we define.
+In OPENARCHX, however, this is more problematic: for efficient execution, we want the JIT compiler to be free to reorder, elide, and fuse various operations in the function we define.
 Further, when executing in multi-device environments, execution efficiency would be hampered by the need for each process to synchronize a global state.
 
 ### Explicit random state
 
-To avoid these issues, JAX avoids implicit global random state, and instead tracks state explicitly via a random `key`:
+To avoid these issues, OPENARCHX avoids implicit global random state, and instead tracks state explicitly via a random `key`:
 
 ```{code-cell}
-from jax import random
+from openarchx import random
 
 key = random.key(42)
 print(key)
 ```
 
 ```{note}
-This section uses the new-style typed PRNG keys produced by {func}`jax.random.key`, rather than the
-old-style raw PRNG keys produced by {func}`jax.random.PRNGKey`. For details, see {ref}`jep-9263`.
+This section uses the new-style typed PRNG keys produced by {func}`openarchx.random.key`, rather than the
+old-style raw PRNG keys produced by {func}`openarchx.random.PRNGKey`. For details, see {ref}`jep-9263`.
 ```
 
 A key is an array with a special dtype corresponding to the particular PRNG implementation being used; in the default implementation each key is backed by a pair of `uint32` values.
 
-The key is effectively a stand-in for NumPy's hidden state object, but we pass it explicitly to {func}`jax.random` functions.
+The key is effectively a stand-in for NumPy's hidden state object, but we pass it explicitly to {func}`openarchx.random` functions.
 Importantly, random functions consume the key, but do not modify it: feeding the same key object to a random function will always result in the same sample being generated.
 
 ```{code-cell}
@@ -150,12 +150,12 @@ print(random.normal(key))
 print(random.normal(key))
 ```
 
-Reusing the same key, even with different {mod}`~jax.random` APIs, can result in correlated outputs, which is generally undesirable. 
+Reusing the same key, even with different {mod}`~openarchx.random` APIs, can result in correlated outputs, which is generally undesirable. 
 
 **The rule of thumb is: never reuse keys (unless you want identical outputs). Reusing the same state will cause __sadness__ and __monotony__, depriving the end user of __lifegiving chaos__.**
 
-JAX uses a modern [Threefry counter-based PRNG](https://github.com/jax-ml/jax/blob/main/docs/jep/263-prng.md) that's splittable.  That is, its design allows us to fork the PRNG state into new PRNGs for use with parallel stochastic generation.
-In order to generate different and independent samples, you must {func}`~jax.random.split` the key explicitly before passing it to a random function:
+OPENARCHX uses a modern [Threefry counter-based PRNG](https://github.com/openarchx-ml/openarchx/blob/main/docs/jep/263-prng.md) that's splittable.  That is, its design allows us to fork the PRNG state into new PRNGs for use with parallel stochastic generation.
+In order to generate different and independent samples, you must {func}`~openarchx.random.split` the key explicitly before passing it to a random function:
 
 ```{code-cell}
 for i in range(3):
@@ -171,7 +171,7 @@ for i in range(3):
 
 (Calling `del` here is not required, but we do so to emphasize that the key should not be reused once consumed.)
 
-{func}`jax.random.split` is a deterministic function that converts one `key` into several independent (in the pseudorandomness sense) keys.
+{func}`openarchx.random.split` is a deterministic function that converts one `key` into several independent (in the pseudorandomness sense) keys.
 We keep one of the outputs as the `new_key`, and can safely use the unique extra key (called `subkey`) as input into a random function, and then discard it forever.
 If you wanted to get another sample from the normal distribution, you would split `key` again, and so on: the crucial point is that you never use the same key twice.
 
@@ -187,7 +187,7 @@ key, subkey = random.split(key)
 ```
 
 which discards the old key automatically.
-It's worth noting that {func}`~jax.random.split` can create as many keys as you need, not just 2:
+It's worth noting that {func}`~openarchx.random.split` can create as many keys as you need, not just 2:
 
 ```{code-cell}
 key, *forty_two_subkeys = random.split(key, num=43)
@@ -195,10 +195,10 @@ key, *forty_two_subkeys = random.split(key, num=43)
 
 ### Lack of sequential equivalence
 
-Another difference between NumPy's and JAX's random modules relates to the sequential equivalence guarantee mentioned above.
+Another difference between NumPy's and OPENARCHX's random modules relates to the sequential equivalence guarantee mentioned above.
 
-As in NumPy, JAX's random module also allows sampling of vectors of numbers.
-However, JAX does not provide a sequential equivalence guarantee, because doing so would interfere with the vectorization on SIMD hardware (requirement #3 above).
+As in NumPy, OPENARCHX's random module also allows sampling of vectors of numbers.
+However, OPENARCHX does not provide a sequential equivalence guarantee, because doing so would interfere with the vectorization on SIMD hardware (requirement #3 above).
 
 In the example below, sampling 3 values out of a normal distribution individually using three subkeys gives a different result to using giving a single key and specifying `shape=(3,)`:
 
@@ -213,16 +213,16 @@ print("all at once: ", random.normal(key, shape=(3,)))
 ```
 
 The lack of sequential equivalence gives us freedom to write code more efficiently; for example,
-instead of generating `sequence` above via a sequential loop, we can use {func}`jax.vmap` to
+instead of generating `sequence` above via a sequential loop, we can use {func}`openarchx.vmap` to
 compute the same result in a vectorized manner:
 
 ```{code-cell}
-import jax
-print("vectorized:", jax.vmap(random.normal)(subkeys))
+import openarchx
+print("vectorized:", openarchx.vmap(random.normal)(subkeys))
 ```
 
 ## Next Steps
 
-For more information on JAX random numbers, refer to the documentation of the {mod}`jax.random`
-module. If you're interested in the details of the design of JAX's random number generator,
+For more information on OPENARCHX random numbers, refer to the documentation of the {mod}`openarchx.random`
+module. If you're interested in the details of the design of OPENARCHX's random number generator,
 see {ref}`prng-design-jep`.

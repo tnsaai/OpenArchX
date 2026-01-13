@@ -1,4 +1,4 @@
-# Copyright 2018 The JAX Authors.
+# Copyright 2018 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -12,19 +12,19 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""A basic example demonstrating using JAX to do Gaussian process regression.
+"""A basic example demonstrating using OPENARCHX to do Gaussian process regression.
 """
 
 from absl import app
 from functools import partial
 
-import jax
-from jax import grad
-from jax import jit
-from jax import vmap
-import jax.numpy as jnp
-import jax.random as random
-import jax.scipy as scipy
+import openarchx
+from openarchx import grad
+from openarchx import jit
+from openarchx import vmap
+import openarchx.numpy as jnp
+import openarchx.random as random
+import openarchx.scipy as scipy
 import matplotlib.pyplot as plt
 
 
@@ -126,5 +126,5 @@ def main(unused_argv):
                     mu.flatten() - std * 2, mu.flatten() + std * 2)
 
 if __name__ == "__main__":
-  jax.config.config_with_absl()
+  openarchx.config.config_with_absl()
   app.run(main)

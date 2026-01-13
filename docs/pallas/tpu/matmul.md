@@ -25,11 +25,11 @@ In this guide, we'll write a matrix multiplication routine using Pallas. We'll a
 import functools
 from typing import Callable
 
-import jax
-from jax.experimental import pallas as pl
-from jax.experimental.pallas import tpu as pltpu
-from jax import random
-import jax.numpy as jnp
+import openarchx
+from openarchx.experimental import pallas as pl
+from openarchx.experimental.pallas import tpu as pltpu
+from openarchx import random
+import openarchx.numpy as jnp
 import numpy as np
 ```
 
@@ -151,8 +151,8 @@ def matmul_kernel(x_ref, y_ref, z_ref):
   z_ref[...] += x_ref[...] @ y_ref[...]
 
 def matmul(
-    x: jax.Array,
-    y: jax.Array,
+    x: openarchx.Array,
+    y: openarchx.Array,
     *,
     bm: int = 128,
     bk: int = 128,
@@ -162,7 +162,7 @@ def matmul(
   _, n = y.shape
   return pl.pallas_call(
       matmul_kernel,
-      out_shape=jax.ShapeDtypeStruct((m, n), x.dtype),
+      out_shape=openarchx.ShapeDtypeStruct((m, n), x.dtype),
       in_specs=[pl.BlockSpec((bm, bk), lambda i, j, k: (i, k)),
                 pl.BlockSpec((bk, bn), lambda i, j, k: (k, j))],
       out_specs=pl.BlockSpec((bm, bn), lambda i, j, k: (i, j)),
@@ -297,10 +297,10 @@ def matmul_kernel(x_ref, y_ref, z_ref, acc_ref, *, nsteps):
     z_ref[...] = acc_ref[...].astype(z_ref.dtype)
 
 
-@functools.partial(jax.jit, static_argnames=['bm', 'bk', 'bn'])
+@functools.partial(openarchx.jit, static_argnames=['bm', 'bk', 'bn'])
 def matmul(
-    x: jax.Array,
-    y: jax.Array,
+    x: openarchx.Array,
+    y: openarchx.Array,
     *,
     bm: int = 128,
     bk: int = 128,
@@ -320,7 +320,7 @@ def matmul(
         scratch_shapes=[pltpu.VMEM((bm, bn), jnp.float32)],
         grid=(m // bm, n // bn, k // bk),
       ),
-      out_shape=jax.ShapeDtypeStruct((m, n), x.dtype),
+      out_shape=openarchx.ShapeDtypeStruct((m, n), x.dtype),
       compiler_params=pltpu.CompilerParams(
           dimension_semantics=("parallel", "parallel", "arbitrary")),
   )(x, y)
@@ -369,9 +369,9 @@ import timeit
 def benchmark(f, ntrials: int = 100):
   def run(*args, **kwargs):
     # Compile function first
-    jax.block_until_ready(f(*args, **kwargs))
+    openarchx.block_until_ready(f(*args, **kwargs))
     # Time function
-    result = timeit.timeit(lambda: jax.block_until_ready(f(*args, **kwargs)),
+    result = timeit.timeit(lambda: openarchx.block_until_ready(f(*args, **kwargs)),
                            number=ntrials)
     time = result / ntrials
     # print(f"Time: {time}")
@@ -437,7 +437,7 @@ Now that we have a basic matrix multiplication kernel, we can now try fusing ope
 
 A common first thing to do is to fuse a transpose. What do we mean by that? Suppose we wanted to compute `x @ y.T` instead of `x @ y`. Naively we could first compute `y.T` and then pass it into our efficient matrix multiply kernel. However, the operation `y.T` is not free on its own -- it involves copying `O(n^2)` data. Ideally, we could compute the transpose *while* doing the matrix multiply in just one kernel, i.e. "fusing" it with the matmul.
 
-Accelerators often support native matrix multiplication routine that fuse a RHS transpose. For instance TPU v5e, the MXU allows us to do `x @ y.T` for small arrays. We can invoke this routine with `jax.lax.dot_general`, which will be more efficient than doing a transpose then a matmul separately.
+Accelerators often support native matrix multiplication routine that fuse a RHS transpose. For instance TPU v5e, the MXU allows us to do `x @ y.T` for small arrays. We can invoke this routine with `openarchx.lax.dot_general`, which will be more efficient than doing a transpose then a matmul separately.
 
 ```{code-cell} ipython3
 :id: 1_6S_QnMbHAQ
@@ -457,7 +457,7 @@ def matmul_kernel(x_ref, y_ref, z_ref, acc_ref, *, nsteps, transpose_rhs):
   else:
     dims = ((1,), (0,)), ((), ())
 
-  acc_ref[...] += jax.lax.dot_general(
+  acc_ref[...] += openarchx.lax.dot_general(
       x_ref[...], y_ref[...], dims, preferred_element_type=jnp.float32,
   )
 
@@ -466,10 +466,10 @@ def matmul_kernel(x_ref, y_ref, z_ref, acc_ref, *, nsteps, transpose_rhs):
     z_ref[...] = acc_ref[...].astype(z_ref.dtype)
 
 
-@functools.partial(jax.jit, static_argnames=['bm', 'bk', 'bn', 'transpose_rhs'])
+@functools.partial(openarchx.jit, static_argnames=['bm', 'bk', 'bn', 'transpose_rhs'])
 def matmul(
-    x: jax.Array,
-    y: jax.Array,
+    x: openarchx.Array,
+    y: openarchx.Array,
     *,
     bm: int = 128,
     bk: int = 128,
@@ -495,7 +495,7 @@ def matmul(
         scratch_shapes=[pltpu.VMEM((bm, bn), jnp.float32)],
         grid=(m // bm, n // bn, k // bk),
       ),
-      out_shape=jax.ShapeDtypeStruct((m, n), x.dtype),
+      out_shape=openarchx.ShapeDtypeStruct((m, n), x.dtype),
       compiler_params=pltpu.CompilerParams(
           dimension_semantics=("parallel", "parallel", "arbitrary")),
   )(x, y)
@@ -503,7 +503,7 @@ def matmul(
 
 +++ {"id": "eSmPJHSchuGX"}
 
-We do a transpose inside of the `matmul` function (`y = y.swapaxes(0, 1)`). This is because inside of a JIT-ted JAX computation, dimension ordering is purely *logical*, not physical, so rearranging dimensions does not imply a
+We do a transpose inside of the `matmul` function (`y = y.swapaxes(0, 1)`). This is because inside of a JIT-ted OPENARCHX computation, dimension ordering is purely *logical*, not physical, so rearranging dimensions does not imply a
 physical layout difference. However, when we pass an array into a `pallas_call`, we do enforce a major-to-minor dimension ordering constraint. By transposing `y` inside of the `matmul` function, we are requesting that `y` be in a
 transposed layout `(n, k)` instead of the usual `(k, n)`. The user will still pass in the array in the (logical) `(k, n)` dimension, however.
 
@@ -519,7 +519,7 @@ def analyze_matmul(m: int, k: int, n: int, dtype: np.dtype,
   x = jnp.ones((m, k), dtype=dtype)
   if transpose_rhs:
     y = jnp.ones((n, k), dtype=dtype)
-    @jax.jit
+    @openarchx.jit
     def _wrapper(x, y):
       y = y.swapaxes(0, 1)
       return mm_func(x, y, transpose_rhs=True)
@@ -572,7 +572,7 @@ def matmul_kernel(
   else:
     dims = ((1,), (0,)), ((), ())
 
-  acc_ref[...] += jax.lax.dot_general(
+  acc_ref[...] += openarchx.lax.dot_general(
       x_ref[...],
       y_ref[...],
       dims,
@@ -584,16 +584,16 @@ def matmul_kernel(
     z_ref[...] = activation(acc_ref[...]).astype(z_ref.dtype)
 
 
-@functools.partial(jax.jit, static_argnames=['bm', 'bk', 'bn', 'activation'])
+@functools.partial(openarchx.jit, static_argnames=['bm', 'bk', 'bn', 'activation'])
 def matmul(
-    x: jax.Array,
-    y: jax.Array,
+    x: openarchx.Array,
+    y: openarchx.Array,
     *,
     bm: int = 128,
     bk: int = 128,
     bn: int = 128,
     transpose_rhs: bool = False,
-    activation: Callable[[jax.Array], jax.Array] = lambda x: x,
+    activation: Callable[[openarchx.Array], openarchx.Array] = lambda x: x,
 ):
   if transpose_rhs:
     y = y.swapaxes(0, 1)
@@ -619,7 +619,7 @@ def matmul(
           scratch_shapes=[pltpu.VMEM((bm, bn), jnp.float32)],
           grid=(m // bm, n // bn, k // bk),
       ),
-      out_shape=jax.ShapeDtypeStruct((m, n), x.dtype),
+      out_shape=openarchx.ShapeDtypeStruct((m, n), x.dtype),
       compiler_params=pltpu.CompilerParams(
           dimension_semantics=("parallel", "parallel", "arbitrary")),
   )(x, y)
@@ -635,7 +635,7 @@ def analyze_matmul(m: int, k: int, n: int, dtype: np.dtype,
   x = jnp.ones((m, k), dtype=dtype)
   if transpose_rhs:
     y = jnp.ones((n, k), dtype=dtype)
-    @jax.jit
+    @openarchx.jit
     def _wrapper(x, y):
       y = y.swapaxes(0, 1)
       return mm_func(x, y, transpose_rhs=True, activation=activation)
@@ -651,7 +651,7 @@ def analyze_matmul(m: int, k: int, n: int, dtype: np.dtype,
   print()
 
 
-activation = jax.nn.relu
+activation = openarchx.nn.relu
 print("================bm=128, bk=128, bn=128===================")
 mm = functools.partial(matmul, bm=128, bk=128, bn=128)
 analyze_matmul(1024, 1024, 1024, jnp.bfloat16, mm, activation=activation)
@@ -678,4 +678,4 @@ In this guide, we covered how to write efficient matrix multiplications on TPU u
 Exercises left to the reader:
 * Add support for input fusions. Sometimes we want to fuse an operation into the inputs of the matmul. Try templating the matrix multiplication even more to support this.
 * Add support for `int8` matrix multiplication. TPU v5 supports native `int8` matrix multiplication at twice the FLOPs of `bf16`. Try adding support for that and see what utilization is possible.
-* Add backwards pass support for the `matmul` function. You can do this with `jax.custom_vjp`.
+* Add backwards pass support for the `matmul` function. You can do this with `openarchx.custom_vjp`.

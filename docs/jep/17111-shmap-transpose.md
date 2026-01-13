@@ -37,7 +37,7 @@ Consider this semi-realistic example, meant to resemble a replicated-parameter
 batch data parallel loss function:
 
 ```python
-devices = jax.devices()  # 8 devices
+devices = openarchx.devices()  # 8 devices
 
 @partial(shmap, mesh=Mesh(devices, ('batch',)),
          in_specs=(P(None, None), P('batch', None)),
@@ -430,7 +430,7 @@ lots of existing user code involving `psum`s which are not fed into unmapped
 outputs? Not me!
 
 Instead we can automatically insert the `pbroadcast`s. It's a bit analogous to how
-we do automatic rank promotion at the `jax.numpy` layer, inserting broadcasts to
+we do automatic rank promotion at the `openarchx.numpy` layer, inserting broadcasts to
 avoid rank mismatch errors in binary operators. But it's much simpler since we
 don't need to contend with shape tuples. The typical rule is: whenever we see a
 multi-arity operation where the operands disagree in their device variance
@@ -457,7 +457,7 @@ where the `psum`s occur in the backward pass.
 
 The key to making the implementation lightweight is that **we aren't going to
 add these types to avals or jaxprs**. At least, not at first. That can be
-expensive because it requires updating the rest of JAX, e.g. all consumers of
+expensive because it requires updating the rest of OPENARCHX, e.g. all consumers of
 avals and jaxprs may need to handle the new types. We're not falling for that
 again!
 
@@ -497,7 +497,7 @@ of every function instance along which the outputs are mapped, whereas for mesh
 axes over which the output is unmapped only one copy of the value is used.
 
 See [the `shmap`
-JEP](https://docs.jax.dev/en/latest/jep/14273-shard-map.html) for examples
+JEP](https://docs.openarchx.dev/en/latest/jep/14273-shard-map.html) for examples
 of unmapped inputs and outputs. For comparison, in `vmap` unmapped
 inputs/outputs are indicated by using `in_axes` / `out_axes` of `None` (rather
 than an `int`).

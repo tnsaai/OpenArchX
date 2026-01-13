@@ -1,4 +1,4 @@
-# Copyright 2023 The JAX Authors.
+# Copyright 2023 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -14,19 +14,19 @@
 
 from absl.testing import absltest
 
-import jax
+import openarchx
 
 import scipy.version
-from jax._src import test_util as jtu
-from jax.scipy.spatial.transform import Rotation as jsp_Rotation
+from openarchx._src import test_util as jtu
+from openarchx.scipy.spatial.transform import Rotation as jsp_Rotation
 from scipy.spatial.transform import Rotation as osp_Rotation
-from jax.scipy.spatial.transform import Slerp as jsp_Slerp
+from openarchx.scipy.spatial.transform import Slerp as jsp_Slerp
 from scipy.spatial.transform import Slerp as osp_Slerp
 
-import jax.numpy as jnp
+import openarchx.numpy as jnp
 import numpy as onp
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 scipy_version = jtu.parse_version(scipy.version.version)
 
@@ -44,8 +44,8 @@ class LaxBackedScipySpatialTransformTests(jtu.JaxTestCase):
     vector_shape=[(3,), (num_samples, 3)],
     inverse=[True, False],
   )
-  @jax.default_matmul_precision("float32")
-  @jax.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
+  @openarchx.default_matmul_precision("float32")
+  @openarchx.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
   def testRotationApply(self, shape, vector_shape, dtype, inverse):
     rng = jtu.rand_default(self.rng())
     args_maker = lambda: (rng(shape, dtype), rng(vector_shape, dtype),)
@@ -176,7 +176,7 @@ class LaxBackedScipySpatialTransformTests(jtu.JaxTestCase):
     seq=['x', 'xy', 'xyz', 'XYZ'],
     degrees=[True, False],
   )
-  @jax.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
+  @openarchx.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
   def testRotationFromEuler(self, size, dtype, seq, degrees):
     rng = jtu.rand_default(self.rng())
     shape = (size, len(seq))
@@ -267,7 +267,7 @@ class LaxBackedScipySpatialTransformTests(jtu.JaxTestCase):
     shape=[(4,), (num_samples, 4)],
     other_shape=[(4,), (num_samples, 4)],
   )
-  @jax.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
+  @openarchx.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
   def testRotationMultiply(self, shape, other_shape, dtype):
     rng = jtu.rand_default(self.rng())
     args_maker = lambda: (rng(shape, dtype), rng(other_shape, dtype))

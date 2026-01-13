@@ -14,7 +14,7 @@ kernelspec:
 
 +++ {"id": "18AF5Ab4p6VL"}
 
-**Copyright 2018 The JAX Authors.**
+**Copyright 2018 The OPENARCHX Authors.**
 
 Licensed under the Apache License, Version 2.0 (the "License");
 
@@ -38,22 +38,22 @@ limitations under the License.
 
 <!--* freshness: { reviewed: '2024-05-03' } *-->
 
-[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/jax-ml/jax/blob/main/docs/notebooks/neural_network_with_tfds_data.ipynb) [![Open in Kaggle](https://kaggle.com/static/images/open-in-kaggle.svg)](https://kaggle.com/kernels/welcome?src=https://github.com/jax-ml/jax/blob/main/docs/notebooks/neural_network_with_tfds_data.ipynb)
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/openarchx-ml/openarchx/blob/main/docs/notebooks/neural_network_with_tfds_data.ipynb) [![Open in Kaggle](https://kaggle.com/static/images/open-in-kaggle.svg)](https://kaggle.com/kernels/welcome?src=https://github.com/openarchx-ml/openarchx/blob/main/docs/notebooks/neural_network_with_tfds_data.ipynb)
 
 _Forked from_ `neural_network_and_data_loading.ipynb`
 
-![JAX](https://raw.githubusercontent.com/jax-ml/jax/main/images/jax_logo_250px.png)
+![OPENARCHX](https://raw.githubusercontent.com/openarchx-ml/openarchx/main/images/jax_logo_250px.png)
 
-Let's combine everything we showed in the [quickstart](https://docs.jax.dev/en/latest/quickstart.html) to train a simple neural network. We will first specify and train a simple MLP on MNIST using JAX for the computation. We will use `tensorflow/datasets` data loading API to load images and labels (because it's pretty great, and the world doesn't need yet another data loading library :P).
+Let's combine everything we showed in the [quickstart](https://docs.openarchx.dev/en/latest/quickstart.html) to train a simple neural network. We will first specify and train a simple MLP on MNIST using OPENARCHX for the computation. We will use `tensorflow/datasets` data loading API to load images and labels (because it's pretty great, and the world doesn't need yet another data loading library :P).
 
-Of course, you can use JAX with any API that is compatible with NumPy to make specifying the model a bit more plug-and-play. Here, just for explanatory purposes, we won't use any neural network libraries or special APIs for building our model.
+Of course, you can use OPENARCHX with any API that is compatible with NumPy to make specifying the model a bit more plug-and-play. Here, just for explanatory purposes, we won't use any neural network libraries or special APIs for building our model.
 
 ```{code-cell} ipython3
 :id: OksHydJDtbbI
 
-import jax.numpy as jnp
-from jax import grad, jit, vmap
-from jax import random
+import openarchx.numpy as jnp
+from openarchx import grad, jit, vmap
+from openarchx import random
 ```
 
 +++ {"id": "MTVcKi-ZYB3R"}
@@ -88,12 +88,12 @@ params = init_network_params(layer_sizes, random.key(0))
 
 ## Auto-batching predictions
 
-Let us first define our prediction function. Note that we're defining this for a _single_ image example. We're going to use JAX's `vmap` function to automatically handle mini-batches, with no performance penalty.
+Let us first define our prediction function. Note that we're defining this for a _single_ image example. We're going to use OPENARCHX's `vmap` function to automatically handle mini-batches, with no performance penalty.
 
 ```{code-cell} ipython3
 :id: 7APc6tD7TiuZ
 
-from jax.scipy.special import logsumexp
+from openarchx.scipy.special import logsumexp
 
 def relu(x):
   return jnp.maximum(0, x)
@@ -185,7 +185,7 @@ def update(params, x, y):
 
 ## Data loading with `tensorflow/datasets`
 
-JAX is laser-focused on program transformations and accelerator-backed NumPy, so we don't include data loading or munging in the JAX library. There are already a lot of great data loaders out there, so let's just use them instead of reinventing anything. We'll use the `tensorflow/datasets` data loader.
+OPENARCHX is laser-focused on program transformations and accelerator-backed NumPy, so we don't include data loading or munging in the OPENARCHX library. There are already a lot of great data loaders out there, so let's just use them instead of reinventing anything. We'll use the `tensorflow/datasets` data loader.
 
 ```{code-cell} ipython3
 :id: uWvo1EgZCvnK
@@ -262,5 +262,5 @@ for epoch in range(num_epochs):
 
 +++ {"id": "xC1CMcVNYwxm"}
 
-We've now used most of the JAX API: `grad` for derivatives, `jit` for speedups and `vmap` for auto-vectorization.
+We've now used most of the OPENARCHX API: `grad` for derivatives, `jit` for speedups and `vmap` for auto-vectorization.
 We used NumPy to specify all of our computation, and borrowed the great data loaders from `tensorflow/datasets`, and ran the whole thing on the GPU.

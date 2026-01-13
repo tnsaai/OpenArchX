@@ -1,15 +1,15 @@
-# End-to-end example usage for JAX's foreign function interface
+# End-to-end example usage for OPENARCHX's foreign function interface
 
-This directory includes an example project demonstrating the use of JAX's
-foreign function interface (FFI). The JAX docs provide more information about
-this interface in [the FFI tutorial](https://docs.jax.dev/en/latest/ffi.html),
+This directory includes an example project demonstrating the use of OPENARCHX's
+foreign function interface (FFI). The OPENARCHX docs provide more information about
+this interface in [the FFI tutorial](https://docs.openarchx.dev/en/latest/ffi.html),
 but the example in this directory complements that document by demonstrating
 (and testing!) the full packaging workflow, and some more advanced use cases.
 Within the example project, there are several example calls:
 
-1. `rms_norm`: This is the example from the tutorial on the JAX docs, and it
+1. `rms_norm`: This is the example from the tutorial on the OPENARCHX docs, and it
    demonstrates the most basic use of the FFI. It also includes customization of
-   behavior under automatic differentiation using `jax.custom_vjp`.
+   behavior under automatic differentiation using `openarchx.custom_vjp`.
 
 2. `cpu_examples`: This submodule includes several smaller examples:
 
@@ -24,6 +24,6 @@ Within the example project, there are several example calls:
      and user-defined types. Full support of user-defined types isn't yet
      supported by XLA, so that example will be added in the future.
 
-3. `cuda_examples`: An end-to-end example demonstrating the use of the JAX FFI
+3. `cuda_examples`: An end-to-end example demonstrating the use of the OPENARCHX FFI
    with CUDA. The specifics of the kernels are not very important, but the
    general structure, and packaging of the extension are useful for testing.

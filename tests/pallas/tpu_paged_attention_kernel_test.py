@@ -1,4 +1,4 @@
-# Copyright 2024 The JAX Authors.
+# Copyright 2024 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -14,18 +14,18 @@
 
 from absl.testing import absltest
 from absl.testing import parameterized
-import jax
-from jax._src import test_util as jtu
-from jax.experimental.pallas.ops.tpu import paged_attention
-from jax.experimental.pallas.ops.tpu.paged_attention import quantization_utils
-from jax.experimental.pallas.ops.tpu.paged_attention import util
-import jax.numpy as jnp
+import openarchx
+from openarchx._src import test_util as jtu
+from openarchx.experimental.pallas.ops.tpu import paged_attention
+from openarchx.experimental.pallas.ops.tpu.paged_attention import quantization_utils
+from openarchx.experimental.pallas.ops.tpu.paged_attention import util
+import openarchx.numpy as jnp
 import numpy as np
 
 
 def _generate_qkv_simplest(
     dtype: jnp.dtype,
-) -> tuple[jax.Array, jax.Array, jax.Array, jax.Array, jax.Array]:
+) -> tuple[openarchx.Array, openarchx.Array, openarchx.Array, openarchx.Array, openarchx.Array]:
   """Generates queries with one query head, kv pages, and attention."""
   max_seq_len = 4
   seq_lens = jnp.asarray([max_seq_len // 2])
@@ -52,7 +52,7 @@ def _generate_qkv_simplest(
 
 def _generate_qkv_with_one_q_head(
     dtype: jnp.dtype,
-) -> tuple[jax.Array, jax.Array, jax.Array, jax.Array, jax.Array]:
+) -> tuple[openarchx.Array, openarchx.Array, openarchx.Array, openarchx.Array, openarchx.Array]:
   """Generates queries with one query head, kv pages, and attention."""
   max_seq_len = 4
   seq_lens = jnp.asarray([max_seq_len - 1])
@@ -79,7 +79,7 @@ def _generate_qkv_with_one_q_head(
 
 def _generate_qkv_with_two_q_heads(
     dtype: jnp.dtype,
-) -> tuple[jax.Array, jax.Array, jax.Array, jax.Array, jax.Array]:
+) -> tuple[openarchx.Array, openarchx.Array, openarchx.Array, openarchx.Array, openarchx.Array]:
   """Generates queries with two query heads, kv pages, and attention."""
   max_seq_len = 4
   seq_lens = jnp.asarray([max_seq_len])
@@ -108,7 +108,7 @@ def _generate_qkv_with_two_q_heads(
 
 def _generate_qkv_with_head_dim_two(
     dtype: jnp.dtype,
-) -> tuple[jax.Array, jax.Array, jax.Array, jax.Array, jax.Array]:
+) -> tuple[openarchx.Array, openarchx.Array, openarchx.Array, openarchx.Array, openarchx.Array]:
   """Generates queries, kv pages, and attention with head_dim=2."""
   max_seq_len = 4
   seq_lens = jnp.asarray([max_seq_len // 2])
@@ -141,7 +141,7 @@ def _generate_qkv_with_head_dim_two(
 def _generate_qkv(
     dtype: jnp.dtype,
     case: int,
-) -> tuple[jax.Array, jax.Array, jax.Array, jax.Array, jax.Array]:
+) -> tuple[openarchx.Array, openarchx.Array, openarchx.Array, openarchx.Array, openarchx.Array]:
   match case:
     case 0:
       return _generate_qkv_simplest(dtype)
@@ -165,17 +165,17 @@ class JaxGroupedQueryAttentionReferenceTest(jtu.JaxTestCase):
   def test_grouped_query_attention(self, dtype: jnp.dtype, case: int):
     # generate queries, kv pages, and seq_lens
     seq_lens, queries, k_pages, v_pages, expected = _generate_qkv(dtype, case)
-    jax.debug.print("seq_lens: {seq_lens}", seq_lens=seq_lens)
-    jax.debug.print("queries: {queries}", queries=queries)
-    jax.debug.print("k_pages: {k_pages}", k_pages=k_pages)
-    jax.debug.print("v_pages: {v_pages}", v_pages=v_pages)
-    jax.debug.print("expected: {expected}", expected=expected)
+    openarchx.debug.print("seq_lens: {seq_lens}", seq_lens=seq_lens)
+    openarchx.debug.print("queries: {queries}", queries=queries)
+    openarchx.debug.print("k_pages: {k_pages}", k_pages=k_pages)
+    openarchx.debug.print("v_pages: {v_pages}", v_pages=v_pages)
+    openarchx.debug.print("expected: {expected}", expected=expected)
 
     # calculate grouped query attention
     attention = util.grouped_query_attention_reference(
         queries, k_pages, v_pages, seq_lens
     )
-    jax.debug.print("attention: {attention}", attention=attention)
+    openarchx.debug.print("attention: {attention}", attention=attention)
 
     # compare the results
     atol, rtol = (3e-3, 5e-3) if dtype == jnp.bfloat16 else (2e-4, 2e-4)
@@ -197,11 +197,11 @@ def _generate_random_qkv(
   pages_per_sequence = max_seq_len // page_size
   batch_size = len(seq_lens)
   total_pages = batch_size * pages_per_sequence
-  k1, k2, k3, k4 = jax.random.split(prng_key, 4)
-  k_pages = jax.random.normal(
+  k1, k2, k3, k4 = openarchx.random.split(prng_key, 4)
+  k_pages = openarchx.random.normal(
       k1, (num_kv_heads, total_pages, page_size, head_dim), dtype=dtype
   )
-  v_pages = jax.random.normal(
+  v_pages = openarchx.random.normal(
       k2, (num_kv_heads, total_pages, page_size, head_dim), dtype=dtype
   )
 
@@ -210,9 +210,9 @@ def _generate_random_qkv(
     v_pages = quantization_utils.quantize_to_int8(v_pages)
 
   page_indices = jnp.arange(batch_size * pages_per_sequence, dtype=jnp.int32)
-  page_indices = jax.random.permutation(k3, page_indices, independent=True)
+  page_indices = openarchx.random.permutation(k3, page_indices, independent=True)
   page_indices = page_indices.reshape(batch_size, pages_per_sequence)
-  q = jax.random.normal(k4, (batch_size, num_q_heads, head_dim), dtype=dtype)
+  q = openarchx.random.normal(k4, (batch_size, num_q_heads, head_dim), dtype=dtype)
   return q, k_pages, v_pages, page_indices
 
 
@@ -226,14 +226,14 @@ def _reconstruct_kv(page_indices, pages):
   def per_sequence_page_gather(pages, page_indices):
     return jnp.take(pages, page_indices, 1)
 
-  gathered = jax.vmap(per_sequence_page_gather, in_axes=(None, 0))(
+  gathered = openarchx.vmap(per_sequence_page_gather, in_axes=(None, 0))(
       pages, page_indices
   )
   return gathered.reshape(batch_size, num_kv_heads, -1, head_dim)
 
 
 def _megacore_enabled():
-  return jax.devices()[0].device_kind == "TPU v4" or jtu.is_device_tpu(
+  return openarchx.devices()[0].device_kind == "TPU v4" or jtu.is_device_tpu(
       version=5, variant="p"
   )
 
@@ -291,7 +291,7 @@ class PagedAttentionKernelTest(jtu.JaxTestCase):
         num_kv_heads,
         num_kv_heads * q_kv_head_ratio,
         head_dim,
-        jax.random.key(0),
+        openarchx.random.key(0),
         dtype,
         are_kv_quantized=are_kv_quantized,
     )
@@ -324,5 +324,5 @@ class PagedAttentionKernelTest(jtu.JaxTestCase):
 
 
 if __name__ == "__main__":
-  jax.config.config_with_absl()
+  openarchx.config.config_with_absl()
   absltest.main(testLoader=jtu.JaxTestLoader())

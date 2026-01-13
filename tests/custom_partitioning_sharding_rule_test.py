@@ -1,4 +1,4 @@
-# Copyright 2024 The JAX Authors.
+# Copyright 2024 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -13,11 +13,11 @@
 # limitations under the License.
 
 from absl.testing import absltest
-from jax._src import test_util as jtu
-from jax._src.lib.mlir import ir
-from jax._src.lib.mlir.dialects import sdy
-from jax._src.custom_partitioning_sharding_rule import ArrayMapping, BATCHING, CompoundFactor, sdy_sharding_rule_to_mlir, str_to_sdy_sharding_rule, SdyShardingRule
-from jax._src.lib.mlir.dialects import hlo as stablehlo
+from openarchx._src import test_util as jtu
+from openarchx._src.lib.mlir import ir
+from openarchx._src.lib.mlir.dialects import sdy
+from openarchx._src.custom_partitioning_sharding_rule import ArrayMapping, BATCHING, CompoundFactor, sdy_sharding_rule_to_mlir, str_to_sdy_sharding_rule, SdyShardingRule
+from openarchx._src.lib.mlir.dialects import hlo as stablehlo
 
 
 class SdyShardingRuleTest(jtu.JaxTestCase):

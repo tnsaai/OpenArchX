@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors. All Rights Reserved.
+# Copyright 2025 The OPENARCHX Authors. All Rights Reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -17,18 +17,18 @@ import os
 import unittest
 
 from absl.testing import parameterized
-import jax
-from jax._src import config
-from jax._src import test_util as jtu
-from jax._src import test_multiprocess as jt_multiprocess
-from jax._src.interpreters import mlir
-from jax._src.lib.mlir import ir
-from jax._src.lib.mlir.dialects import arith
-from jax._src.lib.mlir.dialects import memref
-from jax.experimental.mosaic.gpu import dialect as mgpu_dialect  # pylint: disable=g-importing-member
-import jax.numpy as jnp
+import openarchx
+from openarchx._src import config
+from openarchx._src import test_util as jtu
+from openarchx._src import test_multiprocess as jt_multiprocess
+from openarchx._src.interpreters import mlir
+from openarchx._src.lib.mlir import ir
+from openarchx._src.lib.mlir.dialects import arith
+from openarchx._src.lib.mlir.dialects import memref
+from openarchx.experimental.mosaic.gpu import dialect as mgpu_dialect  # pylint: disable=g-importing-member
+import openarchx.numpy as jnp
 import numpy as np
-import jax.experimental.mosaic.gpu as mgpu
+import openarchx.experimental.mosaic.gpu as mgpu
 try:
   import torch
   import torch.distributed as dist
@@ -58,13 +58,13 @@ class TorchTest(parameterized.TestCase):
       for d2 in range(d1 + 1, device_count):
         if not torch.cuda.can_device_access_peer(d1, d2):
           raise unittest.SkipTest("Test requires p2p access")
-    if jax.process_count() == 1:
+    if openarchx.process_count() == 1:
       raise unittest.SkipTest("Test requires multiple processes.")
-    if jax.device_count() != jax.process_count():
+    if openarchx.device_count() != openarchx.process_count():
       raise unittest.SkipTest("Need 1 device per process")
 
-    os.environ["RANK"] = str(jax.process_index())
-    os.environ["WORLD_SIZE"] = str(jax.process_count())
+    os.environ["RANK"] = str(openarchx.process_index())
+    os.environ["WORLD_SIZE"] = str(openarchx.process_count())
     os.environ["MASTER_ADDR"] = "localhost"
     os.environ["MASTER_PORT"] = "5728"
     dist.init_process_group("nccl")
@@ -89,13 +89,13 @@ class TorchTest(parameterized.TestCase):
       device_id = ctx.device_id()
       memref.store(device_id, dst, [arith.constant(index, 0)])
 
-    out_shape = jax.ShapeDtypeStruct((1,), jnp.int32)
+    out_shape = openarchx.ShapeDtypeStruct((1,), jnp.int32)
     kernel = mgpu.as_torch_gpu_kernel(
       kernel_body, (1, 1, 1), (128, 1, 1), (), out_shape, ()
     )
     gathered = torch.empty((2,), dtype=torch.int32)
     dist.all_gather_into_tensor(gathered, kernel())
-    self.assertEqual(gathered.tolist(), list(range(jax.process_count())))
+    self.assertEqual(gathered.tolist(), list(range(openarchx.process_count())))
 
   def test_remote_semaphore(self):
     if dist.get_world_size() != 2:
@@ -115,7 +115,7 @@ class TorchTest(parameterized.TestCase):
       def wait_loop(i, _):
         my_sem.wait(1)
 
-    sem_shape = jax.ShapeDtypeStruct((1,), jnp.int32)
+    sem_shape = openarchx.ShapeDtypeStruct((1,), jnp.int32)
     kernel = mgpu.as_torch_gpu_kernel(
         kernel, (1, 1, 1), (128, 1, 1), (), (), (), inout_shape=sem_shape
     )

@@ -1,4 +1,4 @@
-# Copyright 2023 The JAX Authors.
+# Copyright 2023 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -20,16 +20,16 @@ os.environ["XLA_PYTHON_CLIENT_MEM_FRACTION"] = "0.5"
 
 from absl.testing import absltest
 from absl.testing import parameterized
-import jax
-from jax import random
-from jax._src import config
-from jax._src import test_util as jtu
-from jax.experimental import pallas as pl
+import openarchx
+from openarchx import random
+from openarchx._src import config
+from openarchx._src import test_util as jtu
+from openarchx.experimental import pallas as pl
 if sys.platform != "win32":
-  from jax.experimental.pallas.ops.gpu import attention
-  from jax.experimental.pallas.ops.gpu import layer_norm
-  from jax.experimental.pallas.ops.gpu import rms_norm
-  from jax.experimental.pallas.ops.gpu import softmax
+  from openarchx.experimental.pallas.ops.gpu import attention
+  from openarchx.experimental.pallas.ops.gpu import layer_norm
+  from openarchx.experimental.pallas.ops.gpu import rms_norm
+  from openarchx.experimental.pallas.ops.gpu import softmax
   BlockSizes = attention.BlockSizes
 else:
   attention = None
@@ -37,7 +37,7 @@ else:
   rms_norm = None
   softmax = None
   BlockSizes = None
-import jax.numpy as jnp
+import openarchx.numpy as jnp
 import numpy as np
 
 # TODO(sharadmv): Update signatures of pallas_call to correct inputs/outputs.
@@ -53,7 +53,7 @@ class PallasBaseTest(jtu.JaxTestCase):
   def setUp(self):
     if jtu.test_device_matches(["cpu"]) and not self.INTERPRET:
       self.skipTest("On CPU the test works only in interpret mode")
-    if jtu.test_device_matches(["cpu", "gpu"]) and jax.config.x64_enabled:
+    if jtu.test_device_matches(["cpu", "gpu"]) and openarchx.config.x64_enabled:
       self.skipTest("On CPU and GPU the test works only in 32-bit")
     if (jtu.test_device_matches(["cuda"]) and
         not jtu.is_cuda_compute_capability_at_least("8.0")):
@@ -119,9 +119,9 @@ class FusedAttentionTest(PallasBaseTest):
 
     if use_fwd:
 
-      @jax.jit
+      @openarchx.jit
       def impl(q, k, v):
-        v, _ = jax.vjp(
+        v, _ = openarchx.vjp(
             functools.partial(
                 attention.mha,
                 block_sizes=BlockSizes(**dict(block_sizes)),
@@ -224,8 +224,8 @@ class FusedAttentionTest(PallasBaseTest):
     def f_ref(q, k, v):
       return attention.mha_reference(q, k, v, segment_ids, causal=causal).sum()
 
-    dq, dk, dv = jax.grad(f, argnums=(0, 1, 2))(q, k, v)
-    dq_ref, dk_ref, dv_ref = jax.grad(f_ref, argnums=(0, 1, 2))(q, k, v)
+    dq, dk, dv = openarchx.grad(f, argnums=(0, 1, 2))(q, k, v)
+    dq_ref, dk_ref, dv_ref = openarchx.grad(f_ref, argnums=(0, 1, 2))(q, k, v)
     # TODO(sharadmv): Fix test.
     self.assertAllClose(dq, dq_ref, atol=5e-2)
     self.assertAllClose(dk, dk_ref, atol=5e-2)
@@ -253,7 +253,7 @@ class FusedAttentionTest(PallasBaseTest):
 
     with self.assertRaisesRegex(ValueError, "Kernel differentiation is not"
                                 " supported if return_residuals is True."):
-      _ = jax.grad(f, argnums=(0, 1, 2))(q, k, v)
+      _ = openarchx.grad(f, argnums=(0, 1, 2))(q, k, v)
 
 
 class FusedAttentionInterpretTest(FusedAttentionTest):
@@ -274,8 +274,8 @@ class FusedLayerNormTest(PallasBaseTest):
   def test_fused_layernorm_fwd(self, batch_size, seq_len, embed_dim):
     k1, k2, k3 = random.split(random.key(0), 3)
     x = random.normal(k1, (batch_size, seq_len, embed_dim), dtype=jnp.float32)
-    w = jax.random.normal(k2, (embed_dim,), dtype=jnp.float32)
-    b = jax.random.normal(k3, (embed_dim,), dtype=jnp.float32)
+    w = openarchx.random.normal(k2, (embed_dim,), dtype=jnp.float32)
+    b = openarchx.random.normal(k3, (embed_dim,), dtype=jnp.float32)
 
     o = layer_norm.layer_norm(x, w, b)
     o_ref = layer_norm.layer_norm_reference(x, w, b)
@@ -288,8 +288,8 @@ class FusedLayerNormTest(PallasBaseTest):
   def test_fused_layernorm_bwd(self, batch_size, seq_len, embed_dim):
     k1, k2, k3 = random.split(random.key(0), 3)
     x = random.normal(k1, (batch_size, seq_len, embed_dim), dtype=jnp.float32)
-    w = jax.random.normal(k2, (embed_dim,), dtype=jnp.float32)
-    b = jax.random.normal(k3, (embed_dim,), dtype=jnp.float32)
+    w = openarchx.random.normal(k2, (embed_dim,), dtype=jnp.float32)
+    b = openarchx.random.normal(k3, (embed_dim,), dtype=jnp.float32)
 
     def f(x, w, b):
       return layer_norm.layer_norm(x, w, b).sum()
@@ -297,8 +297,8 @@ class FusedLayerNormTest(PallasBaseTest):
     def f_ref(x, w, b):
       return layer_norm.layer_norm_reference(x, w, b).sum()
 
-    dx, dw, db = jax.grad(f, argnums=(0, 1, 2))(x, w, b)
-    dx_ref, dw_ref, db_ref = jax.grad(f_ref, argnums=(0, 1, 2))(x, w, b)
+    dx, dw, db = openarchx.grad(f, argnums=(0, 1, 2))(x, w, b)
+    dx_ref, dw_ref, db_ref = openarchx.grad(f_ref, argnums=(0, 1, 2))(x, w, b)
     np.testing.assert_allclose(dx, dx_ref, rtol=1e-6, atol=1e-6)
     np.testing.assert_allclose(dw, dw_ref, rtol=1e-2, atol=1e-2)
     np.testing.assert_allclose(db, db_ref, rtol=1e-2, atol=1e-2)
@@ -322,8 +322,8 @@ class RmsNormTest(PallasBaseTest):
   def test_rms_fwd(self, batch_size, seq_len, embed_dim):
     k1, k2, k3 = random.split(random.key(0), 3)
     x = random.normal(k1, (batch_size, seq_len, embed_dim), dtype=jnp.float32)
-    w = jax.random.normal(k2, (embed_dim,), dtype=jnp.float32)
-    b = jax.random.normal(k3, (embed_dim,), dtype=jnp.float32)
+    w = openarchx.random.normal(k2, (embed_dim,), dtype=jnp.float32)
+    b = openarchx.random.normal(k3, (embed_dim,), dtype=jnp.float32)
 
     o = rms_norm.rms_norm(x, w, b)
     o_ref = rms_norm.rms_norm_reference(x, w, b)
@@ -336,8 +336,8 @@ class RmsNormTest(PallasBaseTest):
   def test_rms_norm_bwd(self, batch_size, seq_len, embed_dim):
     k1, k2, k3 = random.split(random.key(0), 3)
     x = random.normal(k1, (batch_size, seq_len, embed_dim), dtype=jnp.float32)
-    w = jax.random.normal(k2, (embed_dim,), dtype=jnp.float32)
-    b = jax.random.normal(k3, (embed_dim,), dtype=jnp.float32)
+    w = openarchx.random.normal(k2, (embed_dim,), dtype=jnp.float32)
+    b = openarchx.random.normal(k3, (embed_dim,), dtype=jnp.float32)
 
     def f(x, w, b):
       return rms_norm.rms_norm(x, w, b).sum()
@@ -345,8 +345,8 @@ class RmsNormTest(PallasBaseTest):
     def f_ref(x, w, b):
       return rms_norm.rms_norm_reference(x, w, b).sum()
 
-    dx, dw, db = jax.grad(f, argnums=(0, 1, 2))(x, w, b)
-    dx_ref, dw_ref, db_ref = jax.grad(f_ref, argnums=(0, 1, 2))(x, w, b)
+    dx, dw, db = openarchx.grad(f, argnums=(0, 1, 2))(x, w, b)
+    dx_ref, dw_ref, db_ref = openarchx.grad(f_ref, argnums=(0, 1, 2))(x, w, b)
     np.testing.assert_allclose(dx, dx_ref, rtol=1e-6, atol=1e-6)
     np.testing.assert_allclose(dw, dw_ref, rtol=1e-2, atol=1e-2)
     np.testing.assert_allclose(db, db_ref, rtol=1e-2, atol=1e-2)
@@ -368,7 +368,7 @@ class SoftmaxTest(PallasBaseTest):
       dtype=[jnp.bfloat16, jnp.float16, jnp.float32]
   )
   def test_softmax(self, shape, dtype):
-    x = jax.random.normal(random.key(0), shape, dtype=dtype)
+    x = openarchx.random.normal(random.key(0), shape, dtype=dtype)
 
     atol, rtol = {
         jnp.bfloat16: (1e-2, 1e-4),
@@ -377,10 +377,10 @@ class SoftmaxTest(PallasBaseTest):
     }[dtype]
 
     # We upcast to float32 because NumPy <2.0 does not handle custom dtypes
-    # properly. See https://github.com/jax-ml/jax/issues/11014.
+    # properly. See https://github.com/openarchx-ml/openarchx/issues/11014.
     np.testing.assert_allclose(
         softmax.softmax(x, axis=-1).astype(jnp.float32),
-        jax.nn.softmax(x, axis=-1).astype(jnp.float32),
+        openarchx.nn.softmax(x, axis=-1).astype(jnp.float32),
         atol=atol,
         rtol=rtol,
     )

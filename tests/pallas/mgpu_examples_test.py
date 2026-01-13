@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors. All Rights Reserved.
+# Copyright 2025 The OPENARCHX Authors. All Rights Reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -21,16 +21,16 @@ import statistics
 
 from absl.testing import absltest
 from absl.testing import parameterized
-from jax import lax
-from jax.extend import backend
-from jax._src import config
-from jax._src import test_util as jtu
-from jax._src.pallas import pallas_call
-import jax.experimental.mosaic.gpu  # noqa: F401
-import jax.experimental.pallas as pl
-import jax.experimental.pallas.mosaic_gpu as plgpu
-from jax.experimental.mosaic.gpu import profiler
-import jax.numpy as jnp
+from openarchx import lax
+from openarchx.extend import backend
+from openarchx._src import config
+from openarchx._src import test_util as jtu
+from openarchx._src.pallas import pallas_call
+import openarchx.experimental.mosaic.gpu  # noqa: F401
+import openarchx.experimental.pallas as pl
+import openarchx.experimental.pallas.mosaic_gpu as plgpu
+from openarchx.experimental.mosaic.gpu import profiler
+import openarchx.numpy as jnp
 import numpy as np
 
 
@@ -110,7 +110,7 @@ def matmul0(a, b, config: TuningConfig):
 
   f = plgpu.kernel(
       kernel,
-      out_shape=jax.ShapeDtypeStruct((m, n), dtype),
+      out_shape=openarchx.ShapeDtypeStruct((m, n), dtype),
       grid=(m_iters, n_iters),
       grid_names=("m", "n"),
       scratch_shapes=dict(
@@ -196,7 +196,7 @@ def matmul1(a, b, config: TuningConfig):
 
   f = plgpu.kernel(
       kernel,
-      out_shape=jax.ShapeDtypeStruct((m, n), dtype),
+      out_shape=openarchx.ShapeDtypeStruct((m, n), dtype),
       grid=(m_iters, n_iters),
       grid_names=("m", "n"),
       scratch_shapes=dict(
@@ -306,7 +306,7 @@ def matmul2(a, b, config: TuningConfig):
 
   f = plgpu.kernel(
       kernel,
-      out_shape=jax.ShapeDtypeStruct((m, n), dtype),
+      out_shape=openarchx.ShapeDtypeStruct((m, n), dtype),
       grid=(m_iters, n_iters),
       grid_names=("m", "n"),
       scratch_shapes=dict(
@@ -416,7 +416,7 @@ def matmul3(a, b, config: TuningConfig):
 
   f = plgpu.kernel(
       kernel,
-      out_shape=jax.ShapeDtypeStruct((m, n), dtype),
+      out_shape=openarchx.ShapeDtypeStruct((m, n), dtype),
       grid=(m_iters, n_iters),
       grid_names=("m", "n"),
       cluster=(2,),
@@ -537,7 +537,7 @@ def matmul4(a, b, config: TuningConfig):
   num_sms = backend.get_default_device().core_count
   f = plgpu.kernel(
       kernel,
-      out_shape=jax.ShapeDtypeStruct((m, n), dtype),
+      out_shape=openarchx.ShapeDtypeStruct((m, n), dtype),
       grid=(num_sms // 2,),
       grid_names=("cluster_grid",),
       cluster=(2,),
@@ -671,7 +671,7 @@ def matmul5(a, b, config: TuningConfig):
   num_sms = backend.get_default_device().core_count
   f = plgpu.kernel(
       kernel,
-      out_shape=jax.ShapeDtypeStruct((m, n), dtype),
+      out_shape=openarchx.ShapeDtypeStruct((m, n), dtype),
       grid=(num_sms // 2,),
       grid_names=("cluster_grid",),
       cluster=(2,),
@@ -819,7 +819,7 @@ def matmul6(a, b, config: TuningConfig):
   num_sms = backend.get_default_device().core_count
   f = plgpu.kernel(
       kernel,
-      out_shape=jax.ShapeDtypeStruct((m, n), dtype),
+      out_shape=openarchx.ShapeDtypeStruct((m, n), dtype),
       grid=(num_sms // 2,),
       grid_names=("cluster_grid",),
       cluster=(2,),
@@ -874,7 +874,7 @@ class MatmulTutorialSm100ATest(jtu.JaxTestCase):
     matmul_flops = 2 * a.shape[0] * b.shape[0] * b.shape[1]
     optimal_time_us = matmul_flops / peak_flops * 1e6  # us
     best_util = 0.0
-    ref = jnp.dot(a, b, precision=jax.lax.DotAlgorithmPreset.F16_F16_F32)
+    ref = jnp.dot(a, b, precision=openarchx.lax.DotAlgorithmPreset.F16_F16_F32)
     for config_values in itertools.product(*config_all_values):
       config = TuningConfig(**dict(zip(config_names, config_values)))
       try:
@@ -896,7 +896,7 @@ class MatmulTutorialSm100ATest(jtu.JaxTestCase):
     print(f"Best result for {matmul_impl.__name__}: {best_util:.2f}% TC utilization")
     _, runtimes_ms = profiler.measure(
         functools.partial(
-            jnp.dot, precision=jax.lax.DotAlgorithmPreset.F16_F16_F32
+            jnp.dot, precision=openarchx.lax.DotAlgorithmPreset.F16_F16_F32
         ),
         iterations=100,
     )(a, b)
@@ -910,12 +910,12 @@ class MatmulTutorialSm100ATest(jtu.JaxTestCase):
     m = 4096
     n = 8192
     k = 4096
-    k1, k2, = jax.random.split(jax.random.key(42), 2)
-    a = jax.random.normal(k1, (m, k), dtype)
-    b = jax.random.normal(k2, (k, n), dtype)
+    k1, k2, = openarchx.random.split(openarchx.random.key(42), 2)
+    a = openarchx.random.normal(k1, (m, k), dtype)
+    b = openarchx.random.normal(k2, (k, n), dtype)
 
     out = matmul_impl(a, b, example_config)
-    out_ref = jnp.dot(a, b, precision=jax.lax.DotAlgorithmPreset.F16_F16_F32)
+    out_ref = jnp.dot(a, b, precision=openarchx.lax.DotAlgorithmPreset.F16_F16_F32)
     np.testing.assert_allclose(out, out_ref)
     self.benchmark(matmul_impl, a, b, config_search_space)
 

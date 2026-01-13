@@ -1,4 +1,4 @@
-# Copyright 2018 The JAX Authors.
+# Copyright 2018 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -25,17 +25,17 @@ from absl.testing import parameterized
 
 import numpy as np
 
-import jax
-from jax import lax
-from jax import numpy as jnp
-from jax import ops
+import openarchx
+from openarchx import lax
+from openarchx import numpy as jnp
+from openarchx import ops
 
-from jax._src import config
-from jax._src import dtypes
-from jax._src import test_util as jtu
-from jax._src import util
-from jax._src.lax import lax as lax_internal
-from jax._src.numpy import indexing
+from openarchx._src import config
+from openarchx._src import dtypes
+from openarchx._src import test_util as jtu
+from openarchx._src import util
+from openarchx._src.lax import lax as lax_internal
+from openarchx._src.numpy import indexing
 
 config.parse_flags_with_absl()
 
@@ -64,8 +64,8 @@ def check_grads(f, args, order, atol=None, rtol=None, eps=None):
   atol = atol or default_tol
   rtol = rtol or default_tol
   eps = eps or default_tol
-  jtu.check_jvp(f, partial(jax.jvp, f), args, atol, rtol, eps)
-  jtu.check_vjp(f, partial(jax.vjp, f), args, atol, rtol, eps)
+  jtu.check_jvp(f, partial(openarchx.jvp, f), args, atol, rtol, eps)
+  jtu.check_vjp(f, partial(openarchx.vjp, f), args, atol, rtol, eps)
 
 
 STATIC_SLICE_TESTS = [
@@ -562,16 +562,16 @@ class IndexingTest(jtu.JaxTestCase):
     self._CompileAndCheck(jnp_op_idx, args_maker)
 
   def testIndexApplyBatchingBug(self):
-    # https://github.com/jax-ml/jax/issues/16655
+    # https://github.com/openarchx-ml/openarchx/issues/16655
     arr = jnp.array([[1, 2, 3, 4, 5, 6]])
     ind = jnp.array([3])
     func = lambda a, i: a.at[i].apply(lambda x: x - 1)
     expected = jnp.array(list(map(func, arr, ind)))
-    out = jax.vmap(func)(arr, ind)
+    out = openarchx.vmap(func)(arr, ind)
     self.assertArraysEqual(out, expected)
 
   def testIndexUpdateScalarBug(self):
-    # https://github.com/jax-ml/jax/issues/14923
+    # https://github.com/openarchx-ml/openarchx/issues/14923
     a = jnp.arange(10.)
     out = a.at[0].apply(jnp.cos)
     self.assertArraysEqual(out, a.at[0].set(1))
@@ -638,7 +638,7 @@ class IndexingTest(jtu.JaxTestCase):
     rng = jtu.rand_default(self.rng())
     unpacked_indexer, pack_indexer = self._ReplaceSlicesWithTuples(indexer)
 
-    @jax.jit
+    @openarchx.jit
     def fun(x, unpacked_indexer):
       indexer = pack_indexer(unpacked_indexer)
       return x[indexer]
@@ -709,7 +709,7 @@ class IndexingTest(jtu.JaxTestCase):
     tol = 1e-2 if jnp.finfo(dtype).bits == 32 else None
     unpacked_indexer, pack_indexer = self._ReplaceSlicesWithTuples(indexer)
 
-    @jax.jit
+    @openarchx.jit
     def fun(unpacked_indexer, x):
       indexer = pack_indexer(unpacked_indexer)
       return x[indexer]
@@ -735,7 +735,7 @@ class IndexingTest(jtu.JaxTestCase):
   @jtu.sample_product(dtype=jtu.dtypes.unsigned + jtu.dtypes.integer)
   def testIndicesNormalizationByType(self, dtype):
     x = jnp.arange(10)
-    jaxpr = jax.make_jaxpr(x.__getitem__)(jnp.arange(3, dtype=dtype))
+    jaxpr = openarchx.make_jaxpr(x.__getitem__)(jnp.arange(3, dtype=dtype))
     primitives = [eqn.primitive for eqn in jaxpr.eqns]
     if np.issubdtype(dtype, np.unsignedinteger):
       # Unsigned integers should not require lt, add, and select.
@@ -828,7 +828,7 @@ class IndexingTest(jtu.JaxTestCase):
     index_array = np.array([0, 2, -1, 0])
 
     op = lambda x, index_array: x[..., index_array, :]
-    cop = jax.jit(op)
+    cop = openarchx.jit(op)
 
     a1 = op(x, index_array)
     a2 = cop(x, index_array)
@@ -836,7 +836,7 @@ class IndexingTest(jtu.JaxTestCase):
     self.assertAllClose(a1, a2)
 
     op = lambda x, index_array: x[..., index_array, :, index_array, None]
-    cop = jax.jit(op)
+    cop = openarchx.jit(op)
 
     a1 = op(x, index_array)
     a2 = cop(x, index_array)
@@ -844,7 +844,7 @@ class IndexingTest(jtu.JaxTestCase):
     self.assertAllClose(a1, a2)
 
     op = lambda x, index_array: x[index_array, ..., index_array[:, None], None]
-    cop = jax.jit(op)
+    cop = openarchx.jit(op)
 
     a1 = op(x, index_array)
     a2 = cop(x, index_array)
@@ -857,7 +857,7 @@ class IndexingTest(jtu.JaxTestCase):
       a, b, c = x
       return a + b + c
 
-    cfoo = jax.jit(foo)
+    cfoo = openarchx.jit(foo)
 
     a1 = foo(np.arange(3))
     a2 = cfoo(np.arange(3))
@@ -866,21 +866,21 @@ class IndexingTest(jtu.JaxTestCase):
 
   def testBooleanIndexingArray1D(self):
     idx = np.array([True, True, False])
-    x = jax.device_put(np.arange(3))
+    x = openarchx.device_put(np.arange(3))
     ans = x[idx]
     expected = np.arange(3)[idx]
     self.assertAllClose(ans, expected, check_dtypes=False)
 
   def testBooleanIndexingList1D(self):
     idx = [True, True, False]
-    x = jax.device_put(np.arange(3))
+    x = openarchx.device_put(np.arange(3))
     with self.assertRaisesRegex(TypeError, ARRAY_MSG):
       x[idx]
 
   def testBooleanIndexingArray2DBroadcast(self):
     idx = np.array([True, True, False, True])
     x = np.arange(8).reshape(4, 2)
-    ans = jax.device_put(x)[idx]
+    ans = openarchx.device_put(x)[idx]
     expected = x[idx]
     self.assertAllClose(ans, expected, check_dtypes=False)
 
@@ -888,7 +888,7 @@ class IndexingTest(jtu.JaxTestCase):
     idx = [True, True, False, True]
     x = np.arange(8).reshape(4, 2)
     with self.assertRaisesRegex(TypeError, ARRAY_MSG):
-      jax.device_put(x)[idx]
+      openarchx.device_put(x)[idx]
 
   def testBooleanIndexingArray2D(self):
     idx = np.array([[True, False],
@@ -896,12 +896,12 @@ class IndexingTest(jtu.JaxTestCase):
                      [False, False],
                      [True, True]])
     x = np.arange(8).reshape(4, 2)
-    ans = jax.device_put(x)[idx]
+    ans = openarchx.device_put(x)[idx]
     expected = x[idx]
     self.assertAllClose(ans, expected, check_dtypes=False)
 
   def testBoolean1DIndexingWithEllipsis(self):
-    # Regression test for https://github.com/jax-ml/jax/issues/8412
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/8412
     x = np.arange(24).reshape(4, 3, 2)
     idx = (..., np.array([True, False]))
     ans = jnp.array(x)[idx]
@@ -909,7 +909,7 @@ class IndexingTest(jtu.JaxTestCase):
     self.assertAllClose(ans, expected, check_dtypes=False)
 
   def testBoolean1DIndexingWithEllipsis2(self):
-    # Regression test for https://github.com/jax-ml/jax/issues/9050
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/9050
     x = np.arange(3)
     idx = (..., np.array([True, False, True]))
     ans = jnp.array(x)[idx]
@@ -940,14 +940,14 @@ class IndexingTest(jtu.JaxTestCase):
   def testBooleanIndexingDynamicShapeError(self):
     x = np.zeros(3)
     i = np.array([True, True, False])
-    self.assertRaises(IndexError, lambda: jax.jit(lambda x, i: x[i])(x, i))
+    self.assertRaises(IndexError, lambda: openarchx.jit(lambda x, i: x[i])(x, i))
 
   def testIssue187(self):
     x = jnp.ones((5, 5))
     x[[0, 2, 4], [0, 2, 4]]  # doesn't crash
 
     x = np.arange(25).reshape((5, 5))
-    ans = jax.jit(lambda x: x[[0, 2, 4], [0, 2, 4]])(x)
+    ans = openarchx.jit(lambda x: x[[0, 2, 4], [0, 2, 4]])(x)
     expected = x[[0, 2, 4], [0, 2, 4]]
     self.assertAllClose(ans, expected, check_dtypes=False)
 
@@ -957,7 +957,7 @@ class IndexingTest(jtu.JaxTestCase):
     x = jnp.ones((3, 4), jnp.float32)
     i = jnp.ones((3,), jnp.int32)
     f = lambda x, i: jnp.sum(x[i])
-    primals, tangents = jax.jvp(jax.grad(f), (x, i),
+    primals, tangents = openarchx.jvp(openarchx.grad(f), (x, i),
                                 (x, np.zeros(i.shape, dtypes.float0)))
     expected = np.broadcast_to(
       np.array([0, 3, 0], dtype=np.float32)[:, None], (3, 4))
@@ -965,63 +965,63 @@ class IndexingTest(jtu.JaxTestCase):
     self.assertAllClose(np.zeros_like(x), tangents)
 
   def testSimpleIndexingUsesSlice(self):
-    jaxpr = jax.make_jaxpr(lambda x: x[:2, :2])(jnp.ones((3, 4)))
+    jaxpr = openarchx.make_jaxpr(lambda x: x[:2, :2])(jnp.ones((3, 4)))
     self.assertEqual(len(jaxpr.jaxpr.eqns), 1)
     self.assertEqual(jaxpr.jaxpr.eqns[-1].primitive, lax.slice_p)
 
-    jaxpr = jax.make_jaxpr(lambda x: x[0, :2, 1])(jnp.ones((3, 4, 5)))
+    jaxpr = openarchx.make_jaxpr(lambda x: x[0, :2, 1])(jnp.ones((3, 4, 5)))
     self.assertEqual(len(jaxpr.jaxpr.eqns), 2)
     self.assertEqual(jaxpr.jaxpr.eqns[-2].primitive, lax.slice_p)
     self.assertEqual(jaxpr.jaxpr.eqns[-1].primitive, lax.squeeze_p)
 
-    jaxpr = jax.make_jaxpr(lambda x: x[0, 0])(jnp.ones((3, 4, 5)))
+    jaxpr = openarchx.make_jaxpr(lambda x: x[0, 0])(jnp.ones((3, 4, 5)))
     self.assertEqual(len(jaxpr.jaxpr.eqns), 2)
     self.assertEqual(jaxpr.jaxpr.eqns[-2].primitive, lax.slice_p)
     self.assertEqual(jaxpr.jaxpr.eqns[-1].primitive, lax.squeeze_p)
 
-    jaxpr = jax.make_jaxpr(lambda x: x[:, 1])(jnp.ones((3, 4, 5)))
+    jaxpr = openarchx.make_jaxpr(lambda x: x[:, 1])(jnp.ones((3, 4, 5)))
     self.assertEqual(len(jaxpr.jaxpr.eqns), 2)
     self.assertEqual(jaxpr.jaxpr.eqns[-2].primitive, lax.slice_p)
     self.assertEqual(jaxpr.jaxpr.eqns[-1].primitive, lax.squeeze_p)
 
     # Indexing with `Ellipsis` is not lowered to `gather` ...
-    jaxpr = jax.make_jaxpr(lambda x: x[..., 0])(jnp.ones((3, 4, 5)))
+    jaxpr = openarchx.make_jaxpr(lambda x: x[..., 0])(jnp.ones((3, 4, 5)))
     self.assertLen((jaxpr.jaxpr.eqns), 2)
     self.assertEqual(jaxpr.jaxpr.eqns[-2].primitive, lax.slice_p)
     self.assertEqual(jaxpr.jaxpr.eqns[-1].primitive, lax.squeeze_p)
 
     # ... even when the ellipsis expands to no dimensions.
-    jaxpr = jax.make_jaxpr(lambda x: x[..., 0:1])(jnp.ones((3,)))
+    jaxpr = openarchx.make_jaxpr(lambda x: x[..., 0:1])(jnp.ones((3,)))
     self.assertLen((jaxpr.jaxpr.eqns), 1)
     self.assertEqual(jaxpr.jaxpr.eqns[-1].primitive, lax.slice_p)
-    jaxpr = jax.make_jaxpr(lambda x: x[0:1, ...])(jnp.ones((3,)))
+    jaxpr = openarchx.make_jaxpr(lambda x: x[0:1, ...])(jnp.ones((3,)))
     self.assertLen((jaxpr.jaxpr.eqns), 1)
     self.assertEqual(jaxpr.jaxpr.eqns[-1].primitive, lax.slice_p)
 
     # Simple reverses lower to lax.rev_p
-    jaxpr = jax.make_jaxpr(lambda x: x[:, ::-1])(jnp.ones((3, 4)))
+    jaxpr = openarchx.make_jaxpr(lambda x: x[:, ::-1])(jnp.ones((3, 4)))
     self.assertEqual(len(jaxpr.jaxpr.eqns), 1)
     self.assertEqual(jaxpr.jaxpr.eqns[0].primitive, lax.rev_p)
 
     # Non-static indices produce a dynamic slice
-    jaxpr = jax.make_jaxpr(lambda x, i: x[i])(jnp.ones((4,)), 2)
+    jaxpr = openarchx.make_jaxpr(lambda x, i: x[i])(jnp.ones((4,)), 2)
     self.assertEqual(len(jaxpr.jaxpr.eqns), 6)
     self.assertEqual(jaxpr.jaxpr.eqns[-2].primitive, lax.dynamic_slice_p)
     self.assertEqual(jaxpr.jaxpr.eqns[-1].primitive, lax.squeeze_p)
 
   def testTrivialGatherIsntGenerated(self):
-    # https://github.com/jax-ml/jax/issues/1621
-    jaxpr = jax.make_jaxpr(lambda x: x[:, None])(np.arange(4))
+    # https://github.com/openarchx-ml/openarchx/issues/1621
+    jaxpr = openarchx.make_jaxpr(lambda x: x[:, None])(np.arange(4))
     self.assertEqual(len(jaxpr.jaxpr.eqns), 1)
     self.assertNotIn('gather', str(jaxpr))
 
-    jaxpr = jax.make_jaxpr(lambda x: x[0:6:1])(np.arange(4))
+    jaxpr = openarchx.make_jaxpr(lambda x: x[0:6:1])(np.arange(4))
     self.assertEqual(len(jaxpr.jaxpr.eqns), 0)
 
-    jaxpr = jax.make_jaxpr(lambda x: x[:4])(np.arange(4))
+    jaxpr = openarchx.make_jaxpr(lambda x: x[:4])(np.arange(4))
     self.assertEqual(len(jaxpr.jaxpr.eqns), 0)
 
-    jaxpr = jax.make_jaxpr(lambda x: x[::-1])(np.arange(4))
+    jaxpr = openarchx.make_jaxpr(lambda x: x[::-1])(np.arange(4))
     self.assertEqual(len(jaxpr.jaxpr.eqns), 1)
     self.assertEqual(jaxpr.jaxpr.eqns[0].primitive, lax.rev_p)
 
@@ -1039,7 +1039,7 @@ class IndexingTest(jtu.JaxTestCase):
     # Issue 2671: XLA error when indexing into dimension of size 0
     x = jnp.ones((2, 0))
     # The following work, even on axis 1 of size 0
-    with jax.numpy_rank_promotion('allow'):
+    with openarchx.numpy_rank_promotion('allow'):
       _ = x[0, :] + x[0, None] + x[0, 1:] + x[0, 1:3:2]
 
     with self.assertRaisesRegex(IndexError,
@@ -1047,10 +1047,10 @@ class IndexingTest(jtu.JaxTestCase):
       _ = np.ones((2, 0))[0, 0]  # The numpy error
     with self.assertRaisesRegex(IndexError,
                                 "index .* out of bounds for axis .* with size 0"):
-      _ = x[0, 0]  # JAX indexing
+      _ = x[0, 0]  # OPENARCHX indexing
     with self.assertRaisesRegex(IndexError,
                                 "index .* out of bounds for axis .* with size 0"):
-      jax.jit(lambda i: x[0, i])(0)  # JAX indexing under jit
+      openarchx.jit(lambda i: x[0, i])(0)  # OPENARCHX indexing under jit
 
   def testBooleanIndexingWithEmptyResult(self):
     # based on a TensorFlow Probability test that started failing after #1622
@@ -1062,14 +1062,14 @@ class IndexingTest(jtu.JaxTestCase):
     self.assertAllClose(ans, expected, check_dtypes=False)
 
   def testBooleanIndexingShapeMismatch(self):
-    # Regression test for https://github.com/jax-ml/jax/issues/7329
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/7329
     x = jnp.arange(4)
     idx = jnp.array([True, False])
     with self.assertRaisesRegex(IndexError, "boolean index did not match shape.*"):
       x[idx]
 
   def testBooleanIndexingWithNone(self):
-    # Regression test for https://github.com/jax-ml/jax/issues/18542
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/18542
     x = jnp.arange(6).reshape(2, 3)
     idx = (None, jnp.array([True, False]))
     ans = x[idx]
@@ -1077,7 +1077,7 @@ class IndexingTest(jtu.JaxTestCase):
     self.assertAllClose(ans, expected)
 
   def testBooleanIndexingWithNoneAndEllipsis(self):
-    # Regression test for https://github.com/jax-ml/jax/issues/18542
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/18542
     x = jnp.arange(6).reshape(2, 3)
     mask = jnp.array([True, False, False])
     ans = x[None, ..., mask]
@@ -1085,7 +1085,7 @@ class IndexingTest(jtu.JaxTestCase):
     self.assertAllClose(ans, expected)
 
   def testBooleanIndexingWithEllipsisAndNone(self):
-    # Regression test for https://github.com/jax-ml/jax/issues/18542
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/18542
     x = jnp.arange(6).reshape(2, 3)
     mask = jnp.array([True, False, False])
     ans = x[..., None, mask]
@@ -1112,7 +1112,7 @@ class IndexingTest(jtu.JaxTestCase):
       [(3, 4, 5), (3, 0)],
   )
   def testEmptyBooleanIndexing(self, x_shape, m_shape):
-    # Regression test for https://github.com/jax-ml/jax/issues/22886
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/22886
     rng = jtu.rand_default(self.rng())
     args_maker = lambda: [rng(x_shape, np.int32), np.empty(m_shape, dtype=bool)]
 
@@ -1181,7 +1181,7 @@ class IndexingTest(jtu.JaxTestCase):
     with self.assertRaisesRegex(TypeError, BAD_INDEX_TYPE_ERROR):
       jnp.zeros((2, 2))[(0, 0.)]
     with self.assertRaisesRegex(TypeError, BAD_INDEX_TYPE_ERROR):
-      jax.jit(lambda idx: jnp.zeros((2, 2))[idx])((0, 0.))
+      openarchx.jit(lambda idx: jnp.zeros((2, 2))[idx])((0, 0.))
     with self.assertRaisesRegex(TypeError, BAD_INDEX_TYPE_ERROR):
       jnp.zeros(2).at[0.].add(1.)
     with self.assertRaisesRegex(TypeError, BAD_INDEX_TYPE_ERROR):
@@ -1192,7 +1192,7 @@ class IndexingTest(jtu.JaxTestCase):
       jnp.zeros((2, 2))[jnp.arange(2), 1 + 1j]
 
   def testStrIndexingError(self):
-    msg = "JAX does not support string indexing"
+    msg = "OPENARCHX does not support string indexing"
     with self.assertRaisesRegex(TypeError, msg):
       jnp.zeros(2)['abc']
     with self.assertRaisesRegex(TypeError, msg):
@@ -1239,7 +1239,7 @@ class IndexingTest(jtu.JaxTestCase):
     self._CheckAgainstNumpy(np_fun, jnp_fun, args_maker, tol=tol)
     self._CompileAndCheck(jnp_fun, args_maker, tol=tol)
 
-  def testIndexOutOfBounds(self):  # https://github.com/jax-ml/jax/issues/2245
+  def testIndexOutOfBounds(self):  # https://github.com/openarchx-ml/openarchx/issues/2245
     x = jnp.arange(5, dtype=jnp.int32) + 1
     self.assertAllClose(x, x[:10])
 
@@ -1311,7 +1311,7 @@ class IndexingTest(jtu.JaxTestCase):
 
     # in standard promotion mode, strong types can promote.
     msg = "scatter inputs have incompatible types"
-    with jax.numpy_dtype_promotion('standard'):
+    with openarchx.numpy_dtype_promotion('standard'):
       _check(jnp.int32, jnp.int16)
       _check(jnp.float32, jnp.float16)
       _check(jnp.float32, jnp.int32)
@@ -1327,7 +1327,7 @@ class IndexingTest(jtu.JaxTestCase):
 
     # in strict promotion mode, strong types do not promote.
     msg = "Input dtypes .* have no available implicit dtype promotion path"
-    with jax.numpy_dtype_promotion('strict'):
+    with openarchx.numpy_dtype_promotion('strict'):
       _check_raises(jnp.int32, jnp.int16, msg)
       _check_raises(jnp.float32, jnp.float16, msg)
       _check_raises(jnp.float32, jnp.int32, msg)
@@ -1352,7 +1352,7 @@ class IndexingTest(jtu.JaxTestCase):
 
   @jtu.sample_product(shape=[(), (1,)])
   def testIndexDtypePromotion(self, shape):
-    # Regression test for https://github.com/jax-ml/jax/issues/31396
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/31396
     numbers = jnp.arange(1000)[:, None]
     idx = jnp.int8(0).reshape(shape)
     expected = np.array(999).reshape(shape)
@@ -1380,9 +1380,9 @@ def _broadcastable_shapes(shape):
     yield list(reversed(x))
 
 
-# TODO(jakevdp): move this implementation to jax.dtypes & use in scatter?
+# TODO(jakevdp): move this implementation to openarchx.dtypes & use in scatter?
 def _can_cast(from_, to):
-  with jax.numpy_dtype_promotion('standard'):
+  with openarchx.numpy_dtype_promotion('standard'):
     return lax.dtype(to) == dtypes.result_type(from_, to)
 
 
@@ -1668,7 +1668,7 @@ class IndexedUpdateTest(jtu.JaxTestCase):
     with self.assertRaises(NotImplementedError,
                            msg="scatter_mul gradients are only implemented if "
                            "`unique_indices=True`"):
-      jax.jvp(f, (x, z), (x, z))
+      openarchx.jvp(f, (x, z), (x, z))
 
   def testSegmentSumBehavior(self):
     # testAdvancedIndexing compares against NumPy, and as a result doesn't check
@@ -1716,12 +1716,12 @@ class IndexedUpdateTest(jtu.JaxTestCase):
 
   def testSegmentSumOutOfBounds(self):
     def fn(data, segment_ids):
-      return jax.ops.segment_sum(data, segment_ids, num_segments).sum()
+      return openarchx.ops.segment_sum(data, segment_ids, num_segments).sum()
 
     data = np.array([0, 0], dtype=np.float32)
     num_segments = 2
     segment_ids = np.array([2, 3])
-    val, grad = jax.value_and_grad(fn)(data, segment_ids)
+    val, grad = openarchx.value_and_grad(fn)(data, segment_ids)
     self.assertAllClose(val, np.array(0., np.float32))
     self.assertAllClose(grad, np.array([0., 0.], np.float32))
 
@@ -1807,7 +1807,7 @@ class IndexedUpdateTest(jtu.JaxTestCase):
       self._CompileAndCheck(jnp_fun, args_maker)
 
   def testIndexDtypeError(self):
-    # https://github.com/jax-ml/jax/issues/2795
+    # https://github.com/openarchx-ml/openarchx/issues/2795
     jnp.array(1)  # get rid of startup warning
     with self.assertNoWarnings():
       jnp.zeros(5).at[::2].set(1)
@@ -1841,13 +1841,13 @@ class IndexedUpdateTest(jtu.JaxTestCase):
       x.at[normalize(idx)].set(0)
 
   def testIndexedUpdateAliasingBug(self):
-    # https://github.com/jax-ml/jax/issues/7461
+    # https://github.com/openarchx-ml/openarchx/issues/7461
     fn = lambda x: x.at[1:].set(1 + x[:-1])
     y = jnp.zeros(8)
-    self.assertArraysEqual(fn(y), jax.jit(fn)(y))
+    self.assertArraysEqual(fn(y), openarchx.jit(fn)(y))
 
   def testScatterValuesCastToTargetDType(self):
-    # https://github.com/jax-ml/jax/issues/15505
+    # https://github.com/openarchx-ml/openarchx/issues/15505
     a = jnp.zeros(1, dtype=jnp.uint32)
     val = 2**32 - 1  # too large for int32
 
@@ -1858,7 +1858,7 @@ class IndexedUpdateTest(jtu.JaxTestCase):
     self.assertEqual(int(c[0]), val)
 
   def testGradOfVmapOfScatter(self):
-    # Regression test for https://github.com/jax-ml/jax/issues/25878
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/25878
     def f(x, i):
       return x.at[i].get(mode='clip')
 
@@ -1866,8 +1866,8 @@ class IndexedUpdateTest(jtu.JaxTestCase):
     i = jnp.array([1])  # out-of-bound index
     expected = jnp.array([[1.0]])
 
-    self.assertArraysEqual(jax.jacrev(f)(x, i), expected)
-    self.assertArraysEqual(jax.jacrev(jax.vmap(f, (None, 0)))(x, i), expected)
+    self.assertArraysEqual(openarchx.jacrev(f)(x, i), expected)
+    self.assertArraysEqual(openarchx.jacrev(openarchx.vmap(f, (None, 0)))(x, i), expected)
 
 @jtu.with_config(jax_check_static_indices=True)
 class ValidateIndicesTest(jtu.JaxTestCase):
@@ -1892,7 +1892,7 @@ class ValidateIndicesTest(jtu.JaxTestCase):
 
     with self.subTest("jit"):
       with self.assertRaisesRegex(err, msg):
-        jax.jit(lambda x: x[idx])(arr)
+        openarchx.jit(lambda x: x[idx])(arr)
 
     with self.subTest("arr.at[idx].get()"):
       with self.assertRaisesRegex(err, msg):

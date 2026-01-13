@@ -1,10 +1,10 @@
-# CI - Build JAX Artifacts
-# This workflow builds JAX wheels (jax, jaxlib, jax-cuda-plugin, and jax-cuda-pjrt) with a set of
+# CI - Build OPENARCHX Artifacts
+# This workflow builds OPENARCHX wheels (openarchx, openarchxlib, openarchx-cuda-plugin, and openarchx-cuda-pjrt) with a set of
 # configuration options (platform, python version, whether to use latest XLA, etc). It can be
 # triggered manually via workflow_dispatch or called by other workflows via workflow_call. When a
 # workflow call is made, this workflow will build the artifacts and upload it to a GCS bucket so
 # that other workflows (e.g. Pytest workflows) can use it.
-name: CI - Build JAX Artifacts
+name: CI - Build OPENARCHX Artifacts
 
 on:
   workflow_dispatch:
@@ -19,14 +19,14 @@ on:
         - "linux-arm64-c4a-16"
         - "windows-x86-n2-16"
       artifact:
-        description: "Which JAX artifact to build?"
+        description: "Which OPENARCHX artifact to build?"
         type: choice
-        default: "jaxlib"
+        default: "openarchxlib"
         options:
-        - "jax"
-        - "jaxlib"
-        - "jax-cuda-plugin"
-        - "jax-cuda-pjrt"
+        - "openarchx"
+        - "openarchxlib"
+        - "openarchx-cuda-plugin"
+        - "openarchx-cuda-pjrt"
       python:
         description: "Which python version should the artifact be built for?"
         type: choice
@@ -66,9 +66,9 @@ on:
         type: string
         default: "linux-x86-n4-16"
       artifact:
-        description: "Which JAX artifact to build?"
+        description: "Which OPENARCHX artifact to build?"
         type: string
-        default: "jaxlib"
+        default: "openarchxlib"
       python:
         description: "Which python version should the artifact be built for?"
         type: string
@@ -87,7 +87,7 @@ on:
         type: boolean
       gcs_upload_uri:
         description: "GCS location prefix to where the artifacts should be uploaded"
-        default: 'gs://general-ml-ci-transient/jax-github-actions/jax/${{ github.workflow }}/${{ github.run_number }}/${{ github.run_attempt }}'
+        default: 'gs://general-ml-ci-transient/openarchx-github-actions/openarchx/${{ github.workflow }}/${{ github.run_number }}/${{ github.run_attempt }}'
         type: string
       halt-for-connection:
         description: 'Should this workflow run wait for a remote connection?'
@@ -136,7 +136,7 @@ jobs:
           ARTIFACT_TYPE="${{ inputs.artifact }}"
 
           # Enable RBE if building on Linux or Windows x86
-          if [[ "${RUNNER_TYPE}" == *linux-x86* || "${RUNNER_TYPE}" == *windows-x86* || ("${RUNNER_TYPE}" == *linux-arm64* && "${ARTIFACT_TYPE}" == "jaxlib") ]]; then
+          if [[ "${RUNNER_TYPE}" == *linux-x86* || "${RUNNER_TYPE}" == *windows-x86* || ("${RUNNER_TYPE}" == *linux-arm64* && "${ARTIFACT_TYPE}" == "openarchxlib") ]]; then
             echo "JAXCI_BUILD_ARTIFACT_WITH_RBE=1" >> $GITHUB_ENV
           fi
 

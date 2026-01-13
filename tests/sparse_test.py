@@ -1,4 +1,4 @@
-# Copyright 2021 The JAX Authors.
+# Copyright 2021 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -22,22 +22,22 @@ from pathlib import Path
 from absl.testing import absltest
 from absl.testing import parameterized
 
-import jax
-import jax.random
-from jax import dtypes
-from jax.experimental import sparse
-from jax.experimental.sparse import coo as sparse_coo
-from jax.experimental.sparse import csr as sparse_csr
-from jax.experimental.sparse import bcoo as sparse_bcoo
-from jax.experimental.sparse import bcsr as sparse_bcsr
-from jax.experimental.sparse import util as sparse_util
-from jax.experimental.sparse import test_util as sptu
-from jax.experimental.sparse import _lowerings
-from jax import jit
-from jax import vmap
-from jax._src import test_util as jtu
-import jax.numpy as jnp
-from jax._src.util import split_list
+import openarchx
+import openarchx.random
+from openarchx import dtypes
+from openarchx.experimental import sparse
+from openarchx.experimental.sparse import coo as sparse_coo
+from openarchx.experimental.sparse import csr as sparse_csr
+from openarchx.experimental.sparse import bcoo as sparse_bcoo
+from openarchx.experimental.sparse import bcsr as sparse_bcsr
+from openarchx.experimental.sparse import util as sparse_util
+from openarchx.experimental.sparse import test_util as sptu
+from openarchx.experimental.sparse import _lowerings
+from openarchx import jit
+from openarchx import vmap
+from openarchx._src import test_util as jtu
+import openarchx.numpy as jnp
+from openarchx._src.util import split_list
 import numpy as np
 import scipy.sparse
 
@@ -50,7 +50,7 @@ def get_rocm_version():
   major, minor, *_ = version_str.split(".")
   return int(major), int(minor)
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 all_dtypes = jtu.dtypes.integer + jtu.dtypes.floating + jtu.dtypes.complex
 
@@ -92,12 +92,12 @@ class cuSparseTest(sptu.SparseTestCase):
     f = lambda data: sparse_csr._csr_todense(data, indices, indptr, shape=M.shape)
 
     # Forward-mode
-    primals, tangents = jax.jvp(f, [data], [jnp.ones_like(data)])
+    primals, tangents = openarchx.jvp(f, [data], [jnp.ones_like(data)])
     self.assertArraysEqual(primals, f(data))
     self.assertArraysEqual(tangents, jnp.zeros_like(M).at[row, col].set(1))
 
     # Reverse-mode
-    primals, vjp_fun = jax.vjp(f, data)
+    primals, vjp_fun = openarchx.vjp(f, data)
     data_out, = vjp_fun(primals)
     self.assertArraysEqual(primals, f(data))
     self.assertArraysEqual(data_out, data)
@@ -113,7 +113,7 @@ class cuSparseTest(sptu.SparseTestCase):
     f = lambda M: sparse_csr._csr_fromdense(M, nse=nse)
 
     # Forward-mode
-    primals, tangents = jax.jvp(f, [M], [jnp.ones_like(M)])
+    primals, tangents = openarchx.jvp(f, [M], [jnp.ones_like(M)])
     self.assertArraysEqual(primals[0], f(M)[0])
     self.assertArraysEqual(primals[1], f(M)[1])
     self.assertArraysEqual(primals[2], f(M)[2])
@@ -122,7 +122,7 @@ class cuSparseTest(sptu.SparseTestCase):
     self.assertEqual(tangents[2].dtype, dtypes.float0)
 
     # Reverse-mode
-    primals, vjp_fun = jax.vjp(f, M)
+    primals, vjp_fun = openarchx.vjp(f, M)
     M_out, = vjp_fun(primals)
     self.assertArraysEqual(primals[0], f(M)[0])
     self.assertArraysEqual(primals[1], f(M)[1])
@@ -136,7 +136,7 @@ class cuSparseTest(sptu.SparseTestCase):
     ],
     dtype=jtu.dtypes.floating + jtu.dtypes.complex,
   )
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def test_csr_matmul_ad(self, shape, dtype, bshape):
     csr_matmul = sparse_csr._csr_matvec if len(bshape) == 1 else sparse_csr._csr_matmat
     tol = {np.float32: 2E-5, np.float64: 1E-12, np.complex64: 1E-5,
@@ -153,14 +153,14 @@ class cuSparseTest(sptu.SparseTestCase):
     # Forward-mode with respect to the vector
     f_dense = lambda x: M @ x
     f_sparse = lambda x: csr_matmul(data, indices, indptr, x, shape=M.shape)
-    v_sparse, t_sparse = jax.jvp(f_sparse, [x], [xdot])
-    v_dense, t_dense = jax.jvp(f_dense, [x], [xdot])
+    v_sparse, t_sparse = openarchx.jvp(f_sparse, [x], [xdot])
+    v_dense, t_dense = openarchx.jvp(f_dense, [x], [xdot])
     self.assertAllClose(v_sparse, v_dense, atol=tol, rtol=tol)
     self.assertAllClose(t_sparse, t_dense, atol=tol, rtol=tol)
 
     # Reverse-mode with respect to the vector
-    primals_dense, vjp_dense = jax.vjp(f_dense, x)
-    primals_sparse, vjp_sparse = jax.vjp(f_sparse, x)
+    primals_dense, vjp_dense = openarchx.vjp(f_dense, x)
+    primals_sparse, vjp_sparse = openarchx.vjp(f_sparse, x)
     out_dense, = vjp_dense(primals_dense)
     out_sparse, = vjp_sparse(primals_sparse)
     self.assertAllClose(primals_dense[0], primals_sparse[0], atol=tol, rtol=tol)
@@ -171,15 +171,15 @@ class cuSparseTest(sptu.SparseTestCase):
     f_dense = lambda data: sparse_csr._csr_todense(data, indices, indptr, shape=M.shape) @ x
     data = rng((len(data),), data.dtype)
     data_dot = rng((len(data),), data.dtype)
-    v_sparse, t_sparse = jax.jvp(f_sparse, [data], [data_dot])
-    v_dense, t_dense = jax.jvp(f_dense, [data], [data_dot])
+    v_sparse, t_sparse = openarchx.jvp(f_sparse, [data], [data_dot])
+    v_dense, t_dense = openarchx.jvp(f_dense, [data], [data_dot])
 
     self.assertAllClose(v_sparse, v_dense, atol=tol, rtol=tol)
     self.assertAllClose(t_sparse, t_dense, atol=tol, rtol=tol)
 
     # Reverse-mode with respect to nonzero elements of the matrix
-    primals_dense, vjp_dense = jax.vjp(f_dense, data)
-    primals_sparse, vjp_sparse = jax.vjp(f_sparse, data)
+    primals_dense, vjp_dense = openarchx.vjp(f_dense, data)
+    primals_sparse, vjp_sparse = openarchx.vjp(f_sparse, data)
     out_dense, = vjp_dense(primals_dense)
     out_sparse, = vjp_sparse(primals_sparse)
     self.assertAllClose(primals_dense[0], primals_sparse[0], atol=tol, rtol=tol)
@@ -347,7 +347,7 @@ class cuSparseTest(sptu.SparseTestCase):
       self.assertAllClose(op(M) @ B, jit(matmat)(*args), rtol=sptu.MATMUL_TOL)
 
   def test_coo_matmat_layout(self):
-    # Regression test for https://github.com/jax-ml/jax/issues/7533
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/7533
     d = jnp.array([1.0, 2.0, 3.0, 4.0])
     i = jnp.array([0, 0, 1, 2])
     j = jnp.array([0, 2, 0, 0])
@@ -446,12 +446,12 @@ class cuSparseTest(sptu.SparseTestCase):
     f = lambda data: sparse_coo._coo_todense(data, row, col, spinfo=sparse_coo.COOInfo(shape=M.shape, rows_sorted=True))
 
     # Forward-mode
-    primals, tangents = jax.jvp(f, [data], [jnp.ones_like(data)])
+    primals, tangents = openarchx.jvp(f, [data], [jnp.ones_like(data)])
     self.assertArraysEqual(primals, f(data))
     self.assertArraysEqual(tangents, jnp.zeros_like(M).at[row, col].set(1))
 
     # Reverse-mode
-    primals, vjp_fun = jax.vjp(f, data)
+    primals, vjp_fun = openarchx.vjp(f, data)
     data_out, = vjp_fun(primals)
     self.assertArraysEqual(primals, f(data))
     self.assertArraysEqual(data_out, data)
@@ -467,7 +467,7 @@ class cuSparseTest(sptu.SparseTestCase):
     f = lambda M: sparse_coo._coo_fromdense(M, nse=nse)
 
     # Forward-mode
-    primals, tangents = jax.jvp(f, [M], [jnp.ones_like(M)])
+    primals, tangents = openarchx.jvp(f, [M], [jnp.ones_like(M)])
     self.assertArraysEqual(primals[0], f(M)[0])
     self.assertArraysEqual(primals[1], f(M)[1])
     self.assertArraysEqual(primals[2], f(M)[2])
@@ -476,7 +476,7 @@ class cuSparseTest(sptu.SparseTestCase):
     self.assertEqual(tangents[2].dtype, dtypes.float0)
 
     # Reverse-mode
-    primals, vjp_fun = jax.vjp(f, M)
+    primals, vjp_fun = openarchx.vjp(f, M)
     M_out, = vjp_fun(primals)
     self.assertArraysEqual(primals[0], f(M)[0])
     self.assertArraysEqual(primals[1], f(M)[1])
@@ -490,7 +490,7 @@ class cuSparseTest(sptu.SparseTestCase):
     ],
     dtype=jtu.dtypes.floating + jtu.dtypes.complex,
   )
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def test_coo_matmul_ad(self, shape, dtype, bshape):
     coo_matmul = sparse_coo._coo_matvec if len(bshape) == 1 else sparse_coo._coo_matmat
     tol = {np.float32: 1E-5, np.float64: 1E-12, np.complex64: 1E-5, np.complex128: 1E-12}
@@ -507,14 +507,14 @@ class cuSparseTest(sptu.SparseTestCase):
     # Forward-mode with respect to the vector
     f_dense = lambda x: M @ x
     f_sparse = lambda x: coo_matmul(data, row, col, x, spinfo=spinfo)
-    v_sparse, t_sparse = jax.jvp(f_sparse, [x], [xdot])
-    v_dense, t_dense = jax.jvp(f_dense, [x], [xdot])
+    v_sparse, t_sparse = openarchx.jvp(f_sparse, [x], [xdot])
+    v_dense, t_dense = openarchx.jvp(f_dense, [x], [xdot])
     self.assertAllClose(v_sparse, v_dense, atol=tol, rtol=tol)
     self.assertAllClose(t_sparse, t_dense, atol=tol, rtol=tol)
 
     # Reverse-mode with respect to the vector
-    primals_dense, vjp_dense = jax.vjp(f_dense, x)
-    primals_sparse, vjp_sparse = jax.vjp(f_sparse, x)
+    primals_dense, vjp_dense = openarchx.vjp(f_dense, x)
+    primals_sparse, vjp_sparse = openarchx.vjp(f_sparse, x)
     out_dense, = vjp_dense(primals_dense)
     out_sparse, = vjp_sparse(primals_sparse)
     self.assertAllClose(primals_dense[0], primals_sparse[0], atol=tol, rtol=tol)
@@ -525,15 +525,15 @@ class cuSparseTest(sptu.SparseTestCase):
     f_dense = lambda data: sparse_coo._coo_todense(data, row, col, spinfo=spinfo) @ x
     data = rng((len(data),), data.dtype)
     data_dot = rng((len(data),), data.dtype)
-    v_sparse, t_sparse = jax.jvp(f_sparse, [data], [data_dot])
-    v_dense, t_dense = jax.jvp(f_dense, [data], [data_dot])
+    v_sparse, t_sparse = openarchx.jvp(f_sparse, [data], [data_dot])
+    v_dense, t_dense = openarchx.jvp(f_dense, [data], [data_dot])
 
     self.assertAllClose(v_sparse, v_dense, atol=tol, rtol=tol)
     self.assertAllClose(t_sparse, t_dense, atol=tol, rtol=tol)
 
     # Reverse-mode with respect to nonzero elements of the matrix
-    primals_dense, vjp_dense = jax.vjp(f_dense, data)
-    primals_sparse, vjp_sparse = jax.vjp(f_sparse, data)
+    primals_dense, vjp_dense = openarchx.vjp(f_dense, data)
+    primals_sparse, vjp_sparse = openarchx.vjp(f_sparse, data)
     out_dense, = vjp_dense(primals_dense)
     out_sparse, = vjp_sparse(primals_sparse)
     self.assertAllClose(primals_dense[0], primals_sparse[0], atol=tol, rtol=tol)
@@ -645,14 +645,14 @@ class SparseGradTest(sptu.SparseTestCase):
       return jnp.sum(X @ y)
 
     with self.subTest("wrt sparse"):
-      val_de, grad_de = jax.value_and_grad(f, argnums=0, has_aux=has_aux)(X, y)
+      val_de, grad_de = openarchx.value_and_grad(f, argnums=0, has_aux=has_aux)(X, y)
       val_sp, grad_sp = sparse.value_and_grad(f, argnums=0, has_aux=has_aux)(Xsp, y)
       self.assertIsInstance(grad_sp, sparse.BCOO)
       self.assertAllClose(val_de, val_sp)
       self.assertAllClose(grad_sp.data, sparse_bcoo._bcoo_extract(grad_sp.indices, grad_de))
 
     with self.subTest("wrt dense"):
-      self.assertAllClose(jax.value_and_grad(f, argnums=1, has_aux=has_aux)(X, y),
+      self.assertAllClose(openarchx.value_and_grad(f, argnums=1, has_aux=has_aux)(X, y),
                           sparse.value_and_grad(f, argnums=1, has_aux=has_aux)(Xsp, y))
 
   @jtu.sample_product(has_aux=[True, False])
@@ -670,7 +670,7 @@ class SparseGradTest(sptu.SparseTestCase):
       return jnp.sum(X @ y)
 
     with self.subTest("wrt sparse"):
-      grad_de = jax.grad(f, argnums=0, has_aux=has_aux)(X, y)
+      grad_de = openarchx.grad(f, argnums=0, has_aux=has_aux)(X, y)
       grad_sp = sparse.grad(f, argnums=0, has_aux=has_aux)(Xsp, y)
       if has_aux:
         grad_de, aux_de = grad_de
@@ -680,16 +680,16 @@ class SparseGradTest(sptu.SparseTestCase):
       self.assertAllClose(grad_sp.data, sparse_bcoo._bcoo_extract(grad_sp.indices, grad_de))
 
     with self.subTest("wrt dense"):
-      self.assertAllClose(jax.grad(f, argnums=1, has_aux=has_aux)(X, y),
+      self.assertAllClose(openarchx.grad(f, argnums=1, has_aux=has_aux)(X, y),
                           sparse.grad(f, argnums=1, has_aux=has_aux)(Xsp, y))
 
   @jtu.sample_product(
     has_aux=[True, False],
     transform=['jacrev', 'jacfwd', 'jacobian']
   )
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def test_sparse_jacobian(self, has_aux, transform):
-    jac_dense = getattr(jax, transform)
+    jac_dense = getattr(openarchx, transform)
     jac_sparse = getattr(sparse, transform)
 
     rng_sparse = sptu.rand_sparse(self.rng())
@@ -768,10 +768,10 @@ class SparseGradTest(sptu.SparseTestCase):
     with self.subTest("wrt sparse"):
       # Argument ordering
       if arg0:
-        grad_de = jax.grad(f, argnums=0, has_aux=has_aux)(Xtree_de, y)
+        grad_de = openarchx.grad(f, argnums=0, has_aux=has_aux)(Xtree_de, y)
         grad_sp = sparse.grad(f, argnums=0, has_aux=has_aux)(Xtree_sp, y)
       else:
-        grad_de = jax.grad(g, argnums=1, has_aux=has_aux)(y, Xtree_de)
+        grad_de = openarchx.grad(g, argnums=1, has_aux=has_aux)(y, Xtree_de)
         grad_sp = sparse.grad(g, argnums=1, has_aux=has_aux)(y, Xtree_sp)
 
       if has_aux:
@@ -781,10 +781,10 @@ class SparseGradTest(sptu.SparseTestCase):
 
       # Pytree structure
       is_bcoo = lambda x: isinstance(x, sparse.bcoo.BCOO)
-      grad_densified = jax.tree_util.tree_map(sparse.todense, grad_sp,
+      grad_densified = openarchx.tree_util.tree_map(sparse.todense, grad_sp,
                                               is_leaf=is_bcoo)
-      self.assertEqual(jax.tree_util.tree_structure(grad_de),
-                       jax.tree_util.tree_structure(grad_densified))
+      self.assertEqual(openarchx.tree_util.tree_structure(grad_de),
+                       openarchx.tree_util.tree_structure(grad_densified))
 
       # Depth in tree
       if deep:
@@ -805,10 +805,10 @@ class SparseGradTest(sptu.SparseTestCase):
     with self.subTest("wrt dense"):
       # Argument ordering
       if arg0:
-        self.assertAllClose(jax.grad(f, argnums=1, has_aux=has_aux)(Xtree_de, y),
+        self.assertAllClose(openarchx.grad(f, argnums=1, has_aux=has_aux)(Xtree_de, y),
                             sparse.grad(f, argnums=1, has_aux=has_aux)(Xtree_sp, y))
       else:
-        self.assertAllClose(jax.grad(g, argnums=0, has_aux=has_aux)(y, Xtree_de),
+        self.assertAllClose(openarchx.grad(g, argnums=0, has_aux=has_aux)(y, Xtree_de),
                             sparse.grad(g, argnums=0, has_aux=has_aux)(y, Xtree_sp))
 
 class SparseObjectTest(sptu.SparseTestCase):
@@ -819,9 +819,9 @@ class SparseObjectTest(sptu.SparseTestCase):
     sparse_format = cls.__name__.lower()
     M = sparse.empty((2, 4), sparse_format=sparse_format)
     self.assertIsInstance(M, cls)
-    buffers, tree = jax.tree.flatten(M)
-    self.assertTrue(all(isinstance(buffer, jax.Array) for buffer in buffers))
-    M_out = jax.tree.unflatten(tree, buffers)
+    buffers, tree = openarchx.tree.flatten(M)
+    self.assertTrue(all(isinstance(buffer, openarchx.Array) for buffer in buffers))
+    M_out = openarchx.tree.unflatten(tree, buffers)
     self.assertEqual(M.dtype, M_out.dtype)
     self.assertEqual(M.shape, M_out.shape)
     self.assertEqual(M.nse, M_out.nse)
@@ -851,7 +851,7 @@ class SparseObjectTest(sptu.SparseTestCase):
 
     with self.subTest('to_elt'):
       M_out = vmap(to_elt)(Msp)
-      self.assertIsInstance(M_out, jax.Array)
+      self.assertIsInstance(M_out, openarchx.Array)
       self.assertEqual(Msp.shape, M_out.shape)
 
     with self.subTest('axis_None'):
@@ -873,7 +873,7 @@ class SparseObjectTest(sptu.SparseTestCase):
     sparse_format = cls.__name__.lower()
     M = sparse.empty((2, 4), sparse_format=sparse_format)
     self.assertIsInstance(M, cls)
-    jax.jit(lambda x: x).lower(M)  # doesn't crash
+    openarchx.jit(lambda x: x).lower(M)  # doesn't crash
 
   @parameterized.named_parameters(
     {"testcase_name": f"_{cls.__name__}{shape}", "cls": cls, "shape": shape}
@@ -961,10 +961,10 @@ class SparseObjectTest(sptu.SparseTestCase):
   def test_todense_ad(self, Obj, shape=(3,), dtype=np.float32):
     M_dense = jnp.array([1., 2., 3.])
     M = M_dense if Obj is jnp.array else Obj.fromdense(M_dense)
-    bufs, tree = jax.tree.flatten(M)
+    bufs, tree = openarchx.tree.flatten(M)
     jac = jnp.eye(M.shape[0], dtype=M.dtype)
-    jac1 = jax.jacfwd(lambda *bufs: sparse.todense_p.bind(*bufs, tree=tree))(*bufs)
-    jac2 = jax.jacrev(lambda *bufs: sparse.todense_p.bind(*bufs, tree=tree))(*bufs)
+    jac1 = openarchx.jacfwd(lambda *bufs: sparse.todense_p.bind(*bufs, tree=tree))(*bufs)
+    jac2 = openarchx.jacrev(lambda *bufs: sparse.todense_p.bind(*bufs, tree=tree))(*bufs)
     self.assertArraysEqual(jac1, jac2)
     self.assertArraysEqual(jac, jac2)
 
@@ -1041,7 +1041,7 @@ class SparseObjectTest(sptu.SparseTestCase):
       dtype=jtu.dtypes.floating + jtu.dtypes.complex,
     )
     for Obj in [sparse.CSR, sparse.CSC, sparse.COO, sparse.BCOO]))
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def test_matmul(self, shape, dtype, Obj, bshape):
     rng = sptu.rand_sparse(self.rng(), post=jnp.array)
     rng_b = jtu.rand_default(self.rng())
@@ -1058,7 +1058,7 @@ class SparseObjectTest(sptu.SparseTestCase):
     # Test mismatched type
     x = rng_b(bshape, np.int32)
     x = jnp.asarray(x)
-    with jax.numpy_dtype_promotion('standard'):
+    with openarchx.numpy_dtype_promotion('standard'):
       self.assertAllClose(M @ x, Msp @ x, rtol=sptu.MATMUL_TOL)
 
   @jtu.sample_product(
@@ -1141,8 +1141,8 @@ class SparseRandomTest(sptu.SparseTestCase):
       indices_dtype=jtu.dtypes.integer,
   )
   def test_random_bcoo(self, shape, dtype, indices_dtype, n_batch, n_dense):
-    key = jax.random.PRNGKey(1701)
-    with jax.legacy_prng_key('allow'):
+    key = openarchx.random.PRNGKey(1701)
+    with openarchx.legacy_prng_key('allow'):
       mat = sparse.random_bcoo(
           key, shape=shape, dtype=dtype, indices_dtype=indices_dtype,
           n_batch=n_batch, n_dense=n_dense)
@@ -1187,7 +1187,7 @@ class SparseSolverTest(sptu.SparseTestCase):
     x = sparse_solve(data, indices, indptr, b)
 
     self.assertAllClose(
-        jnp.matmul(a, x, precision=jax.lax.Precision.HIGHEST),
+        jnp.matmul(a, x, precision=openarchx.lax.Precision.HIGHEST),
         b,
         rtol=1e-2,
         atol=1e-3,

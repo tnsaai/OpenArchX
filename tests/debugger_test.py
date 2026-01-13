@@ -1,4 +1,4 @@
-# Copyright 2022 The JAX Authors.
+# Copyright 2022 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -20,13 +20,13 @@ from typing import IO
 import unittest
 
 from absl.testing import absltest
-import jax
-from jax._src import debugger
-from jax._src import test_util as jtu
-import jax.numpy as jnp
+import openarchx
+from openarchx._src import debugger
+from openarchx._src import test_util as jtu
+import openarchx.numpy as jnp
 import numpy as np
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 jtu.request_cpu_devices(2)
 
 def make_fake_stdin_stdout(commands: Sequence[str]) -> tuple[IO[str], io.StringIO]:
@@ -42,7 +42,7 @@ def _format_multiline(text):
 
 foo = 2
 
-# This test is thread-unsafe because jax.effects_barrier() is global. This means
+# This test is thread-unsafe because openarchx.effects_barrier() is global. This means
 # that we can create a deadlock if running tests in multiple threads because we
 # can introduce false dependencies via the effects barrier.
 @jtu.thread_unsafe_test_class()
@@ -62,7 +62,7 @@ class CliDebuggerTest(jtu.JaxTestCase):
       return y
     with self.assertRaises(SystemExit):
       f(2.)
-      jax.effects_barrier()
+      openarchx.effects_barrier()
 
   def test_debugger_can_continue(self):
     stdin, stdout = make_fake_stdin_stdout(["c"])
@@ -72,7 +72,7 @@ class CliDebuggerTest(jtu.JaxTestCase):
       debugger.breakpoint(stdin=stdin, stdout=stdout, backend="cli")
       return y
     f(2.)
-    jax.effects_barrier()
+    openarchx.effects_barrier()
     expected = _format_multiline(r"""
     Entering jdb:
     (jdb) """)
@@ -90,13 +90,13 @@ class CliDebuggerTest(jtu.JaxTestCase):
     (jdb) Array(2., dtype=float32)
     (jdb) """)
     f(jnp.array(2., jnp.float32))
-    jax.effects_barrier()
+    openarchx.effects_barrier()
     self.assertEqual(stdout.getvalue(), expected)
 
   def test_debugger_can_print_value_in_jit(self):
     stdin, stdout = make_fake_stdin_stdout(["p x", "c"])
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       y = jnp.sin(x)
       debugger.breakpoint(stdin=stdin, stdout=stdout, backend="cli")
@@ -106,13 +106,13 @@ class CliDebuggerTest(jtu.JaxTestCase):
     (jdb) Array(2., dtype=float32)
     (jdb) """)
     f(jnp.array(2., jnp.float32))
-    jax.effects_barrier()
+    openarchx.effects_barrier()
     self.assertEqual(stdout.getvalue(), expected)
 
   def test_debugger_can_print_multiple_values(self):
     stdin, stdout = make_fake_stdin_stdout(["p x, y", "c"])
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       y = x + 1.
       debugger.breakpoint(stdin=stdin, stdout=stdout, backend="cli")
@@ -122,23 +122,23 @@ class CliDebuggerTest(jtu.JaxTestCase):
     (jdb) (Array(2., dtype=float32), Array(3., dtype=float32))
     (jdb) """)
     f(jnp.array(2., jnp.float32))
-    jax.effects_barrier()
+    openarchx.effects_barrier()
     self.assertEqual(stdout.getvalue(), expected)
 
   def test_debugger_can_print_context(self):
     stdin, stdout = make_fake_stdin_stdout(["l", "c"])
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       y = jnp.sin(x)
       debugger.breakpoint(stdin=stdin, stdout=stdout, backend="cli")
       return y
     f(2.)
-    jax.effects_barrier()
+    openarchx.effects_barrier()
     expected = _format_multiline(r"""
     Entering jdb:
     \(jdb\) > .*debugger_test\.py\([0-9]+\)
-            @jax\.jit
+            @openarchx\.jit
             def f\(x\):
               y = jnp\.sin\(x\)
     ->        debugger\.breakpoint\(stdin=stdin, stdout=stdout, backend="cli"\)
@@ -150,7 +150,7 @@ class CliDebuggerTest(jtu.JaxTestCase):
   def test_debugger_can_print_backtrace(self):
     stdin, stdout = make_fake_stdin_stdout(["bt", "c"])
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       y = jnp.sin(x)
       debugger.breakpoint(stdin=stdin, stdout=stdout, backend="cli")
@@ -160,7 +160,7 @@ class CliDebuggerTest(jtu.JaxTestCase):
     \(jdb\) Traceback:.*
     """)
     f(2.)
-    jax.effects_barrier()
+    openarchx.effects_barrier()
     self.assertRegex(stdout.getvalue(), expected)
 
   def test_debugger_can_work_with_multiple_stack_frames(self):
@@ -171,7 +171,7 @@ class CliDebuggerTest(jtu.JaxTestCase):
       debugger.breakpoint(stdin=stdin, stdout=stdout, backend="cli")
       return y
 
-    @jax.jit
+    @openarchx.jit
     def g(x):
       y = f(x)
       return jnp.exp(y)
@@ -184,7 +184,7 @@ class CliDebuggerTest(jtu.JaxTestCase):
               return y
     .*
     \(jdb\) > .*debugger_test\.py\([0-9]+\).*
-            @jax\.jit
+            @openarchx\.jit
             def g\(x\):
     ->        y = f\(x\)
               return jnp\.exp\(y\)
@@ -198,7 +198,7 @@ class CliDebuggerTest(jtu.JaxTestCase):
     .*
     \(jdb\) """)
     g(jnp.array(2., jnp.float32))
-    jax.effects_barrier()
+    openarchx.effects_barrier()
     self.assertRegex(stdout.getvalue(), expected)
 
   def test_can_use_multiple_breakpoints(self):
@@ -210,7 +210,7 @@ class CliDebuggerTest(jtu.JaxTestCase):
           backend="cli")
       return y
 
-    @jax.jit
+    @openarchx.jit
     def g(x):
       y = f(x) * 2.
       debugger.breakpoint(stdin=stdin, stdout=stdout, ordered=True,
@@ -223,7 +223,7 @@ class CliDebuggerTest(jtu.JaxTestCase):
     (jdb) Array(6., dtype=float32)
     (jdb) """)
     g(jnp.array(2., jnp.float32))
-    jax.effects_barrier()
+    openarchx.effects_barrier()
     self.assertEqual(stdout.getvalue(), expected)
 
   def test_debugger_works_with_vmap(self):
@@ -235,8 +235,8 @@ class CliDebuggerTest(jtu.JaxTestCase):
           backend="cli")
       return 2. * y
 
-    @jax.jit
-    @jax.vmap
+    @openarchx.jit
+    @openarchx.vmap
     def g(x):
       y = f(x)
       return jnp.exp(y)
@@ -247,11 +247,11 @@ class CliDebuggerTest(jtu.JaxTestCase):
     (jdb) Array(2., dtype=float32)
     (jdb) """)
     g(jnp.arange(2., dtype=jnp.float32))
-    jax.effects_barrier()
+    openarchx.effects_barrier()
     self.assertEqual(stdout.getvalue(), expected)
 
   def test_debugger_works_with_pmap(self):
-    if jax.local_device_count() < 2:
+    if openarchx.local_device_count() < 2:
       raise unittest.SkipTest("Test requires >= 2 devices.")
 
     stdin, stdout = make_fake_stdin_stdout(["p y", "c", "p y", "c"])
@@ -261,7 +261,7 @@ class CliDebuggerTest(jtu.JaxTestCase):
       debugger.breakpoint(stdin=stdin, stdout=stdout, backend="cli")
       return y
 
-    @jax.pmap
+    @openarchx.pmap
     def g(x):
       y = f(x)
       return jnp.exp(y)
@@ -272,11 +272,11 @@ class CliDebuggerTest(jtu.JaxTestCase):
     \(jdb\) Array\(.*, dtype=float32\)
     \(jdb\) """)
     g(jnp.arange(2., dtype=jnp.float32))
-    jax.effects_barrier()
+    openarchx.effects_barrier()
     self.assertRegex(stdout.getvalue(), expected)
 
   def test_debugger_works_with_jit(self):
-    if jax.default_backend() != "tpu":
+    if openarchx.default_backend() != "tpu":
       raise unittest.SkipTest("`pjit` doesn't work with CustomCall.")
 
     stdin, stdout = make_fake_stdin_stdout(["p y", "c"])
@@ -289,20 +289,20 @@ class CliDebuggerTest(jtu.JaxTestCase):
     def g(x):
       y = f(x)
       return jnp.exp(y)
-    g = jax.jit(
+    g = openarchx.jit(
         g,
-        in_shardings=jax.sharding.PartitionSpec("dev"),
-        out_shardings=jax.sharding.PartitionSpec("dev"),
+        in_shardings=openarchx.sharding.PartitionSpec("dev"),
+        out_shardings=openarchx.sharding.PartitionSpec("dev"),
     )
     arr = (1 + jnp.arange(8)).astype(np.int32)
     arr2 = jnp.arange(8, dtype=jnp.int32)
-    with jax.set_mesh(jax.sharding.Mesh(np.array(jax.devices()), ["dev"])):
+    with openarchx.set_mesh(openarchx.sharding.Mesh(np.array(openarchx.devices()), ["dev"])):
       expected = _format_multiline(r"""
       Entering jdb:
       \(jdb\) {}
       \(jdb\) """.format(re.escape(repr(arr))))
       g(arr2)
-      jax.effects_barrier()
+      openarchx.effects_barrier()
       self.assertRegex(stdout.getvalue(), expected)
 
   def test_debugger_uses_local_before_global_scope(self):
@@ -322,13 +322,13 @@ class CliDebuggerTest(jtu.JaxTestCase):
     \(jdb\) 'inner'
     \(jdb\) """)
     f(2.)
-    jax.effects_barrier()
+    openarchx.effects_barrier()
     self.assertRegex(stdout.getvalue(), expected)
 
   def test_debugger_accesses_globals(self):
     stdin, stdout = make_fake_stdin_stdout(["p foo", "c"])
 
-    @jax.jit
+    @openarchx.jit
     def g():
       debugger.breakpoint(stdin=stdin, stdout=stdout, backend="cli")
 
@@ -337,7 +337,7 @@ class CliDebuggerTest(jtu.JaxTestCase):
     \(jdb\) \*\*\* NameError: name 'foo' is not defined
     \(jdb\) """)
     g()
-    jax.effects_barrier()
+    openarchx.effects_barrier()
     self.assertRegex(stdout.getvalue(), expected)
 
   def test_can_limit_num_frames(self):
@@ -347,7 +347,7 @@ class CliDebuggerTest(jtu.JaxTestCase):
       debugger.breakpoint(stdin=stdin, stdout=stdout, backend="cli",
                           num_frames=2)
 
-    @jax.jit
+    @openarchx.jit
     def f():
       x = 2
       g()
@@ -364,7 +364,7 @@ class CliDebuggerTest(jtu.JaxTestCase):
     .*
     \(jdb\) 2
     \(jdb\) """)
-    jax.effects_barrier()
+    openarchx.effects_barrier()
     self.assertRegex(stdout.getvalue(), expected)
 
     stdin, stdout = make_fake_stdin_stdout(["u", "u", "c"])
@@ -373,7 +373,7 @@ class CliDebuggerTest(jtu.JaxTestCase):
       debugger.breakpoint(stdin=stdin, stdout=stdout, backend="cli",
                           num_frames=2)
 
-    @jax.jit
+    @openarchx.jit
     def f2():
       x = 2
       g2()
@@ -381,14 +381,14 @@ class CliDebuggerTest(jtu.JaxTestCase):
 
     expected = ".*At topmost frame.*"
     _ = f2()
-    jax.effects_barrier()
+    openarchx.effects_barrier()
     self.assertRegex(stdout.getvalue(), expected)
 
   def test_can_handle_dictionaries_with_unsortable_keys(self):
     stdin, stdout = make_fake_stdin_stdout(["p x", "p weird_dict",
                                             "p weirder_dict", "c"])
 
-    @jax.jit
+    @openarchx.jit
     def f():
       weird_dict = {(lambda x: x): 2., (lambda x: x * 2): 3}
       weirder_dict = {(lambda x: x): weird_dict}
@@ -403,7 +403,7 @@ class CliDebuggerTest(jtu.JaxTestCase):
     \(jdb\) <cant_flatten>
     \(jdb\) """)
     _ = f()
-    jax.effects_barrier()
+    openarchx.effects_barrier()
     self.assertRegex(stdout.getvalue(), expected)
 
 if __name__ == '__main__':

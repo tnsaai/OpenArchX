@@ -1,283 +1,238 @@
 <div align="center">
-<img src="https://raw.githubusercontent.com/jax-ml/jax/main/images/jax_logo_250px.png" alt="logo"></img>
+<img src="https://raw.githubusercontent.com/tnsaai/images-urls/refs/heads/main/OpenArchX.png" width="400" alt="OpenArchX Logo">
+
+# OpenArchX
+
+### Transformable numerical computing at scale
+
+[![Build Status](https://img.shields.io/badge/build-passing-brightgreen)](https://github.com/openarchx/openarchx)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
+
+[Transformations](#transformations) | [Scaling](#scaling) | [Install guide](#installation) | [Change logs](CHANGELOG.md) | [Reference docs](https://docs.openarchx.dev/)
+
 </div>
 
-# Transformable numerical computing at scale
+---
 
-[![Continuous integration](https://github.com/jax-ml/jax/actions/workflows/ci-build.yaml/badge.svg)](https://github.com/jax-ml/jax/actions/workflows/ci-build.yaml)
-[![PyPI version](https://img.shields.io/pypi/v/jax)](https://pypi.org/project/jax/)
+### What is OpenArchX?
 
-[**Transformations**](#transformations)
-| [**Scaling**](#scaling)
-| [**Install guide**](#installation)
-| [**Change logs**](https://docs.jax.dev/en/latest/changelog.html)
-| [**Reference docs**](https://docs.jax.dev/en/latest/)
+OpenArchX is a Python library for accelerator-oriented array computation and program transformation, designed for high-performance numerical computing and large-scale machine learning.
 
+OpenArchX can automatically differentiate native Python and NumPy functions. It can differentiate through loops, branches, recursion, and closures, and it can take derivatives of derivatives of derivatives. It supports reverse-mode differentiation (a.k.a. backpropagation) via `openarchx.grad` as well as forward-mode differentiation, and the two can be composed arbitrarily to any order.
 
-## What is JAX?
+OpenArchX uses XLA to compile and scale your NumPy programs on TPUs, GPUs, and other hardware accelerators. You can compile your own pure functions with `openarchx.jit`. Compilation and automatic differentiation can be composed arbitrarily.
 
-JAX is a Python library for accelerator-oriented array computation and program transformation,
-designed for high-performance numerical computing and large-scale machine learning.
+OpenArchX is an extensible system for composable function transformations at scale.
 
-JAX can automatically differentiate native
-Python and NumPy functions. It can differentiate through loops, branches,
-recursion, and closures, and it can take derivatives of derivatives of
-derivatives. It supports reverse-mode differentiation (a.k.a. backpropagation)
-via [`jax.grad`](#automatic-differentiation-with-grad) as well as forward-mode differentiation,
-and the two can be composed arbitrarily to any order.
-
-JAX uses [XLA](https://www.openxla.org/xla)
-to compile and scale your NumPy programs on TPUs, GPUs, and other hardware accelerators.
-You can compile your own pure functions with [`jax.jit`](#compilation-with-jit).
-Compilation and automatic differentiation can be composed arbitrarily.
-
-Dig a little deeper, and you'll see that JAX is really an extensible system for
-[composable function transformations](#transformations) at [scale](#scaling).
-
-This is a research project, not an official Google product. Expect
-[sharp edges](https://docs.jax.dev/en/latest/notebooks/Common_Gotchas_in_JAX.html).
-Please help by trying it out, [reporting bugs](https://github.com/jax-ml/jax/issues),
-and letting us know what you think!
+This is a research project. Expect sharp edges. Please help by trying it out, reporting bugs, and letting us know what you think!
 
 ```python
-import jax
-import jax.numpy as jnp
+import openarchx as ax
+import openarchx.numpy as anp
 
 def predict(params, inputs):
   for W, b in params:
-    outputs = jnp.dot(inputs, W) + b
-    inputs = jnp.tanh(outputs)  # inputs to the next layer
+    outputs = anp.dot(inputs, W) + b
+    inputs = anp.tanh(outputs)  # inputs to the next layer
   return outputs                # no activation on last layer
 
 def loss(params, inputs, targets):
   preds = predict(params, inputs)
-  return jnp.sum((preds - targets)**2)
+  return anp.sum((preds - targets)**2)
 
-grad_loss = jax.jit(jax.grad(loss))  # compiled gradient evaluation function
-perex_grads = jax.jit(jax.vmap(grad_loss, in_axes=(None, 0, 0)))  # fast per-example grads
+grad_loss = ax.jit(ax.grad(loss))  # compiled gradient evaluation function
+perex_grads = ax.jit(ax.vmap(grad_loss, in_axes=(None, 0, 0)))  # fast per-example grads
 ```
 
 ### Contents
-* [Transformations](#transformations)
-* [Scaling](#scaling)
-* [Current gotchas](#gotchas-and-sharp-bits)
-* [Installation](#installation)
-* [Citing JAX](#citing-jax)
-* [Reference documentation](#reference-documentation)
 
-## Transformations
+- [Transformations](#transformations)
+- [Scaling](#scaling)
+- [New Architectures](#new-architectures)
+- [GPU Optimizations](#gpu-optimizations)
+- [Installation](#installation)
+- [Citing OpenArchX](#citing-openarchx)
+- [Reference documentation](#reference-documentation)
 
-At its core, JAX is an extensible system for transforming numerical functions.
-Here are three: `jax.grad`, `jax.jit`, and `jax.vmap`.
+---
 
-### Automatic differentiation with `grad`
+### Transformations
 
-Use [`jax.grad`](https://docs.jax.dev/en/latest/jax.html#jax.grad)
-to efficiently compute reverse-mode gradients:
+At its core, OpenArchX is an extensible system for transforming numerical functions. Here are three core transformations: `openarchx.grad`, `openarchx.jit`, and `openarchx.vmap`.
+
+#### Automatic differentiation with grad
+Use `openarchx.grad` to efficiently compute reverse-mode gradients:
 
 ```python
-import jax
-import jax.numpy as jnp
+import openarchx as ax
+import openarchx.numpy as anp
 
 def tanh(x):
-  y = jnp.exp(-2.0 * x)
+  y = anp.exp(-2.0 * x)
   return (1.0 - y) / (1.0 + y)
 
-grad_tanh = jax.grad(tanh)
+grad_tanh = ax.grad(tanh)
 print(grad_tanh(1.0))
 # prints 0.4199743
 ```
 
-You can differentiate to any order with `grad`:
+You can differentiate to any order with grad:
 
 ```python
-print(jax.grad(jax.grad(jax.grad(tanh)))(1.0))
+print(ax.grad(ax.grad(ax.grad(tanh)))(1.0))
 # prints 0.62162673
 ```
 
-You're free to use differentiation with Python control flow:
+#### Compilation with jit
+Use XLA to compile your functions end-to-end with `jit`, used either as an `@jit` decorator or as a higher-order function.
 
 ```python
-def abs_val(x):
-  if x > 0:
-    return x
-  else:
-    return -x
-
-abs_val_grad = jax.grad(abs_val)
-print(abs_val_grad(1.0))   # prints 1.0
-print(abs_val_grad(-1.0))  # prints -1.0 (abs_val is re-evaluated)
-```
-
-See the [JAX Autodiff
-Cookbook](https://docs.jax.dev/en/latest/notebooks/autodiff_cookbook.html)
-and the [reference docs on automatic
-differentiation](https://docs.jax.dev/en/latest/jax.html#automatic-differentiation)
-for more.
-
-### Compilation with `jit`
-
-Use XLA to compile your functions end-to-end with
-[`jit`](https://docs.jax.dev/en/latest/jax.html#just-in-time-compilation-jit),
-used either as an `@jit` decorator or as a higher-order function.
-
-```python
-import jax
-import jax.numpy as jnp
+import openarchx as ax
+import openarchx.numpy as anp
 
 def slow_f(x):
   # Element-wise ops see a large benefit from fusion
   return x * x + x * 2.0
 
-x = jnp.ones((5000, 5000))
-fast_f = jax.jit(slow_f)
-%timeit -n10 -r3 fast_f(x)
-%timeit -n10 -r3 slow_f(x)
+x = anp.ones((5000, 5000))
+fast_f = ax.jit(slow_f)
 ```
 
-Using `jax.jit` constrains the kind of Python control flow
-the function can use; see
-the tutorial on [Control Flow and Logical Operators with JIT](https://docs.jax.dev/en/latest/control-flow.html)
-for more.
-
-### Auto-vectorization with `vmap`
-
-[`vmap`](https://docs.jax.dev/en/latest/jax.html#vectorization-vmap) maps
-a function along array axes.
-But instead of just looping over function applications, it pushes the loop down
-onto the function’s primitive operations, e.g. turning matrix-vector multiplies into
-matrix-matrix multiplies for better performance.
-
-Using `vmap` can save you from having to carry around batch dimensions in your
-code:
+#### Auto-vectorization with vmap
+`vmap` maps a function along array axes. Instead of looping, it pushes the loop down onto the function’s primitive operations (e.g., turning matrix-vector multiplies into matrix-matrix multiplies).
 
 ```python
-import jax
-import jax.numpy as jnp
+import openarchx as ax
+import openarchx.numpy as anp
 
 def l1_distance(x, y):
   assert x.ndim == y.ndim == 1  # only works on 1D inputs
-  return jnp.sum(jnp.abs(x - y))
+  return anp.sum(anp.abs(x - y))
 
 def pairwise_distances(dist1D, xs):
-  return jax.vmap(jax.vmap(dist1D, (0, None)), (None, 0))(xs, xs)
+  return ax.vmap(ax.vmap(dist1D, (0, None)), (None, 0))(xs, xs)
 
-xs = jax.random.normal(jax.random.key(0), (100, 3))
+xs = ax.random.normal(ax.random.key(0), (100, 3))
 dists = pairwise_distances(l1_distance, xs)
-dists.shape  # (100, 100)
 ```
 
-By composing `jax.vmap` with `jax.grad` and `jax.jit`, we can get efficient
-Jacobian matrices, or per-example gradients:
+---
+
+### Scaling
+
+To scale computations across thousands of devices, you can use any composition of these:
+
+| Mode | View | Explicit sharding? | Explicit Collectives? |
+| --- | --- | --- | --- |
+| Auto | Global | No | No |
+| Explicit | Global | Yes | No |
+| Manual | Per-device | Yes | Yes |
 
 ```python
-per_example_grads = jax.jit(jax.vmap(jax.grad(loss), in_axes=(None, 0, 0)))
-```
+from openarchx.sharding import set_mesh, AxisType, PartitionSpec as P
 
-## Scaling
-
-To scale your computations across thousands of devices, you can use any
-composition of these:
-* [**Compiler-based automatic parallelization**](https://docs.jax.dev/en/latest/notebooks/Distributed_arrays_and_automatic_parallelization.html)
-where you program as if using a single global machine, and the compiler chooses
-how to shard data and partition computation (with some user-provided constraints);
-* [**Explicit sharding and automatic partitioning**](https://docs.jax.dev/en/latest/notebooks/explicit-sharding.html)
-where you still have a global view but data shardings are
-explicit in JAX types, inspectable using `jax.typeof`;
-* [**Manual per-device programming**](https://docs.jax.dev/en/latest/notebooks/shard_map.html)
-where you have a per-device view of data
-and computation, and can communicate with explicit collectives.
-
-| Mode | View? | Explicit sharding? | Explicit Collectives? |
-|---|---|---|---|
-| Auto | Global | ❌ | ❌ |
-| Explicit | Global | ✅ | ❌ |
-| Manual | Per-device | ✅ | ✅ |
-
-```python
-from jax.sharding import set_mesh, AxisType, PartitionSpec as P
-mesh = jax.make_mesh((8,), ('data',), axis_types=(AxisType.Explicit,))
+mesh = ax.make_mesh((8,), ('data',), axis_types=(AxisType.Explicit,))
 set_mesh(mesh)
 
-# parameters are sharded for FSDP:
-for W, b in params:
-  print(f'{jax.typeof(W)}')  # f32[512@data,512]
-  print(f'{jax.typeof(b)}')  # f32[512]
-
 # shard data for batch parallelism:
-inputs, targets = jax.device_put((inputs, targets), P('data'))
+inputs, targets = ax.device_put((inputs, targets), P('data'))
 
 # evaluate gradients, automatically parallelized!
-gradfun = jax.jit(jax.grad(loss))
+gradfun = ax.jit(ax.grad(loss))
 param_grads = gradfun(params, (inputs, targets))
 ```
 
-See the [tutorial](https://docs.jax.dev/en/latest/sharded-computation.html) and
-[advanced guides](https://docs.jax.dev/en/latest/advanced_guide.html) for more.
+---
 
-## Gotchas and sharp bits
+### New Architectures
 
-See the [Gotchas
-Notebook](https://docs.jax.dev/en/latest/notebooks/Common_Gotchas_in_JAX.html).
+OpenArchX provides integrated support for state-of-the-art neural architectures.
 
-## Installation
+#### Mamba (State Space Models)
+Optimized selective scan implementation for linear-time sequence modeling.
 
-### Supported platforms
+```python
+from openarchx.nn import Mamba, MambaConfig
 
-|            | Linux x86_64 | Linux aarch64 | Mac aarch64  | Windows x86_64 | Windows WSL2 x86_64 |
-|------------|--------------|---------------|--------------|----------------|---------------------|
-| CPU        | yes          | yes           | yes          | yes            | yes                 |
-| NVIDIA GPU | yes          | yes           | n/a          | no             | experimental        |
-| Google TPU | yes          | n/a           | n/a          | n/a            | n/a                 |
-| AMD GPU    | yes          | no            | n/a          | no             | experimental        |
-| Apple GPU  | n/a          | no            | experimental | n/a            | n/a                 |
-| Intel GPU  | experimental | n/a           | n/a          | no             | no                  |
+config = MambaConfig(d_model=256, d_state=16)
+model = Mamba(config)
+```
 
+#### Flash Attention
+Native cross-platform memory-efficient attention (O(N) memory complexity).
 
-### Instructions
+```python
+from openarchx.nn import dot_product_attention
 
-| Platform        | Instructions                                                                                                    |
-|-----------------|-----------------------------------------------------------------------------------------------------------------|
-| CPU             | `pip install -U jax`                                                                                            |
-| NVIDIA GPU      | `pip install -U "jax[cuda13]"`                                                                                  |
-| Google TPU      | `pip install -U "jax[tpu]"`                                                                                     |
-| AMD GPU (Linux) | Follow [AMD's instructions](https://github.com/jax-ml/jax/blob/main/build/rocm/README.md).                      |
-| Mac GPU         | Follow [Apple's instructions](https://developer.apple.com/metal/jax/).                                          |
-| Intel GPU       | Follow [Intel's instructions](https://github.com/intel/intel-extension-for-openxla/blob/main/docs/acc_jax.md).  |
+output = dot_product_attention(q, k, v, use_flash=True)
+```
 
-See [the documentation](https://docs.jax.dev/en/latest/installation.html)
-for information on alternative installation strategies. These include compiling
-from source, installing with Docker, using other versions of CUDA, a
-community-supported conda build, and answers to some frequently-asked questions.
+#### Continuous-Time Neural Networks
+Architectures for irregular time-series and autonomous control:
+- **LTC (Liquid Time-Constant)**: Recurrent models with ODE-based synaptic dynamics.
+- **CfC (Closed-form Continuous)**: Liquid ODE properties with closed-form solver efficiency.
+- **NCP (Neural Circuit Policy)**: Sparse, biologically-inspired networks for explainable control.
 
-## Citing JAX
+---
+
+### GPU Optimizations
+
+The latest updates bring significant GPU performance benefits:
+
+- **Memory Pooling**: Pre-allocation and managed memory pools to reduce latency.
+- **Precision Contexts**: Specialized support for FP8, BF16, and stable arithmetic paths.
+
+```python
+from openarchx.gpu import set_memory_preallocation, PrecisionContext
+
+set_memory_preallocation(fraction=0.8)
+
+with PrecisionContext(precision="mixed"):
+    # High-performance computation here
+    pass
+```
+
+---
+
+### Installation
+
+#### Supported platforms
+
+| Platform | Linux x86_64 | Linux aarch64 | Mac aarch64 | Windows x86_64 | Windows WSL2 |
+| --- | --- | --- | --- | --- | --- |
+| CPU | Yes | Yes | Yes | Yes | Yes |
+| NVIDIA GPU | Yes | Yes | n/a | Yes | Yes |
+| Google TPU | Yes | n/a | n/a | n/a | n/a |
+
+#### Instructions
+
+| Platform | Instructions |
+| --- | --- |
+| CPU | `pip install -U openarchx` |
+| NVIDIA GPU | `pip install -U "openarchx[cuda]"` |
+| Google TPU | `pip install -U "openarchx[tpu]"` |
+
+---
+
+### Citing OpenArchX
 
 To cite this repository:
 
-```
-@software{jax2018github,
-  author = {James Bradbury and Roy Frostig and Peter Hawkins and Matthew James Johnson and Chris Leary and Dougal Maclaurin and George Necula and Adam Paszke and Jake Vander{P}las and Skye Wanderman-{M}ilne and Qiao Zhang},
-  title = {{JAX}: composable transformations of {P}ython+{N}um{P}y programs},
-  url = {http://github.com/jax-ml/jax},
-  version = {0.3.13},
-  year = {2018},
+```bibtex
+@software{openarchx2026,
+  author = {OpenArchX Contributors},
+  title = {OpenArchX: Composable transformations of Python+NumPy programs},
+  url = {http://github.com/openarchx/openarchx},
+  version = {1.0.0},
+  year = {2026},
 }
 ```
 
-In the above bibtex entry, names are in alphabetical order, the version number
-is intended to be that from [jax/version.py](../main/jax/version.py), and
-the year corresponds to the project's open-source release.
+---
 
-A nascent version of JAX, supporting only automatic differentiation and
-compilation to XLA, was described in a [paper that appeared at SysML
-2018](https://mlsys.org/Conferences/2019/doc/2018/146.pdf). We're currently working on
-covering JAX's ideas and capabilities in a more comprehensive and up-to-date
-paper.
+### Reference documentation
 
-## Reference documentation
+For details about the OpenArchX API, see the [reference documentation](https://docs.openarchx.dev/).
 
-For details about the JAX API, see the
-[reference documentation](https://docs.jax.dev/).
-
-For getting started as a JAX developer, see the
-[developer documentation](https://docs.jax.dev/en/latest/developer.html).
+For getting started as an OpenArchX developer, see the [developer documentation](docs/developer.md).

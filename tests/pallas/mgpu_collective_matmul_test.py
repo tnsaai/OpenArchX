@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors. All Rights Reserved.
+# Copyright 2025 The OPENARCHX Authors. All Rights Reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -18,19 +18,19 @@ import functools
 import os
 
 from absl.testing import parameterized  # pylint: disable=g-multiple-import
-import jax
-from jax import lax
-from jax import random
-from jax._src import test_multiprocess as jt_multiprocess
-from jax._src import test_util as jtu
-from jax._src.pallas import pallas_call
-from jax.experimental.mosaic import gpu as mgpu
-from jax.experimental.pallas.ops.gpu import collective_matmul_mgpu
-import jax.numpy as jnp
+import openarchx
+from openarchx import lax
+from openarchx import random
+from openarchx._src import test_multiprocess as jt_multiprocess
+from openarchx._src import test_util as jtu
+from openarchx._src.pallas import pallas_call
+from openarchx.experimental.mosaic import gpu as mgpu
+from openarchx.experimental.pallas.ops.gpu import collective_matmul_mgpu
+import openarchx.numpy as jnp
 import numpy as np
 
 
-P = jax.sharding.PartitionSpec
+P = openarchx.sharding.PartitionSpec
 
 
 @jtu.with_config(jax_traceback_filtering="off")
@@ -48,16 +48,16 @@ class CollectiveMatmulTestCase(jtu.JaxTestCase):
         raise ValueError("NVSHMEM library unavailable.")
       else:
         self.skipTest("NVSHMEM library unavailable.")
-    if jax.process_count() == 1:
+    if openarchx.process_count() == 1:
       self.skipTest("Test requires multiple processes.")
     if os.environ.get("XLA_PYTHON_CLIENT_ALLOCATOR", "") == "platform":
       self.skipTest("NVSHMEM doesn't work with the platform allocator.")
     self.enter_context(pallas_call._PALLAS_USE_MOSAIC_GPU(True))
-    num_devices = jax.device_count()
-    mesh = jax.make_mesh(
-        (num_devices,), ("x",), axis_types=(jax.sharding.AxisType.Explicit,)
+    num_devices = openarchx.device_count()
+    mesh = openarchx.make_mesh(
+        (num_devices,), ("x",), axis_types=(openarchx.sharding.AxisType.Explicit,)
     )
-    self.enter_context(jax.set_mesh(mesh))
+    self.enter_context(openarchx.set_mesh(mesh))
 
   @parameterized.product(
       m_shard=(3072,),
@@ -86,7 +86,7 @@ class CollectiveMatmulTestCase(jtu.JaxTestCase):
       wg_dimension,
       dtype,
   ):
-    num_devices = jax.device_count()
+    num_devices = openarchx.device_count()
     epi_tile_size = 64 * 64
     num_epi_tiles = tile_m * tile_n // epi_tile_size
     cta_tile_m = tile_m * (1 + (wg_dimension == collective_matmul_mgpu.MatmulDimension.M))
@@ -104,15 +104,15 @@ class CollectiveMatmulTestCase(jtu.JaxTestCase):
     k1, k2 = random.split(random.key(1234), num=2)
     lhs = random.normal(k1, (num_devices * m_shard, k), dtype)
     rhs = random.normal(k2, (k, num_devices * n_shard), dtype)
-    lhs = jax.sharding.reshard(lhs, P("x", None))
-    rhs = jax.sharding.reshard(rhs, P(None, "x"))
+    lhs = openarchx.sharding.reshard(lhs, P("x", None))
+    rhs = openarchx.sharding.reshard(rhs, P(None, "x"))
 
     def run(body):
-      out = jax.jit(
-          jax.shard_map(body, out_specs=P(None, "x"), check_vma=False)
+      out = openarchx.jit(
+          openarchx.shard_map(body, out_specs=P(None, "x"), check_vma=False)
       )(lhs, rhs)
       # Gather output, for NumPy comparison on the host.
-      out = jax.shard_map(
+      out = openarchx.shard_map(
           lambda x: lax.all_gather(x, "x", axis=1, tiled=True),
           out_specs=P(None), check_vma=False,
       )(out)

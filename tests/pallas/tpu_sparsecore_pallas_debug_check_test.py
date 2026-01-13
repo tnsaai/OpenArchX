@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors.
+# Copyright 2025 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -29,15 +29,15 @@ import unittest
 
 from absl.testing import absltest
 from absl import flags
-import jax
-from jax._src import test_util as jtu
-from jax.experimental import pallas as pl
-from jax.experimental.pallas import tpu as pltpu
-from jax.experimental.pallas import tpu_sc as plsc
-import jax.numpy as jnp
+import openarchx
+from openarchx._src import test_util as jtu
+from openarchx.experimental import pallas as pl
+from openarchx.experimental.pallas import tpu as pltpu
+from openarchx.experimental.pallas import tpu_sc as plsc
+import openarchx.numpy as jnp
 
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 
 class DebugCheckTest(jtu.JaxTestCase):
@@ -89,9 +89,9 @@ class DebugCheckTest(jtu.JaxTestCase):
         pl.debug_check(False, "Check failure!")
 
     with pl.enable_debug_checks(), self.assertRaises(
-        jax.errors.JaxRuntimeError
+        openarchx.errors.JaxRuntimeError
     ) as error:
-      jax.block_until_ready(kernel())
+      openarchx.block_until_ready(kernel())
 
     self.assertNotIn("Check success!", str(error.exception))
     self.assertIn("Check failure!", str(error.exception))
@@ -114,9 +114,9 @@ class DebugCheckTest(jtu.JaxTestCase):
       pl.debug_check(False, "Check failure!")
 
     with pl.enable_debug_checks(), self.assertRaises(
-        jax.errors.JaxRuntimeError
+        openarchx.errors.JaxRuntimeError
     ) as error:
-      jax.block_until_ready(kernel())
+      openarchx.block_until_ready(kernel())
 
     self.assertNotIn("Check success!", str(error.exception))
     self.assertIn("Check failure!", str(error.exception))
@@ -147,10 +147,10 @@ class DebugCheckTest(jtu.JaxTestCase):
 
     # We expect this to fail with a runtime error from the bounds checker.
     with self.assertRaisesRegex(
-        jax.errors.JaxRuntimeError,
+        openarchx.errors.JaxRuntimeError,
         "Trying to perform an indexed vector load from out of bounds address.",
     ):
-      jax.block_until_ready(kernel(x, indices))
+      openarchx.block_until_ready(kernel(x, indices))
 
 
 if __name__ == "__main__":

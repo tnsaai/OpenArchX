@@ -1,4 +1,4 @@
-# Copyright 2024 The JAX Authors.
+# Copyright 2024 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -14,13 +14,13 @@
 
 from unittest import SkipTest
 from absl.testing import absltest, parameterized
-import jax
-from jax._src import test_util as jtu
-from jax._src.cudnn import cudnn_fusion
-import jax.numpy as jnp
+import openarchx
+from openarchx._src import test_util as jtu
+from openarchx._src.cudnn import cudnn_fusion
+import openarchx.numpy as jnp
 
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 
 class CudnnFusionTest(jtu.JaxTestCase):
@@ -39,21 +39,21 @@ class CudnnFusionTest(jtu.JaxTestCase):
       self.skipTest("cuDNN creates no execution plans on CUDA 13.0.")
 
     batch_size = 2
-    if mode == "pmap" and jax.device_count() < batch_size:
+    if mode == "pmap" and openarchx.device_count() < batch_size:
       raise SkipTest("pmap test requires 2 GPUs")
 
     @cudnn_fusion
     def comp1(x, y, z):
-      return jnp.float32(jax.lax.batch_matmul(jnp.bfloat16(x), y)) + z
+      return jnp.float32(openarchx.lax.batch_matmul(jnp.bfloat16(x), y)) + z
 
-    k = jax.random.key(0)
+    k = openarchx.random.key(0)
     s = batch_size, 16, 16
-    x = jnp.int8(jax.random.normal(k, shape=s))
-    y = jnp.bfloat16(jax.random.normal(k, shape=s))
-    z = jnp.float32(jax.random.normal(k, shape=s))
+    x = jnp.int8(openarchx.random.normal(k, shape=s))
+    y = jnp.bfloat16(openarchx.random.normal(k, shape=s))
+    z = jnp.float32(openarchx.random.normal(k, shape=s))
 
-    fn = jax.pmap(comp1) if mode == "pmap" else comp1
-    jitted = jax.jit(comp1)
+    fn = openarchx.pmap(comp1) if mode == "pmap" else comp1
+    jitted = openarchx.jit(comp1)
     lowered = jitted.lower(x, y, z)
     stablehlo = lowered.as_text("stablehlo")
     self.assertIn("func.func private @comp1", stablehlo)

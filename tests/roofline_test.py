@@ -1,4 +1,4 @@
-# Copyright 2024 The JAX Authors.
+# Copyright 2024 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -17,16 +17,16 @@ from functools import partial
 from collections.abc import Sequence
 
 from absl.testing import absltest
-import jax
-from jax._src import core
-from jax._src import test_util as jtu
-from jax.experimental import roofline
-import jax.lax as lax
-import jax.numpy as jnp
-from jax.sharding import PartitionSpec as P
+import openarchx
+from openarchx._src import core
+from openarchx._src import test_util as jtu
+from openarchx.experimental import roofline
+import openarchx.lax as lax
+import openarchx.numpy as jnp
+from openarchx.sharding import PartitionSpec as P
 
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 jtu.request_cpu_devices(8)
 
 _VERY_LARGE_NUMBER = 512 * 1024
@@ -36,12 +36,12 @@ def create_inputs(
   *shardings: P,
   dtype: jnp.dtype = jnp.float32,
   mesh_shape: tuple[int, ...] = (2, 2, 2),
-) -> tuple[jax.sharding.Mesh, tuple[jax.ShapeDtypeStruct, ...]]:
+) -> tuple[openarchx.sharding.Mesh, tuple[openarchx.ShapeDtypeStruct, ...]]:
   mesh = jtu.create_mesh(mesh_shape, ("x", "y", "z"))
   arrays = []
   for sharding in shardings:
-    array = jax.ShapeDtypeStruct(
-      (8, 8), dtype, sharding=jax.sharding.NamedSharding(mesh, sharding)
+    array = openarchx.ShapeDtypeStruct(
+      (8, 8), dtype, sharding=openarchx.sharding.NamedSharding(mesh, sharding)
     )
     arrays.append(array)
   return mesh, tuple(arrays)
@@ -51,12 +51,12 @@ def example_function(x):
   return jnp.sin(x) + x**2
 
 
-@jax.custom_jvp
+@openarchx.custom_jvp
 def example_custom_function(x):
   """Example custom function.
 
   Small wrapper around `example_function`. We define `example_custom_function`
-  separately since we add the `@jax.custom_jvp` decorator and want to compare
+  separately since we add the `@openarchx.custom_jvp` decorator and want to compare
   its behavior to `example_function`'s in tests.
   """
   return example_function(x)
@@ -93,7 +93,7 @@ def fake_jax_primitive_function(x):
 class RooflineTest(jtu.JaxTestCase):
 
   def setUp(self):
-    self._bytes_per_word = 8 if jax.config.read("jax_enable_x64") else 4
+    self._bytes_per_word = 8 if openarchx.config.read("jax_enable_x64") else 4
 
   def test_scalar_collectives(self):
     a_spec = P("z", ("x", "y"))
@@ -424,7 +424,7 @@ class RooflineTest(jtu.JaxTestCase):
       in_specs=(a_spec, b_spec),
       out_specs=P("x", None),
     )
-    @partial(jax.checkpoint, policy=fsdp_checkpoint_policy)
+    @partial(openarchx.checkpoint, policy=fsdp_checkpoint_policy)
     def collective_matmul(a, b):
       b = lax.all_gather(b, "x", axis=0, tiled=True)
       return a @ b
@@ -557,7 +557,7 @@ class RooflineTest(jtu.JaxTestCase):
 
   def test_nested(self):
     def f(x, y):
-      @jax.jit
+      @openarchx.jit
       def g(x):
         return x * y
 
@@ -891,7 +891,7 @@ class RooflineTest(jtu.JaxTestCase):
     dummy_input = jnp.ones((3, 8))
 
     def with_neg(f):
-      return lambda x: jax.lax.neg(f(x))
+      return lambda x: openarchx.lax.neg(f(x))
 
     _, base_result = roofline.roofline(with_neg(example_function))(dummy_input)
     _, custom_result = roofline.roofline(with_neg(example_custom_function))(
@@ -924,13 +924,13 @@ class RooflineTest(jtu.JaxTestCase):
     operand = jnp.zeros((3, 3), dtype=jnp.int32)
     indices = jnp.zeros((2, 1), dtype=jnp.int32)
 
-    dimension_numbers = jax.lax.GatherDimensionNumbers(
+    dimension_numbers = openarchx.lax.GatherDimensionNumbers(
         offset_dims=(1,),
         collapsed_slice_dims=(0,),
         start_index_map=(0,),
     )
 
-    f = lambda x, y: jax.lax.gather(
+    f = lambda x, y: openarchx.lax.gather(
         x,
         y,
         dimension_numbers=dimension_numbers,
@@ -952,7 +952,7 @@ class RooflineTest(jtu.JaxTestCase):
     operand = jnp.zeros((5, 3, 3), dtype=jnp.int32)
     indices = jnp.zeros((5, 1), dtype=jnp.int32)
 
-    dimension_numbers = jax.lax.GatherDimensionNumbers(
+    dimension_numbers = openarchx.lax.GatherDimensionNumbers(
         offset_dims=(1,),
         collapsed_slice_dims=(1,),
         start_index_map=(1,),
@@ -960,7 +960,7 @@ class RooflineTest(jtu.JaxTestCase):
         start_indices_batching_dims=(0,),
     )
 
-    f = lambda x, y: jax.lax.gather(
+    f = lambda x, y: openarchx.lax.gather(
         x,
         y,
         dimension_numbers=dimension_numbers,
@@ -992,23 +992,23 @@ class RooflineTest(jtu.JaxTestCase):
   @jtu.parameterized.named_parameters(
       dict(
           testcase_name="scatter_add",
-          scatter_fn=jax.lax.scatter_add,
+          scatter_fn=openarchx.lax.scatter_add,
       ),
       dict(
           testcase_name="scatter_max",
-          scatter_fn=jax.lax.scatter_max,
+          scatter_fn=openarchx.lax.scatter_max,
       ),
       dict(
           testcase_name="scatter_min",
-          scatter_fn=jax.lax.scatter_min,
+          scatter_fn=openarchx.lax.scatter_min,
       ),
       dict(
           testcase_name="scatter_mul",
-          scatter_fn=jax.lax.scatter_mul,
+          scatter_fn=openarchx.lax.scatter_mul,
       ),
       dict(
           testcase_name="scatter_sub",
-          scatter_fn=jax.lax.scatter_sub,
+          scatter_fn=openarchx.lax.scatter_sub,
       ),
   )
   def test_scatter_unary_roofline(self, scatter_fn):
@@ -1020,7 +1020,7 @@ class RooflineTest(jtu.JaxTestCase):
         x,
         y,
         z,
-        dimension_numbers=jax.lax.ScatterDimensionNumbers(
+        dimension_numbers=openarchx.lax.ScatterDimensionNumbers(
             update_window_dims=(1,),
             inserted_window_dims=(0,),
             scatter_dims_to_operand_dims=(0,),
@@ -1040,11 +1040,11 @@ class RooflineTest(jtu.JaxTestCase):
     updates = jnp.zeros((5, 3), dtype=jnp.float32)
 
     # Use `scatter_add` as an example.
-    f = lambda x, y, z: jax.lax.scatter_add(
+    f = lambda x, y, z: openarchx.lax.scatter_add(
         x,
         y,
         z,
-        dimension_numbers=jax.lax.ScatterDimensionNumbers(
+        dimension_numbers=openarchx.lax.ScatterDimensionNumbers(
             update_window_dims=(1,),
             inserted_window_dims=(1,),
             operand_batching_dims=(0,),
@@ -1065,13 +1065,13 @@ class RooflineTest(jtu.JaxTestCase):
     indices = jnp.zeros((2, 1), dtype=jnp.int32)
     updates = jnp.ones((2, 3), dtype=jnp.float32)
 
-    dimension_numbers = jax.lax.ScatterDimensionNumbers(
+    dimension_numbers = openarchx.lax.ScatterDimensionNumbers(
         update_window_dims=(1,),
         inserted_window_dims=(0,),
         scatter_dims_to_operand_dims=(0,),
     )
 
-    f = lambda x, y, z: jax.lax.scatter(
+    f = lambda x, y, z: openarchx.lax.scatter(
         x,
         y,
         z,
@@ -1090,7 +1090,7 @@ class RooflineTest(jtu.JaxTestCase):
     indices = jnp.ones((2, 1), dtype=jnp.int32)
     updates = jnp.ones((2, 3), dtype=jnp.float32)
 
-    f = lambda x, y, z: jax.lax.scatter_apply(
+    f = lambda x, y, z: openarchx.lax.scatter_apply(
         operand=x,
         scatter_indices=y,
         func=example_function,
@@ -1129,11 +1129,11 @@ class RooflineTest(jtu.JaxTestCase):
 
   def test_random_primitive_roofline_does_not_raise_error(self):
     """Tests that roofline can handle primitives with PRNG keys as ins/outs."""
-    dummy_input = jax.random.PRNGKey(0)
+    dummy_input = openarchx.random.PRNGKey(0)
 
     def f(key):
-      # Use jax.random.split to ensure the random_wrap primitive is used.
-      prng_key, _ = jax.random.split(key)
+      # Use openarchx.random.split to ensure the random_wrap primitive is used.
+      prng_key, _ = openarchx.random.split(key)
       return prng_key
 
     _, result = roofline.roofline(f)(dummy_input)
@@ -1144,16 +1144,16 @@ class RooflineTest(jtu.JaxTestCase):
   @jtu.parameterized.named_parameters(
       dict(
           testcase_name="pure_callback",
-          callback_fn=jax.pure_callback,
+          callback_fn=openarchx.pure_callback,
       ),
       dict(
           testcase_name="io_callback",
-          callback_fn=jax._src.callback.io_callback,
+          callback_fn=openarchx._src.callback.io_callback,
       ),
   )
   def test_callback_with_output_roofline(self, callback_fn):
     def _example_callback_function(x):
-      result_shape = jax.ShapeDtypeStruct(x.shape, x.dtype)
+      result_shape = openarchx.ShapeDtypeStruct(x.shape, x.dtype)
       return callback_fn(example_function, result_shape, x)
 
     x = jnp.zeros((3, 8), dtype=jnp.float32)
@@ -1168,7 +1168,7 @@ class RooflineTest(jtu.JaxTestCase):
 
   def test_debug_callback_roofline(self):
     def _example_debug_callback_function(x):
-      jax.debug.callback(example_function, x)
+      openarchx.debug.callback(example_function, x)
       return x
 
     x = jnp.zeros((3, 8), dtype=jnp.float32)

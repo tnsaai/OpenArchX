@@ -3,15 +3,15 @@
 Extension guides
 ================
 
-Guides for extending JAX's capabilities, and for building libraries
-that use or interface with JAX.
+Guides for extending OPENARCHX's capabilities, and for building libraries
+that use or interface with OPENARCHX.
 
 .. toctree::
-   :caption: Extensible JAX internals
+   :caption: Extensible OPENARCHX internals
    :maxdepth: 1
 
    notebooks/Writing_custom_interpreters_in_Jax
-   jax.extend
+   openarchx.extend
 
 .. toctree::
    :caption: Libraries and extensions

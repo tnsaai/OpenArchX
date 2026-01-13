@@ -9,7 +9,7 @@ profile, open the `memory_viewer` tab of the Tensorboard profiler for more
 detailed and understandable device memory usage.
 ```
 
-The JAX device memory profiler allows us to explore how and why JAX programs are
+The OPENARCHX device memory profiler allows us to explore how and why OPENARCHX programs are
 using GPU or TPU memory. For example, it can be used to:
 
 * Figure out which arrays and executables are in GPU memory at a given time, or
@@ -17,7 +17,7 @@ using GPU or TPU memory. For example, it can be used to:
 
 ## Installation
 
-The JAX device memory profiler emits output that can be interpreted using
+The OPENARCHX device memory profiler emits output that can be interpreted using
 pprof (<https://github.com/google/pprof>). Start by installing `pprof`,
 by following its
 [installation instructions](https://github.com/google/pprof#building-pprof).
@@ -35,23 +35,23 @@ which installs `pprof` as `$GOPATH/bin/pprof`, where `GOPATH` defaults to
 ```{note}
 The version of `pprof` from <https://github.com/google/pprof> is not the same as
 the older tool of the same name distributed as part of the `gperftools` package.
-The `gperftools` version of `pprof` will not work with JAX.
+The `gperftools` version of `pprof` will not work with OPENARCHX.
 ```
 
-## Understanding how a JAX program is using GPU or TPU memory
+## Understanding how a OPENARCHX program is using GPU or TPU memory
 
-A common use of the device memory profiler is to figure out why a JAX program is
+A common use of the device memory profiler is to figure out why a OPENARCHX program is
 using a large amount of GPU or TPU memory, for example if trying to debug an
 out-of-memory problem.
 
 To capture a device memory profile to disk, use
-{func}`jax.profiler.save_device_memory_profile`. For example, consider the
+{func}`openarchx.profiler.save_device_memory_profile`. For example, consider the
 following Python program:
 
 ```python
-import jax
-import jax.numpy as jnp
-import jax.profiler
+import openarchx
+import openarchx.numpy as jnp
+import openarchx.profiler
 
 def func1(x):
   return jnp.tile(x, 10) * 0.5
@@ -60,12 +60,12 @@ def func2(x):
   y = func1(x)
   return y, jnp.tile(x, 10) + 1
 
-x = jax.random.normal(jax.random.key(42), (1000, 1000))
+x = openarchx.random.normal(openarchx.random.key(42), (1000, 1000))
 y, z = func2(x)
 
 z.block_until_ready()
 
-jax.profiler.save_device_memory_profile("memory.prof")
+openarchx.profiler.save_device_memory_profile("memory.prof")
 ```
 
 If we first run the program above and then execute
@@ -87,7 +87,7 @@ For example, in this specific case, the visualization shows that
 For more information about how to interpret callgraph visualizations, see the
 [pprof documentation](https://github.com/google/pprof/blob/master/doc/README.md#interpreting-the-callgraph).
 
-Functions compiled with {func}`jax.jit` are opaque to the device memory profiler.
+Functions compiled with {func}`openarchx.jit` are opaque to the device memory profiler.
 That is, any memory allocated inside a `jit`-compiled function will be
 attributed to the function as a whole.
 
@@ -97,28 +97,28 @@ completes before the device memory profile is collected. See
 
 ## Debugging memory leaks
 
-We can also use the JAX device memory profiler to track down memory leaks by using
+We can also use the OPENARCHX device memory profiler to track down memory leaks by using
 `pprof` to visualize the change in memory usage between two device memory profiles
 taken at different times. For example, consider the following program which
-accumulates JAX arrays into a constantly-growing Python list.
+accumulates OPENARCHX arrays into a constantly-growing Python list.
 
 ```python
-import jax
-import jax.numpy as jnp
-import jax.profiler
+import openarchx
+import openarchx.numpy as jnp
+import openarchx.profiler
 
 def afunction():
-  return jax.random.normal(jax.random.key(77), (1000000,))
+  return openarchx.random.normal(openarchx.random.key(77), (1000000,))
 
 z = afunction()
 
 def anotherfunc():
   arrays = []
   for i in range(1, 10):
-    x = jax.random.normal(jax.random.key(42), (i, 10000))
+    x = openarchx.random.normal(openarchx.random.key(42), (i, 10000))
     arrays.append(x)
     x.block_until_ready()
-    jax.profiler.save_device_memory_profile(f"memory{i}.prof")
+    openarchx.profiler.save_device_memory_profile(f"memory{i}.prof")
 
 anotherfunc()
 ```

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright 2024 The JAX Authors.
+# Copyright 2024 The OPENARCHX Authors.
 ##
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -13,10 +13,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
-# Build JAX artifacts.
+# Build OPENARCHX artifacts.
 # Usage: ./ci/build_artifacts.sh "<artifact>"
-# Supported artifact values are: jax, jaxlib, jax-cuda-plugin, jax-cuda-pjrt
-# E.g: ./ci/build_artifacts.sh "jax" or ./ci/build_artifacts.sh "jaxlib"
+# Supported artifact values are: openarchx, openarchxlib, openarchx-cuda-plugin, openarchx-cuda-pjrt
+# E.g: ./ci/build_artifacts.sh "openarchx" or ./ci/build_artifacts.sh "openarchxlib"
 #
 # -e: abort script if one command fails
 # -u: error if undefined variable used
@@ -33,7 +33,7 @@ source ci/envs/default.env
 # Set up the build environment.
 source "ci/utilities/setup_build_environment.sh"
 
-allowed_artifacts=("jax" "jaxlib" "jax-cuda-plugin" "jax-cuda-pjrt")
+allowed_artifacts=("openarchx" "openarchxlib" "openarchx-cuda-plugin" "openarchx-cuda-pjrt")
 
 os=$(uname -s | awk '{print tolower($0)}')
 arch=$(uname -m)
@@ -57,12 +57,12 @@ fi
 # the git commit hash of the HEAD of the current branch and the date of the
 # commit (e.g. 0.5.1.dev20250128+3e75e20c7).
 if [[ "$JAXCI_ARTIFACT_TYPE" == "release" ]]; then
-  artifact_tag_flags="--bazel_options=--repo_env=ML_WHEEL_TYPE=release  --bazel_options=--//jaxlib/tools:jaxlib_git_hash=$(git rev-parse HEAD)"
+  artifact_tag_flags="--bazel_options=--repo_env=ML_WHEEL_TYPE=release  --bazel_options=--//openarchxlib/tools:jaxlib_git_hash=$(git rev-parse HEAD)"
 elif [[ "$JAXCI_ARTIFACT_TYPE" == "nightly" ]]; then
   current_date=$(date +%Y%m%d)
-  artifact_tag_flags="--bazel_options=--repo_env=ML_WHEEL_BUILD_DATE=${current_date} --bazel_options=--repo_env=ML_WHEEL_TYPE=nightly  --bazel_options=--//jaxlib/tools:jaxlib_git_hash=$(git rev-parse HEAD)"
+  artifact_tag_flags="--bazel_options=--repo_env=ML_WHEEL_BUILD_DATE=${current_date} --bazel_options=--repo_env=ML_WHEEL_TYPE=nightly  --bazel_options=--//openarchxlib/tools:jaxlib_git_hash=$(git rev-parse HEAD)"
 elif [[ "$JAXCI_ARTIFACT_TYPE" == "default" ]]; then
-  artifact_tag_flags="--bazel_options=--repo_env=ML_WHEEL_TYPE=custom --bazel_options=--repo_env=ML_WHEEL_BUILD_DATE=$(git show -s --format=%as HEAD) --bazel_options=--repo_env=ML_WHEEL_GIT_HASH=$(git rev-parse HEAD) --bazel_options=--//jaxlib/tools:jaxlib_git_hash=$(git rev-parse HEAD)"
+  artifact_tag_flags="--bazel_options=--repo_env=ML_WHEEL_TYPE=custom --bazel_options=--repo_env=ML_WHEEL_BUILD_DATE=$(git show -s --format=%as HEAD) --bazel_options=--repo_env=ML_WHEEL_GIT_HASH=$(git rev-parse HEAD) --bazel_options=--//openarchxlib/tools:jaxlib_git_hash=$(git rev-parse HEAD)"
 else
   echo "Error: Invalid artifact type: $JAXCI_ARTIFACT_TYPE. Allowed values are: release, nightly, default"
   exit 1
@@ -82,7 +82,7 @@ if [[ "${allowed_artifacts[@]}" =~ "${artifact}" ]]; then
   bazel_remote_cache=""
 
   if [[ "$JAXCI_BUILD_ARTIFACT_WITH_RBE" == 1 ]]; then
-    if [[ "$os" == "linux" && "$arch" == "aarch64" && "$artifact" == "jaxlib" ]]; then
+    if [[ "$os" == "linux" && "$arch" == "aarch64" && "$artifact" == "openarchxlib" ]]; then
       bazelrc_config="rbe_cross_compile_${bazelrc_config}"
     else
       bazelrc_config="rbe_${bazelrc_config}"
@@ -90,7 +90,7 @@ if [[ "${allowed_artifacts[@]}" =~ "${artifact}" ]]; then
   else
     bazelrc_config="ci_${bazelrc_config}"
 
-    # Set remote cache flags. Pushes to the cache bucket is limited to JAX's
+    # Set remote cache flags. Pushes to the cache bucket is limited to OPENARCHX's
     # CI system.
     if [[ "$JAXCI_WRITE_TO_BAZEL_REMOTE_CACHE" == 1 ]]; then
       bazel_remote_cache="--bazel_options=--config=public_cache_push"
@@ -101,7 +101,7 @@ if [[ "${allowed_artifacts[@]}" =~ "${artifact}" ]]; then
 
   cuda_version_flag=""
   # Use the "_cuda" configs when building the CUDA artifacts.
-  if [[ ("$artifact" == "jax-cuda-plugin") || ("$artifact" == "jax-cuda-pjrt") ]]; then
+  if [[ ("$artifact" == "openarchx-cuda-plugin") || ("$artifact" == "openarchx-cuda-pjrt") ]]; then
     bazelrc_config="${bazelrc_config}_cuda${JAXCI_CUDA_VERSION}"
     cuda_version_flag="--cuda_major_version=$JAXCI_CUDA_VERSION"
   fi
@@ -131,9 +131,9 @@ if [[ "${allowed_artifacts[@]}" =~ "${artifact}" ]]; then
       $artifact_tag_flags --bazel_options=--repo_env=ML_WHEEL_VERSION_SUFFIX="$JAXCI_WHEEL_RC_VERSION"
   fi
 
-  # If building `jaxlib` or `jax-cuda-plugin` or `jax-cuda-pjrt` for Linux, we
+  # If building `openarchxlib` or `openarchx-cuda-plugin` or `openarchx-cuda-pjrt` for Linux, we
   # run `auditwheel show` to verify manylinux compliance.
-  if  [[ "$os" == "linux" ]] && [[ "$artifact" != "jax" ]]; then
+  if  [[ "$os" == "linux" ]] && [[ "$artifact" != "openarchx" ]]; then
     ./ci/utilities/run_auditwheel.sh
   fi
 

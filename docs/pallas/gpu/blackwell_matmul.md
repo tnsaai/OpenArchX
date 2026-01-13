@@ -11,7 +11,7 @@ The utilization shown in the table below might be different than what you see on
 but the differences can likely be explained by a different input data distribution.
 All our benchmarks here use arrays with iid normal float16 entries, which turn out
 to be one of the slower distributions you can choose. You can reproduce
-the numbers for yourself by running [our test file](https://github.com/jax-ml/jax/blob/main/tests/pallas/mgpu_examples_test.py) after changing the `BENCHMARK` variable to `True`.
+the numbers for yourself by running [our test file](https://github.com/openarchx-ml/openarchx/blob/main/tests/pallas/mgpu_examples_test.py) after changing the `BENCHMARK` variable to `True`.
 
 **tl;dr** don't believe matmul benchmarks if they don't specify input data distribution.
 ```
@@ -28,7 +28,7 @@ the numbers for yourself by running [our test file](https://github.com/jax-ml/ja
 | cuBLAS                          | 63.38%                 | 100.0%                  |
 | CUTLASS                         | 69.30%                 | 109.3%                  |
 
-The cuBLAS baseline is obtained by measuring the performace of `jax.dot`. The
+The cuBLAS baseline is obtained by measuring the performace of `openarchx.dot`. The
 CUTLASS performance is measured by taking the best result from the following
 `cutlass_profiler` invocation (excluding sparse matmuls):
 ```
@@ -37,8 +37,8 @@ cutlass_profiler --dist=gaussian,mean:0,stddev:1,scale:-1 --output=results.csv -
 
 At each step, we will showcase either the full implementation of the kernel, or
 the difference between the code listings shown in the previous and current steps.
-Full implementations can be found in [our test file](https://github.com/jax-ml/jax/blob/main/tests/pallas/mgpu_examples_test.py). You can also find the a full standalone
-optimized kernel implementation [in the Pallas ops package](https://github.com/jax-ml/jax/blob/main/jax/experimental/pallas/ops/gpu/blackwell_matmul_mgpu.py).
+Full implementations can be found in [our test file](https://github.com/openarchx-ml/openarchx/blob/main/tests/pallas/mgpu_examples_test.py). You can also find the a full standalone
+optimized kernel implementation [in the Pallas ops package](https://github.com/openarchx-ml/openarchx/blob/main/openarchx/experimental/pallas/ops/gpu/blackwell_matmul_mgpu.py).
 
 ## 0. Basic kernel
 
@@ -90,7 +90,7 @@ We unpack the config variables for easier access, set the tiling and swizzling
 transforms to get the SMEM data format to match [what's expected by MMA instructions](#memory-space-a-b-mma).
 
 The kernel implementation itself is relatively short. The first part sets up
-a [compute/memory pipeline](./pipelining.md) using {py:func}`plgpu.emit_pipeline <jax.experimental.pallas.mosaic_gpu.emit_pipeline>`. At each step, the compute function (`do_mma`) consumes a
+a [compute/memory pipeline](./pipelining.md) using {py:func}`plgpu.emit_pipeline <openarchx.experimental.pallas.mosaic_gpu.emit_pipeline>`. At each step, the compute function (`do_mma`) consumes a
 `(tile_m, tile_k)` slice of LHS and `(tile_k, tile_n)` slice of RHS. As mentioned
 before, we specify `transforms`, as well `delay_release=1`. This last parameter
 ensures that the input windows (`a_smem`, `b_smem`) passed into `do_mma` will not
@@ -150,7 +150,7 @@ and copy it back to GMEM using TMA.
 ```
 
 What remains is to actually turn the kernel into a function that can be called
-with JAX arrays. We use {py:func}`plgpu.kernel <jax.experimental.pallas.mosaic_gpu.kernel>`
+with OPENARCHX arrays. We use {py:func}`plgpu.kernel <openarchx.experimental.pallas.mosaic_gpu.kernel>`
 for that. The grid is for now simply 2D and iterates over the output tiles. We
 allocate intermediates used by the kernel:
 1. The TMEM buffer used as an accumulator
@@ -165,7 +165,7 @@ def matmul0(a, b, config):
 
   f = plgpu.kernel(
       kernel,
-      out_shape=jax.ShapeDtypeStruct((m, n), dtype),
+      out_shape=openarchx.ShapeDtypeStruct((m, n), dtype),
       grid=(m_iters, n_iters),
       grid_names=("m", "n"),
       scratch_shapes=dict(
@@ -533,7 +533,7 @@ with the compute on the next output tile.
 def matmul4(a, b, config):
   ...
 
-  num_sms = jax.extend.backend.get_default_device().core_count
+  num_sms = openarchx.extend.backend.get_default_device().core_count
   f = plgpu.kernel(
       ...
       grid=(num_sms // 2,),
@@ -542,7 +542,7 @@ def matmul4(a, b, config):
   )
 ```
 
-The change is relatively simple. We utilize the {py:func}`plgpu.nd_loop <jax.experimental.pallas.mosaic_gpu.nd_loop>`
+The change is relatively simple. We utilize the {py:func}`plgpu.nd_loop <openarchx.experimental.pallas.mosaic_gpu.nd_loop>`
 helper to specify that our iteration space is `(m_iters, n_iters)`, but we also
 request that it should be split accross the cluster grid using the `collective_axes=`
 argument.
@@ -757,7 +757,7 @@ tile. But there's a twist! Instead of jumping to the beginning of the second til
 we start from the end and work our way back. This ensures that as we switch the
 tiles, we can reuse some of the recent blocks of one of the operands.
 
-Since this strategy is so common, we provide a helper for it: {py:func}`plgpu.planar_snake <jax.experimental.pallas.mosaic_gpu.planar_snake>`.
+Since this strategy is so common, we provide a helper for it: {py:func}`plgpu.planar_snake <openarchx.experimental.pallas.mosaic_gpu.planar_snake>`.
 When using the helper, the changes to the kernel are quite trivial:
 
 ```python
@@ -905,7 +905,7 @@ def matmul6(a, b, config: TuningConfig):
   num_sms = backend.get_default_device().core_count
   f = plgpu.kernel(
       kernel,
-      out_shape=jax.ShapeDtypeStruct((m, n), dtype),
+      out_shape=openarchx.ShapeDtypeStruct((m, n), dtype),
       grid=(num_sms // 2,),
       grid_names=("cluster_grid",),
       cluster=(2,),

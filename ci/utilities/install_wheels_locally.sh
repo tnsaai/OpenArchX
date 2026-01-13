@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright 2024 The JAX Authors.
+# Copyright 2024 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -18,12 +18,12 @@
 # binary set in JAXCI_PYTHON. Use the absolute path to the `find` utility to
 # avoid using the Windows version of `find` on Msys.
 
-WHEELS=( $(/usr/bin/find "$JAXCI_OUTPUT_DIR/" -type f \(  -name "*jax*py3*" -o -name "*jaxlib*" -o -name "*jax*cuda*pjrt*" -o -name "*jax*cuda*plugin*" \)) )
+WHEELS=( $(/usr/bin/find "$JAXCI_OUTPUT_DIR/" -type f \(  -name "*openarchx*py3*" -o -name "*openarchxlib*" -o -name "*openarchx*cuda*pjrt*" -o -name "*openarchx*cuda*plugin*" \)) )
 
 for i in "${!WHEELS[@]}"; do
-  if [[ "${WHEELS[$i]}" == *jax*py3*none*any.whl ]]; then
-    # Append an extra to the end of the JAX wheel path to install those
-    # packages as well from PyPI. E.g. jax[tpu] will install the libtpu package
+  if [[ "${WHEELS[$i]}" == *openarchx*py3*none*any.whl ]]; then
+    # Append an extra to the end of the OPENARCHX wheel path to install those
+    # packages as well from PyPI. E.g. openarchx[tpu] will install the libtpu package
     # from PyPI. See ci/envs/README.md for more details.
     if [[ -n "$JAXCI_JAX_PYPI_EXTRAS" ]]; then
       WHEELS[$i]="${WHEELS[$i]}[$JAXCI_JAX_PYPI_EXTRAS]"

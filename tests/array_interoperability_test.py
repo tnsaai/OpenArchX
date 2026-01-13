@@ -1,4 +1,4 @@
-# Copyright 2020 The JAX Authors.
+# Copyright 2020 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -18,14 +18,14 @@ import warnings
 from absl.testing import absltest
 import numpy as np
 
-import jax
-import jax.dlpack
-import jax.numpy as jnp
-from jax.sharding import PartitionSpec as P
-from jax._src import config
-from jax._src import dlpack as dlpack_src
-from jax._src import test_util as jtu
-from jax._src.util import cache
+import openarchx
+import openarchx.dlpack
+import openarchx.numpy as jnp
+from openarchx.sharding import PartitionSpec as P
+from openarchx._src import config
+from openarchx._src import dlpack as dlpack_src
+from openarchx._src import test_util as jtu
+from openarchx._src.util import cache
 
 config.parse_flags_with_absl()
 
@@ -52,7 +52,7 @@ dlpack_dtypes = sorted([dt.type for dt in  dlpack_src.SUPPORTED_DTYPES_SET],
                        key=lambda x: x.__name__)
 
 # These dtypes are not supported by neither NumPy nor TensorFlow, therefore
-# we list them separately from ``jax.dlpack.SUPPORTED_DTYPES``.
+# we list them separately from ``openarchx.dlpack.SUPPORTED_DTYPES``.
 extra_dlpack_dtypes = [
     jnp.float8_e4m3b11fnuz,
     jnp.float8_e4m3fn,
@@ -143,7 +143,7 @@ def test_ensure_alignment():
 def _get_max_align_bits(dtype, device):
   max_align_bits = 64
   if device.platform == "cpu":
-    from jax._src.lib import _jax
+    from openarchx._src.lib import _jax
 
     # We determine the max_align_bits value from the error that is
     # raised by dlpack_managed_tensor_to_buffer when using a buffer
@@ -181,12 +181,12 @@ class DLPackTest(jtu.JaxTestCase):
     np = rng(shape, dtype)
 
     # Check if the source device is preserved
-    x = jax.device_put(np, jax.devices("cpu")[0])
-    device = jax.devices("gpu")[0]
-    y = jax.device_put(x, device)
+    x = openarchx.device_put(np, openarchx.devices("cpu")[0])
+    device = openarchx.devices("gpu")[0]
+    y = openarchx.device_put(x, device)
     # TODO(parkers): Remove after setting 'stream' properly below.
-    jax.block_until_ready(y)
-    z = jax.dlpack.from_dlpack(y)
+    openarchx.block_until_ready(y)
+    z = openarchx.dlpack.from_dlpack(y)
 
     self.assertEqual(z.devices(), {device})
     self.assertAllClose(np.astype(x.dtype), z)
@@ -199,17 +199,17 @@ class DLPackTest(jtu.JaxTestCase):
   def testJaxArrayRoundTrip(self, shape, dtype, gpu):
     rng = jtu.rand_default(self.rng())
     np = rng(shape, dtype)
-    if gpu and jax.default_backend() == "cpu":
+    if gpu and openarchx.default_backend() == "cpu":
       raise unittest.SkipTest("Skipping GPU test case on CPU")
-    device = jax.devices("gpu" if gpu else "cpu")[0]
-    x = jax.device_put(np, device)
+    device = openarchx.devices("gpu" if gpu else "cpu")[0]
+    x = openarchx.device_put(np, device)
     # TODO(parkers): Remove after setting 'stream' properly.
-    jax.block_until_ready(x)
-    y = jax.dlpack.from_dlpack(x)
+    openarchx.block_until_ready(x)
+    y = openarchx.dlpack.from_dlpack(x)
     self.assertEqual(y.devices(), {device})
     self.assertAllClose(np.astype(x.dtype), y)
     # Test we can create multiple arrays
-    z = jax.dlpack.from_dlpack(x)
+    z = openarchx.dlpack.from_dlpack(x)
     self.assertEqual(z.devices(), {device})
     self.assertAllClose(np.astype(x.dtype), z)
 
@@ -230,7 +230,7 @@ class DLPackTest(jtu.JaxTestCase):
     np = rng(shape, dtype)
     with tf.device("/GPU:0" if jtu.test_device_matches(["gpu"]) else "/CPU:0"):
       x = tf.identity(tf.constant(np))
-    y = jax.dlpack.from_dlpack(x)
+    y = openarchx.dlpack.from_dlpack(x)
     self.assertAllClose(np, y)
 
   @jtu.sample_product(
@@ -249,7 +249,7 @@ class DLPackTest(jtu.JaxTestCase):
     np = rng(shape, dtype)
     x = jnp.array(np)
     # TODO(parkers): Remove after setting 'stream' properly.
-    jax.block_until_ready(x)
+    openarchx.block_until_ready(x)
     # TODO(b/171320191): this line works around a missing context initialization
     # bug in TensorFlow.
     _ = tf.add(1, 1)
@@ -258,15 +258,15 @@ class DLPackTest(jtu.JaxTestCase):
 
   @unittest.skipIf(not tf, "Test requires TensorFlow")
   def testTensorFlowToJaxInt64(self):
-    # See https://github.com/jax-ml/jax/issues/11895
-    x = jax.dlpack.from_dlpack(tf.ones((2, 3), tf.int64))
+    # See https://github.com/openarchx-ml/openarchx/issues/11895
+    x = openarchx.dlpack.from_dlpack(tf.ones((2, 3), tf.int64))
     dtype_expected = jnp.int64 if config.enable_x64.value else jnp.int32
     self.assertEqual(x.dtype, dtype_expected)
 
   @unittest.skipIf(not tf, "Test requires TensorFlow")
   def testTensorFlowToJaxNondefaultLayout(self):
     x = tf.transpose(np.arange(4).reshape(2, 2))
-    self.assertAllClose(x.numpy(), jax.dlpack.from_dlpack(x))
+    self.assertAllClose(x.numpy(), openarchx.dlpack.from_dlpack(x))
 
   @jtu.sample_product(
     shape=all_shapes,
@@ -277,13 +277,13 @@ class DLPackTest(jtu.JaxTestCase):
   def testNumpyToJax(self, shape, dtype, copy, aligned):
     rng = jtu.rand_default(self.rng())
     x_np = rng(shape, dtype)
-    device = jax.devices()[0]
+    device = openarchx.devices()[0]
 
     alignment = _get_max_align_bits(dtype, device) if aligned else 2
     x_np = _ensure_alignment(x_np, desired_alignment=alignment)
 
     _from_dlpack = lambda: jnp.from_dlpack(x_np, device=device, copy=copy)
-    if copy is not None and not copy and (jax.default_backend() != "cpu"
+    if copy is not None and not copy and (openarchx.default_backend() != "cpu"
                                           or not aligned):
       self.assertRaisesRegex(
           ValueError, "Specified .* which requires a copy", _from_dlpack
@@ -293,7 +293,7 @@ class DLPackTest(jtu.JaxTestCase):
 
   def testNumpyToJaxNondefaultLayout(self):
     x = np.arange(4).reshape(2, 2).T
-    self.assertAllClose(x, jax.dlpack.from_dlpack(x))
+    self.assertAllClose(x, openarchx.dlpack.from_dlpack(x))
 
   @jtu.sample_product(shape=all_shapes, dtype=numpy_dtypes)
   @jtu.run_on_devices("cpu")  # NumPy only accepts cpu DLPacks
@@ -318,13 +318,13 @@ class CudaArrayInterfaceTest(jtu.JaxTestCase):
 
   @jtu.run_on_devices("cuda")
   def testCudaArrayInterfaceOnShardedArrayFails(self):
-    devices = jax.local_devices()
+    devices = openarchx.local_devices()
     if len(devices) <= 1:
       raise unittest.SkipTest("Test requires 2 or more devices")
-    mesh = jax.sharding.Mesh(np.array(devices), ("x",))
-    sharding = jax.sharding.NamedSharding(mesh, P("x"))
+    mesh = openarchx.sharding.Mesh(np.array(devices), ("x",))
+    sharding = openarchx.sharding.NamedSharding(mesh, P("x"))
     x = jnp.arange(16)
-    x = jax.device_put(x, sharding)
+    x = openarchx.device_put(x, sharding)
     self.assertFalse(hasattr(x, "__cuda_array_interface__"))
     with self.assertRaisesRegex(
         AttributeError,
@@ -366,7 +366,7 @@ class CudaArrayInterfaceTest(jtu.JaxTestCase):
     x = rng(shape, dtype)
     y = jnp.array(x)
     # TODO(parkers): Remove after setting 'stream' properly.
-    jax.block_until_ready(y)
+    openarchx.block_until_ready(y)
     z = cupy.asarray(y)
     self.assertEqual(y.__cuda_array_interface__["data"][0],
                      z.__cuda_array_interface__["data"][0])
@@ -401,14 +401,14 @@ class CudaArrayInterfaceTest(jtu.JaxTestCase):
 
     # using device with highest device_id for testing the correctness
     # of detecting the device id from a pointer value
-    device = jax.devices('cuda')[-1]
-    with jax.default_device(device):
+    device = openarchx.devices('cuda')[-1]
+    with openarchx.default_device(device):
       y = jnp.array(x, dtype=dtype)
       # TODO(parkers): Remove after setting 'stream' properly below.
-      jax.block_until_ready(y)
+      openarchx.block_until_ready(y)
     self.assertEqual(y.dtype, dtype)
 
-    # Using a jax array CAI provider support to construct an object
+    # Using a openarchx array CAI provider support to construct an object
     # that implements the CUDA Array Interface, versions 2 and 3.
     cai = y.__cuda_array_interface__
     stream = tuple(y.devices())[0].get_stream_for_external_ready_events()

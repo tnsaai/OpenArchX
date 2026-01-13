@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors.
+# Copyright 2025 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -12,21 +12,21 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Benchmarks for Jax tracing."""
+"""Benchmarks for OpenArchX tracing."""
 import functools
 
 import google_benchmark
-import jax
-from jax import random
-from jax.experimental.pallas.ops.tpu.splash_attention import splash_attention_kernel as splash
-from jax.experimental.pallas.ops.tpu.splash_attention import splash_attention_mask as mask_lib
-import jax.numpy as jnp
+import openarchx
+from openarchx import random
+from openarchx.experimental.pallas.ops.tpu.splash_attention import splash_attention_kernel as splash
+from openarchx.experimental.pallas.ops.tpu.splash_attention import splash_attention_mask as mask_lib
+import openarchx.numpy as jnp
 import numpy as np
 
 
 def clear_caches(state):
   state.pause_timing()
-  jax.clear_caches()
+  openarchx.clear_caches()
   state.resume_timing()
 
 
@@ -53,7 +53,7 @@ def make_mqa_splash_attention_fn_and_args():
   block_sizes = splash.BlockSizes.get_default()
 
   return (
-      jax.jit(
+      openarchx.jit(
           splash.make_splash_mqa_single_device(mask, block_sizes=block_sizes)
       )
   ), (q, k, v)
@@ -102,7 +102,7 @@ def test_pallas_mqa_splash_attention_lower_no_cache_clear(state):
 @google_benchmark.register
 @google_benchmark.option.unit(google_benchmark.kMillisecond)
 def test_jnp_dot_trace(state):
-  fn = jax.jit(jnp.dot)
+  fn = openarchx.jit(jnp.dot)
   while state:
     _ = fn.trace(jnp.arange(1024), jnp.arange(1024))
     clear_caches(state)
@@ -111,7 +111,7 @@ def test_jnp_dot_trace(state):
 @google_benchmark.register
 @google_benchmark.option.unit(google_benchmark.kMillisecond)
 def test_jnp_dot_trace_no_cache_clear(state):
-  fn = jax.jit(jnp.dot)
+  fn = openarchx.jit(jnp.dot)
   while state:
     _ = fn.trace(jnp.arange(1024), jnp.arange(1024))
 
@@ -119,7 +119,7 @@ def test_jnp_dot_trace_no_cache_clear(state):
 @google_benchmark.register
 @google_benchmark.option.unit(google_benchmark.kMillisecond)
 def test_jnp_concat_trace(state):
-  fn = jax.jit(functools.partial(jnp.concat, axis=0))
+  fn = openarchx.jit(functools.partial(jnp.concat, axis=0))
   while state:
     _ = fn.trace((jnp.ones((1024, 1)), jnp.ones((1024, 1))))
     clear_caches(state)
@@ -128,7 +128,7 @@ def test_jnp_concat_trace(state):
 @google_benchmark.register
 @google_benchmark.option.unit(google_benchmark.kMillisecond)
 def test_jnp_concat_trace_no_cache_clear(state):
-  fn = jax.jit(functools.partial(jnp.concat, axis=0))
+  fn = openarchx.jit(functools.partial(jnp.concat, axis=0))
   while state:
     _ = fn.trace((jnp.ones((1024, 1)), jnp.ones((1024, 1))))
 
@@ -140,7 +140,7 @@ def test_jnp_concat_trace_no_cache_clear(state):
 @google_benchmark.option.dense_range(128, 896, 128)
 def test_num_multiply_eqns_trace(state):
   fns = [lambda x: x * x for _ in range(state.range(0))]
-  fn = jax.jit(functools.reduce(lambda a, b: (lambda x: a(b(x))), fns))
+  fn = openarchx.jit(functools.reduce(lambda a, b: (lambda x: a(b(x))), fns))
   while state:
     _ = fn.trace(jnp.ones((1024,)))
     clear_caches(state)
@@ -153,7 +153,7 @@ def test_num_multiply_eqns_trace(state):
 @google_benchmark.option.dense_range(128, 896, 128)
 def test_num_multiply_eqns_trace_no_cache_clear(state):
   fns = [lambda x: x * x for _ in range(state.range(0))]
-  fn = jax.jit(functools.reduce(lambda a, b: (lambda x: a(b(x))), fns))
+  fn = openarchx.jit(functools.reduce(lambda a, b: (lambda x: a(b(x))), fns))
   while state:
     _ = fn.trace(jnp.ones((1024,)))
 

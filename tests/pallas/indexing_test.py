@@ -1,4 +1,4 @@
-# Copyright 2023 The JAX Authors.
+# Copyright 2023 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -17,18 +17,18 @@ import sys
 
 from absl.testing import absltest
 from absl.testing import parameterized
-import jax
-from jax import random
-from jax._src import core
-from jax._src import test_util as jtu
-from jax._src import util
-from jax._src.state import indexing
+import openarchx
+from openarchx import random
+from openarchx._src import core
+from openarchx._src import test_util as jtu
+from openarchx._src import util
+from openarchx._src.state import indexing
 import numpy as np
-import jax.numpy as jnp
-from jax.experimental import pallas as pl
+import openarchx.numpy as jnp
+from openarchx.experimental import pallas as pl
 
 if sys.platform != "win32":
-  from jax.experimental.pallas import tpu as pltpu
+  from openarchx.experimental.pallas import tpu as pltpu
 else:
   pltpu = None
 
@@ -37,7 +37,7 @@ import hypothesis.extra.numpy as hnp
 import hypothesis.strategies as hps
 
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 jtu.setup_hypothesis(max_examples=100)
 
 
@@ -83,7 +83,7 @@ def slice_indexer_strategy(draw, dim) -> Slice | slice:
 
 
 @hps.composite
-def array_indexer_strategy(draw, shape) -> jax.Array:
+def array_indexer_strategy(draw, shape) -> openarchx.Array:
   unbcast = [draw(hps.booleans()) for _ in shape]
   shape = tuple(1 if unb else s for unb, s in zip(unbcast, shape))
   return draw(hnp.arrays(dtype=np.dtype("int32"), shape=shape))
@@ -91,7 +91,7 @@ def array_indexer_strategy(draw, shape) -> jax.Array:
 
 @hps.composite
 def indexer_strategy(draw, dim, int_indexer_shape
-                    ) -> int | Slice | jax.Array:
+                    ) -> int | Slice | openarchx.Array:
   return draw(hps.one_of(
       int_indexer_strategy(dim),
       slice_indexer_strategy(dim),
@@ -100,7 +100,7 @@ def indexer_strategy(draw, dim, int_indexer_shape
 
 
 @hps.composite
-def nd_indices_strategy(draw, shape) -> tuple[int | Slice | jax.Array, ...]:
+def nd_indices_strategy(draw, shape) -> tuple[int | Slice | openarchx.Array, ...]:
   num_indices = draw(hps.integers(min_value=0, max_value=len(shape)))
   int_indexer_shape = draw(hnp.array_shapes())
   indices = tuple(draw(indexer_strategy(dim, int_indexer_shape))
@@ -205,7 +205,7 @@ class IndexerTest(jtu.JaxTestCase):
     self.assertTupleEqual(indexer.get_indexer_shape(), (8, 2))
 
   def test_ndindexer_with_transformed_ref(self):
-    @jax.jit
+    @openarchx.jit
     def f(ref, size):
       # We need the jit to make sure the ref has a dynamic size.
       indices = (ref.at[pl.ds(0, size)],)
@@ -310,14 +310,14 @@ class IndexerOpsTest(PallasBaseTest):
     n = 8
     x = jnp.ones([n, n])
     y = jnp.ones([n, n])
-    jitted_permute = jax.jit(invoke_permutes)
+    jitted_permute = openarchx.jit(invoke_permutes)
     grid = (1,)
     pl.pallas_call(
         jitted_permute,
         grid=grid,
         out_shape=[
-            jax.ShapeDtypeStruct(x.shape, x.dtype),
-            jax.ShapeDtypeStruct(x.shape, y.dtype),
+            openarchx.ShapeDtypeStruct(x.shape, x.dtype),
+            openarchx.ShapeDtypeStruct(x.shape, y.dtype),
         ],
         in_specs=[
             pl.BlockSpec(x.shape, lambda i: (0, 0)),
@@ -338,10 +338,10 @@ class IndexerOpsTest(PallasBaseTest):
       new_o_ref = o_ref.at[pl.ds(0, 8)].at[0].at[pl.ds(0, 4), pl.ds(0, 4)]
       new_o_ref[...] = x_ref[...]
 
-    x = jax.random.normal(jax.random.key(0), shape=(4, 4))
+    x = openarchx.random.normal(openarchx.random.key(0), shape=(4, 4))
     result = pl.pallas_call(
         kernel,
-        out_shape=jax.ShapeDtypeStruct((16, 16, 16), x.dtype),
+        out_shape=openarchx.ShapeDtypeStruct((16, 16, 16), x.dtype),
         interpret=True,
     )(x)
     expected = jnp.zeros((16, 16, 16)).at[0, 0:4, 0:4].set(x)
@@ -373,13 +373,13 @@ class IndexerOpsTest(PallasBaseTest):
     output_shape = left.shape
 
     # hack to reuse the same fn for np cat
-    import jax.numpy as np  # noqa: F811
+    import openarchx.numpy as np  # noqa: F811
     left_out, right_out = pl.pallas_call(
         permute_columns_in_row_kernel,
         grid=(1,),
         out_shape=[
-            jax.ShapeDtypeStruct(output_shape, jnp.float32),
-            jax.ShapeDtypeStruct(output_shape, jnp.float32)
+            openarchx.ShapeDtypeStruct(output_shape, jnp.float32),
+            openarchx.ShapeDtypeStruct(output_shape, jnp.float32)
         ],
         in_specs=[
             pl.BlockSpec(left.shape, lambda i: (0, 0)),
@@ -413,8 +413,8 @@ class IndexerOpsTest(PallasBaseTest):
     nd_indexer = NDIndexer.from_indices_shape(
         data.draw(nd_indices_strategy(el_shape), label="nd_indexer"),
         el_shape)
-    expected_shape = jax.eval_shape(lambda x: x[nd_indexer],
-                                    jax.ShapeDtypeStruct(el_shape, jnp.float32))
+    expected_shape = openarchx.eval_shape(lambda x: x[nd_indexer],
+                                    openarchx.ShapeDtypeStruct(el_shape, jnp.float32))
 
     ref = lambda x: x[nd_indexer]
     def kernel(x_ref, y_ref):
@@ -430,8 +430,8 @@ class IndexerOpsTest(PallasBaseTest):
       # TODO(sharadmv,apaszke): enable vmapping over batch axes in 2 minormost
       #                         dimensions
       shape = (*shape[:index], vmap_dim, *shape[index:])
-      ref = jax.vmap(ref, in_axes=index, out_axes=0)
-      func = jax.vmap(func, in_axes=index, out_axes=0)
+      ref = openarchx.vmap(ref, in_axes=index, out_axes=0)
+      func = openarchx.vmap(func, in_axes=index, out_axes=0)
     key = random.PRNGKey(0)
     x = random.normal(key, shape, dtype=jnp.float32)
     expected = ref(x)
@@ -476,7 +476,7 @@ class IndexerOpsTest(PallasBaseTest):
 
     val = random.normal(random.key(0), val_shape, dtype=dtype)
     # Use NumPy arrays to do nested indexing and mutation. This is really
-    # annoying to do in vanilla JAX.
+    # annoying to do in vanilla OPENARCHX.
     x = np.zeros(in_shape, dtype=dtype)
     y = x
     for indexer in indexers:
@@ -528,8 +528,8 @@ class IndexerOpsTest(PallasBaseTest):
     y1, y2 = self.pallas_call(
         body,
         out_shape=[
-            jax.ShapeDtypeStruct(vec_shape, dtype),
-            jax.ShapeDtypeStruct(ref_shape, dtype),
+            openarchx.ShapeDtypeStruct(vec_shape, dtype),
+            openarchx.ShapeDtypeStruct(ref_shape, dtype),
         ],
     )(x)
     slices = tuple(
@@ -570,7 +570,7 @@ class IndexerOpsTest(PallasBaseTest):
     x = random.normal(random.key(33), shape, dtype=dtype)
     y = self.pallas_call(
         body,
-        out_shape=jax.ShapeDtypeStruct(shape, dtype),
+        out_shape=openarchx.ShapeDtypeStruct(shape, dtype),
     )(x)
     slices = tuple(slice(i, l, 1) if s != 0 else slice(i, i + 1, 1)
                    for i, l, s in zip(indices, shape, strides))
@@ -595,7 +595,7 @@ class IndexerOpsTest(PallasBaseTest):
 
     res = self.pallas_call(
         kernel,
-        out_shape=jax.ShapeDtypeStruct((k, n), jnp.int32),
+        out_shape=openarchx.ShapeDtypeStruct((k, n), jnp.int32),
         grid_spec=pltpu.PrefetchScalarGridSpec(
             num_scalar_prefetch=0,
             in_specs=[
@@ -623,7 +623,7 @@ class IndexerOpsTest(PallasBaseTest):
 
     res = self.pallas_call(
         kernel,
-        out_shape=jax.ShapeDtypeStruct((k, n), jnp.int32),
+        out_shape=openarchx.ShapeDtypeStruct((k, n), jnp.int32),
         grid_spec=pltpu.PrefetchScalarGridSpec(
             num_scalar_prefetch=0,
             in_specs=[
@@ -650,7 +650,7 @@ class IndexerOpsTest(PallasBaseTest):
 
     res = self.pallas_call(
         kernel,
-        out_shape=jax.ShapeDtypeStruct((b, 1, n), jnp.int32),
+        out_shape=openarchx.ShapeDtypeStruct((b, 1, n), jnp.int32),
         grid_spec=pltpu.PrefetchScalarGridSpec(
             num_scalar_prefetch=0,
             in_specs=[
@@ -677,7 +677,7 @@ class IndexerOpsTest(PallasBaseTest):
 
     res = self.pallas_call(
         kernel,
-        out_shape=jax.ShapeDtypeStruct((b, m, n), jnp.int32),
+        out_shape=openarchx.ShapeDtypeStruct((b, m, n), jnp.int32),
         grid_spec=pltpu.PrefetchScalarGridSpec(
             num_scalar_prefetch=0,
             in_specs=[
@@ -707,7 +707,7 @@ class IndexerOpsTest(PallasBaseTest):
     x = jnp.array([[1, 2, 3], [4, 5, 6]], dtype=jnp.int32)
     res = self.pallas_call(
         kernel,
-        out_shape=jax.ShapeDtypeStruct((8, 8, 128), jnp.int32),
+        out_shape=openarchx.ShapeDtypeStruct((8, 8, 128), jnp.int32),
         grid=(1,),
         scratch_shapes=[pltpu.SemaphoreType.DMA]
     )(x)
@@ -794,7 +794,7 @@ class AdvancedIndexerOpsTest(PallasBaseTest):
 
     y_ = self.pallas_call(
         kernel,
-        out_shape=jax.ShapeDtypeStruct(y.shape, jnp.float32),
+        out_shape=openarchx.ShapeDtypeStruct(y.shape, jnp.float32),
     )(x, a, b, c, d)
 
     np.testing.assert_array_equal(y_, y)

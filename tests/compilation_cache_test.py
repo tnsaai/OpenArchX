@@ -1,4 +1,4 @@
-# Copyright 2021 The JAX Authors.
+# Copyright 2021 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -27,23 +27,23 @@ import tempfile
 
 from absl.testing import absltest
 from absl.testing import parameterized
-import jax
-from jax import jit
-from jax import lax
-from jax import numpy as jnp
-from jax import pmap
-from jax._src import compilation_cache as cc
-from jax._src import compiler
-from jax._src import config
-from jax._src import distributed
-from jax._src import monitoring
-from jax._src import path as pathlib
-from jax._src import test_util as jtu
-from jax._src import test_warning_util
-from jax._src import xla_bridge
-from jax._src.compilation_cache_interface import CacheInterface
-from jax._src.lib import xla_client as xc
-from jax.sharding import PartitionSpec as P
+import openarchx
+from openarchx import jit
+from openarchx import lax
+from openarchx import numpy as jnp
+from openarchx import pmap
+from openarchx._src import compilation_cache as cc
+from openarchx._src import compiler
+from openarchx._src import config
+from openarchx._src import distributed
+from openarchx._src import monitoring
+from openarchx._src import path as pathlib
+from openarchx._src import test_util as jtu
+from openarchx._src import test_warning_util
+from openarchx._src import xla_bridge
+from openarchx._src.compilation_cache_interface import CacheInterface
+from openarchx._src.lib import xla_client as xc
+from openarchx.sharding import PartitionSpec as P
 import numpy as np
 
 
@@ -125,8 +125,8 @@ class CompilationCacheTest(CompilationCacheTestCase):
       )
 
   def test_get_no_executable(self):
-    computation = jax.jit(lambda x, y: x + y).lower(1, 1).compiler_ir()
-    devices = np.array([[jax.local_devices()[0]]])
+    computation = openarchx.jit(lambda x, y: x + y).lower(1, 1).compiler_ir()
+    devices = np.array([[openarchx.local_devices()[0]]])
     compile_options = compiler.get_compile_options(
         num_replicas=1, num_partitions=1
     )
@@ -138,8 +138,8 @@ class CompilationCacheTest(CompilationCacheTestCase):
     self.assertIsNone(compile_time)
 
   def test_diff_executables(self):
-    computation1 = str(jax.jit(lambda x, y: x + y).lower(1, 1).compiler_ir())
-    computation2 = str(jax.jit(lambda x, y: x * y).lower(2, 2).compiler_ir())
+    computation1 = str(openarchx.jit(lambda x, y: x + y).lower(1, 1).compiler_ir())
+    computation2 = str(openarchx.jit(lambda x, y: x * y).lower(2, 2).compiler_ir())
     compile_options = compiler.get_compile_options(
         num_replicas=1, num_partitions=1
     )
@@ -162,11 +162,11 @@ class CompilationCacheTest(CompilationCacheTestCase):
 
   def test_put_executable(self):
     computation = (
-        jax.jit(lambda x, y: x + y)
+        openarchx.jit(lambda x, y: x + y)
         .lower(np.int32(1), np.int32(1))
         .compiler_ir()
     )
-    devices = np.array([[jax.local_devices()[0]]])
+    devices = np.array([[openarchx.local_devices()[0]]])
     compile_options = compiler.get_compile_options(
         num_replicas=1, num_partitions=1
     )
@@ -190,10 +190,10 @@ class CompilationCacheTest(CompilationCacheTestCase):
 
   def test_pmap(self):
     f = pmap(lambda x: x - lax.psum(x, "i"), axis_name="i")
-    x = np.arange(jax.device_count(), dtype=np.int32)
+    x = np.arange(openarchx.device_count(), dtype=np.int32)
     f(x)
     self.assertEqual(count_cache_items(), 1)
-    x = np.arange(jax.device_count(), dtype=np.float32)
+    x = np.arange(openarchx.device_count(), dtype=np.float32)
     f(x)
     self.assertEqual(count_cache_items(), 2)
     # TODO: create a test for calling pmap with the same input more than once
@@ -202,7 +202,7 @@ class CompilationCacheTest(CompilationCacheTestCase):
     const = jnp.array([42, 43], dtype=np.int32)
     clear_cache()
     f = pmap(lambda x: x - lax.psum(x, "i") + const[0], axis_name="i")
-    x = np.arange(jax.device_count(), dtype=np.int32)
+    x = np.arange(openarchx.device_count(), dtype=np.int32)
     self.assertAllClose(f(x), x - np.sum(x, dtype=np.int32) + np.int32(42))
     self.assertEqual(count_cache_items(), 1)
 
@@ -228,8 +228,8 @@ class CompilationCacheTest(CompilationCacheTestCase):
 
   def test_jit_sharded(self):
     mesh = jtu.create_mesh((2,), 'x')
-    with jax.set_mesh(mesh):
-      @jax.jit(in_shardings=(P("x"), P("x")), out_shardings=None)
+    with openarchx.set_mesh(mesh):
+      @openarchx.jit(in_shardings=(P("x"), P("x")), out_shardings=None)
       def f(x, y):
         return x + y
 
@@ -401,9 +401,9 @@ class CompilationCacheTest(CompilationCacheTestCase):
 
         jit(lambda x: x + 1)(1)
         self.assertNotIn(
-            "/jax/compilation_cache/cache_retrieval_time_sec", durations)
+            "/openarchx/compilation_cache/cache_retrieval_time_sec", durations)
         self.assertNotIn(
-            "/jax/compilation_cache/compile_time_saved_sec", durations)
+            "/openarchx/compilation_cache/compile_time_saved_sec", durations)
 
         # Mock time to create a long compilation time, metrics incremented with
         # a cache hit.
@@ -412,22 +412,22 @@ class CompilationCacheTest(CompilationCacheTestCase):
 
         jit(lambda x: x + 2)(1)
         self.assertGreater(
-            durations["/jax/compilation_cache/cache_retrieval_time_sec"], 0)
+            durations["/openarchx/compilation_cache/cache_retrieval_time_sec"], 0)
         self.assertGreater(
-            durations["/jax/compilation_cache/compile_time_saved_sec"], 0)
+            durations["/openarchx/compilation_cache/compile_time_saved_sec"], 0)
 
   def test_task_using_cache_metric(self):
     count_before_first_use = _counts[
-        "/jax/compilation_cache/tasks_using_cache"]
+        "/openarchx/compilation_cache/tasks_using_cache"]
     jit(lambda x: x + 1)(1)
     count_after_first_use = _counts[
-        "/jax/compilation_cache/tasks_using_cache"]
+        "/openarchx/compilation_cache/tasks_using_cache"]
     self.assertEqual(count_after_first_use, count_before_first_use + 1)
 
     # Verify that the count is incremented only once per task.
     jit(lambda x: x + 3)(3)
     count_after_second_use = _counts[
-        "/jax/compilation_cache/tasks_using_cache"]
+        "/openarchx/compilation_cache/tasks_using_cache"]
     self.assertEqual(count_after_second_use, count_after_first_use)
 
   def test_compile_requests_use_cache_metric(self):
@@ -437,8 +437,8 @@ class CompilationCacheTest(CompilationCacheTestCase):
     jit(lambda x: x + 1)(1)
 
     self.assertEqual(
-        _counts["/jax/compilation_cache/compile_requests_use_cache"]
-        - previous_counts["/jax/compilation_cache/compile_requests_use_cache"],
+        _counts["/openarchx/compilation_cache/compile_requests_use_cache"]
+        - previous_counts["/openarchx/compilation_cache/compile_requests_use_cache"],
         3)
 
   @parameterized.parameters(0, 1048576)  # 0 byte, 1 MiB
@@ -455,13 +455,13 @@ class CompilationCacheTest(CompilationCacheTestCase):
 
     if min_entry_size <= 0:
       self.assertEqual(
-          _counts["/jax/compilation_cache/cache_misses"]
-          - previous_counts["/jax/compilation_cache/cache_misses"],
+          _counts["/openarchx/compilation_cache/cache_misses"]
+          - previous_counts["/openarchx/compilation_cache/cache_misses"],
           2)
     else:
       self.assertEqual(
-          _counts["/jax/compilation_cache/cache_misses"]
-          - previous_counts["/jax/compilation_cache/cache_misses"],
+          _counts["/openarchx/compilation_cache/cache_misses"]
+          - previous_counts["/openarchx/compilation_cache/cache_misses"],
           0)
 
   def test_cache_hits_metric(self):
@@ -476,8 +476,8 @@ class CompilationCacheTest(CompilationCacheTestCase):
       jit(lambda x: x + 1)(1)
 
     self.assertEqual(
-        _counts["/jax/compilation_cache/cache_hits"]
-        - previous_counts["/jax/compilation_cache/cache_hits"],
+        _counts["/openarchx/compilation_cache/cache_hits"]
+        - previous_counts["/openarchx/compilation_cache/cache_hits"],
         1)
 
   def test_persistent_cache_hit_logging(self):
@@ -502,14 +502,14 @@ class CompilationCacheTest(CompilationCacheTestCase):
 
   def test_persistent_cache_miss_logging_with_explain(self):
     with (config.explain_cache_misses(True),
-          config.compilation_cache_dir("jax-cache")):
+          config.compilation_cache_dir("openarchx-cache")):
 
       # omitting writing to cache because compilation is too fast
       pure_fn = lambda a: jnp.array(1, dtype=jnp.int32)
       with config.persistent_cache_min_compile_time_secs(1e5):
         with self.assertLogs(level="DEBUG") as log:
           jit(lambda x: x +
-              jax.pure_callback(pure_fn, jax.ShapeDtypeStruct((), jnp.int32), x)
+              openarchx.pure_callback(pure_fn, openarchx.ShapeDtypeStruct((), jnp.int32), x)
               )(1)
         msg1 = "Not writing persistent cache entry"
         msg2 = "because it uses host callbacks"
@@ -520,7 +520,7 @@ class CompilationCacheTest(CompilationCacheTestCase):
       pure_fn = lambda a: jnp.array(1, dtype=jnp.int32)
       with self.assertLogs(level="DEBUG") as log:
         jit(lambda x: x +
-            jax.pure_callback(pure_fn, jax.ShapeDtypeStruct((), jnp.int32), x)
+            openarchx.pure_callback(pure_fn, openarchx.ShapeDtypeStruct((), jnp.int32), x)
             )(1)
       msg1 = "Not writing persistent cache entry"
       msg2 = "because it uses host callbacks"
@@ -546,7 +546,7 @@ class CompilationCacheTest(CompilationCacheTestCase):
   def test_persistent_cache_miss_logging_with_no_explain(self):
     # test that cache failure messages do not get logged in WARNING
     with (config.explain_cache_misses(False),
-          config.compilation_cache_dir("jax-cache")):
+          config.compilation_cache_dir("openarchx-cache")):
       # omitting writing to cache because compilation is too fast
       with config.persistent_cache_min_compile_time_secs(1e3):
         with self.assertLogs(level="DEBUG") as log:
@@ -559,7 +559,7 @@ class CompilationCacheTest(CompilationCacheTestCase):
       pure_fn = lambda a: jnp.array(1, dtype=jnp.int32)
       with self.assertLogs(level="DEBUG") as log:
         jit(lambda x: x +
-            jax.pure_callback(pure_fn, jax.ShapeDtypeStruct((), jnp.int32), x)
+            openarchx.pure_callback(pure_fn, openarchx.ShapeDtypeStruct((), jnp.int32), x)
             )(1)
       msg1 = "Not writing persistent cache entry"
       msg2 = "because it uses host callbacks"
@@ -601,7 +601,7 @@ class CompilationCacheTest(CompilationCacheTestCase):
   def test_backend_serialization_deserialization(self):
     backend = xla_bridge.get_backend()
     executable = (
-        jax.jit(lambda x, y: x + y)
+        openarchx.jit(lambda x, y: x + y)
         .lower(np.array(1.), np.array(1.))
         .compile()
         .runtime_executable()
@@ -609,13 +609,13 @@ class CompilationCacheTest(CompilationCacheTestCase):
     serialized_executable = backend.serialize_executable(executable)
     deserialized_executable = backend.deserialize_executable(  # type: ignore
         serialized_executable,
-        xc.DeviceList(tuple(jax.local_devices(backend=backend))), None)
+        xc.DeviceList(tuple(openarchx.local_devices(backend=backend))), None)
     self.assertEqual(
         executable.fingerprint, deserialized_executable.fingerprint)
 
   def test_persistent_cache_enable_xla_caches(self):
     s = os.sep
-    with config.compilation_cache_dir("jax-cache"):
+    with config.compilation_cache_dir("openarchx-cache"):
       with config.persistent_cache_enable_xla_caches("none"):
         compile_options = compiler.get_compile_options(
           num_replicas=1, num_partitions=1
@@ -628,15 +628,15 @@ class CompilationCacheTest(CompilationCacheTestCase):
         compile_options = compiler.get_compile_options(
           num_replicas=1, num_partitions=1
         )
-        self.assertEqual(compile_options.executable_build_options.debug_options.xla_gpu_kernel_cache_file, f"jax-cache{s}xla_gpu_kernel_cache_file")
+        self.assertEqual(compile_options.executable_build_options.debug_options.xla_gpu_kernel_cache_file, f"openarchx-cache{s}xla_gpu_kernel_cache_file")
         self.assertEqual(compile_options.executable_build_options.debug_options.xla_gpu_enable_llvm_module_compilation_parallelism, True)
-        self.assertEqual(compile_options.executable_build_options.debug_options.xla_gpu_per_fusion_autotune_cache_dir, f"jax-cache{s}xla_gpu_per_fusion_autotune_cache_dir")
+        self.assertEqual(compile_options.executable_build_options.debug_options.xla_gpu_per_fusion_autotune_cache_dir, f"openarchx-cache{s}xla_gpu_per_fusion_autotune_cache_dir")
         self.assertEqual(compile_options.executable_build_options.debug_options.xla_gpu_experimental_autotune_cache_mode, xc.AutotuneCacheMode.UPDATE)
       with config.persistent_cache_enable_xla_caches("xla_gpu_kernel_cache_file"):
         compile_options = compiler.get_compile_options(
           num_replicas=1, num_partitions=1
         )
-        self.assertEqual(compile_options.executable_build_options.debug_options.xla_gpu_kernel_cache_file, f"jax-cache{s}xla_gpu_kernel_cache_file")
+        self.assertEqual(compile_options.executable_build_options.debug_options.xla_gpu_kernel_cache_file, f"openarchx-cache{s}xla_gpu_kernel_cache_file")
         self.assertEqual(compile_options.executable_build_options.debug_options.xla_gpu_enable_llvm_module_compilation_parallelism, True)
         self.assertEqual(compile_options.executable_build_options.debug_options.xla_gpu_per_fusion_autotune_cache_dir, "")
         self.assertEqual(compile_options.executable_build_options.debug_options.xla_gpu_experimental_autotune_cache_mode, xc.AutotuneCacheMode.UPDATE)
@@ -646,7 +646,7 @@ class CompilationCacheTest(CompilationCacheTestCase):
         )
         self.assertEqual(compile_options.executable_build_options.debug_options.xla_gpu_kernel_cache_file, "")
         self.assertEqual(compile_options.executable_build_options.debug_options.xla_gpu_enable_llvm_module_compilation_parallelism, False)
-        self.assertEqual(compile_options.executable_build_options.debug_options.xla_gpu_per_fusion_autotune_cache_dir, f"jax-cache{s}xla_gpu_per_fusion_autotune_cache_dir")
+        self.assertEqual(compile_options.executable_build_options.debug_options.xla_gpu_per_fusion_autotune_cache_dir, f"openarchx-cache{s}xla_gpu_per_fusion_autotune_cache_dir")
         self.assertEqual(compile_options.executable_build_options.debug_options.xla_gpu_experimental_autotune_cache_mode, xc.AutotuneCacheMode.UPDATE)
 
   @jtu.skip_on_devices("tpu") # TPU backend does not dump on deserialize
@@ -660,13 +660,13 @@ class CompilationCacheTest(CompilationCacheTestCase):
     ):
       jit(lambda x: x + 1, compiler_options={"xla_dump_to": dump_dir1})(1)
       self.assertEqual(
-        _counts["/jax/compilation_cache/cache_hits"],
-        previous_counts["/jax/compilation_cache/cache_hits"],
+        _counts["/openarchx/compilation_cache/cache_hits"],
+        previous_counts["/openarchx/compilation_cache/cache_hits"],
       )
       jit(lambda x: x + 1, compiler_options={"xla_dump_to": dump_dir2, "xla_dump_hlo_as_proto": True, "xla_dump_hlo_as_text": True})(1)
       self.assertEqual(
-          _counts["/jax/compilation_cache/cache_hits"],
-          previous_counts["/jax/compilation_cache/cache_hits"] + 1,
+          _counts["/openarchx/compilation_cache/cache_hits"],
+          previous_counts["/openarchx/compilation_cache/cache_hits"] + 1,
       1)
       dump1_files = glob.glob(os.path.join(dump_dir1, "*after_optimizations.txt"))
       dump2_files = glob.glob(os.path.join(dump_dir2, "*after_optimizations.txt"))
@@ -700,16 +700,16 @@ class CompilationCacheDisabledTest(CompilationCacheTestCase):
   def test_tasks_disable_cache_metric(self):
     with config.enable_compilation_cache(False):
       count_before_first_use = _counts[
-          "/jax/compilation_cache/task_disabled_cache"]
+          "/openarchx/compilation_cache/task_disabled_cache"]
       jit(lambda x: x + 1)(1)
       count_after_first_use = _counts[
-          "/jax/compilation_cache/task_disabled_cache"]
+          "/openarchx/compilation_cache/task_disabled_cache"]
       self.assertEqual(count_after_first_use - count_before_first_use, 1)
 
       # Verify that the count is incremented only once per task.
       jit(lambda x: x + 3)(3)
       count_after_second_use = _counts[
-          "/jax/compilation_cache/task_disabled_cache"]
+          "/openarchx/compilation_cache/task_disabled_cache"]
       self.assertEqual(count_after_second_use, count_after_first_use)
 
   def test_persistent_cache_enable_xla_caches_disabled(self):

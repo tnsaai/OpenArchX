@@ -1,4 +1,4 @@
-# Copyright 2018 The JAX Authors.
+# Copyright 2018 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -24,17 +24,17 @@ import scipy.integrate
 import scipy.special as osp_special
 import scipy.cluster as osp_cluster
 
-import jax
-import jax.dtypes
-from jax import numpy as jnp
-from jax import lax
-from jax import scipy as jsp
-from jax._src.scipy import special as lsp_special_internal
-from jax._src import test_util as jtu
-from jax.scipy import special as lsp_special
-from jax.scipy import cluster as lsp_cluster
+import openarchx
+import openarchx.dtypes
+from openarchx import numpy as jnp
+from openarchx import lax
+from openarchx import scipy as jsp
+from openarchx._src.scipy import special as lsp_special_internal
+from openarchx._src import test_util as jtu
+from openarchx.scipy import special as lsp_special
+from openarchx.scipy import cluster as lsp_cluster
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 scipy_version = jtu.parse_version(scipy.version.version)
 
@@ -108,7 +108,7 @@ class LaxBackedScipyTests(jtu.JaxTestCase):
     return_sign=[False, True],
   )
   @jtu.ignore_warning(category=RuntimeWarning, message="invalid value encountered in .*")
-  @jax.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
+  @openarchx.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
   def testLogSumExp(self, shapes, dtype, axis,
                     keepdims, return_sign, use_b):
     if jnp.issubdtype(dtype, jnp.complexfloating) and scipy_version < (1, 13, 0):
@@ -125,7 +125,7 @@ class LaxBackedScipyTests(jtu.JaxTestCase):
         res = osp_special.logsumexp(array_to_reduce, axis, keepdims=keepdims,
                                     return_sign=return_sign, b=scale_array)
         if dtype == np.int32:
-          res = jax.tree.map(lambda x: x.astype('float32'), res)
+          res = openarchx.tree.map(lambda x: x.astype('float32'), res)
         return res
 
       def lax_fun(array_to_reduce, scale_array):
@@ -138,7 +138,7 @@ class LaxBackedScipyTests(jtu.JaxTestCase):
         res = osp_special.logsumexp(array_to_reduce, axis, keepdims=keepdims,
                                     return_sign=return_sign)
         if dtype == np.int32:
-          res = jax.tree.map(lambda x: x.astype('float32'), res)
+          res = openarchx.tree.map(lambda x: x.astype('float32'), res)
         return res
 
       def lax_fun(array_to_reduce):
@@ -167,7 +167,7 @@ class LaxBackedScipyTests(jtu.JaxTestCase):
     self.assertAllClose(sign * np.exp(logsumexp).astype(x.dtype), expected_sumexp, rtol=tol)
 
   def testLogSumExpZeros(self):
-    # Regression test for https://github.com/jax-ml/jax/issues/5370
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/5370
     scipy_fun = lambda a, b: osp_special.logsumexp(a, b=b)
     lax_fun = lambda a, b: lsp_special.logsumexp(a, b=b)
     args_maker = lambda: [np.array([-1000, -2]), np.array([1, 0])]
@@ -175,16 +175,16 @@ class LaxBackedScipyTests(jtu.JaxTestCase):
     self._CompileAndCheck(lax_fun, args_maker)
 
   def testLogSumExpOnes(self):
-    # Regression test for https://github.com/jax-ml/jax/issues/7390
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/7390
     args_maker = lambda: [np.ones(4, dtype='float32')]
-    with jax.debug_infs(True):
+    with openarchx.debug_infs(True):
       self._CheckAgainstNumpy(osp_special.logsumexp, lsp_special.logsumexp, args_maker)
       self._CompileAndCheck(lsp_special.logsumexp, args_maker)
 
   def testLogSumExpNans(self):
-    # Regression test for https://github.com/jax-ml/jax/issues/7634
-    with jax.debug_nans(True):
-      with jax.disable_jit():
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/7634
+    with openarchx.debug_nans(True):
+      with openarchx.disable_jit():
         result = lsp_special.logsumexp(1.0)
         self.assertEqual(result, 1.0)
 
@@ -211,7 +211,7 @@ class LaxBackedScipyTests(jtu.JaxTestCase):
 
   def testLogSumExpWhereGrad(self):
     x = jnp.array([0., 0., 0., 0., 100.])
-    g = jax.grad(lambda x: lsp_special.logsumexp(x, where=jnp.arange(5) < 4))(x)
+    g = openarchx.grad(lambda x: lsp_special.logsumexp(x, where=jnp.arange(5) < 4))(x)
     self.assertAllClose(g, jnp.array([0.25, 0.25, 0.25, 0.25, 0.]))
 
   @jtu.sample_product(
@@ -219,7 +219,7 @@ class LaxBackedScipyTests(jtu.JaxTestCase):
     dtype=float_dtypes,
     d=[1, 2, 5],
   )
-  @jax.numpy_rank_promotion('raise')
+  @openarchx.numpy_rank_promotion('raise')
   def testMultigammaln(self, shape, dtype, d):
     def scipy_fun(a):
       return osp_special.multigammaln(a, d)
@@ -246,7 +246,7 @@ class LaxBackedScipyTests(jtu.JaxTestCase):
   def testIssue13267(self):
     """Tests betaln(x, 1) across wide range of x."""
     xs = jnp.geomspace(1, 1e30, 1000)
-    primals_out, tangents_out = jax.jvp(lsp_special.betaln, primals=[xs, 1.0], tangents=[jnp.ones_like(xs), 0.0])
+    primals_out, tangents_out = openarchx.jvp(lsp_special.betaln, primals=[xs, 1.0], tangents=[jnp.ones_like(xs), 0.0])
     # Check that betaln(x, 1) = -log(x).
     # Betaln is still not perfect for small values, hence the atol (but it's close)
     atol = 1e-3 if jtu.test_device_matches(["tpu"]) else 1e-5
@@ -258,12 +258,12 @@ class LaxBackedScipyTests(jtu.JaxTestCase):
     self.assertAllClose(lsp_special.xlogy(0., 0.), 0., check_dtypes=False)
 
   def testGradOfXlogyAtZero(self):
-    # https://github.com/jax-ml/jax/issues/15598
+    # https://github.com/openarchx-ml/openarchx/issues/15598
     x0, y0 = 0.0, 3.0
-    d_xlog1py_dx = jax.grad(lsp_special.xlogy, argnums=0)(x0, y0)
+    d_xlog1py_dx = openarchx.grad(lsp_special.xlogy, argnums=0)(x0, y0)
     self.assertAllClose(d_xlog1py_dx, lax.log(y0))
 
-    d_xlog1py_dy = jax.grad(lsp_special.xlogy, argnums=1)(x0, y0)
+    d_xlog1py_dy = openarchx.grad(lsp_special.xlogy, argnums=1)(x0, y0)
     self.assertAllClose(d_xlog1py_dy, 0.0)
 
     jtu.check_grads(lsp_special.xlogy, (x0, y0), order=2)
@@ -272,12 +272,12 @@ class LaxBackedScipyTests(jtu.JaxTestCase):
     self.assertAllClose(lsp_special.xlog1py(0., -1.), 0., check_dtypes=False)
 
   def testGradOfXlog1pyAtZero(self):
-    # https://github.com/jax-ml/jax/issues/15598
+    # https://github.com/openarchx-ml/openarchx/issues/15598
     x0, y0 = 0.0, 3.0
-    d_xlog1py_dx = jax.grad(lsp_special.xlog1py, argnums=0)(x0, y0)
+    d_xlog1py_dx = openarchx.grad(lsp_special.xlog1py, argnums=0)(x0, y0)
     self.assertAllClose(d_xlog1py_dx, lax.log1p(y0))
 
-    d_xlog1py_dy = jax.grad(lsp_special.xlog1py, argnums=1)(x0, y0)
+    d_xlog1py_dy = openarchx.grad(lsp_special.xlog1py, argnums=1)(x0, y0)
     self.assertAllClose(d_xlog1py_dy, 0.0)
 
     jtu.check_grads(lsp_special.xlog1py, (x0, y0), order=2)
@@ -296,9 +296,9 @@ class LaxBackedScipyTests(jtu.JaxTestCase):
                     rtol=.1, eps=1e-3)
 
   def testGradOfEntrAtZero(self):
-    # https://github.com/jax-ml/jax/issues/15709
-    self.assertEqual(jax.jacfwd(lsp_special.entr)(0.0), jnp.inf)
-    self.assertEqual(jax.jacrev(lsp_special.entr)(0.0), jnp.inf)
+    # https://github.com/openarchx-ml/openarchx/issues/15709
+    self.assertEqual(openarchx.jacfwd(lsp_special.entr)(0.0), jnp.inf)
+    self.assertEqual(openarchx.jacrev(lsp_special.entr)(0.0), jnp.inf)
 
   @jtu.sample_product(
     [dict(order=order, z=z, n_iter=n_iter)
@@ -400,10 +400,10 @@ class LaxBackedScipyTests(jtu.JaxTestCase):
   @jtu.ignore_warning(category=DeprecationWarning,
                       message=".*scipy.special.sph_harm.*")
   @unittest.skipIf(scipy_version >= (1, 17, 0), "scipy.special.sph_harm has been removed.")
-  @jax.numpy_dtype_promotion('standard')  # This test explicitly exercises dtype promotion
+  @openarchx.numpy_dtype_promotion('standard')  # This test explicitly exercises dtype promotion
   def testSphHarmAccuracy(self):
     if not hasattr(lsp_special, 'sph_harm'):
-      self.skipTest("jax.scipy.special.sph_harm has been removed.")
+      self.skipTest("openarchx.scipy.special.sph_harm has been removed.")
     m = jnp.arange(-3, 3)[:, None]
     n = jnp.arange(3, 6)
     n_max = 5
@@ -419,11 +419,11 @@ class LaxBackedScipyTests(jtu.JaxTestCase):
   @jtu.ignore_warning(category=DeprecationWarning,
                       message=".*scipy.special.sph_harm.*")
   @unittest.skipIf(scipy_version >= (1, 17, 0), "scipy.special.sph_harm has been removed.")
-  @jax.numpy_dtype_promotion('standard')  # This test explicitly exercises dtype promotion
+  @openarchx.numpy_dtype_promotion('standard')  # This test explicitly exercises dtype promotion
   def testSphHarmOrderZeroDegreeZero(self):
     """Tests the spherical harmonics of order zero and degree zero."""
     if not hasattr(lsp_special, 'sph_harm'):
-      self.skipTest("jax.scipy.special.sph_harm has been removed.")
+      self.skipTest("openarchx.scipy.special.sph_harm has been removed.")
     theta = jnp.array([0.3])
     phi = jnp.array([2.3])
     n_max = 0
@@ -437,11 +437,11 @@ class LaxBackedScipyTests(jtu.JaxTestCase):
   @jtu.ignore_warning(category=DeprecationWarning,
                       message=".*scipy.special.sph_harm.*")
   @unittest.skipIf(scipy_version >= (1, 17, 0), "scipy.special.sph_harm has been removed.")
-  @jax.numpy_dtype_promotion('standard')  # This test explicitly exercises dtype promotion
+  @openarchx.numpy_dtype_promotion('standard')  # This test explicitly exercises dtype promotion
   def testSphHarmOrderZeroDegreeOne(self):
     """Tests the spherical harmonics of order one and degree zero."""
     if not hasattr(lsp_special, 'sph_harm'):
-      self.skipTest("jax.scipy.special.sph_harm has been removed.")
+      self.skipTest("openarchx.scipy.special.sph_harm has been removed.")
     theta = jnp.array([2.0])
     phi = jnp.array([3.1])
     n_max = 1
@@ -455,11 +455,11 @@ class LaxBackedScipyTests(jtu.JaxTestCase):
   @jtu.ignore_warning(category=DeprecationWarning,
                       message=".*scipy.special.sph_harm.*")
   @unittest.skipIf(scipy_version >= (1, 17, 0), "scipy.special.sph_harm has been removed.")
-  @jax.numpy_dtype_promotion('standard')  # This test explicitly exercises dtype promotion
+  @openarchx.numpy_dtype_promotion('standard')  # This test explicitly exercises dtype promotion
   def testSphHarmOrderOneDegreeOne(self):
     """Tests the spherical harmonics of order one and degree one."""
     if not hasattr(lsp_special, 'sph_harm'):
-      self.skipTest("jax.scipy.special.sph_harm has been removed.")
+      self.skipTest("openarchx.scipy.special.sph_harm has been removed.")
     theta = jnp.array([2.0])
     phi = jnp.array([2.5])
     n_max = 1
@@ -480,11 +480,11 @@ class LaxBackedScipyTests(jtu.JaxTestCase):
   @jtu.ignore_warning(category=DeprecationWarning,
                       message=".*scipy.special.sph_harm.*")
   @unittest.skipIf(scipy_version >= (1, 17, 0), "scipy.special.sph_harm has been removed.")
-  @jax.numpy_dtype_promotion('standard')  # This test explicitly exercises dtype promotion
+  @openarchx.numpy_dtype_promotion('standard')  # This test explicitly exercises dtype promotion
   def testSphHarmForJitAndAgainstNumpy(self, l_max, num_z, dtype):
     """Tests against JIT compatibility and Numpy."""
     if not hasattr(lsp_special, 'sph_harm'):
-      self.skipTest("jax.scipy.special.sph_harm has been removed.")
+      self.skipTest("openarchx.scipy.special.sph_harm has been removed.")
     if jtu.is_device_tpu_at_least(6):
       self.skipTest("TODO(b/364258243): fails on TPU v6+")
     n_max = l_max
@@ -509,11 +509,11 @@ class LaxBackedScipyTests(jtu.JaxTestCase):
   @jtu.ignore_warning(category=DeprecationWarning,
                       message=".*scipy.special.sph_harm.*")
   @unittest.skipIf(scipy_version >= (1, 17, 0), "scipy.special.sph_harm has been removed.")
-  @jax.numpy_dtype_promotion('standard')  # This test explicitly exercises dtype promotion
+  @openarchx.numpy_dtype_promotion('standard')  # This test explicitly exercises dtype promotion
   def testSphHarmCornerCaseWithWrongNmax(self):
     """Tests the corner case where `n_max` is not the maximum value of `n`."""
     if not hasattr(lsp_special, 'sph_harm'):
-      self.skipTest("jax.scipy.special.sph_harm has been removed.")
+      self.skipTest("openarchx.scipy.special.sph_harm has been removed.")
     m = jnp.array([2])
     n = jnp.array([10])
     n_clipped = jnp.array([6])
@@ -533,7 +533,7 @@ class LaxBackedScipyTests(jtu.JaxTestCase):
     ],
     dtype=jtu.dtypes.all_integer,
   )
-  @jax.numpy_dtype_promotion('standard')  # This test explicitly exercises dtype promotion
+  @openarchx.numpy_dtype_promotion('standard')  # This test explicitly exercises dtype promotion
   def testSphHarmY(self, l_max, num_z, dtype):
     if jtu.is_device_tpu_at_least(6):
       self.skipTest("TODO(b/364258243): fails on TPU v6+")
@@ -571,7 +571,7 @@ class LaxBackedScipyTests(jtu.JaxTestCase):
   def testPolar(
     self, n_zero_sv, degeneracy, geometric_spectrum, max_sv, shape, method,
       side, nonzero_condition_number, dtype, seed):
-    """ Tests jax.scipy.linalg.polar."""
+    """ Tests openarchx.scipy.linalg.polar."""
     if not jtu.test_device_matches(["cpu"]):
       if jnp.dtype(dtype).name in ("bfloat16", "float16"):
         raise unittest.SkipTest("Skip half precision off CPU.")
@@ -669,14 +669,14 @@ class LaxBackedScipyTests(jtu.JaxTestCase):
     dtype=float_dtypes + int_dtypes,
   )
   @jtu.skip_on_devices("tpu")  # TODO(jakevdp): fix and re-enable this test.
-  @jax.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
+  @openarchx.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
   def testIntegrateTrapezoid(self, yshape, xshape, dtype, dx, axis):
     rng = jtu.rand_default(self.rng())
     args_maker = lambda: [rng(yshape, dtype), rng(xshape, dtype) if xshape is not None else None]
     np_fun = partial(scipy.integrate.trapezoid, dx=dx, axis=axis)
-    jnp_fun = partial(jax.scipy.integrate.trapezoid, dx=dx, axis=axis)
+    jnp_fun = partial(openarchx.scipy.integrate.trapezoid, dx=dx, axis=axis)
     tol = jtu.tolerance(dtype, {np.float16: 2e-3, np.float64: 1e-12,
-                                jax.dtypes.bfloat16: 4e-2})
+                                openarchx.dtypes.bfloat16: 4e-2})
     self._CheckAgainstNumpy(np_fun, jnp_fun, args_maker, tol=tol,
                             check_dtypes=False)
     self._CompileAndCheck(jnp_fun, args_maker, atol=tol, rtol=tol,

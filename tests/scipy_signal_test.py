@@ -1,4 +1,4 @@
-# Copyright 2020 The JAX Authors.
+# Copyright 2020 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -21,14 +21,14 @@ from absl.testing import absltest
 import numpy as np
 import scipy.signal as osp_signal
 
-import jax
-from jax import lax
-import jax.numpy as jnp
-from jax._src import dtypes
-from jax._src import test_util as jtu
-import jax.scipy.signal as jsp_signal
+import openarchx
+from openarchx import lax
+import openarchx.numpy as jnp
+from openarchx._src import dtypes
+from openarchx._src import test_util as jtu
+import openarchx.scipy.signal as jsp_signal
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 onedim_shapes = [(1,), (2,), (5,), (10,)]
 twodim_shapes = [(1, 1), (2, 2), (2, 3), (3, 4), (4, 4)]
@@ -234,7 +234,7 @@ class LaxBackedScipySignalTests(jtu.JaxTestCase):
 
     def osp_fun(x, y):
       freqs, Pxy = osp_signal.csd(x, y, **kwds)
-      # Make type-casting the same as JAX.
+      # Make type-casting the same as OPENARCHX.
       return freqs.astype(_real_dtype(dtype)), Pxy.astype(_complex_dtype(dtype))
     jsp_fun = partial(jsp_signal.csd, **kwds)
     tol = {
@@ -278,7 +278,7 @@ class LaxBackedScipySignalTests(jtu.JaxTestCase):
       # When the identical parameters are given, jsp-version follows
       # the behavior with copied parameters.
       freqs, Pxy = osp_signal.csd(x, y.copy(), **kwds)
-      # Make type-casting the same as JAX.
+      # Make type-casting the same as OPENARCHX.
       return freqs.astype(_real_dtype(dtype)), Pxy.astype(_complex_dtype(dtype))
     jsp_fun = partial(jsp_signal.csd, **kwds)
     tol = {

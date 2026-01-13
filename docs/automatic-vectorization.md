@@ -17,16 +17,16 @@ kernelspec:
 
 <!--* freshness: { reviewed: '2024-05-03' } *-->
 
-In the previous section we discussed JIT compilation via the {func}`jax.jit` function.
-This notebook discusses another of JAX's transforms: vectorization via {func}`jax.vmap`.
+In the previous section we discussed JIT compilation via the {func}`openarchx.jit` function.
+This notebook discusses another of OPENARCHX's transforms: vectorization via {func}`openarchx.vmap`.
 
 ## Manual vectorization
 
 Consider the following simple code that computes the convolution of two one-dimensional vectors:
 
 ```{code-cell}
-import jax
-import jax.numpy as jnp
+import openarchx
+import openarchx.numpy as jnp
 
 x = jnp.arange(5)
 w = jnp.array([2., 3., 4.])
@@ -75,24 +75,24 @@ def manually_vectorized_convolve(xs, ws):
 manually_vectorized_convolve(xs, ws)
 ```
 
-Such re-implementation can be messy and error-prone as the complexity of a function increases; fortunately JAX provides another way.
+Such re-implementation can be messy and error-prone as the complexity of a function increases; fortunately OPENARCHX provides another way.
 
 ## Automatic vectorization
 
-In JAX, the {func}`jax.vmap` transformation is designed to generate such a vectorized implementation of a function automatically:
+In OPENARCHX, the {func}`openarchx.vmap` transformation is designed to generate such a vectorized implementation of a function automatically:
 
 ```{code-cell}
-auto_batch_convolve = jax.vmap(convolve)
+auto_batch_convolve = openarchx.vmap(convolve)
 
 auto_batch_convolve(xs, ws)
 ```
 
-It does this by tracing the function similarly to {func}`jax.jit`, and automatically adding batch axes at the beginning of each input.
+It does this by tracing the function similarly to {func}`openarchx.jit`, and automatically adding batch axes at the beginning of each input.
 
 If the batch dimension is not the first, you may use the `in_axes` and `out_axes` arguments to specify the location of the batch dimension in inputs and outputs. These may be an integer if the batch axis is the same for all inputs and outputs, or lists, otherwise.
 
 ```{code-cell}
-auto_batch_convolve_v2 = jax.vmap(convolve, in_axes=1, out_axes=1)
+auto_batch_convolve_v2 = openarchx.vmap(convolve, in_axes=1, out_axes=1)
 
 xst = jnp.transpose(xs)
 wst = jnp.transpose(ws)
@@ -100,20 +100,20 @@ wst = jnp.transpose(ws)
 auto_batch_convolve_v2(xst, wst)
 ```
 
-{func}`jax.vmap` also supports the case where only one of the arguments is batched: for example, if you would like to convolve to a single set of weights `w` with a batch of vectors `x`; in this case the `in_axes` argument can be set to `None`:
+{func}`openarchx.vmap` also supports the case where only one of the arguments is batched: for example, if you would like to convolve to a single set of weights `w` with a batch of vectors `x`; in this case the `in_axes` argument can be set to `None`:
 
 ```{code-cell}
-batch_convolve_v3 = jax.vmap(convolve, in_axes=[0, None])
+batch_convolve_v3 = openarchx.vmap(convolve, in_axes=[0, None])
 
 batch_convolve_v3(xs, w)
 ```
 
 ## Combining transformations
 
-As with all JAX transformations, {func}`jax.jit` and {func}`jax.vmap` are designed to be composable, which means you can wrap a vmapped function with `jit`, or a jitted function with `vmap`, and everything will work correctly:
+As with all OPENARCHX transformations, {func}`openarchx.jit` and {func}`openarchx.vmap` are designed to be composable, which means you can wrap a vmapped function with `jit`, or a jitted function with `vmap`, and everything will work correctly:
 
 ```{code-cell}
-jitted_batch_convolve = jax.jit(auto_batch_convolve)
+jitted_batch_convolve = openarchx.jit(auto_batch_convolve)
 
 jitted_batch_convolve(xs, ws)
 ```

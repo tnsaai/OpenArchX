@@ -1,4 +1,4 @@
-# Copyright 2024 The JAX Authors.
+# Copyright 2024 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -14,17 +14,17 @@
 
 import sys
 from absl.testing import absltest
-import jax
-from jax._src import test_util as jtu
-import jax.numpy as jnp
+import openarchx
+from openarchx._src import test_util as jtu
+import openarchx.numpy as jnp
 import numpy as np
 
 if sys.platform != "win32":
-  from jax.experimental.pallas.ops.gpu import paged_attention
+  from openarchx.experimental.pallas.ops.gpu import paged_attention
 else:
   paged_attention = None
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 
 def _generate_qkv(
@@ -40,12 +40,12 @@ def _generate_qkv(
   assert max_seq_len % page_size == 0
   max_num_blocks_per_seq = max_seq_len // page_size
   total_pages = batch_size * max_num_blocks_per_seq
-  k1, k2, k3, k4 = jax.random.split(prng_key, 4)
-  k_pages = jax.random.normal(
+  k1, k2, k3, k4 = openarchx.random.split(prng_key, 4)
+  k_pages = openarchx.random.normal(
       k1, (num_kv_heads, total_pages, page_size, head_dim), dtype=dtype
   )
   k_pages = k_pages / jnp.linalg.norm(k_pages, axis=-1)[..., None]
-  v_pages = jax.random.normal(
+  v_pages = openarchx.random.normal(
       k2, (num_kv_heads, total_pages, page_size, head_dim), dtype=dtype
   )
   v_pages = v_pages / jnp.linalg.norm(v_pages, axis=-1)[..., None]
@@ -53,29 +53,29 @@ def _generate_qkv(
   block_tables = jnp.arange(
       batch_size * max_num_blocks_per_seq, dtype=jnp.int32
   )
-  block_tables = jax.random.permutation(k3, block_tables, independent=True)
+  block_tables = openarchx.random.permutation(k3, block_tables, independent=True)
   block_tables = block_tables.reshape(batch_size, max_num_blocks_per_seq)
-  q = jax.random.normal(k4, (batch_size, num_heads, head_dim), dtype=dtype)
+  q = openarchx.random.normal(k4, (batch_size, num_heads, head_dim), dtype=dtype)
   q = q / jnp.linalg.norm(q, axis=-1)[..., None]
   return q, k_pages, v_pages, block_tables
 
 
-def _reconstruct_kv(block_tables: jax.Array, pages: jax.Array) -> jax.Array:
+def _reconstruct_kv(block_tables: openarchx.Array, pages: openarchx.Array) -> openarchx.Array:
   def fn(_block_tables, _pages):
     head_dim = _pages.shape[-1]
     out = _pages[_block_tables]  # [max_num_blocks_per_seq, page_size, head_dim]
 
     return out.reshape(-1, head_dim)
 
-  with_batch = jax.vmap(fn, (0, None), 0)
-  attn_fn = jax.vmap(with_batch, (None, 0), 1)
+  with_batch = openarchx.vmap(fn, (0, None), 0)
+  attn_fn = openarchx.vmap(with_batch, (None, 0), 1)
 
   out = attn_fn(block_tables, pages)
   out = jnp.swapaxes(out, 1, 2)
 
   return out
 
-def _quantize(x: jax.Array, dtype=jnp.int8):
+def _quantize(x: openarchx.Array, dtype=jnp.int8):
   if isinstance(dtype, jnp.floating):
     max_val = jnp.astype(jnp.finfo(dtype).max, x.dtype)
   else:
@@ -96,7 +96,7 @@ class PallasBaseTest(jtu.JaxTestCase):
       self.skipTest("Must only run on GPUs, or CPUs")
     if jtu.test_device_matches(["cpu"]) and not self.INTERPRET:
       self.skipTest("On CPU, the test works only in interpret mode")
-    if jax.config.x64_enabled:
+    if openarchx.config.x64_enabled:
       self.skipTest("The test works only in 32-bit")
     if jtu.test_device_matches(
         ["cuda"]
@@ -144,7 +144,7 @@ class PagedAttentionKernelTest(PallasBaseTest):
         num_kv_heads,
         num_kv_heads * q_kv_head_ratio,
         head_dim,
-        jax.random.key(0),
+        openarchx.random.key(0),
         dtype,
     )
     k = _reconstruct_kv(block_tables, k_pages)
@@ -210,7 +210,7 @@ class PagedAttentionKernelTest(PallasBaseTest):
         num_kv_heads,
         num_kv_heads * q_kv_head_ratio,
         head_dim,
-        jax.random.key(0),
+        openarchx.random.key(0),
         dtype,
     )
     k = _reconstruct_kv(block_tables, k_pages)

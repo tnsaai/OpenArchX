@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors.
+# Copyright 2025 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -11,10 +11,10 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-"""Tests for backwards compatibility of serialization of JAX exports.
+"""Tests for backwards compatibility of serialization of OPENARCHX exports.
 
-Whenever we change the serialization format for jax.export.Exported
-(see file jax.export.serialization), we should first save a serialization
+Whenever we change the serialization format for openarchx.export.Exported
+(see file openarchx.export.serialization), we should first save a serialization
 of the current format and add a test that it can be deserialized and it has
 the expected behavior.
 
@@ -28,14 +28,14 @@ To add a new test:
   * Run the test. This will save the serialized data in
     TEST_UNDECLARED_OUTPUTS_DIR (or "/tmp/back_compat_testdata" if not set).
   * Copy the test data defined in the output file, to the file
-    jax._src.internal_test_util.export_back_compat_test_data.export_{name}.py.
+    openarchx._src.internal_test_util.export_back_compat_test_data.export_{name}.py.
   * Add a new import statement to this file to import that module
 
 This process will ensure that the saved serialized export can be read by
 future code version (backward compatibility of the deserializer). To check
 forward compatibility you'd have to check out an older version of the code
 and cherry pick a new version of the directory
-`jax._src.internal_test_util.export_back_compat_test_data`.
+`openarchx._src.internal_test_util.export_back_compat_test_data`.
 """
 
 import logging
@@ -53,17 +53,17 @@ try:
 except (ModuleNotFoundError, ImportError):
   CAN_SERIALIZE = False
 
-import jax
-from jax._src import config
-from jax._src import core
-from jax._src.export import _export
-from jax._src.export.serialization import _SERIALIZATION_VERSION
-from jax.sharding import PartitionSpec as P
-from jax._src import test_util as jtu
+import openarchx
+from openarchx._src import config
+from openarchx._src import core
+from openarchx._src.export import _export
+from openarchx._src.export.serialization import _SERIALIZATION_VERSION
+from openarchx.sharding import PartitionSpec as P
+from openarchx._src import test_util as jtu
 
-from jax._src.internal_test_util.export_back_compat_test_data import export_with_specified_sharding
-from jax._src.internal_test_util.export_back_compat_test_data import export_with_unspecified_sharding
-from jax._src.internal_test_util.export_back_compat_test_data import export_with_memory_space
+from openarchx._src.internal_test_util.export_back_compat_test_data import export_with_specified_sharding
+from openarchx._src.internal_test_util.export_back_compat_test_data import export_with_unspecified_sharding
+from openarchx._src.internal_test_util.export_back_compat_test_data import export_with_memory_space
 
 config.parse_flags_with_absl()
 jtu.request_cpu_devices(8)
@@ -121,13 +121,13 @@ class CompatTest(jtu.JaxTestCase):
       self.skipTest("Testing only the CPU serialization")
     a = np.arange(16 * 4, dtype=np.float32).reshape((16, 4))
     mesh = jtu.create_mesh((2,), "x")
-    with jax.set_mesh(mesh):
-      @jax.jit(in_shardings=(jax.sharding.NamedSharding(mesh, P("x", None),),),
-               out_shardings=jax.sharding.NamedSharding(mesh, P(None, "x")))
+    with openarchx.set_mesh(mesh):
+      @openarchx.jit(in_shardings=(openarchx.sharding.NamedSharding(mesh, P("x", None),),),
+               out_shardings=openarchx.sharding.NamedSharding(mesh, P(None, "x")))
       def f(b):
         return b * 2.
 
-      a = jax.device_put(a, jax.sharding.NamedSharding(mesh, P("x", None)))
+      a = openarchx.device_put(a, openarchx.sharding.NamedSharding(mesh, P("x", None)))
       if testdata is None:
         serialized = self.export_and_serialize(f, a)
       else:
@@ -154,12 +154,12 @@ class CompatTest(jtu.JaxTestCase):
 
     # Output sharding is not specified
     mesh = jtu.create_mesh((2,), "x")
-    with jax.set_mesh(mesh):
-      @jax.jit(in_shardings=(jax.sharding.NamedSharding(mesh, P("x", None),),))
+    with openarchx.set_mesh(mesh):
+      @openarchx.jit(in_shardings=(openarchx.sharding.NamedSharding(mesh, P("x", None),),))
       def f(b):
         return b * 2.
 
-      a = jax.device_put(a, jax.sharding.NamedSharding(mesh, P("x", None)))
+      a = openarchx.device_put(a, openarchx.sharding.NamedSharding(mesh, P("x", None)))
       if testdata is None:
         serialized = self.export_and_serialize(f, a)
       else:
@@ -182,11 +182,11 @@ class CompatTest(jtu.JaxTestCase):
   def test_with_memory_space(self, testdata: dict[str, Any] | None):
     # This test is based on export_test.py::test_memory_space_from_arg
     mesh = jtu.create_mesh((2,), "x")
-    with jax.set_mesh(mesh):
-      shd = jax.sharding.NamedSharding(mesh, P("x", None),
+    with openarchx.set_mesh(mesh):
+      shd = openarchx.sharding.NamedSharding(mesh, P("x", None),
                                        memory_kind="pinned_host")
-      a = jax.device_put(np.ones((2, 3), dtype=np.float32), shd)
-      f = jax.jit(lambda x: x)
+      a = openarchx.device_put(np.ones((2, 3), dtype=np.float32), shd)
+      f = openarchx.jit(lambda x: x)
 
       if testdata is None:
         serialized = self.export_and_serialize(

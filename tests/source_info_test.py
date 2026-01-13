@@ -1,4 +1,4 @@
-# Copyright 2023 The JAX Authors.
+# Copyright 2023 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -16,12 +16,12 @@ import inspect
 
 from absl.testing import absltest
 
-import jax
-from jax import lax
-from jax._src import source_info_util
-from jax._src import test_util as jtu
+import openarchx
+from openarchx import lax
+from openarchx._src import source_info_util
+from openarchx._src import test_util as jtu
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 
 class SourceInfoTest(jtu.JaxTestCase):
@@ -31,7 +31,7 @@ class SourceInfoTest(jtu.JaxTestCase):
     # 'f' should be inlined into both 'g' and 'h', using the source line
     # information of the call site. In particular, the source line information
     # of 'h' should not refer to the source information of 'g'.
-    @jax.jit(inline=True)
+    @openarchx.jit(inline=True)
     def f(x): return lax.add(x, 3)
 
     def g(x): return lax.add(f(x), 4)
@@ -41,7 +41,7 @@ class SourceInfoTest(jtu.JaxTestCase):
     for fn in (g, h):
       lines, fn_startline = inspect.getsourcelines(fn)
       fn_endline = fn_startline + len(lines)
-      jaxpr = jax.make_jaxpr(fn)(2)
+      jaxpr = openarchx.make_jaxpr(fn)(2)
       for eqn in jaxpr.eqns:
         frame = source_info_util.user_frame(eqn.source_info.traceback)
         assert frame is not None, eqn

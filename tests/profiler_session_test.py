@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors.
+# Copyright 2025 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -16,9 +16,9 @@ import pathlib
 
 from absl.testing import absltest
 from absl.testing import parameterized
-import jax
-from jax._src import test_util as jtu
-import jax.numpy as jnp
+import openarchx
+from openarchx._src import test_util as jtu
+import openarchx.numpy as jnp
 
 _TEST_SESSION_ID = 'my_custom_session_123'
 
@@ -32,7 +32,7 @@ class ProfilerSessionTest(jtu.JaxTestCase):
     # This is in setUp rather than tearDown to defend against previous tests
     # that may have crashed or failed to clean up properly.
     try:
-      jax.profiler.stop_trace()
+      openarchx.profiler.stop_trace()
     except RuntimeError:
       pass
 
@@ -44,13 +44,13 @@ class ProfilerSessionTest(jtu.JaxTestCase):
   def test_programmatic_profiling(self, session_id: str | None):
     tmpdir = pathlib.Path(self.create_tempdir())
 
-    options = jax.profiler.ProfileOptions()
+    options = openarchx.profiler.ProfileOptions()
     if session_id is not None:
       options.session_id = session_id
 
-    with jax.profiler.trace(tmpdir, profiler_options=options):
-      jax.pmap(lambda x: jax.lax.psum(x + 1, 'i'), axis_name='i')(
-          jnp.ones(jax.local_device_count())
+    with openarchx.profiler.trace(tmpdir, profiler_options=options):
+      openarchx.pmap(lambda x: openarchx.lax.psum(x + 1, 'i'), axis_name='i')(
+          jnp.ones(openarchx.local_device_count())
       ).block_until_ready()
 
     profile_plugin_dir = tmpdir / 'plugins' / 'profile'

@@ -1,4 +1,4 @@
-# Copyright 2020 The JAX Authors.
+# Copyright 2020 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -11,7 +11,7 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-"""Microbenchmarks for JAX `api` functions."""
+"""Microbenchmarks for OPENARCHX `api` functions."""
 
 import enum
 import functools
@@ -19,20 +19,20 @@ import math
 import operator
 
 import google_benchmark
-import jax
-from jax import lax
-from jax._src import array
-from jax._src import core
-from jax._src import op_shardings
-from jax._src.ad_checkpoint import checkpoint  # new jax.remat implementation
-from jax._src.lib import xla_client as xc
-from jax._src.pjit import pjit_check_aval_sharding
-from jax.experimental import multihost_utils
-from jax.experimental import pjit as pjit_lib
-import jax.numpy as jnp
+import openarchx
+from openarchx import lax
+from openarchx._src import array
+from openarchx._src import core
+from openarchx._src import op_shardings
+from openarchx._src.ad_checkpoint import checkpoint  # new openarchx.remat implementation
+from openarchx._src.lib import xla_client as xc
+from openarchx._src.pjit import pjit_check_aval_sharding
+from openarchx.experimental import multihost_utils
+from openarchx.experimental import pjit as pjit_lib
+import openarchx.numpy as jnp
 import numpy as np
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 
 partial = functools.partial
@@ -42,7 +42,7 @@ def required_devices(num_devices_required):
   def helper1(f):
     @functools.wraps(f)
     def helper2(state):
-      if jax.device_count() < num_devices_required:
+      if openarchx.device_count() < num_devices_required:
         state.skip_with_error(f"requires {num_devices_required} devices")
         return
       return f(state)
@@ -52,12 +52,12 @@ def required_devices(num_devices_required):
 
 def create_mesh(shape, axis_names, state):
   size = math.prod(shape)
-  if len(jax.devices()) < size:
+  if len(openarchx.devices()) < size:
     state.skip_with_error(f"Requires {size} devices")
     return None
-  devices = sorted(jax.devices(), key=lambda d: d.id)
+  devices = sorted(openarchx.devices(), key=lambda d: d.id)
   mesh_devices = np.array(devices[:size]).reshape(shape)
-  global_mesh = jax.sharding.Mesh(mesh_devices, axis_names)
+  global_mesh = openarchx.sharding.Mesh(mesh_devices, axis_names)
   return global_mesh
 
 
@@ -71,7 +71,7 @@ class AnEnum(enum.IntEnum):
 
 @google_benchmark.register
 def eager_unary_dispatch(state):
-  a = jax.device_put(1)
+  a = openarchx.device_put(1)
   x = lax.neg(a)
   while state:
     x = lax.neg(a)
@@ -80,7 +80,7 @@ def eager_unary_dispatch(state):
 
 @google_benchmark.register
 def eager_unary(state):
-  a = jax.device_put(1)
+  a = openarchx.device_put(1)
   lax.neg(a).block_until_ready()
   while state:
     lax.neg(a).block_until_ready()
@@ -88,8 +88,8 @@ def eager_unary(state):
 
 @google_benchmark.register
 def eager_binary_dispatch(state):
-  a = jax.device_put(1)
-  b = jax.device_put(2)
+  a = openarchx.device_put(1)
+  b = openarchx.device_put(2)
   lax.add(a, b)
   while state:
     lax.add(a, b)
@@ -97,8 +97,8 @@ def eager_binary_dispatch(state):
 
 @google_benchmark.register
 def eager_binary(state):
-  a = jax.device_put(1)
-  b = jax.device_put(2)
+  a = openarchx.device_put(1)
+  b = openarchx.device_put(2)
   x = lax.add(a, b).block_until_ready()
   while state:
     x = lax.add(a, b).block_until_ready()
@@ -108,7 +108,7 @@ def eager_binary(state):
 @google_benchmark.register
 def jit_trivial_dispatch(state):
   """Benchmarks only the duration for jitted_f to return the future."""
-  f = jax.jit(swap)
+  f = openarchx.jit(swap)
   a, b = f(1, 2)
   x = f(a, b)
   while state:
@@ -118,7 +118,7 @@ def jit_trivial_dispatch(state):
 
 @google_benchmark.register
 def jit_trivial(state):
-  f = jax.jit(swap)
+  f = openarchx.jit(swap)
   a, b = f(1, 2)
   f(a, b)
 
@@ -130,9 +130,9 @@ def jit_trivial(state):
 
 @google_benchmark.register
 def jit_simple_dispatch(state):
-  a = jax.device_put(1)
-  b = jax.device_put(2)
-  f = jax.jit(operator.add)
+  a = openarchx.device_put(1)
+  b = openarchx.device_put(2)
+  f = openarchx.jit(operator.add)
   x = f(a, b)
 
   while state:
@@ -142,9 +142,9 @@ def jit_simple_dispatch(state):
 
 @google_benchmark.register
 def jit_simple(state):
-  a = jax.device_put(1)
-  b = jax.device_put(2)
-  f = jax.jit(operator.add)
+  a = openarchx.device_put(1)
+  b = openarchx.device_put(2)
+  f = openarchx.jit(operator.add)
   f(a, b)
 
   while state:
@@ -152,9 +152,9 @@ def jit_simple(state):
 
 @google_benchmark.register
 def jit_simple_dispatch_array(state):
-  a = jax.device_put(1)
-  b = jax.device_put(2)
-  f = jax.jit(operator.add)
+  a = openarchx.device_put(1)
+  b = openarchx.device_put(2)
+  f = openarchx.jit(operator.add)
   x = f(a, b)
 
   while state:
@@ -164,9 +164,9 @@ def jit_simple_dispatch_array(state):
 
 @google_benchmark.register
 def jit_simple_array(state):
-  a = jax.device_put(1)
-  b = jax.device_put(2)
-  f = jax.jit(operator.add)
+  a = openarchx.device_put(1)
+  b = openarchx.device_put(2)
+  f = openarchx.jit(operator.add)
   f(a, b)
 
   while state:
@@ -176,9 +176,9 @@ def jit_simple_array(state):
 @google_benchmark.register
 def jit_small_matmul(state):
   x = np.random.uniform(size=(2, 2)).astype(np.float32)
-  x = jax.device_put(x)
+  x = openarchx.device_put(x)
 
-  f = jax.jit(lambda x: jnp.dot(x, x))
+  f = openarchx.jit(lambda x: jnp.dot(x, x))
   f(x).block_until_ready()
 
   while state:
@@ -188,9 +188,9 @@ def jit_small_matmul(state):
 @google_benchmark.register
 def jit_big_matmul(state):
   x = np.random.uniform(size=(100, 100)).astype(np.float32)
-  x = jax.device_put(x)
+  x = openarchx.device_put(x)
 
-  f = jax.jit(lambda x: jnp.dot(x, x))
+  f = openarchx.jit(lambda x: jnp.dot(x, x))
   f(x).block_until_ready()
 
   while state:
@@ -208,8 +208,8 @@ def jit_big_matmul(state):
 @google_benchmark.option.args([2000])
 @google_benchmark.option.args([2000])
 def jit_simple_many_args_dispatch(state):
-  args = [jax.device_put(i) for i in range(state.range(0))]
-  f = jax.jit(sum)
+  args = [openarchx.device_put(i) for i in range(state.range(0))]
+  f = openarchx.jit(sum)
   x = f(args)
   x.block_until_ready()
 
@@ -228,16 +228,16 @@ def jit_simple_many_args_dispatch(state):
 @google_benchmark.option.args([2000])
 @google_benchmark.option.args([2000])
 def jit_simple_many_args(state):
-  args = [jax.device_put(i) for i in range(state.range(0))]
-  f = jax.jit(sum)
+  args = [openarchx.device_put(i) for i in range(state.range(0))]
+  f = openarchx.jit(sum)
   f(args).block_until_ready()
 
   while state:
     f(args).block_until_ready()
 
 def jit_simple_pruned_args_dispatch(n, state):
-  args = [jax.device_put(i) for i in range(n)]
-  f = jax.jit(lambda *xs: xs[0] + 1)
+  args = [openarchx.device_put(i) for i in range(n)]
+  f = openarchx.jit(lambda *xs: xs[0] + 1)
   x = f(*args)
   x.block_until_ready()
 
@@ -247,8 +247,8 @@ def jit_simple_pruned_args_dispatch(n, state):
 
 
 def jit_simple_pruned_args(n, state):
-  args = [jax.device_put(i) for i in range(n)]
-  f = jax.jit(lambda *xs: xs[0] + 1)
+  args = [openarchx.device_put(i) for i in range(n)]
+  f = openarchx.jit(lambda *xs: xs[0] + 1)
   x = f(*args)
   x.block_until_ready()
 
@@ -270,9 +270,9 @@ def jit_dispatch_without_transfer(state):
   # We pick up a realistic input. 224 is usual for classification and 128 a
   # TPU-friendly batch-size.
   imgs = np.ones((128, 224, 224), np.float32)
-  imgs = jax.device_put(imgs)
+  imgs = openarchx.device_put(imgs)
 
-  f = jax.jit(lambda x: x+1)
+  f = openarchx.jit(lambda x: x+1)
   x = f(imgs)
 
   while state:
@@ -284,7 +284,7 @@ def jit_dispatch_without_transfer(state):
 def jit_dispatch_with_transfer(state):
   imgs = np.ones((128, 224, 224), np.float32)
 
-  f = jax.jit(lambda x: x+1)
+  f = openarchx.jit(lambda x: x+1)
   x = f(imgs).block_until_ready()
 
   while state:
@@ -295,7 +295,7 @@ def jit_dispatch_with_transfer(state):
 @google_benchmark.register
 @required_devices(2)
 def pmap_trivial_2_devices(state):
-  f = jax.pmap(swap)
+  f = openarchx.pmap(swap)
   a, b = f(jnp.array([1, 2]), jnp.array([3, 4]))
 
   while state:
@@ -307,7 +307,7 @@ def pmap_trivial_2_devices(state):
 @google_benchmark.register
 @required_devices(8)
 def pmap_trivial_dispatch_8_devices(state):
-  f = jax.pmap(swap)
+  f = openarchx.pmap(swap)
   a, b = f(jnp.array([1, 2, 3, 4, 5, 6, 7, 8]),
            jnp.array([2, 3, 4, 5, 6, 7, 8, 9]))
 
@@ -320,7 +320,7 @@ def pmap_trivial_dispatch_8_devices(state):
 @google_benchmark.register
 @required_devices(8)
 def pmap_trivial_8_devices(state):
-  f = jax.pmap(swap)
+  f = openarchx.pmap(swap)
   a, b = f(jnp.array([1, 2, 3, 4, 5, 6, 7, 8]),
            jnp.array([2, 3, 4, 5, 6, 7, 8, 9]))
 
@@ -333,7 +333,7 @@ def pmap_trivial_8_devices(state):
 @google_benchmark.register
 @required_devices(2)
 def pmap_simple_2_devices(state):
-  f = jax.pmap(lambda a, b: (a + b, a - b))
+  f = openarchx.pmap(lambda a, b: (a + b, a - b))
   a, b = f(jnp.array([1, 2]), jnp.array([3, 4]))
 
   while state:
@@ -345,7 +345,7 @@ def pmap_simple_2_devices(state):
 @google_benchmark.register
 @required_devices(8)
 def pmap_simple_dispatch_8_devices(state):
-  f = jax.pmap(lambda a, b: (a + b, a - b))
+  f = openarchx.pmap(lambda a, b: (a + b, a - b))
   a, b = f(jnp.array([1, 2, 3, 4, 5, 6, 7, 8]),
            jnp.array([2, 3, 4, 5, 6, 7, 8, 9]))
 
@@ -358,7 +358,7 @@ def pmap_simple_dispatch_8_devices(state):
 @google_benchmark.register
 @required_devices(8)
 def pmap_simple_8_devices(state):
-  f = jax.pmap(lambda a, b: (a + b, a - b))
+  f = openarchx.pmap(lambda a, b: (a + b, a - b))
   a, b = f(jnp.array([1, 2, 3, 4, 5, 6, 7, 8]),
            jnp.array([2, 3, 4, 5, 6, 7, 8, 9]))
 
@@ -371,7 +371,7 @@ def pmap_simple_8_devices(state):
 @google_benchmark.register
 @required_devices(8)
 def pmap_simple_dispatch_8_devices_100_args(state):
-  f = jax.pmap(lambda *args: args[1:] + (args[0] + 1,))
+  f = openarchx.pmap(lambda *args: args[1:] + (args[0] + 1,))
   args = []
   for i in range(100):
     args.append(jnp.array(list(range(i, i+8))))
@@ -386,7 +386,7 @@ def pmap_simple_dispatch_8_devices_100_args(state):
 @google_benchmark.register
 @required_devices(8)
 def pmap_simple_8_devices_100_args(state):
-  f = jax.pmap(lambda *args: args[1:] + (args[0] + 1,))
+  f = openarchx.pmap(lambda *args: args[1:] + (args[0] + 1,))
   args = []
   for i in range(100):
     args.append(jnp.array(list(range(i, i+8))))
@@ -396,12 +396,12 @@ def pmap_simple_8_devices_100_args(state):
 
   while state:
     out = f(*args)
-    jax.tree_util.tree_map(lambda x: x.block_until_ready(), out)
+    openarchx.tree_util.tree_map(lambda x: x.block_until_ready(), out)
 
 
 def _run_sda_index_bench(state, num_devices):
-  x = jax.pmap(jnp.sin)(jnp.arange(num_devices))
-  jax.device_get(x)
+  x = openarchx.pmap(jnp.sin)(jnp.arange(num_devices))
+  openarchx.device_get(x)
   while state:
     for i in range(num_devices):
       _ = x[i]
@@ -429,8 +429,8 @@ def sda_index_8(state):
 @google_benchmark.register
 @google_benchmark.option.unit(google_benchmark.kMillisecond)
 def bench_shaped_abstractify(state):
-  device, *_ = jax.devices()
-  args = [jax.device_put_replicated(1, [device])] * 1000
+  device, *_ = openarchx.devices()
+  args = [openarchx.device_put_replicated(1, [device])] * 1000
   while state:
     _ = [core.shaped_abstractify(x) for x in args]
 
@@ -485,8 +485,8 @@ def bench_pjit_check_aval_sharding(state):
   mesh = create_mesh((4, 2), ('x', 'y'), state)
   if mesh is None:
     return
-  s = jax.sharding.NamedSharding(mesh, jax.sharding.PartitionSpec('x', 'y'))
-  aval = jax.core.ShapedArray((8, 2), np.int32)
+  s = openarchx.sharding.NamedSharding(mesh, openarchx.sharding.PartitionSpec('x', 'y'))
+  aval = openarchx.core.ShapedArray((8, 2), np.int32)
 
   while state:
     pjit_check_aval_sharding([s] * 100, [aval] * 100, [''] * 100, 'benchmark', False)
@@ -499,8 +499,8 @@ def bench_addressable_shards_index(state):
     return
   shape = (8, 2)
   inp = np.arange(math.prod(shape)).reshape(shape)
-  s = jax.sharding.NamedSharding(mesh, jax.sharding.PartitionSpec('x', 'y'))
-  arr = jax.device_put(inp, s)
+  s = openarchx.sharding.NamedSharding(mesh, openarchx.sharding.PartitionSpec('x', 'y'))
+  arr = openarchx.device_put(inp, s)
 
   while state:
     [s.index for s in arr.addressable_shards]
@@ -513,8 +513,8 @@ def bench_addressable_shards_replica_id(state):
     return
   shape = (64, 32)
   inp = np.arange(math.prod(shape)).reshape(shape)
-  s = jax.sharding.NamedSharding(mesh, jax.sharding.PartitionSpec('x', 'y'))
-  arr = jax.device_put(inp, s)
+  s = openarchx.sharding.NamedSharding(mesh, openarchx.sharding.PartitionSpec('x', 'y'))
+  arr = openarchx.device_put(inp, s)
 
   while state:
     [s.replica_id for s in arr.addressable_shards]
@@ -532,7 +532,7 @@ def bench_remat_eager_retracing_overheads(state):
   f = double_compose(checkpoint(f))
 
   while state:
-    y, _ = jax.vjp(f, 3.)
+    y, _ = openarchx.vjp(f, 3.)
   y.block_until_ready()
 
 @google_benchmark.register
@@ -547,7 +547,7 @@ def bench_remat_eager_retracing_overheads_static_argnums(state):
   f = double_compose(checkpoint(f, static_argnums=(1,)))
 
   while state:
-    y, _ = jax.vjp(f, 3., True)
+    y, _ = openarchx.vjp(f, 3., True)
   y.block_until_ready()
 
 
@@ -556,45 +556,45 @@ def bench_remat_eager_retracing_overheads_static_argnums(state):
 def bench_slicing_compilation(state):
   x = jnp.arange(3)
   while state:
-    jax.jit(lambda x: (x[0], x[1], x[2])).lower(x).compile()
+    openarchx.jit(lambda x: (x[0], x[1], x[2])).lower(x).compile()
 
 @google_benchmark.register
 @google_benchmark.option.unit(google_benchmark.kMillisecond)
 def bench_slicing_compilation2(state):
   x = jnp.arange(3)
   while state:
-    jax.jit(lambda x: (x[:1], x[1:2], x[2:3])).lower(x).compile()
+    openarchx.jit(lambda x: (x[:1], x[1:2], x[2:3])).lower(x).compile()
 
 @google_benchmark.register
 @google_benchmark.option.unit(google_benchmark.kMillisecond)
 def bench_repeated_static_indexing(state):
   x = jnp.arange(500)
   while state:
-    jax.block_until_ready([x[i] for i in range(500)])
+    openarchx.block_until_ready([x[i] for i in range(500)])
 
 @google_benchmark.register
 @google_benchmark.option.unit(google_benchmark.kMillisecond)
 def bench_repeated_static_slicing(state):
   x = jnp.arange(1000)
   while state:
-    jax.block_until_ready([x[i:i + 2] for i in range(0, 1000, 2)])
+    openarchx.block_until_ready([x[i:i + 2] for i in range(0, 1000, 2)])
 
 def pjit_simple_benchmark(state, num_devices, num_args, use_aot=False):
-  spec = jax.sharding.PartitionSpec('x')
+  spec = openarchx.sharding.PartitionSpec('x')
   mesh = create_mesh((num_devices,), ('x',), state)
   if mesh is None:
     return
-  s = jax.sharding.NamedSharding(mesh, spec)
+  s = openarchx.sharding.NamedSharding(mesh, spec)
   inp_data = np.arange(num_devices).astype(np.float32)
   x = array.make_array_from_callback(inp_data.shape, s, lambda idx: inp_data[idx])
 
   x = [x for _ in range(num_args)]
 
-  in_axis_resources = jax.sharding.NamedSharding(mesh, spec)
-  out_axis_resources = jax.sharding.NamedSharding(mesh, spec)
+  in_axis_resources = openarchx.sharding.NamedSharding(mesh, spec)
+  out_axis_resources = openarchx.sharding.NamedSharding(mesh, spec)
 
   f = pjit_lib.pjit(
-      lambda x: jax.tree.map(lambda x: x + 1, x),
+      lambda x: openarchx.tree.map(lambda x: x + 1, x),
       in_shardings=in_axis_resources,
       out_shardings=out_axis_resources,
   )
@@ -679,7 +679,7 @@ def host_local_array_to_global_array(state):
   global_mesh = create_mesh((4, 2), ('x', 'y'), state)
   input_shape = (8, 2)
   input_data = np.arange(math.prod(input_shape)).reshape(input_shape)
-  in_pspec = jax.sharding.PartitionSpec('x', 'y')
+  in_pspec = openarchx.sharding.PartitionSpec('x', 'y')
 
   while state:
     multihost_utils.host_local_array_to_global_array(
@@ -695,7 +695,7 @@ def host_local_array_to_global_array(state):
 def device_put_from_numpy_array(state):
   x = [np.array(1, np.int32)] * state.range(0)
   while state:
-    _ = jax.block_until_ready(jax.device_put(x))
+    _ = openarchx.block_until_ready(openarchx.device_put(x))
 
 
 @google_benchmark.register
@@ -707,70 +707,70 @@ def device_put_from_numpy_array(state):
 @required_devices(2)
 def device_put_from_jax_array(state):
   x = [np.array(1, np.int32)] * state.range(0)
-  x = jax.block_until_ready(jax.device_put(x, device=jax.devices()[0]))
-  d = jax.devices()[1]
+  x = openarchx.block_until_ready(openarchx.device_put(x, device=openarchx.devices()[0]))
+  d = openarchx.devices()[1]
   while state:
-    _ = jax.block_until_ready(jax.device_put(x, device=d))
+    _ = openarchx.block_until_ready(openarchx.device_put(x, device=d))
 
 
 @google_benchmark.register
 @google_benchmark.option.unit(google_benchmark.kMillisecond)
 def device_put_big(state):
   x = np.arange(4000 * 10**6 // np.dtype('float32').itemsize, dtype=np.float32)
-  jax.device_put(x).block_until_ready()
+  openarchx.device_put(x).block_until_ready()
 
   while state:
-    _ = jax.device_put(x).block_until_ready()
+    _ = openarchx.device_put(x).block_until_ready()
 
 
 @google_benchmark.register
 def device_put_sharded(state):
-  arr_inp = [np.array(i) for i in range(jax.device_count())]
-  dev = jax.devices()
+  arr_inp = [np.array(i) for i in range(openarchx.device_count())]
+  dev = openarchx.devices()
 
   while state:
-    _ = jax.device_put_sharded(arr_inp, dev).block_until_ready()
+    _ = openarchx.device_put_sharded(arr_inp, dev).block_until_ready()
 
 
 @google_benchmark.register
 @required_devices(8)
 def device_get_8_devices(state):
-  mesh = jax.sharding.Mesh(
-      np.array(jax.devices()[:8]).reshape((4, 2)), ('x', 'y')
+  mesh = openarchx.sharding.Mesh(
+      np.array(openarchx.devices()[:8]).reshape((4, 2)), ('x', 'y')
   )
-  sharding = jax.sharding.NamedSharding(
-      mesh, jax.sharding.PartitionSpec('x', 'y')
+  sharding = openarchx.sharding.NamedSharding(
+      mesh, openarchx.sharding.PartitionSpec('x', 'y')
   )
-  inp = jax.device_put(np.zeros((8, 4), dtype=np.float32), sharding)
+  inp = openarchx.device_put(np.zeros((8, 4), dtype=np.float32), sharding)
 
-  @jax.jit
+  @openarchx.jit
   def fn(x):
     y = x + x
     return [y for _ in range(50)]
 
-  jax.device_get(fn(inp))
+  openarchx.device_get(fn(inp))
 
   while state:
-    jax.device_get(fn(inp))
+    openarchx.device_get(fn(inp))
 
 
 @google_benchmark.register
 @required_devices(8)
 def np_asarray_8_devices(state):
-  mesh = jax.sharding.Mesh(
-      np.array(jax.devices()[:8]).reshape((4, 2)), ('x', 'y')
+  mesh = openarchx.sharding.Mesh(
+      np.array(openarchx.devices()[:8]).reshape((4, 2)), ('x', 'y')
   )
-  sharding = jax.sharding.NamedSharding(
-      mesh, jax.sharding.PartitionSpec('x', 'y')
+  sharding = openarchx.sharding.NamedSharding(
+      mesh, openarchx.sharding.PartitionSpec('x', 'y')
   )
-  inp = jax.device_put(np.zeros((8, 4), dtype=np.float32), sharding)
+  inp = openarchx.device_put(np.zeros((8, 4), dtype=np.float32), sharding)
 
-  @jax.jit
+  @openarchx.jit
   def fn(x):
     y = x + x
     return [y for _ in range(50)]
 
-  jax.device_get(fn(inp))
+  openarchx.device_get(fn(inp))
 
   while state:
     [np.asarray(x) for x in fn(inp)]
@@ -779,20 +779,20 @@ def np_asarray_8_devices(state):
 @google_benchmark.register
 @required_devices(8)
 def jax_array_arrays_8_devices(state):
-  mesh = jax.sharding.Mesh(
-      np.array(jax.devices()[:8]).reshape((4, 2)), ('x', 'y')
+  mesh = openarchx.sharding.Mesh(
+      np.array(openarchx.devices()[:8]).reshape((4, 2)), ('x', 'y')
   )
-  sharding = jax.sharding.NamedSharding(
-      mesh, jax.sharding.PartitionSpec('x', 'y')
+  sharding = openarchx.sharding.NamedSharding(
+      mesh, openarchx.sharding.PartitionSpec('x', 'y')
   )
-  inp = jax.device_put(np.zeros((8, 4), dtype=np.float32), sharding)
+  inp = openarchx.device_put(np.zeros((8, 4), dtype=np.float32), sharding)
 
-  @jax.jit
+  @openarchx.jit
   def fn(x):
     y = x + x
     return [y for _ in range(200)]
 
-  jax.device_get(fn(inp))
+  openarchx.device_get(fn(inp))
 
   while state:
     [x._arrays for x in fn(inp)]
@@ -800,8 +800,8 @@ def jax_array_arrays_8_devices(state):
 
 def batch_inplace_while(inplace_op, state):
 
-  @jax.jit
-  @jax.vmap
+  @openarchx.jit
+  @openarchx.vmap
   def f(init_step, init_xs):
 
     def cond(carry):
@@ -822,9 +822,9 @@ def batch_inplace_while(inplace_op, state):
 
   size = 100_000
   args = jnp.array([0]), jnp.zeros((1, size))
-  jax.block_until_ready(f(*args))  # compile
+  openarchx.block_until_ready(f(*args))  # compile
   while state:
-    jax.block_until_ready(f(*args))
+    openarchx.block_until_ready(f(*args))
 
 
 google_benchmark.register(
@@ -838,9 +838,9 @@ google_benchmark.register(
 def serial_dot_products(state):
   SIZE = 50
 
-  @jax.jit
-  @jax.vmap
-  @jax.grad
+  @openarchx.jit
+  @openarchx.vmap
+  @openarchx.grad
   def f(x):
     out = 0
     for i in range(SIZE):
@@ -848,7 +848,7 @@ def serial_dot_products(state):
       out = out + y * x[0]
     return out
 
-  x = jax.random.normal(jax.random.key(0), (2, 2))
+  x = openarchx.random.normal(openarchx.random.key(0), (2, 2))
   f(x).block_until_ready()  # compile
   while state:
     f(x).block_until_ready()
@@ -861,7 +861,7 @@ def safe_map(state):
   args = tuple(list(range(state.range(0))) for _ in range(state.range(1)))
   def f(*args): return tuple(args)
   while state:
-    jax._src.util.safe_map(f, *args)
+    openarchx._src.util.safe_map(f, *args)
 
 @google_benchmark.register
 @google_benchmark.option.arg_names(['arg_lengths', 'num_args'])
@@ -869,7 +869,7 @@ def safe_map(state):
 def safe_zip(state):
   args = tuple(list(range(state.range(0))) for _ in range(state.range(1)))
   while state:
-    jax._src.util.safe_zip(*args)
+    openarchx._src.util.safe_zip(*args)
 
 
 @google_benchmark.register
@@ -880,9 +880,9 @@ def bench_make_array_from_callback_fully_replicated_sharding(state):
   input_shape = (8, 2)
   np_arr = np.arange(math.prod(input_shape)).reshape(input_shape)
 
-  s = jax.sharding.NamedSharding(mesh, jax.sharding.PartitionSpec())
+  s = openarchx.sharding.NamedSharding(mesh, openarchx.sharding.PartitionSpec())
   while state:
-    jax.make_array_from_callback(input_shape, s, np_arr.__getitem__)
+    openarchx.make_array_from_callback(input_shape, s, np_arr.__getitem__)
 
 
 @google_benchmark.register
@@ -894,9 +894,9 @@ def bench_make_array_from_callback_partially_replicated_sharding(state):
   input_shape = (8, 2)
   np_arr = np.arange(math.prod(input_shape)).reshape(input_shape)
 
-  s = jax.NamedSharding(mesh, jax.sharding.PartitionSpec(None, 'y'))
+  s = openarchx.NamedSharding(mesh, openarchx.sharding.PartitionSpec(None, 'y'))
   while state:
-    jax.make_array_from_callback(input_shape, s, np_arr.__getitem__)
+    openarchx.make_array_from_callback(input_shape, s, np_arr.__getitem__)
 
 
 @google_benchmark.register
@@ -908,15 +908,15 @@ def bench_make_array_from_callback_fully_sharded_sharding(state):
   input_shape = (8, 2)
   np_arr = np.arange(math.prod(input_shape)).reshape(input_shape)
 
-  s = jax.NamedSharding(mesh, jax.sharding.PartitionSpec('x', 'y'))
+  s = openarchx.NamedSharding(mesh, openarchx.sharding.PartitionSpec('x', 'y'))
   while state:
-    jax.make_array_from_callback(input_shape, s, np_arr.__getitem__)
+    openarchx.make_array_from_callback(input_shape, s, np_arr.__getitem__)
 
 
 @google_benchmark.register
 @google_benchmark.option.unit(google_benchmark.kMillisecond)
 def benchmark_lorentz63_cache_hits(state):
-  @jax.jit
+  @openarchx.jit
   def lorentz63(state, dt=0.01, sigma=10, beta=8/3, rho=28):
     x, y, z = state
     x_t = sigma * (y - x)
@@ -932,30 +932,30 @@ def benchmark_lorentz63_cache_hits(state):
           x = lorentz63(x)
         return x
       else:
-        return jax.lax.fori_loop(0, steps, lambda _, x: lorentz63(x), x0)
+        return openarchx.lax.fori_loop(0, steps, lambda _, x: lorentz63(x), x0)
 
     def loss(x0):
-      out = jax.vmap(jax.remat(forward_sim))(x0)
+      out = openarchx.vmap(openarchx.remat(forward_sim))(x0)
       return jnp.square(out).sum()
 
-    return jax.value_and_grad(loss)(initial_conditions)
+    return openarchx.value_and_grad(loss)(initial_conditions)
 
   x = jnp.ones((8, 3))
   while state:
-    jax.make_jaxpr(lambda x: training_step(x, 100, unroll=True))(x)
+    openarchx.make_jaxpr(lambda x: training_step(x, 100, unroll=True))(x)
 
 
 @google_benchmark.register
 def jit_add_chain(state):
   SIZE = 100
 
-  @jax.jit
+  @openarchx.jit
   def g(x, y):
     return lax.add(x, y)
 
-  x = jax.random.normal(jax.random.key(0), (2, 2))
+  x = openarchx.random.normal(openarchx.random.key(0), (2, 2))
   while state:
-    @jax.jit
+    @openarchx.jit
     def f(x):
       for i in range(SIZE):
         x = g(x, x)

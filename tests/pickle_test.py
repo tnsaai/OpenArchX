@@ -1,4 +1,4 @@
-# Copyright 2021 The JAX Authors.
+# Copyright 2021 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -25,22 +25,22 @@ try:
 except ImportError:
   cloudpickle = None
 
-import jax
-from jax import numpy as jnp
-from jax._src import config
-from jax._src import literals
-from jax._src import test_util as jtu
-from jax._src.interpreters import pxla
-from jax._src.lib import xla_client as xc
-from jax._src.sharding_impls import GSPMDSharding
+import openarchx
+from openarchx import numpy as jnp
+from openarchx._src import config
+from openarchx._src import literals
+from openarchx._src import test_util as jtu
+from openarchx._src.interpreters import pxla
+from openarchx._src.lib import xla_client as xc
+from openarchx._src.sharding_impls import GSPMDSharding
 
 import numpy as np
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 
 def _get_device_by_id(device_id: int) -> xc.Device:
-  for device in jax.devices():
+  for device in openarchx.devices():
     if device.id == device_id:
       return device
   raise ValueError(f'Device {device_id} was not found')
@@ -53,9 +53,9 @@ if cloudpickle is not None:
   def _reduce_mesh(mesh):
     # Avoid including mesh._hash in the serialized bytes for Mesh. Without this
     # the Mesh would be different among the workers.
-    return jax.sharding.Mesh, (mesh.devices, mesh.axis_names)
+    return openarchx.sharding.Mesh, (mesh.devices, mesh.axis_names)
 
-  cloudpickle.CloudPickler.dispatch_table[jax.sharding.Mesh] = _reduce_mesh
+  cloudpickle.CloudPickler.dispatch_table[openarchx.sharding.Mesh] = _reduce_mesh
 
 
 class CloudpickleTest(jtu.JaxTestCase):
@@ -63,11 +63,11 @@ class CloudpickleTest(jtu.JaxTestCase):
   @unittest.skipIf(cloudpickle is None, "Requires cloudpickle")
   def testPickleOfJittedFunctions(self):
 
-    @jax.jit
+    @openarchx.jit
     def f(x, y):
       return x * y
 
-    @jax.jit
+    @openarchx.jit
     def g(z):
       return f(z, z + 77)  # noqa: F821
 
@@ -89,11 +89,11 @@ class CloudpickleTest(jtu.JaxTestCase):
           ' work?'
       )
 
-    @jax.pmap
+    @openarchx.pmap
     def f(x, y):
       return x * y
 
-    @jax.pmap
+    @openarchx.pmap
     def g(z):
       return f(z, z + 77)  # noqa: F821
 
@@ -129,34 +129,34 @@ class PickleTest(jtu.JaxTestCase):
                    "cannot pickle: b/470129766")
   @jtu.sample_product(prng_name=['threefry2x32', 'rbg', 'unsafe_rbg'])
   def testPickleOfKeyArray(self, prng_name):
-    with jax.default_prng_impl(prng_name):
-      k1 = jax.random.PRNGKey(72)
+    with openarchx.default_prng_impl(prng_name):
+      k1 = openarchx.random.PRNGKey(72)
       s  = pickle.dumps(k1)
       k2 = pickle.loads(s)
       self.assertEqual(k1.dtype, k2.dtype)
-      with jax.legacy_prng_key('allow'):
-        self.assertArraysEqual(jax.random.key_data(k1),
-                              jax.random.key_data(k2))
+      with openarchx.legacy_prng_key('allow'):
+        self.assertArraysEqual(openarchx.random.key_data(k1),
+                              openarchx.random.key_data(k2))
 
   @parameterized.parameters(
-      (jax.sharding.PartitionSpec(),),
-      (jax.sharding.PartitionSpec(None),),
-      (jax.sharding.PartitionSpec('x', None),),
-      (jax.sharding.PartitionSpec(None, 'y'),),
-      (jax.sharding.PartitionSpec('x', 'y'),),
-      (jax.sharding.PartitionSpec(('x', 'y'),),),
+      (openarchx.sharding.PartitionSpec(),),
+      (openarchx.sharding.PartitionSpec(None),),
+      (openarchx.sharding.PartitionSpec('x', None),),
+      (openarchx.sharding.PartitionSpec(None, 'y'),),
+      (openarchx.sharding.PartitionSpec('x', 'y'),),
+      (openarchx.sharding.PartitionSpec(('x', 'y'),),),
   )
   def testPickleOfPartitionSpecs(self, partition_spec):
     restored_partition_spec = pickle.loads(pickle.dumps(partition_spec))
-    self.assertIsInstance(restored_partition_spec, jax.sharding.PartitionSpec)
+    self.assertIsInstance(restored_partition_spec, openarchx.sharding.PartitionSpec)
     self.assertEqual(partition_spec, restored_partition_spec)
 
   def testPickleX64(self):
-    with jax.enable_x64(True):
+    with openarchx.enable_x64(True):
       x = jnp.array(4.0, dtype='float64')
       s = pickle.dumps(x)
 
-    with jax.enable_x64(False):
+    with openarchx.enable_x64(False):
       y = pickle.loads(s)
 
     self.assertEqual(x.dtype, jnp.float64)
@@ -166,8 +166,8 @@ class PickleTest(jtu.JaxTestCase):
     self.assertIsInstance(y, type(x))
 
   def testPickleTracerError(self):
-    with self.assertRaises(jax.errors.ConcretizationTypeError):
-      jax.jit(pickle.dumps)(0)
+    with self.assertRaises(openarchx.errors.ConcretizationTypeError):
+      openarchx.jit(pickle.dumps)(0)
 
   def testPickleSharding(self):
     sharding = pxla.ShardingSpec((pxla.NoSharding(), pxla.Chunked(
@@ -185,60 +185,60 @@ class PickleTest(jtu.JaxTestCase):
         xc.HloSharding.from_proto(op))
 
   def test_pickle_single_device_sharding(self):
-    s = jax.sharding.SingleDeviceSharding(jax.devices()[0])
+    s = openarchx.sharding.SingleDeviceSharding(openarchx.devices()[0])
     self.assertEqual(s, pickle.loads(pickle.dumps(s)))
 
   def test_pickle_single_device_sharding_with_memory_kind(self):
     for memory_kind in (
-        *[memory.kind for memory in jax.devices()[0].addressable_memories()],
+        *[memory.kind for memory in openarchx.devices()[0].addressable_memories()],
         None,
     ):
       with self.subTest(memory_kind=memory_kind):
-        s = jax.sharding.SingleDeviceSharding(
-            jax.devices()[0], memory_kind=memory_kind
+        s = openarchx.sharding.SingleDeviceSharding(
+            openarchx.devices()[0], memory_kind=memory_kind
         )
         self.assertEqual(s, pickle.loads(pickle.dumps(s)))
 
   @jtu.ignore_warning(category=DeprecationWarning,
-                      message='jax.sharding.PmapSharding is deprecated')
+                      message='openarchx.sharding.PmapSharding is deprecated')
   def test_pickle_pmap_sharding(self):
     ss = pxla.ShardingSpec(
         sharding=(pxla.Unstacked(8),),
         mesh_mapping=(pxla.ShardedAxis(0),))
-    s = jax.sharding.PmapSharding(jax.devices(), ss)
+    s = openarchx.sharding.PmapSharding(openarchx.devices(), ss)
     self.assertEqual(s, pickle.loads(pickle.dumps(s)))
 
   def test_pickle_gspmd_sharding(self):
-    s = GSPMDSharding.get_replicated(jax.devices())
+    s = GSPMDSharding.get_replicated(openarchx.devices())
     self.assertEqual(s, pickle.loads(pickle.dumps(s)))
 
   def test_pickle_gspmd_sharding_with_memory_kind(self):
     for memory_kind in (
-        *[memory.kind for memory in jax.devices()[0].addressable_memories()],
+        *[memory.kind for memory in openarchx.devices()[0].addressable_memories()],
         None,
     ):
       with self.subTest(memory_kind=memory_kind):
-        s = GSPMDSharding.get_replicated(jax.devices(), memory_kind=memory_kind)
+        s = GSPMDSharding.get_replicated(openarchx.devices(), memory_kind=memory_kind)
         self.assertEqual(s, pickle.loads(pickle.dumps(s)))
 
   @unittest.skipIf(cloudpickle is None, "Requires cloudpickle")
   def test_pickle_named_sharding(self):
-    s = jax.sharding.NamedSharding(
-        mesh=jax.sharding.Mesh(np.array(jax.devices()), 'd'),
-        spec=jax.sharding.PartitionSpec('d'),
+    s = openarchx.sharding.NamedSharding(
+        mesh=openarchx.sharding.Mesh(np.array(openarchx.devices()), 'd'),
+        spec=openarchx.sharding.PartitionSpec('d'),
     )
     self.assertEqual(s, pickle.loads(pickle.dumps(s)))
 
   @unittest.skipIf(cloudpickle is None, 'Requires cloudpickle')
   def test_pickle_named_sharding_with_memory_kind(self):
     for memory_kind in (
-        *[memory.kind for memory in jax.devices()[0].addressable_memories()],
+        *[memory.kind for memory in openarchx.devices()[0].addressable_memories()],
         None,
     ):
       with self.subTest(memory_kind=memory_kind):
-        s = jax.sharding.NamedSharding(
-            mesh=jax.sharding.Mesh(np.array(jax.devices()), 'd'),
-            spec=jax.sharding.PartitionSpec('d'),
+        s = openarchx.sharding.NamedSharding(
+            mesh=openarchx.sharding.Mesh(np.array(openarchx.devices()), 'd'),
+            spec=openarchx.sharding.PartitionSpec('d'),
             memory_kind=memory_kind,
         )
         self.assertEqual(s, pickle.loads(pickle.dumps(s)))

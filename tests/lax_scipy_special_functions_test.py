@@ -1,4 +1,4 @@
-# Copyright 2018 The JAX Authors.
+# Copyright 2018 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -23,13 +23,13 @@ import numpy as np
 import scipy
 import scipy.special as osp_special
 
-import jax
-import jax.numpy as jnp
-from jax._src import dtypes
-from jax._src import test_util as jtu
-from jax.scipy import special as lsp_special
+import openarchx
+import openarchx.numpy as jnp
+from openarchx._src import dtypes
+from openarchx._src import test_util as jtu
+from openarchx.scipy import special as lsp_special
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 
 all_shapes = [(), (4,), (3, 4), (3, 1), (1, 4), (2, 1, 4)]
@@ -194,8 +194,8 @@ class LaxScipySpecialFunctionsTest(jtu.JaxTestCase):
     ))
     for rec in JAX_SPECIAL_FUNCTION_RECORDS
   ))
-  @jax.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
-  @jax.numpy_dtype_promotion('standard')  # This test explicitly exercises dtype promotion
+  @openarchx.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
+  @openarchx.numpy_dtype_promotion('standard')  # This test explicitly exercises dtype promotion
   def testScipySpecialFun(self, op, rng_factory, shapes, dtypes,
                           test_autodiff, nondiff_argnums):
     scipy_op = getattr(osp_special, op)
@@ -266,9 +266,9 @@ class LaxScipySpecialFunctionsTest(jtu.JaxTestCase):
 
   @parameterized.parameters([True, False])
   def testNdtriDebugInfs(self, with_jit):
-    # ref: https://github.com/jax-ml/jax/issues/29328
-    f = jax.jit(lsp_special.ndtri) if with_jit else lsp_special.ndtri
-    with jax.debug_infs(True):
+    # ref: https://github.com/openarchx-ml/openarchx/issues/29328
+    f = openarchx.jit(lsp_special.ndtri) if with_jit else lsp_special.ndtri
+    with openarchx.debug_infs(True):
       f(0.5)  # Doesn't crash
       with self.assertRaisesRegex(FloatingPointError, "invalid value \\(inf\\)"):
         f(1.0)
@@ -293,16 +293,16 @@ class LaxScipySpecialFunctionsTest(jtu.JaxTestCase):
       lsp_special.beta(x=1, y=1)
 
   def testExpnTracerLeaks(self):
-    # Regression test for https://github.com/jax-ml/jax/issues/26972
-    with jax.checking_leaks():
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/26972
+    with openarchx.checking_leaks():
       lsp_special.expi(jnp.ones(()))
 
   def testExpiDisableJit(self):
-    # Regression test for https://github.com/jax-ml/jax/issues/27019
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/27019
     x = jnp.array([-0.5])
-    with jax.disable_jit(True):
+    with openarchx.disable_jit(True):
       result_nojit = lsp_special.expi(x)
-    with jax.disable_jit(False):
+    with openarchx.disable_jit(False):
       result_jit = lsp_special.expi(x)
     self.assertAllClose(result_jit, result_nojit)
 
@@ -344,7 +344,7 @@ class LaxScipySpecialFunctionsTest(jtu.JaxTestCase):
 
   def testBetaIncBoundaryValues(self):
     dtype = dtypes.default_float_dtype()
-    fi = jax.numpy.finfo(dtype)
+    fi = openarchx.numpy.finfo(dtype)
     nan = float('nan')
     inf = float('inf')
     tiny = fi.tiny

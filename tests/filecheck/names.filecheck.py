@@ -1,4 +1,4 @@
-# Copyright 2021 The JAX Authors.
+# Copyright 2021 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -12,19 +12,19 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# Tests for naming of modules when lowering JAX into MLIR.
+# Tests for naming of modules when lowering OPENARCHX into MLIR.
 
 # RUN: %PYTHON %s | FileCheck %s
 
 from absl import app
 
-import jax
-from jax import lax
+import openarchx
+from openarchx import lax
 import numpy as np
 
-from jax.tests.filecheck.jax_filecheck_helpers import print_ir
+from openarchx.tests.filecheck.jax_filecheck_helpers import print_ir
 
-jax.config.update("jax_enable_x64", True)
+openarchx.config.update("jax_enable_x64", True)
 
 
 def main(_):
@@ -37,7 +37,7 @@ def main(_):
   # CHECK: module @jit_foo
   # CHECK: func public @main
   @print_ir(np.empty([7], np.int32))
-  @jax.jit
+  @openarchx.jit
   def foo(x): return x + 2
 
 

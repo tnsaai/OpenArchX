@@ -1,4 +1,4 @@
-# Copyright 2019 The JAX Authors.
+# Copyright 2019 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -21,13 +21,13 @@ import numpy as np
 from absl.testing import absltest
 import scipy.ndimage as osp_ndimage
 
-import jax
-from jax import grad
-from jax._src import test_util as jtu
-from jax import dtypes
-from jax.scipy import ndimage as lsp_ndimage
+import openarchx
+from openarchx import grad
+from openarchx._src import test_util as jtu
+from openarchx import dtypes
+from openarchx.scipy import ndimage as lsp_ndimage
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 
 float_dtypes = jtu.dtypes.floating
@@ -129,7 +129,7 @@ class NdimageTest(jtu.JaxTestCase):
       self._CheckAgainstNumpy(osp_op, lsp_op, args_maker)
 
   def testContinuousGradients(self):
-    # regression test for https://github.com/jax-ml/jax/issues/3024
+    # regression test for https://github.com/openarchx-ml/openarchx/issues/3024
 
     def loss(delta):
       x = np.arange(100.0)

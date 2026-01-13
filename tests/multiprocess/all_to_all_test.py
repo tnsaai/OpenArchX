@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors.
+# Copyright 2025 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -13,11 +13,11 @@
 # limitations under the License.
 
 from absl.testing import parameterized
-import jax
-from jax import lax
-from jax._src import test_multiprocess as jt_multiprocess
-from jax._src import test_util as jtu
-import jax.numpy as jnp
+import openarchx
+from openarchx import lax
+from openarchx._src import test_multiprocess as jt_multiprocess
+from openarchx._src import test_util as jtu
+import openarchx.numpy as jnp
 import numpy as np
 
 
@@ -28,14 +28,14 @@ class AllToAllTest(jt_multiprocess.MultiProcessTest):
   )
   def test_all_to_all_shard_map(self, dtype):
     rng = np.random.RandomState(42)
-    devices = jax.devices()
-    mesh = jax.sharding.Mesh(devices, ("i",))
+    devices = openarchx.devices()
+    mesh = openarchx.sharding.Mesh(devices, ("i",))
     device_to_index = {d: i for i, d in enumerate(devices)}
 
-    @jax.shard_map(
+    @openarchx.shard_map(
         mesh=mesh,
-        in_specs=jax.P("i", None, None),
-        out_specs=jax.P("i", None, None),
+        in_specs=openarchx.P("i", None, None),
+        out_specs=openarchx.P("i", None, None),
     )
     def f(x):
       x = jnp.squeeze(x, 0)
@@ -43,9 +43,9 @@ class AllToAllTest(jt_multiprocess.MultiProcessTest):
       return jnp.expand_dims(out, 0)
 
     shape = [
-        jax.process_count(),
-        jax.local_device_count(),
-        jax.device_count(),
+        openarchx.process_count(),
+        openarchx.local_device_count(),
+        openarchx.device_count(),
         100,
     ]
 
@@ -54,10 +54,10 @@ class AllToAllTest(jt_multiprocess.MultiProcessTest):
     else:
       xs = rng.randint(0, 100, size=shape).astype(dtype)
 
-    global_shape = (jax.device_count(), jax.device_count(), 100)
-    sharding = jax.NamedSharding(mesh, jax.P("i", None, None))
-    local_data = xs[jax.process_index()]
-    global_xs = jax.make_array_from_process_local_data(
+    global_shape = (openarchx.device_count(), openarchx.device_count(), 100)
+    sharding = openarchx.NamedSharding(mesh, openarchx.P("i", None, None))
+    local_data = xs[openarchx.process_index()]
+    global_xs = openarchx.make_array_from_process_local_data(
         sharding, local_data, global_shape
     )
 
@@ -69,7 +69,7 @@ class AllToAllTest(jt_multiprocess.MultiProcessTest):
     for shard in local_shards:
       rank = device_to_index[shard.device]
       actual = np.array(shard.data).squeeze(0)  # (D, 100)
-      expected = np.reshape(xs[:, :, rank, :], [jax.device_count(), 100])
+      expected = np.reshape(xs[:, :, rank, :], [openarchx.device_count(), 100])
       jtu.check_close(actual, expected)
 
 

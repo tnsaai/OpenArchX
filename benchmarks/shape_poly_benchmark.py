@@ -1,4 +1,4 @@
-# Copyright 2024 The JAX Authors.
+# Copyright 2024 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -11,15 +11,15 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-"""Microbenchmarks for JAX shape polymorphism symbolic expressions."""
+"""Microbenchmarks for OPENARCHX shape polymorphism symbolic expressions."""
 
 import google_benchmark as benchmark
 
-import jax
-from jax import core
-from jax import export
+import openarchx
+from openarchx import core
+from openarchx import export
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 
 @benchmark.register

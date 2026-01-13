@@ -1,4 +1,4 @@
-# Copyright 2022 The JAX Authors.
+# Copyright 2022 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -14,13 +14,13 @@
 
 import functools
 
-import jax
-import jax.numpy as jnp
+import openarchx
+import openarchx.numpy as jnp
 import numpy as np
 import scipy.linalg as osp_linalg
-from jax._src import config
-from jax._src import test_util as jtu
-from jax._src.tpu.linalg import svd
+from openarchx._src import config
+from openarchx._src import test_util as jtu
+from openarchx._src.tpu.linalg import svd
 
 from absl.testing import absltest
 
@@ -47,11 +47,11 @@ class SvdTest(jtu.JaxTestCase):
       shape=[(4, 5), (3, 4, 5), (2, 3, 4, 5)],
       dtype=jtu.dtypes.floating + jtu.dtypes.complex,
   )
-  @jax.default_matmul_precision('float32')
+  @openarchx.default_matmul_precision('float32')
   def testSvdvals(self, shape, dtype):
     rng = jtu.rand_default(self.rng())
     args_maker = lambda: [rng(shape, dtype)]
-    jnp_fun = jax.numpy.linalg.svdvals
+    jnp_fun = openarchx.numpy.linalg.svdvals
     np_fun = np.linalg.svdvals
     self._CheckAgainstNumpy(np_fun, jnp_fun, args_maker, rtol=_SVD_RTOL, atol=1E-5)
     self._CompileAndCheck(jnp_fun, args_maker, rtol=_SVD_RTOL)
@@ -63,7 +63,7 @@ class SvdTest(jtu.JaxTestCase):
   )
   def testSvdWithRectangularInput(self, m, n, log_cond, full_matrices):
     """Tests SVD with rectangular input."""
-    with jax.default_matmul_precision('float32'):
+    with openarchx.default_matmul_precision('float32'):
       a = np.random.uniform(
           low=0.3, high=0.9, size=(m, n)).astype(_SVD_TEST_DTYPE)
       u, s, v = osp_linalg.svd(a, full_matrices=False)
@@ -114,7 +114,7 @@ class SvdTest(jtu.JaxTestCase):
   def testSvdWithSkinnyTallInput(self, m, n):
     """Tests SVD with skinny and tall input."""
     # Generates a skinny and tall input
-    with jax.default_matmul_precision('float32'):
+    with openarchx.default_matmul_precision('float32'):
       np.random.seed(1235)
       a = np.random.randn(m, n).astype(_SVD_TEST_DTYPE)
       u, s, v = svd.svd(a, full_matrices=False, hermitian=False)
@@ -129,7 +129,7 @@ class SvdTest(jtu.JaxTestCase):
   )
   def testSvdWithOnRankDeficientInput(self, m, r, log_cond):
     """Tests SVD with rank-deficient input."""
-    with jax.default_matmul_precision('float32'):
+    with openarchx.default_matmul_precision('float32'):
       a = jnp.triu(jnp.ones((m, m))).astype(_SVD_TEST_DTYPE)
 
       # Generates a rank-deficient input.
@@ -139,7 +139,7 @@ class SvdTest(jtu.JaxTestCase):
       s = s.at[r:m].set(0)
       a = (u * s) @ v
 
-      with jax.default_matmul_precision('float32'):
+      with openarchx.default_matmul_precision('float32'):
         u, s, v = svd.svd(a, full_matrices=False, hermitian=False)
       diff = np.linalg.norm(a - (u * s) @ v)
 
@@ -150,14 +150,14 @@ class SvdTest(jtu.JaxTestCase):
   )
   def testSvdWithOnRankDeficientInputZeroColumns(self, m, r):
     """Tests SVD with rank-deficient input."""
-    with jax.default_matmul_precision('float32'):
+    with openarchx.default_matmul_precision('float32'):
       np.random.seed(1235)
       a = np.random.randn(m, m).astype(_SVD_TEST_DTYPE)
       d = np.ones(m).astype(_SVD_TEST_DTYPE)
       d[r:m] = 0
       a = a @ np.diag(d)
 
-      with jax.default_matmul_precision('float32'):
+      with openarchx.default_matmul_precision('float32'):
         u, s, v = svd.svd(a, full_matrices=True, hermitian=False)
       diff = np.linalg.norm(a - (u * s) @ v)
       np.testing.assert_almost_equal(diff, 1e-4, decimal=2)
@@ -172,7 +172,7 @@ class SvdTest(jtu.JaxTestCase):
   )
   def testSingularValues(self, m, n, log_cond, full_matrices):
     """Tests singular values."""
-    with jax.default_matmul_precision('float32'):
+    with openarchx.default_matmul_precision('float32'):
       a = np.random.uniform(
           low=0.3, high=0.9, size=(m, n)).astype(_SVD_TEST_DTYPE)
       u, s, v = osp_linalg.svd(a, full_matrices=False)
@@ -257,7 +257,7 @@ class SvdTest(jtu.JaxTestCase):
     tiny_element = jnp.finfo(a.dtype).tiny
     a = a.at[r, c].set(tiny_element)
 
-    @jax.jit
+    @openarchx.jit
     def lax_fun(a):
       return svd.svd(a, full_matrices=False, compute_uv=False, hermitian=False)
 
@@ -295,7 +295,7 @@ class SvdTest(jtu.JaxTestCase):
     self.assertEqual(s.shape, (k,))
     self.assertEqual(vt.shape, (k, n))
 
-    with jax.numpy_rank_promotion('allow'):
+    with openarchx.numpy_rank_promotion('allow'):
       self.assertLessEqual(
           np.linalg.norm(np.matmul(a, vt.T) - u * s), tol * np.linalg.norm(a)
       )

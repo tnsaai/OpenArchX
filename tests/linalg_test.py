@@ -1,4 +1,4 @@
-# Copyright 2018 The JAX Authors.
+# Copyright 2018 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -25,17 +25,17 @@ import scipy as osp
 
 from absl.testing import absltest, parameterized
 
-import jax
-from jax import jit, grad, jvp, vmap
-from jax import lax
-from jax import numpy as jnp
-from jax import scipy as jsp
-from jax._src import config
-from jax._src.lax import linalg as lax_linalg
-from jax._src.lib import cuda_versions
-from jax._src import test_util as jtu
-from jax._src import xla_bridge
-from jax._src.numpy.util import promote_dtypes_inexact
+import openarchx
+from openarchx import jit, grad, jvp, vmap
+from openarchx import lax
+from openarchx import numpy as jnp
+from openarchx import scipy as jsp
+from openarchx._src import config
+from openarchx._src.lax import linalg as lax_linalg
+from openarchx._src.lib import cuda_versions
+from openarchx._src import test_util as jtu
+from openarchx._src import xla_bridge
+from openarchx._src.numpy.util import promote_dtypes_inexact
 
 config.parse_flags_with_absl()
 
@@ -213,7 +213,7 @@ class NumpyLinalgTest(jtu.JaxTestCase):
   def testDetGradIssue6121(self):
     f = lambda x: jnp.linalg.det(x).sum()
     x = jnp.ones((16, 1, 1))
-    jax.grad(f)(x)
+    openarchx.grad(f)(x)
     jtu.check_grads(f, (x,), 2, atol=1e-1, rtol=1e-1)
 
   def testDetGradOfSingularMatrixCorank1(self):
@@ -349,7 +349,7 @@ class NumpyLinalgTest(jtu.JaxTestCase):
         and cuda_versions
         and cuda_versions.cusolver_get_version() >= 11701
     ):
-      implementations.append(jax.lax.linalg.EigImplementation.CUSOLVER)
+      implementations.append(openarchx.lax.linalg.EigImplementation.CUSOLVER)
 
     for implementation in implementations:
       results = lax.linalg.eig(
@@ -377,7 +377,7 @@ class NumpyLinalgTest(jtu.JaxTestCase):
     """Verifies that `eig` fails gracefully if given non-finite inputs."""
     if jtu.is_device_cuda():
       # TODO(phawkins): CUSOLVER's implementation does not pass this test.
-      implementation = jax.lax.linalg.EigImplementation.LAPACK
+      implementation = openarchx.lax.linalg.EigImplementation.LAPACK
     else:
       implementation = None
     a = jnp.full(shape, jnp.nan, dtype)
@@ -426,7 +426,7 @@ class NumpyLinalgTest(jtu.JaxTestCase):
 
   @jtu.run_on_devices("cpu", "gpu")
   def testEigvalsInf(self):
-    # https://github.com/jax-ml/jax/issues/2661
+    # https://github.com/openarchx-ml/openarchx/issues/2661
     x = jnp.array([[jnp.inf]])
     self.assertTrue(jnp.all(jnp.isnan(jnp.linalg.eigvals(x))))
 
@@ -468,7 +468,7 @@ class NumpyLinalgTest(jtu.JaxTestCase):
         rtol=tol,
     )
 
-    with jax.numpy_rank_promotion('allow'):
+    with openarchx.numpy_rank_promotion('allow'):
       tol = 100 * eps
       self.assertLessEqual(
           np.linalg.norm(np.matmul(a, v) - w * v), tol * np.linalg.norm(a)
@@ -492,14 +492,14 @@ class NumpyLinalgTest(jtu.JaxTestCase):
         w_np.astype(w.dtype), w, atol=tol * np.linalg.norm(a), rtol=tol
     )
 
-  @jax._src.config.explicit_x64_dtypes("allow")
+  @openarchx._src.config.explicit_x64_dtypes("allow")
   @jtu.run_on_devices("gpu")
   @unittest.skip("Needs a large amount of GPU memory, doesn't work in CI")
   def testEighLargeMatrix(self):
-    # https://github.com/jax-ml/jax/issues/33062
+    # https://github.com/openarchx-ml/openarchx/issues/33062
     n = 16384
     A = jnp.eye(n, dtype=jnp.float64)
-    jax.block_until_ready(jax.lax.linalg.eigh(A))
+    openarchx.block_until_ready(openarchx.lax.linalg.eigh(A))
 
   @jtu.sample_product(
       start=[0, 1, 63, 64, 65, 255],
@@ -526,7 +526,7 @@ class NumpyLinalgTest(jtu.JaxTestCase):
 
     self.assertEqual(v.shape, (n, k))
     self.assertEqual(w.shape, (k,))
-    with jax.numpy_rank_promotion("allow"):
+    with openarchx.numpy_rank_promotion("allow"):
       tol = 200 * eps
       self.assertLessEqual(
           np.linalg.norm(np.matmul(a, v) - w * v), tol * np.linalg.norm(a)
@@ -565,7 +565,7 @@ class NumpyLinalgTest(jtu.JaxTestCase):
     w, v = jnp.linalg.eigh(a)
     w = w.astype(v.dtype)
     eps = jnp.finfo(a.dtype).eps
-    with jax.numpy_rank_promotion('allow'):
+    with openarchx.numpy_rank_promotion('allow'):
       self.assertLessEqual(
           np.linalg.norm(np.matmul(a, v) - w * v), 2.5 * eps * np.linalg.norm(a)
       )
@@ -577,7 +577,7 @@ class NumpyLinalgTest(jtu.JaxTestCase):
     a = eps * (a + np.conj(a.T))
     w, v = jnp.linalg.eigh(a)
     w = w.astype(v.dtype)
-    with jax.numpy_rank_promotion("allow"):
+    with openarchx.numpy_rank_promotion("allow"):
       self.assertLessEqual(
           np.linalg.norm(np.matmul(a, v) - w * v), 80 * eps * np.linalg.norm(a)
       )
@@ -592,7 +592,7 @@ class NumpyLinalgTest(jtu.JaxTestCase):
     a = a @ np.conj(a.T)
     w, v = jnp.linalg.eigh(a)
     w = w.astype(v.dtype)
-    with jax.numpy_rank_promotion("allow"):
+    with openarchx.numpy_rank_promotion("allow"):
       self.assertLessEqual(
           np.linalg.norm(np.matmul(a, v) - w * v),
           85 * eps * np.linalg.norm(a),
@@ -613,7 +613,7 @@ class NumpyLinalgTest(jtu.JaxTestCase):
     self.assertLessEqual(
         np.linalg.norm(np.eye(n) - np.matmul(np.conj(T(v)), v)), tol
     )
-    with jax.numpy_rank_promotion('allow'):
+    with openarchx.numpy_rank_promotion('allow'):
       self.assertLessEqual(np.linalg.norm(np.matmul(a, v) - w * v),
                            tol * np.linalg.norm(a))
 
@@ -806,8 +806,8 @@ class NumpyLinalgTest(jtu.JaxTestCase):
       ],
       dtype=int_types + float_types + complex_types
   )
-  @jax.default_matmul_precision("float32")
-  @jax.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
+  @openarchx.default_matmul_precision("float32")
+  @openarchx.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
   def testVecdot(self, lhs_shape, rhs_shape, axis, dtype):
     rng = jtu.rand_default(self.rng())
     args_maker = lambda: [rng(lhs_shape, dtype), rng(rhs_shape, dtype)]
@@ -835,7 +835,7 @@ class NumpyLinalgTest(jtu.JaxTestCase):
       ],
       dtype=float_types + complex_types
   )
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def testMatmul(self, lhs_shape, rhs_shape, dtype):
     rng = jtu.rand_default(self.rng())
     args_maker = lambda: [rng(lhs_shape, dtype), rng(rhs_shape, dtype)]
@@ -861,7 +861,7 @@ class NumpyLinalgTest(jtu.JaxTestCase):
       ],
       dtype=float_types + complex_types
   )
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def testTensordot(self, lhs_shape, rhs_shape, axes, dtype):
     rng = jtu.rand_default(self.rng())
     args_maker = lambda: [rng(lhs_shape, dtype), rng(rhs_shape, dtype)]
@@ -903,7 +903,7 @@ class NumpyLinalgTest(jtu.JaxTestCase):
       ),
       algorithm=svd_algorithms()
   )
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def testSVD(self, b, m, n, dtype, full_matrices, compute_uv, hermitian,
               algorithm):
     if hermitian and algorithm is not None:
@@ -1020,7 +1020,7 @@ class NumpyLinalgTest(jtu.JaxTestCase):
       self.assertArraysAllClose(t_out, d.real, atol=tol, rtol=tol)
 
   def testJspSVDBasic(self):
-    # since jax.scipy.linalg.svd is almost the same as jax.numpy.linalg.svd
+    # since openarchx.scipy.linalg.svd is almost the same as openarchx.numpy.linalg.svd
     # do not check it functionality here
     jsp.linalg.svd(np.ones((2, 2), dtype=np.float32))
 
@@ -1030,7 +1030,7 @@ class NumpyLinalgTest(jtu.JaxTestCase):
       full_matrices=[True, False],
       compute_uv=[True, False],
   )
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def testSVDGrad(self, shape, dtype, full_matrices, compute_uv):
     rng = jtu.rand_default(self.rng())
     a = rng(shape, dtype)
@@ -1050,7 +1050,7 @@ class NumpyLinalgTest(jtu.JaxTestCase):
   )
   def testNumpyQrModes(self, shape, dtype, mode):
     rng = jtu.rand_default(self.rng())
-    jnp_func = partial(jax.numpy.linalg.qr, mode=mode)
+    jnp_func = partial(openarchx.numpy.linalg.qr, mode=mode)
     np_func = partial(np.linalg.qr, mode=mode)
     if mode == "full":
       np_func = jtu.ignore_warning(category=DeprecationWarning, message="The 'full' option.*")(np_func)
@@ -1065,7 +1065,7 @@ class NumpyLinalgTest(jtu.JaxTestCase):
     dtype=float_types + complex_types,
     full_matrices=[False, True],
   )
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def testQr(self, shape, dtype, full_matrices):
     if (jtu.test_device_matches(["cuda"]) and
         _is_required_cuda_version_satisfied(12000)):
@@ -1128,7 +1128,7 @@ class NumpyLinalgTest(jtu.JaxTestCase):
 
   @jtu.skip_on_devices("tpu")
   def testQrInvalidDtypeCPU(self, shape=(5, 6), dtype=np.float16):
-    # Regression test for https://github.com/jax-ml/jax/issues/10530
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/10530
     rng = jtu.rand_default(self.rng())
     arr = rng(shape, dtype)
     if jtu.test_device_matches(['cpu']):
@@ -1136,7 +1136,7 @@ class NumpyLinalgTest(jtu.JaxTestCase):
     else:
       err, msg = Exception, "Unsupported dtype"
     with self.assertRaisesRegex(err, msg):
-      jax.block_until_ready(jnp.linalg.qr(arr))
+      openarchx.block_until_ready(jnp.linalg.qr(arr))
 
   @jtu.sample_product(
     shape=[(10, 4, 5), (5, 3, 3), (7, 6, 4)],
@@ -1202,7 +1202,7 @@ class NumpyLinalgTest(jtu.JaxTestCase):
     ],
     dtype=float_types + complex_types,
   )
-  @jax.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
+  @openarchx.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
   def testSolve(self, lhs_shape, rhs_shape, dtype):
     rng = jtu.rand_default(self.rng())
     args_maker = lambda: [rng(lhs_shape, dtype), rng(rhs_shape, dtype)]
@@ -1215,7 +1215,7 @@ class NumpyLinalgTest(jtu.JaxTestCase):
       lhs_shape=[(2, 2), (2, 2, 2), (2, 2, 2, 2), (2, 2, 2, 2, 2)],
       rhs_shape=[(2,), (2, 2), (2, 2, 2), (2, 2, 2, 2)]
   )
-  @jax.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
+  @openarchx.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
   def testSolveBroadcasting(self, lhs_shape, rhs_shape):
     # Batched solve can involve some ambiguities; this test checks
     # that we match NumPy's convention in all cases.
@@ -1278,21 +1278,21 @@ class NumpyLinalgTest(jtu.JaxTestCase):
     def f(p):
       a = jnp.array([[0., 0.],[-p, 1.]], jnp.float32) * 1 / (1 + p**2)
       return jnp.linalg.pinv(a)
-    j = jax.jacobian(f)(jnp.float32(2.))
+    j = openarchx.jacobian(f)(jnp.float32(2.))
     self.assertAllClose(jnp.array([[0., -1.], [ 0., 0.]], jnp.float32), j)
 
     expected = jnp.array([[[[-1., 0.], [ 0., 0.]], [[0., -1.], [0.,  0.]]],
                          [[[0.,  0.], [-1., 0.]], [[0.,  0.], [0., -1.]]]],
                          dtype=jnp.float32)
     self.assertAllClose(
-      expected, jax.jacobian(jnp.linalg.pinv)(jnp.eye(2, dtype=jnp.float32)))
+      expected, openarchx.jacobian(jnp.linalg.pinv)(jnp.eye(2, dtype=jnp.float32)))
 
   @jtu.sample_product(
     shape=[(1, 1), (2, 2), (4, 4), (5, 5), (1, 2, 2), (2, 3, 3), (2, 5, 5)],
     dtype=float_types + complex_types,
     n=[-5, -2, -1, 0, 1, 2, 3, 4, 5, 10],
   )
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def testMatrixPower(self, shape, dtype, n):
     rng = jtu.rand_default(self.rng())
     args_maker = lambda: [rng(shape, dtype)]
@@ -1303,7 +1303,7 @@ class NumpyLinalgTest(jtu.JaxTestCase):
                           rtol=1e-3)
 
   def testMatrixPowerBool(self):
-    # Regression test for https://github.com/jax-ml/jax/issues/28603
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/28603
     mat = np.array([[True,True], [False,True]])
     np_result = np.linalg.matrix_power(mat, 2)
     jnp_result = jnp.linalg.matrix_power(mat, 2)
@@ -1389,7 +1389,7 @@ class NumpyLinalgTest(jtu.JaxTestCase):
       shape=[(2, 1), (2, 2), (1, 2)]
   )
   def testLstsqZeroMatrix(self, shape):
-    # Regression test for https://github.com/jax-ml/jax/issues/32666
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/32666
     args_maker = lambda: [np.zeros(shape), np.ones((shape))]
     np_fun = np.linalg.lstsq
     jnp_fun = partial(jnp.linalg.lstsq, numpy_resid=True)
@@ -1413,26 +1413,26 @@ class NumpyLinalgTest(jtu.JaxTestCase):
     x = jnp.linalg.solve(A, b)
     self.assertAllClose(vmap(jnp.dot)(A, x), b, atol=2e-3, rtol=1e-2)
 
-    _ = jax.jacobian(jnp.linalg.solve, argnums=0)(A, b)
-    _ = jax.jacobian(jnp.linalg.solve, argnums=1)(A, b)
+    _ = openarchx.jacobian(jnp.linalg.solve, argnums=0)(A, b)
+    _ = openarchx.jacobian(jnp.linalg.solve, argnums=1)(A, b)
 
-    _ = jax.jacobian(jnp.linalg.solve, argnums=0)(A[0], b[0])
-    _ = jax.jacobian(jnp.linalg.solve, argnums=1)(A[0], b[0])
+    _ = openarchx.jacobian(jnp.linalg.solve, argnums=0)(A[0], b[0])
+    _ = openarchx.jacobian(jnp.linalg.solve, argnums=1)(A[0], b[0])
 
   @jtu.skip_on_flag("jax_skip_slow_tests", True)
-  @jax.legacy_prng_key("allow")
+  @openarchx.legacy_prng_key("allow")
   def testIssue1383(self):
-    seed = jax.random.PRNGKey(0)
-    tmp = jax.random.uniform(seed, (2,2))
+    seed = openarchx.random.PRNGKey(0)
+    tmp = openarchx.random.uniform(seed, (2,2))
     a = jnp.dot(tmp, tmp.T)
 
     def f(inp):
       val, vec = jnp.linalg.eigh(inp)
       return jnp.dot(jnp.dot(vec, inp), vec.T)
 
-    grad_func = jax.jacfwd(f)
-    hess_func = jax.jacfwd(grad_func)
-    cube_func = jax.jacfwd(hess_func)
+    grad_func = openarchx.jacfwd(f)
+    hess_func = openarchx.jacfwd(grad_func)
+    cube_func = openarchx.jacfwd(hess_func)
     self.assertFalse(np.any(np.isnan(cube_func(a))))
 
   @jtu.sample_product(
@@ -1446,7 +1446,7 @@ class NumpyLinalgTest(jtu.JaxTestCase):
     lhs_dtype=jtu.dtypes.numeric,
     rhs_dtype=jtu.dtypes.numeric,
   )
-  @jax.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
+  @openarchx.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
   def testCross(self, lhs_shape, rhs_shape, lhs_dtype, rhs_dtype, axis):
     rng = jtu.rand_default(self.rng())
     args_maker = lambda: [rng(lhs_shape, lhs_dtype), rng(rhs_shape, rhs_dtype)]
@@ -1534,7 +1534,7 @@ class ScipyLinalgTest(jtu.JaxTestCase):
 
   @parameterized.parameters(lax_linalg.lu, lax_linalg._lu_python)
   def testLuOnZeroMatrix(self, lu):
-    # Regression test for https://github.com/jax-ml/jax/issues/19076
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/19076
     x = jnp.zeros((2, 2), dtype=np.float32)
     x_lu, _, _ = lu(x)
     self.assertArraysEqual(x_lu, x)
@@ -1763,7 +1763,7 @@ class ScipyLinalgTest(jtu.JaxTestCase):
   def testTriangularSolveSingularBatched(self):
     x = jnp.array([[1, 1], [0, 0]], dtype=np.float32)
     y = jnp.array([[1], [1.]], dtype=np.float32)
-    out = jax.lax.linalg.triangular_solve(x[None], y[None], left_side=True)
+    out = openarchx.lax.linalg.triangular_solve(x[None], y[None], left_side=True)
     # x is singular. The triangular solve may contain either nans or infs, but
     # it should not consist of only finite values.
     self.assertFalse(np.all(np.isfinite(out)))
@@ -1781,7 +1781,7 @@ class ScipyLinalgTest(jtu.JaxTestCase):
     rng = jtu.rand_small(self.rng())
     args_maker = lambda: [rng((*batch_size, n, n), dtype)]
 
-    # Compare to numpy with JAX type promotion semantics.
+    # Compare to numpy with OPENARCHX type promotion semantics.
     def osp_fun(A):
       return osp.linalg.expm(np.array(*promote_dtypes_inexact(A)))
     jsp_fun = jsp.linalg.expm
@@ -1800,13 +1800,13 @@ class ScipyLinalgTest(jtu.JaxTestCase):
     mode=["full", "r", "economic"],
     pivoting=[False, True]
   )
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def testScipyQrModes(self, shape, dtype, mode, pivoting):
     if pivoting:
       if not jtu.test_device_matches(["cpu", "gpu"]):
         self.skipTest("Pivoting is only supported on CPU and GPU.")
     rng = jtu.rand_default(self.rng())
-    jsp_func = partial(jax.scipy.linalg.qr, mode=mode, pivoting=pivoting)
+    jsp_func = partial(openarchx.scipy.linalg.qr, mode=mode, pivoting=pivoting)
     sp_func = partial(scipy.linalg.qr, mode=mode, pivoting=pivoting)
     args_maker = lambda: [rng(shape, dtype)]
     self._CheckAgainstNumpy(sp_func, jsp_func, args_maker, rtol=1E-5, atol=1E-5)
@@ -1866,7 +1866,7 @@ class ScipyLinalgTest(jtu.JaxTestCase):
   @jtu.run_on_devices("cpu")
   def testHessenberg(self, shape, dtype, calc_q):
     rng = jtu.rand_default(self.rng())
-    jsp_func = partial(jax.scipy.linalg.hessenberg, calc_q=calc_q)
+    jsp_func = partial(openarchx.scipy.linalg.hessenberg, calc_q=calc_q)
     if calc_q:
       sp_func = np.vectorize(partial(scipy.linalg.hessenberg, calc_q=True),
                              otypes=(dtype, dtype),
@@ -1883,7 +1883,7 @@ class ScipyLinalgTest(jtu.JaxTestCase):
 
     if len(shape) == 3:
       args = args_maker()
-      self.assertAllClose(jax.vmap(jsp_func)(*args), jsp_func(*args))
+      self.assertAllClose(openarchx.vmap(jsp_func)(*args), jsp_func(*args))
 
   @jtu.sample_product(
       shape=[(1, 1), (2, 2, 2), (4, 4), (10, 10), (2, 5, 5)],
@@ -1919,7 +1919,7 @@ class ScipyLinalgTest(jtu.JaxTestCase):
 
     if len(shape) == 3:
       args = args_maker()
-      self.assertAllClose(jax.vmap(jax_func)(*args), jax_func(*args))
+      self.assertAllClose(openarchx.vmap(jax_func)(*args), jax_func(*args))
 
   @jtu.sample_product(
     n=[1, 4, 5, 20, 50, 100],
@@ -2054,7 +2054,7 @@ class ScipyLinalgTest(jtu.JaxTestCase):
     dtype=float_types + complex_types,
     disp=[True, False],
   )
-  # funm uses jax.scipy.linalg.schur which is implemented for a CPU
+  # funm uses openarchx.scipy.linalg.schur which is implemented for a CPU
   # backend only, so tests on GPU and TPU backends are skipped here
   @jtu.run_on_devices("cpu")
   def testFunm(self, shape, dtype, disp):
@@ -2150,7 +2150,7 @@ class ScipyLinalgTest(jtu.JaxTestCase):
 
     rng = jtu.rand_default(self.rng())
     args_maker = lambda: [rng(cshape, cdtype), rng(rshape, rdtype)]
-    with jax.numpy_rank_promotion("allow"):
+    with openarchx.numpy_rank_promotion("allow"):
       with jtu.strict_promotion_if_dtypes_match([rdtype, cdtype]):
         self._CheckAgainstNumpy(jtu.promote_like_jnp(osp_linalg_toeplitz),
                                 jsp.linalg.toeplitz, args_maker)
@@ -2196,7 +2196,7 @@ class ScipyLinalgTest(jtu.JaxTestCase):
     method = ["schur", "eigen"]
   )
   @jtu.run_on_devices("cpu", "gpu")
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def test_solve_sylvester(self, shape, dtype, method):
     if jtu.test_device_matches(["gpu"]) and method == "schur":
       self.skipTest("Schur not supported on GPU.")
@@ -2321,7 +2321,7 @@ class LaxLinalgTest(jtu.JaxTestCase):
     else:
       eigvals_expected = scipy.linalg.eigh_tridiagonal(
           alpha, beta, eigvals_only=True)
-    eigvals = jax.scipy.linalg.eigh_tridiagonal(
+    eigvals = openarchx.scipy.linalg.eigh_tridiagonal(
         alpha, beta, eigvals_only=True)
     finfo = np.finfo(alpha.dtype)
     atol = 4 * np.sqrt(n) * finfo.eps * np.amax(np.abs(eigvals_expected))
@@ -2351,7 +2351,7 @@ class LaxLinalgTest(jtu.JaxTestCase):
     n = 5
     alpha = jtu.rand_uniform(self.rng())((n,), dtype)
     beta = jtu.rand_uniform(self.rng())((n - 1,), dtype)
-    eigvals_all = jax.scipy.linalg.eigh_tridiagonal(alpha, beta, select="a",
+    eigvals_all = openarchx.scipy.linalg.eigh_tridiagonal(alpha, beta, select="a",
                                                     eigvals_only=True)
     eps = np.finfo(alpha.dtype).eps
     atol = 2 * n * eps
@@ -2359,7 +2359,7 @@ class LaxLinalgTest(jtu.JaxTestCase):
       for last in range(first + 1, n - 1):
         # Check that we get the expected eigenvalues by selecting by
         # index range.
-        eigvals_index = jax.scipy.linalg.eigh_tridiagonal(
+        eigvals_index = openarchx.scipy.linalg.eigh_tridiagonal(
             alpha, beta, select="i", select_range=(first, last),
             eigvals_only=True)
         self.assertAllClose(
@@ -2380,10 +2380,10 @@ class LaxLinalgTest(jtu.JaxTestCase):
     def build_tri(dl, d, du):
       return jnp.diag(d) + jnp.diag(dl[1:], -1) + jnp.diag(du[:-1], 1)
     for _ in shape[:-1]:
-      build_tri = jax.vmap(build_tri)
+      build_tri = openarchx.vmap(build_tri)
 
     a = build_tri(dl, d, du)
-    with jax.default_matmul_precision("float32"):
+    with openarchx.default_matmul_precision("float32"):
       self.assertAllClose(a @ x, b, atol={
           np.float32: 1e-3, np.float64: 1e-10, np.complex64: 1e-3,
           np.complex128: 1e-10})
@@ -2489,7 +2489,7 @@ class LaxLinalgTest(jtu.JaxTestCase):
                              precision=lax.Precision.HIGHEST)
     new_product = lax_linalg.symmetric_product(
         a_matrix, c_matrix, symmetrize_output=symmetrize_output)
-    new_product_with_batching = jax.vmap(
+    new_product_with_batching = openarchx.vmap(
         lambda a, c: lax_linalg.symmetric_product(
             a, c, symmetrize_output=symmetrize_output),
         in_axes=(0, 0))(a_matrix, c_matrix)
@@ -2506,7 +2506,7 @@ class LaxLinalgTest(jtu.JaxTestCase):
     n=[0, 1, 5, 10, 20],
     kind=["symmetric", "lower", "upper"],
   )
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def testPascal(self, n, kind):
     args_maker = lambda: []
     osp_fun = partial(osp.linalg.pascal, n=n, kind=kind, exact=False)

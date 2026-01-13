@@ -1,4 +1,4 @@
-# Copyright 2018 The JAX Authors.
+# Copyright 2018 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -12,10 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""A basic MNIST example using JAX with the mini-libraries stax and optimizers.
+"""A basic MNIST example using OPENARCHX with the mini-libraries stax and optimizers.
 
-The mini-library jax.example_libraries.stax is for neural network building, and
-the mini-library jax.example_libraries.optimizers is for first-order stochastic
+The mini-library openarchx.example_libraries.stax is for neural network building, and
+the mini-library openarchx.example_libraries.optimizers is for first-order stochastic
 optimization.
 """
 
@@ -25,11 +25,11 @@ import itertools
 
 import numpy.random as npr
 
-import jax.numpy as jnp
-from jax import jit, grad, random
-from jax.example_libraries import optimizers
-from jax.example_libraries import stax
-from jax.example_libraries.stax import Dense, Relu, LogSoftmax
+import openarchx.numpy as jnp
+from openarchx import jit, grad, random
+from openarchx.example_libraries import optimizers
+from openarchx.example_libraries import stax
+from openarchx.example_libraries.stax import Dense, Relu, LogSoftmax
 from examples import datasets
 
 

@@ -1,4 +1,4 @@
-# Copyright 2024 The JAX Authors. All Rights Reserved.
+# Copyright 2024 The OPENARCHX Authors. All Rights Reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -17,12 +17,12 @@
 import os
 
 from absl.testing import absltest, parameterized
-from jax._src import config
-from jax._src import test_util as jtu
-from jax._src.interpreters import mlir
-from jax._src.lib.mlir import ir
-from jax.experimental.mosaic.gpu import dialect as mgpu_dialect  # pylint: disable=g-importing-member
-import jax.numpy as jnp
+from openarchx._src import config
+from openarchx._src import test_util as jtu
+from openarchx._src.interpreters import mlir
+from openarchx._src.lib.mlir import ir
+from openarchx.experimental.mosaic.gpu import dialect as mgpu_dialect  # pylint: disable=g-importing-member
+import openarchx.numpy as jnp
 import numpy as np
 
 import hypothesis as hp
@@ -30,12 +30,12 @@ import hypothesis.strategies as hps
 
 try:
   # We only import this to see if Mosaic is available.
-  import jax.experimental.mosaic.gpu  # noqa: F401
+  import openarchx.experimental.mosaic.gpu  # noqa: F401
 except ImportError:
   matmul = None
 else:
-  from jax.experimental.mosaic.gpu.examples import matmul
-  from jax.experimental.mosaic.gpu.examples import matmul_blackwell
+  from openarchx.experimental.mosaic.gpu.examples import matmul
+  from openarchx.experimental.mosaic.gpu.examples import matmul_blackwell
 
 
 config.parse_flags_with_absl()
@@ -192,9 +192,9 @@ class MatmulTestCase(jtu.JaxTestCase):
         hp.assume(False)
       raise
 
-    ka, kb = jax.random.split(jax.random.key(0), 2)
-    a = jax.random.normal(key=ka, shape=(m, k), dtype=dtype)
-    b = jax.random.normal(key=kb, shape=(n, k), dtype=dtype)
+    ka, kb = openarchx.random.split(openarchx.random.key(0), 2)
+    a = openarchx.random.normal(key=ka, shape=(m, k), dtype=dtype)
+    b = openarchx.random.normal(key=kb, shape=(n, k), dtype=dtype)
     out = kernel(a, b)
     out_ref = jnp.dot(a, b.T)
     np.testing.assert_allclose(

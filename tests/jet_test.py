@@ -1,4 +1,4 @@
-# Copyright 2020 The JAX Authors.
+# Copyright 2020 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -19,17 +19,17 @@ from absl.testing import absltest
 import numpy as np
 import unittest
 
-import jax
-from jax._src import test_util as jtu
-import jax.numpy as jnp
-import jax.scipy.special
-from jax import random
-from jax import jacfwd, jit
-from jax.example_libraries import stax
-from jax.experimental.jet import jet, fact, zero_series
-from jax import lax
+import openarchx
+from openarchx._src import test_util as jtu
+import openarchx.numpy as jnp
+import openarchx.scipy.special
+from openarchx import random
+from openarchx import jacfwd, jit
+from openarchx.example_libraries import stax
+from openarchx.experimental.jet import jet, fact, zero_series
+from openarchx import lax
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 def jvp_taylor(fun, primals, series):
   # Computes the Taylor series the slow way, with nested jvp.
@@ -56,9 +56,9 @@ class JetTest(jtu.JaxTestCase):
 
   def check_jet(self, fun, primals, series, atol=1e-5, rtol=1e-5,
                 check_dtypes=True):
-    # Convert to jax arrays to ensure dtype canonicalization.
-    primals = jax.tree.map(jnp.asarray, primals)
-    series = jax.tree.map(jnp.asarray, series)
+    # Convert to openarchx arrays to ensure dtype canonicalization.
+    primals = openarchx.tree.map(jnp.asarray, primals)
+    series = openarchx.tree.map(jnp.asarray, series)
 
     y, terms = jet(fun, primals, series)
     expected_y, expected_terms = jvp_taylor(fun, primals, series)
@@ -71,9 +71,9 @@ class JetTest(jtu.JaxTestCase):
 
   def check_jet_finite(self, fun, primals, series, atol=1e-5, rtol=1e-5,
                        check_dtypes=True):
-    # Convert to jax arrays to ensure dtype canonicalization.
-    primals = jax.tree.map(jnp.asarray, primals)
-    series = jax.tree.map(jnp.asarray, series)
+    # Convert to openarchx arrays to ensure dtype canonicalization.
+    primals = openarchx.tree.map(jnp.asarray, primals)
+    series = openarchx.tree.map(jnp.asarray, series)
 
     y, terms = jet(fun, primals, series)
     expected_y, expected_terms = jvp_taylor(fun, primals, series)
@@ -95,7 +95,7 @@ class JetTest(jtu.JaxTestCase):
 
   @jtu.skip_on_devices("tpu")
   # Default tolerance too tight on A100 after openxla/xla@a58070090
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def test_dot(self):
     M, K, N = 2, 3, 4
     order = 3
@@ -109,7 +109,7 @@ class JetTest(jtu.JaxTestCase):
     self.check_jet(jnp.dot, primals, series_in)
 
   @jtu.skip_on_devices("tpu")
-  @jax.legacy_prng_key('allow')
+  @openarchx.legacy_prng_key('allow')
   def test_conv(self):
     order = 3
     input_shape = (1, 5, 5, 1)
@@ -190,8 +190,8 @@ class JetTest(jtu.JaxTestCase):
     primals = (primal_in, )
     series = (terms_in, )
 
-    y, terms = jax.experimental.jet._logistic_taylor(primals, series)
-    expected_y, expected_terms = jvp_taylor(jax.scipy.special.expit, primals, series)
+    y, terms = openarchx.experimental.jet._logistic_taylor(primals, series)
+    expected_y, expected_terms = jvp_taylor(openarchx.scipy.special.expit, primals, series)
 
     atol = 1e-4
     rtol = 1e-4
@@ -387,7 +387,7 @@ class JetTest(jtu.JaxTestCase):
     terms_y = [rng.randn(*y.shape) for _ in range(order)]
     series_in = (terms_b, terms_x, terms_y)
     # Since this nudges bool inputs, we need to allow promotion to float.
-    with jax.numpy_dtype_promotion('standard'):
+    with openarchx.numpy_dtype_promotion('standard'):
       self.check_jet(jnp.where, primals, series_in, rtol=5e-4)
 
   def test_inst_zero(self):
@@ -406,22 +406,22 @@ class JetTest(jtu.JaxTestCase):
     self.assertArraysEqual(g_out_series, f_out_series)
 
   def test_add_any(self):
-    # https://github.com/jax-ml/jax/issues/5217
+    # https://github.com/openarchx-ml/openarchx/issues/5217
     f = lambda x, eps: x * eps + eps + x
     def g(eps):
       x = jnp.array(1.)
-      return jax.grad(f)(x, eps)
+      return openarchx.grad(f)(x, eps)
     jet(g, (1.,), ([1.],))  # doesn't crash
 
   def test_scatter_add(self):
-    # very basic test from https://github.com/jax-ml/jax/issues/5365
+    # very basic test from https://github.com/openarchx-ml/openarchx/issues/5365
     def f(x):
       x0 = x[0]
       x1 = x[1]
       return (x0**5 + x1**5).sum()
 
     def h(eps):
-      from jax import jacfwd, grad
+      from openarchx import jacfwd, grad
 
       x = jnp.array([1., 1.])
       μ = eps * x

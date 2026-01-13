@@ -34,7 +34,7 @@ jobs:
     if: github.event.repository.fork == false
     uses: ./.github/workflows/bazel_test_tpu.yml
     # Begin Presubmit Naming Check - name modification requires internal check to be updated
-    name: "TPU test (jaxlib=head)"
+    name: "TPU test (openarchxlib=head)"
     with:
       runner: "linux-x86-ct6e-180-8tpu"
       cores: "8"

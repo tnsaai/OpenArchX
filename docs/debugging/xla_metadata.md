@@ -2,7 +2,7 @@
 
 <!--* freshness: { reviewed: '2025-08-20' } *-->
 
-**Summary:** `set_xla_metadata` allows you to attach metadata to operations in your JAX code. This metadata is passed down to the XLA compiler as `frontend_attributes` and can be used to enable compiler-level debugging tools, such as the XLA-TPU debugger.
+**Summary:** `set_xla_metadata` allows you to attach metadata to operations in your OPENARCHX code. This metadata is passed down to the XLA compiler as `frontend_attributes` and can be used to enable compiler-level debugging tools, such as the XLA-TPU debugger.
 
 You can use it in three ways:
 
@@ -13,18 +13,18 @@ You can use it in three ways:
 **Warning:** `set_xla_metadata` is an experimental feature and its API is subject to change.
 
 # What is XLA Metadata?
-When JAX transforms and compiles your code, it ultimately generates an XLA (Accelerated Linear Algebra) computation graph. Each operation in this graph can have associated metadata, specifically `frontend_attributes`. This metadata doesn't change the numerical result of the operation, but it can be used to signal special behavior to the compiler or runtime.
+When OPENARCHX transforms and compiles your code, it ultimately generates an XLA (Accelerated Linear Algebra) computation graph. Each operation in this graph can have associated metadata, specifically `frontend_attributes`. This metadata doesn't change the numerical result of the operation, but it can be used to signal special behavior to the compiler or runtime.
 
-`set_xla_metadata` provides a way to attach this metadata directly from your JAX code. This is a powerful feature for low-level debugging and profiling.
+`set_xla_metadata` provides a way to attach this metadata directly from your OPENARCHX code. This is a powerful feature for low-level debugging and profiling.
 
 # Usage
 ## Tagging Individual Operations
 Tagging an individual operation gives you precise control over which parts of your computation you want to inspect. To do this, you wrap the output (value) of an operation with `set_xla_metadata`. When wrapping a function with multiple operations within, only the final operation of said function will be tagged.
 
 ```python
-import jax
-import jax.numpy as jnp
-from jax.experimental.xla_metadata import set_xla_metadata
+import openarchx
+import openarchx.numpy as jnp
+from openarchx.experimental.xla_metadata import set_xla_metadata
 
 # Tagging an individual operation
 def value_tagging(x):
@@ -32,7 +32,7 @@ def value_tagging(x):
   z = jnp.cos(x)
   return set_xla_metadata(y * z, breakpoint=True)
 
-print(jax.jit(value_tagging).lower(1.0).as_text("hlo"))
+print(openarchx.jit(value_tagging).lower(1.0).as_text("hlo"))
 ```
 Results in:
 ```
@@ -44,12 +44,12 @@ ENTRY main.5 {
 }
 ```
 ## Tagging a Block of Code with a Context Manager or Decorator
-If you want to apply the same metadata to a larger section of code, you can use `set_xla_metadata` as a context manager. All JAX operations within the `with` block will have the specified metadata attached.
+If you want to apply the same metadata to a larger section of code, you can use `set_xla_metadata` as a context manager. All OPENARCHX operations within the `with` block will have the specified metadata attached.
 
 ```python
-import jax
-import jax.numpy as jnp
-from jax.experimental.xla_metadata import set_xla_metadata
+import openarchx
+import openarchx.numpy as jnp
+from openarchx.experimental.xla_metadata import set_xla_metadata
 
 # Tagging a block of code
 def context_tagging(x):
@@ -58,7 +58,7 @@ def context_tagging(x):
     z = jnp.cos(y)
     return y * z
 
-print(jax.jit(context_tagging).lower(1.0).as_text("hlo"))
+print(openarchx.jit(context_tagging).lower(1.0).as_text("hlo"))
 ```
 Results in:
 ```
@@ -73,13 +73,13 @@ ENTRY main.5 {
 If you want to tag all operations in a function, you can also use `set_xla_metadata` as a decorator:
 
 ```python
-import jax
-import jax.numpy as jnp
-from jax.experimental.xla_metadata import set_xla_metadata
+import openarchx
+import openarchx.numpy as jnp
+from openarchx.experimental.xla_metadata import set_xla_metadata
 
 # Tagging with a decorator
 @set_xla_metadata(_xla_log=True)
-@jax.jit
+@openarchx.jit
 def decorator_tagging(x):
   y = jnp.sin(x)
   z = jnp.cos(y)
@@ -89,16 +89,16 @@ print(decorator_tagging.lower(1.0).as_text("hlo"))
 ```
 This will result in the same HLO as above.
 
-# Interaction with JAX Transformations
-`set_xla_metadata` utilizes either a `XlaMetadataContextManager` or JAX `primitive` depending on use-case and is compatible with JAX's transformations like `jit`, `vmap`, and `grad`.
+# Interaction with OPENARCHX Transformations
+`set_xla_metadata` utilizes either a `XlaMetadataContextManager` or OPENARCHX `primitive` depending on use-case and is compatible with OPENARCHX's transformations like `jit`, `vmap`, and `grad`.
 *   **`vmap`**: When you `vmap` a function containing `set_xla_metadata`, the metadata will be applied to all of the relevant batched operations.
 *   **`grad`**:
     1. When tagging a block of operations with the **context manager** `with set_xla_metadata(...):`, the metadata is applied to both the forward pass and backward pass of the operations within it.
     2. Tagging **individual ops** with `set_xla_metadata()` currently only applies to the forward pass of a function. To tag individual operations generated by the backward pass (i.e., the gradient computation), a simple `custom_vjp` can be used:
         ```python
-        import jax
-        import jax.numpy as jnp
-        from jax.experimental.xla_metadata import set_xla_metadata
+        import openarchx
+        import openarchx.numpy as jnp
+        from openarchx.experimental.xla_metadata import set_xla_metadata
 
         def fn(x):
             y = jnp.sin(x)
@@ -108,12 +108,12 @@ This will result in the same HLO as above.
         metadata = {"example": "grad_tagging"}
 
         # --- Define Custom VJP to tag gradients ---
-        @jax.custom_vjp
+        @openarchx.custom_vjp
         def wrapped_fn(x):
             return fn(x)
 
         def fwd(*args):
-            primal_out, vjp_fn = jax.vjp(fn, *args)
+            primal_out, vjp_fn = openarchx.vjp(fn, *args)
             return primal_out, vjp_fn
 
         def bwd(vjp_fn, cts_in):
@@ -124,7 +124,7 @@ This will result in the same HLO as above.
         wrapped_fn.defvjp(fwd, bwd)
         # ------
 
-        print(jax.jit(jax.grad(wrapped_fn)).lower(jnp.array(3.0)).as_text("hlo"))
+        print(openarchx.jit(openarchx.grad(wrapped_fn)).lower(jnp.array(3.0)).as_text("hlo"))
         ```
         Results in:
         ```

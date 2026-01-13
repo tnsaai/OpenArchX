@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors.
+# Copyright 2025 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -12,20 +12,20 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import jax
-from jax import lax
-from jax._src import test_multiprocess as jt_multiprocess
+import openarchx
+from openarchx import lax
+from openarchx._src import test_multiprocess as jt_multiprocess
 import numpy as np
 
 
 class AxisIndexTest(jt_multiprocess.MultiProcessTest):
 
   def test(self):
-    f = jax.pmap(lambda _: lax.axis_index("i"), axis_name="i")
-    n = jax.local_device_count()
+    f = openarchx.pmap(lambda _: lax.axis_index("i"), axis_name="i")
+    n = openarchx.local_device_count()
     xs = np.arange(n)
     out = f(xs * 0)
-    np.testing.assert_equal(out, xs + (n * jax.process_index()))
+    np.testing.assert_equal(out, xs + (n * openarchx.process_index()))
 
 
 if __name__ == "__main__":

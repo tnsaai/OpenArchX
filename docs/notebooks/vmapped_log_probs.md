@@ -18,7 +18,7 @@ kernelspec:
 
 <!--* freshness: { reviewed: '2024-04-08' } *-->
 
-[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/jax-ml/jax/blob/main/docs/notebooks/vmapped_log_probs.ipynb) [![Open in Kaggle](https://kaggle.com/static/images/open-in-kaggle.svg)](https://kaggle.com/kernels/welcome?src=https://github.com/jax-ml/jax/blob/main/docs/notebooks/vmapped_log_probs.ipynb)
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/openarchx-ml/openarchx/blob/main/docs/notebooks/vmapped_log_probs.ipynb) [![Open in Kaggle](https://kaggle.com/static/images/open-in-kaggle.svg)](https://kaggle.com/kernels/welcome?src=https://github.com/openarchx-ml/openarchx/blob/main/docs/notebooks/vmapped_log_probs.ipynb)
 
 This notebook demonstrates a simple Bayesian inference example where autobatching makes user code easier to write, easier to read, and less likely to include bugs.
 
@@ -29,11 +29,11 @@ Inspired by a notebook by @davmre.
 
 import matplotlib.pyplot as plt
 
-import jax
+import openarchx
 
-import jax.numpy as jnp
-import jax.scipy as jsp
-from jax import random
+import openarchx.numpy as jnp
+import openarchx.scipy as jsp
+from openarchx import random
 
 import numpy as np
 import scipy as sp
@@ -147,7 +147,7 @@ It just works.
 :id: SU20bouH8-Za
 :outputId: ee450298-982f-4b9a-bed9-a6f9b8f63d92
 
-vmap_batched_log_joint = jax.vmap(log_joint)
+vmap_batched_log_joint = openarchx.vmap(log_joint)
 vmap_batched_log_joint(batched_test_beta)
 ```
 
@@ -164,7 +164,7 @@ A little code is copied from above.
 ```{code-cell} ipython3
 :id: AITXbaofA3Pm
 
-@jax.jit
+@openarchx.jit
 def log_joint(beta):
     result = 0.
     # Note that no `axis` parameter is provided to `jnp.sum`.
@@ -172,7 +172,7 @@ def log_joint(beta):
     result = result + jnp.sum(-jnp.log(1 + jnp.exp(-(2*y-1) * jnp.dot(all_x, beta))))
     return result
 
-batched_log_joint = jax.jit(jax.vmap(log_joint))
+batched_log_joint = openarchx.jit(openarchx.vmap(log_joint))
 ```
 
 +++ {"id": "UmmFMQ8LJk6a"}
@@ -186,8 +186,8 @@ def elbo(beta_loc, beta_log_scale, epsilon):
     beta_sample = beta_loc + jnp.exp(beta_log_scale) * epsilon
     return jnp.mean(batched_log_joint(beta_sample), 0) + jnp.sum(beta_log_scale - 0.5 * np.log(2*np.pi))
 
-elbo = jax.jit(elbo)
-elbo_val_and_grad = jax.jit(jax.value_and_grad(elbo, argnums=(0, 1)))
+elbo = openarchx.jit(elbo)
+elbo_val_and_grad = openarchx.jit(openarchx.value_and_grad(elbo, argnums=(0, 1)))
 ```
 
 +++ {"id": "oQC7xKYnJrp5"}
@@ -203,7 +203,7 @@ def normal_sample(key, shape):
     new_key, sub_key = random.split(key)
     return new_key, random.normal(sub_key, shape)
 
-normal_sample = jax.jit(normal_sample, static_argnums=(1,))
+normal_sample = openarchx.jit(normal_sample, static_argnums=(1,))
 
 key = random.key(10003)
 

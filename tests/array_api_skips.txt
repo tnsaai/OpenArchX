@@ -38,7 +38,7 @@ array_api_tests/test_searching_functions.py::test_searchsorted
 # clip out dtype has ambiguous semantics (https://github.com/numpy/numpy/issues/24976)
 array_api_tests/test_operators_and_elementwise_functions.py::test_clip
 
-# JAX raises a ValueError rather than the expected IndexError for out-of-bound axis
+# OPENARCHX raises a ValueError rather than the expected IndexError for out-of-bound axis
 array_api_tests/test_manipulation_functions.py::test_expand_dims
 
 # Doesn't promote to uint64

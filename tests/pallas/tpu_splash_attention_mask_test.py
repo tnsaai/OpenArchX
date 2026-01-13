@@ -1,4 +1,4 @@
-# Copyright 2023 The JAX Authors.
+# Copyright 2023 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -18,14 +18,14 @@ import sys
 
 from absl.testing import absltest
 from absl.testing import parameterized
-import jax
-from jax._src import test_util as jtu
-from jax.experimental.pallas.ops.tpu.splash_attention import splash_attention_mask as mask_lib
-from jax.experimental.pallas.ops.tpu.splash_attention import splash_attention_mask_info as mask_info_lib
-import jax.numpy as jnp
+import openarchx
+from openarchx._src import test_util as jtu
+from openarchx.experimental.pallas.ops.tpu.splash_attention import splash_attention_mask as mask_lib
+from openarchx.experimental.pallas.ops.tpu.splash_attention import splash_attention_mask_info as mask_info_lib
+import openarchx.numpy as jnp
 import numpy as np
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 
 def _make_lazy_causal_mask(*args, **kwargs):
@@ -2304,7 +2304,7 @@ class SplashAttentionMaskInfoTest(jtu.JaxTestCase):
 
     mask = jnp.stack([_make_causal_mask((q_seq_len, kv_seq_len))] * head_count)
 
-    process_dynamic_mask_fn = jax.jit(
+    process_dynamic_mask_fn = openarchx.jit(
         mask_info_lib.process_dynamic_mask,
         static_argnames=["block_shape", "is_dkv"],
     )

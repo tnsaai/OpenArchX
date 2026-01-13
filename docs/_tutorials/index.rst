@@ -2,18 +2,18 @@
 
 .. _jax-tutorials-draft:
 
-JAX tutorials draft
+OPENARCHX tutorials draft
 ===================
 
 .. note::
 
    The tutorials below are a work in progress; for the time being, please refer
    to the older tutorial content, including :ref:`beginner-guide`,
-   :ref:`jax-101`, and the now-deleted *JAX 101* tutorials.
+   :ref:`openarchx-101`, and the now-deleted *OPENARCHX 101* tutorials.
 
-JAX 101
+OPENARCHX 101
 -------
-Mostly finalized at :ref:`jax-101`!
+Mostly finalized at :ref:`openarchx-101`!
 
 .. toctree::
    :maxdepth: 1
@@ -30,7 +30,7 @@ Mostly finalized at :ref:`jax-101`!
    simple-neural-network
 
 
-JAX 201
+OPENARCHX 201
 -------
 
 .. toctree::
@@ -40,7 +40,7 @@ JAX 201
    advanced-debugging
    profiling-and-performance
 
-JAX 301
+OPENARCHX 301
 -------
 
 .. toctree::

@@ -1,4 +1,4 @@
-# Copyright 2022 The JAX Authors.
+# Copyright 2022 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -20,9 +20,9 @@ import re
 
 from absl.testing import absltest
 
-import jax
-from jax._src.lib import check_jaxlib_version
-from jax._src import test_util as jtu
+import openarchx
+from openarchx._src.lib import check_openarchxlib_version
+from openarchx._src import test_util as jtu
 
 # This is a subset of the full PEP440 pattern; for example we skip post releases
 VERSION_PATTERN = re.compile(r"""
@@ -41,19 +41,19 @@ VERSION_PATTERN = re.compile(r"""
 @contextlib.contextmanager
 def patch_jax_version(version, release_version):
   """
-  Patch jax.version._version & jax.version._release_version in order to
+  Patch openarchx.version._version & openarchx.version._release_version in order to
   test the version construction logic.
   """
-  original_version = jax.version._version
-  original_release_version = jax.version._release_version
+  original_version = openarchx.version._version
+  original_release_version = openarchx.version._release_version
 
-  jax.version._version = version
-  jax.version._release_version = release_version
+  openarchx.version._version = version
+  openarchx.version._release_version = release_version
   try:
     yield
   finally:
-    jax.version._version = original_version
-    jax.version._release_version = original_release_version
+    openarchx.version._version = original_version
+    openarchx.version._release_version = original_release_version
 
 
 @contextlib.contextmanager
@@ -79,14 +79,14 @@ class JaxVersionTest(unittest.TestCase):
     self.assertIsNotNone(VERSION_PATTERN.match(version))
 
   def testVersionValidity(self):
-    self.assertValidVersion(jax.__version__)
-    self.assertValidVersion(jax._src.lib.version_str)
+    self.assertValidVersion(openarchx.__version__)
+    self.assertValidVersion(openarchx._src.lib.version_str)
 
   @patch_jax_version("1.2.3", "1.2.3.dev4567")
   def testVersionInRelease(self):
     # If the release version is set, subprocess should not be called.
     with assert_no_subprocess_call():
-      version = jax.version._get_version_string()
+      version = openarchx.version._get_version_string()
     self.assertEqual(version, "1.2.3.dev4567")
     self.assertValidVersion(version)
 
@@ -95,7 +95,7 @@ class JaxVersionTest(unittest.TestCase):
     # If the release version is not set, we expect subprocess to be called
     # in order to attempt accessing git commit information.
     with assert_subprocess_call():
-      version = jax.version._get_version_string()
+      version = openarchx.version._get_version_string()
     self.assertTrue(version.startswith("1.2.3.dev"))
     self.assertValidVersion(version)
 
@@ -104,7 +104,7 @@ class JaxVersionTest(unittest.TestCase):
     # If building from a source tree with release version set, subprocess
     # should not be called.
     with assert_no_subprocess_call():
-      version = jax.version._get_version_for_build()
+      version = openarchx.version._get_version_for_build()
     self.assertEqual(version, "1.2.3.dev4567")
     self.assertValidVersion(version)
 
@@ -118,7 +118,7 @@ class JaxVersionTest(unittest.TestCase):
     with jtu.set_env(JAX_RELEASE=None, JAXLIB_RELEASE=None,
                      JAX_NIGHTLY=None, JAXLIB_NIGHTLY=None):
       with assert_subprocess_call():
-        version = jax.version._get_version_for_build()
+        version = openarchx.version._get_version_for_build()
       # TODO(jakevdp): confirm that this includes a date string & commit hash?
       self.assertTrue(version.startswith(f"{base_version}.dev"))
       self.assertValidVersion(version)
@@ -126,7 +126,7 @@ class JaxVersionTest(unittest.TestCase):
     with jtu.set_env(JAX_RELEASE=None, JAXLIB_RELEASE=None,
                      JAX_NIGHTLY="1", JAXLIB_NIGHTLY=None):
       with assert_no_subprocess_call():
-        version = jax.version._get_version_for_build()
+        version = openarchx.version._get_version_for_build()
       datestring = datetime.date.today().strftime("%Y%m%d")
       self.assertEqual(version, f"{base_version}.dev{datestring}")
       self.assertValidVersion(version)
@@ -134,7 +134,7 @@ class JaxVersionTest(unittest.TestCase):
     with jtu.set_env(JAX_RELEASE=None, JAXLIB_RELEASE=None,
                      JAX_NIGHTLY=None, JAXLIB_NIGHTLY="1"):
       with assert_no_subprocess_call():
-        version = jax.version._get_version_for_build()
+        version = openarchx.version._get_version_for_build()
       datestring = datetime.date.today().strftime("%Y%m%d")
       self.assertEqual(version, f"{base_version}.dev{datestring}")
       self.assertValidVersion(version)
@@ -142,16 +142,16 @@ class JaxVersionTest(unittest.TestCase):
     with jtu.set_env(JAX_RELEASE="1", JAXLIB_RELEASE=None,
                      JAX_NIGHTLY=None, JAXLIB_NIGHTLY=None):
       with assert_no_subprocess_call():
-        version = jax.version._get_version_for_build()
-      self.assertFalse(jax.version._is_prerelease())
+        version = openarchx.version._get_version_for_build()
+      self.assertFalse(openarchx.version._is_prerelease())
       self.assertEqual(version, base_version)
       self.assertValidVersion(version)
 
     with jtu.set_env(JAX_RELEASE=None, JAXLIB_RELEASE="1",
                      JAX_NIGHTLY=None, JAXLIB_NIGHTLY=None):
       with assert_no_subprocess_call():
-        version = jax.version._get_version_for_build()
-      self.assertFalse(jax.version._is_prerelease())
+        version = openarchx.version._get_version_for_build()
+      self.assertFalse(openarchx.version._is_prerelease())
       self.assertEqual(version, base_version)
       self.assertValidVersion(version)
 
@@ -159,7 +159,7 @@ class JaxVersionTest(unittest.TestCase):
                      JAX_NIGHTLY=None, JAXLIB_NIGHTLY=None,
                      JAX_CUSTOM_VERSION_SUFFIX="test"):
       with assert_subprocess_call(stdout=b"1731433958-1c0f1076e"):
-        version = jax.version._get_version_for_build()
+        version = openarchx.version._get_version_for_build()
       self.assertTrue(version.startswith(f"{base_version}.dev"))
       self.assertTrue(version.endswith("test"))
       self.assertValidVersion(version)
@@ -172,7 +172,7 @@ class JaxVersionTest(unittest.TestCase):
         WHEEL_VERSION_SUFFIX=".dev20250101+1c0f1076erc1",
     ):
       with assert_no_subprocess_call():
-        version = jax.version._get_version_for_build()
+        version = openarchx.version._get_version_for_build()
       self.assertEqual(version, f"{base_version}.dev20250101+1c0f1076erc1")
       self.assertValidVersion(version)
 
@@ -184,8 +184,8 @@ class JaxVersionTest(unittest.TestCase):
         WHEEL_VERSION_SUFFIX="rc0",
     ):
       with assert_no_subprocess_call():
-        version = jax.version._get_version_for_build()
-      self.assertTrue(jax.version._is_prerelease())
+        version = openarchx.version._get_version_for_build()
+      self.assertTrue(openarchx.version._is_prerelease())
       self.assertEqual(version, f"{base_version}rc0")
       self.assertValidVersion(version)
 
@@ -197,33 +197,33 @@ class JaxVersionTest(unittest.TestCase):
         WHEEL_VERSION_SUFFIX="rc0",
     ):
       with assert_no_subprocess_call():
-        version = jax.version._get_version_for_build()
-      self.assertTrue(jax.version._is_prerelease())
+        version = openarchx.version._get_version_for_build()
+      self.assertTrue(openarchx.version._is_prerelease())
       self.assertEqual(version, f"{base_version}rc0")
       self.assertValidVersion(version)
 
   def testVersions(self):
-    check_jaxlib_version(jax_version="1.2.3", jaxlib_version="1.2.3",
-                         minimum_jaxlib_version="1.2.3")
+    check_openarchxlib_version(jax_version="1.2.3", openarchxlib_version="1.2.3",
+                         minimum_openarchxlib_version="1.2.3")
 
-    check_jaxlib_version(jax_version="1.2.3.4", jaxlib_version="1.2.3",
-                         minimum_jaxlib_version="1.2.3")
+    check_openarchxlib_version(jax_version="1.2.3.4", openarchxlib_version="1.2.3",
+                         minimum_openarchxlib_version="1.2.3")
 
-    check_jaxlib_version(jax_version="2.5.dev234", jaxlib_version="1.2.3",
-                         minimum_jaxlib_version="1.2.3")
+    check_openarchxlib_version(jax_version="2.5.dev234", openarchxlib_version="1.2.3",
+                         minimum_openarchxlib_version="1.2.3")
 
-    with self.assertRaisesRegex(RuntimeError, ".*jax requires version >=.*"):
-      check_jaxlib_version(jax_version="1.2.3", jaxlib_version="1.0",
-                           minimum_jaxlib_version="1.2.3")
+    with self.assertRaisesRegex(RuntimeError, ".*openarchx requires version >=.*"):
+      check_openarchxlib_version(jax_version="1.2.3", openarchxlib_version="1.0",
+                           minimum_openarchxlib_version="1.2.3")
 
-    with self.assertRaisesRegex(RuntimeError, ".*jax requires version >=.*"):
-      check_jaxlib_version(jax_version="1.2.3", jaxlib_version="1.0",
-                           minimum_jaxlib_version="1.0.1")
+    with self.assertRaisesRegex(RuntimeError, ".*openarchx requires version >=.*"):
+      check_openarchxlib_version(jax_version="1.2.3", openarchxlib_version="1.0",
+                           minimum_openarchxlib_version="1.0.1")
 
     with self.assertRaisesRegex(RuntimeError,
-                                ".incompatible with jax version.*"):
-      check_jaxlib_version(jax_version="1.2.3", jaxlib_version="1.2.4",
-                           minimum_jaxlib_version="1.0.5")
+                                ".incompatible with openarchx version.*"):
+      check_openarchxlib_version(jax_version="1.2.3", openarchxlib_version="1.2.4",
+                           minimum_openarchxlib_version="1.0.5")
 
 
 if __name__ == "__main__":

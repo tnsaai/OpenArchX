@@ -1,4 +1,4 @@
-# Copyright 2018 The JAX Authors.
+# Copyright 2018 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -19,13 +19,13 @@ from absl.testing import parameterized
 
 import numpy as np
 
-import jax
-from jax import lax
-from jax._src import test_util as jtu
-import jax.numpy as jnp  # scan tests use numpy
-import jax.scipy as jsp
+import openarchx
+from openarchx import lax
+from openarchx._src import test_util as jtu
+import openarchx.numpy as jnp  # scan tests use numpy
+import openarchx.scipy as jsp
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 
 def high_precision_dot(a, b):
@@ -57,7 +57,7 @@ def newton_raphson(func, x0):
   tol = 1e-16
   max_it = 20
 
-  fx0, dfx0 = func(x0), jax.jacobian(func)(x0)
+  fx0, dfx0 = func(x0), openarchx.jacobian(func)(x0)
   initial_state = (0, x0, fx0, dfx0)  # (iteration, x, f(x), grad(f)(x))
 
   def cond(state):
@@ -70,7 +70,7 @@ def newton_raphson(func, x0):
       dfx.reshape((-1, fx.size)), fx.ravel()
     ).reshape(fx.shape)
     x_next = x - step
-    fx, dfx = func(x_next), jax.jacobian(func)(x_next)
+    fx, dfx = func(x_next), openarchx.jacobian(func)(x_next)
     return (it + 1, x_next, fx, dfx)
 
   _, x, _, _ = lax.while_loop(cond, body, initial_state)
@@ -94,23 +94,23 @@ class CustomRootTest(jtu.JaxTestCase):
       # Note: Nonzero derivative at x0 required for newton_raphson
       return lax.custom_root(f, 1.0, solve_method, tangent_solve)
 
-    value, grad = jax.value_and_grad(sqrt_cubed)(5.0)
+    value, grad = openarchx.value_and_grad(sqrt_cubed)(5.0)
     self.assertAllClose(value, 5 ** 1.5, check_dtypes=False, rtol=1e-6)
     rtol = 5e-6 if jtu.test_device_matches(["tpu"]) else 1e-7
-    self.assertAllClose(grad, jax.grad(pow)(5.0, 1.5), check_dtypes=False,
+    self.assertAllClose(grad, openarchx.grad(pow)(5.0, 1.5), check_dtypes=False,
                         rtol=rtol)
     jtu.check_grads(sqrt_cubed, (5.0,), order=2,
                     rtol={jnp.float32: 1e-2, jnp.float64: 1e-3})
 
     inputs = jnp.array([4.0, 5.0])
-    results = jax.vmap(sqrt_cubed)(inputs)
+    results = openarchx.vmap(sqrt_cubed)(inputs)
     self.assertAllClose(
       results, inputs ** 1.5, check_dtypes=False,
       atol={jnp.float32: 1e-3, jnp.float64: 1e-6},
       rtol={jnp.float32: 1e-3, jnp.float64: 1e-6},
     )
 
-    results = jax.jit(sqrt_cubed)(5.0)
+    results = openarchx.jit(sqrt_cubed)(5.0)
     self.assertAllClose(
         results, 5.0**1.5, check_dtypes=False, rtol={np.float64: 1e-7})
 
@@ -118,7 +118,7 @@ class CustomRootTest(jtu.JaxTestCase):
   def test_custom_root_vector_with_solve_closure(self):
 
     def vector_solve(f, y):
-      return jnp.linalg.solve(jax.jacobian(f)(y), y)
+      return jnp.linalg.solve(openarchx.jacobian(f)(y), y)
 
     def linear_solve(a, b):
       f = lambda y: high_precision_dot(a, y) - b
@@ -133,7 +133,7 @@ class CustomRootTest(jtu.JaxTestCase):
     jtu.check_grads(linear_solve, (a, b), order=2,
                     atol={np.float32: 1e-2, np.float64: 1e-11})
 
-    actual = jax.jit(linear_solve)(a, b)
+    actual = openarchx.jit(linear_solve)(a, b)
     expected = jnp.linalg.solve(a, b)
     self.assertAllClose(expected, actual)
 
@@ -145,7 +145,7 @@ class CustomRootTest(jtu.JaxTestCase):
 
     def tangent_solve(g, y):
       return jnp.linalg.solve(
-        jax.jacobian(g)(y).reshape(-1, y.size),
+        openarchx.jacobian(g)(y).reshape(-1, y.size),
         y.ravel()
       ).reshape(y.shape)
 
@@ -158,7 +158,7 @@ class CustomRootTest(jtu.JaxTestCase):
     jtu.check_grads(nonlinear_solve, (y,), order=2,
                 rtol={jnp.float32: 1e-2, jnp.float64: 1e-3})
 
-    actual = jax.jit(nonlinear_solve)(y)
+    actual = openarchx.jit(nonlinear_solve)(y)
     self.assertAllClose(y, actual, rtol=1e-5, atol=1e-5)
 
   def test_custom_root_with_custom_linear_solve(self):
@@ -179,7 +179,7 @@ class CustomRootTest(jtu.JaxTestCase):
     expected = jnp.linalg.solve(high_precision_dot(a, a.T), b)
     self.assertAllClose(expected, actual)
 
-    actual = jax.jit(linear_solve)(high_precision_dot(a, a.T), b)
+    actual = openarchx.jit(linear_solve)(high_precision_dot(a, a.T), b)
     expected = jnp.linalg.solve(high_precision_dot(a, a.T), b)
     self.assertAllClose(expected, actual)
 
@@ -206,7 +206,7 @@ class CustomRootTest(jtu.JaxTestCase):
     b = rng.randn(2)
 
     actual, actual_aux = root_aux(high_precision_dot(a, a.T), b)
-    actual_jit, actual_jit_aux = jax.jit(root_aux)(high_precision_dot(a, a.T), b)
+    actual_jit, actual_jit_aux = openarchx.jit(root_aux)(high_precision_dot(a, a.T), b)
     expected = jnp.linalg.solve(high_precision_dot(a, a.T), b)
 
     self.assertAllClose(expected, actual)
@@ -218,14 +218,14 @@ class CustomRootTest(jtu.JaxTestCase):
                     (a, b), order=2, rtol={jnp.float32: 1e-2, np.float64: 3e-5})
 
     # test vmap and jvp combined by jacfwd
-    fwd = jax.jacfwd(lambda x, y: root_aux(high_precision_dot(x, x.T), y), argnums=(0, 1))
-    expected_fwd = jax.jacfwd(lambda x, y: jnp.linalg.solve(high_precision_dot(x, x.T), y), argnums=(0, 1))
+    fwd = openarchx.jacfwd(lambda x, y: root_aux(high_precision_dot(x, x.T), y), argnums=(0, 1))
+    expected_fwd = openarchx.jacfwd(lambda x, y: jnp.linalg.solve(high_precision_dot(x, x.T), y), argnums=(0, 1))
 
     fwd_val, fwd_aux = fwd(a, b)
     expected_fwd_val = expected_fwd(a, b)
     self.assertAllClose(fwd_val, expected_fwd_val, rtol={np.float32: 5E-6, np.float64: 5E-12})
 
-    jtu.check_close(fwd_aux, jax.tree.map(jnp.zeros_like, fwd_aux))
+    jtu.check_close(fwd_aux, openarchx.tree.map(jnp.zeros_like, fwd_aux))
 
   def test_custom_root_errors(self):
     with self.assertRaisesRegex(TypeError, re.escape("f() output pytree")):
@@ -239,7 +239,7 @@ class CustomRootTest(jtu.JaxTestCase):
 
     with self.assertRaisesRegex(
         TypeError, re.escape("tangent_solve() output pytree")):
-      jax.jvp(dummy_root_usage, (0.0,), (0.0,))
+      openarchx.jvp(dummy_root_usage, (0.0,), (0.0,))
 
 
 if __name__ == '__main__':

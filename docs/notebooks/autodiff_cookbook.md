@@ -18,16 +18,16 @@ kernelspec:
 
 <!--* freshness: { reviewed: '2024-04-08' } *-->
 
-[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/jax-ml/jax/blob/main/docs/notebooks/autodiff_cookbook.ipynb) [![Open in Kaggle](https://kaggle.com/static/images/open-in-kaggle.svg)](https://kaggle.com/kernels/welcome?src=https://github.com/jax-ml/jax/blob/main/docs/notebooks/autodiff_cookbook.ipynb)
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/openarchx-ml/openarchx/blob/main/docs/notebooks/autodiff_cookbook.ipynb) [![Open in Kaggle](https://kaggle.com/static/images/open-in-kaggle.svg)](https://kaggle.com/kernels/welcome?src=https://github.com/openarchx-ml/openarchx/blob/main/docs/notebooks/autodiff_cookbook.ipynb)
 
-JAX has a pretty general automatic differentiation system. In this notebook, we'll go through a whole bunch of neat autodiff ideas that you can cherry pick for your own work, starting with the basics.
+OPENARCHX has a pretty general automatic differentiation system. In this notebook, we'll go through a whole bunch of neat autodiff ideas that you can cherry pick for your own work, starting with the basics.
 
 ```{code-cell} ipython3
 :id: JTYyZkSO6vuy
 
-import jax.numpy as jnp
-from jax import grad, jit, vmap
-from jax import random
+import openarchx.numpy as jnp
+from openarchx import grad, jit, vmap
+from openarchx import random
 
 key = random.key(0)
 ```
@@ -151,7 +151,7 @@ print(grad(loss2)({'W': W, 'b': b}))
 
 +++ {"id": "cJ2NxiN58bfI"}
 
-You can [register your own container types](https://github.com/jax-ml/jax/issues/446#issuecomment-467105048) to work with not just `grad` but all the JAX transformations (`jit`, `vmap`, etc.).
+You can [register your own container types](https://github.com/openarchx-ml/openarchx/issues/446#issuecomment-467105048) to work with not just `grad` but all the OPENARCHX transformations (`jit`, `vmap`, etc.).
 
 +++ {"id": "PaCHzAtGruBz"}
 
@@ -165,7 +165,7 @@ Another convenient function is `value_and_grad` for efficiently computing both a
 :id: RsQSyT5p7OJW
 :outputId: c2502c2e-091e-4e9c-ca20-1e0c2670fd7a
 
-from jax import value_and_grad
+from openarchx import value_and_grad
 loss_value, Wb_grad = value_and_grad(loss, (0, 1))(W, b)
 print('loss value', loss_value)
 print('loss value', loss(W, b))
@@ -200,12 +200,12 @@ print('W_dirderiv_autodiff', jnp.vdot(grad(loss)(W, b), unitvec))
 
 +++ {"id": "InzB-iiJpVcx"}
 
-JAX provides a simple convenience function that does essentially the same thing, but checks up to any order of differentiation that you like:
+OPENARCHX provides a simple convenience function that does essentially the same thing, but checks up to any order of differentiation that you like:
 
 ```{code-cell} ipython3
 :id: 6Ok2LEfQmOuy
 
-from jax.test_util import check_grads
+from openarchx.test_util import check_grads
 check_grads(loss, (W, b), order=2)  # check up to 2nd order derivatives
 ```
 
@@ -231,7 +231,7 @@ $\qquad \partial^2 f (x) v = \partial [x \mapsto \partial f(x) \cdot v] = \parti
 
 where $g(x) = \partial f(x) \cdot v$ is a new scalar-valued function that dots the gradient of $f$ at $x$ with the vector $v$. Notice that we're only ever differentiating scalar-valued functions of vector-valued arguments, which is exactly where we know `grad` is efficient.
 
-In JAX code, we can just write this:
+In OPENARCHX code, we can just write this:
 
 ```{code-cell} ipython3
 :id: Ou5OU-gU9epm
@@ -242,7 +242,7 @@ def hvp(f, x, v):
 
 +++ {"id": "Rb1-5Hpv-ZV0"}
 
-This example shows that you can freely use lexical closure, and JAX will never get perturbed or confused.
+This example shows that you can freely use lexical closure, and OPENARCHX will never get perturbed or confused.
 
 We'll check this implementation a few cells down, once we see how to compute dense Hessian matrices. We'll also write an even better version that uses both forward-mode and reverse-mode.
 
@@ -258,7 +258,7 @@ You can compute full Jacobian matrices using the `jacfwd` and `jacrev` functions
 :id: cbETzAvKvf5I
 :outputId: 7c8d2361-cc68-4139-9f1f-afa2431b3cd2
 
-from jax import jacfwd, jacrev
+from openarchx import jacfwd, jacrev
 
 # Isolate the function from the weight matrix to the predictions
 f = lambda W: predict(W, b, inputs)
@@ -335,7 +335,7 @@ To implement `hessian`, we could have used `jacfwd(jacrev(f))` or `jacrev(jacfwd
 
 ### Jacobian-Vector products (JVPs, aka forward-mode autodiff)
 
-JAX includes efficient and general implementations of both forward- and reverse-mode automatic differentiation. The familiar `grad` function is built on reverse-mode, but to explain the difference in the two modes, and when each can be useful, we need a bit of math background.
+OPENARCHX includes efficient and general implementations of both forward- and reverse-mode automatic differentiation. The familiar `grad` function is built on reverse-mode, but to explain the difference in the two modes, and when each can be useful, we need a bit of math background.
 
 #### JVPs in math
 
@@ -357,14 +357,14 @@ In particular, we can uncurry things so that given input point $x \in \mathbb{R}
 
 $\qquad (x, v) \mapsto \partial f(x) v$
 
-#### JVPs in JAX code
+#### JVPs in OPENARCHX code
 
-Back in Python code, JAX's `jvp` function models this transformation. Given a Python function that evaluates $f$, JAX's `jvp` is a way to get a Python function for evaluating $(x, v) \mapsto (f(x), \partial f(x) v)$.
+Back in Python code, OPENARCHX's `jvp` function models this transformation. Given a Python function that evaluates $f$, OPENARCHX's `jvp` is a way to get a Python function for evaluating $(x, v) \mapsto (f(x), \partial f(x) v)$.
 
 ```{code-cell} ipython3
 :id: pTncYR6F6vvG
 
-from jax import jvp
+from openarchx import jvp
 
 # Isolate the function from the weight matrix to the predictions
 f = lambda W: predict(W, b, inputs)
@@ -429,14 +429,14 @@ $\qquad \partial f(x)^\mathsf{T} : \mathbb{R}^m \to \mathbb{R}^n$.
 The corresponding map on cotangent spaces is often called the [pullback](https://en.wikipedia.org/wiki/Pullback_(differential_geometry))
 of $f$ at $x$. The key for our purposes is that it goes from something that looks like the output of $f$ to something that looks like the input of $f$, just like we might expect from a transposed linear function.
 
-#### VJPs in JAX code
+#### VJPs in OPENARCHX code
 
-Switching from math back to Python, the JAX function `vjp` can take a Python function for evaluating $f$ and give us back a Python function for evaluating the VJP $(x, v) \mapsto (f(x), v^\mathsf{T} \partial f(x))$.
+Switching from math back to Python, the OPENARCHX function `vjp` can take a Python function for evaluating $f$ and give us back a Python function for evaluating the VJP $(x, v) \mapsto (f(x), v^\mathsf{T} \partial f(x))$.
 
 ```{code-cell} ipython3
 :id: 1tFcRuEzkGRR
 
-from jax import vjp
+from openarchx import vjp
 
 # Isolate the function from the weight matrix to the predictions
 f = lambda W: predict(W, b, inputs)
@@ -463,7 +463,7 @@ where we use `CT a` to denote the type for the cotangent space for `a`. In words
 
 This is great because it lets us build Jacobian matrices one row at a time, and the FLOP cost for evaluating $(x, v) \mapsto (f(x), v^\mathsf{T} \partial f(x))$ is only about three times the cost of evaluating $f$. In particular, if we want the gradient of a function $f : \mathbb{R}^n \to \mathbb{R}$, we can do it in just one call. That's how `grad` is efficient for gradient-based optimization, even for objectives like neural network training loss functions on millions or billions of parameters.
 
-There's a cost, though: though the FLOPs are friendly, memory scales with the depth of the computation. Also, the implementation is traditionally more complex than that of forward-mode, though JAX has some tricks up its sleeve (that's a story for a future notebook!).
+There's a cost, though: though the FLOPs are friendly, memory scales with the depth of the computation. Also, the implementation is traditionally more complex than that of forward-mode, though OPENARCHX has some tricks up its sleeve (that's a story for a future notebook!).
 
 For more on how reverse-mode works, see [this tutorial video from the Deep Learning Summer School in 2017](http://videolectures.net/deeplearning2017_johnson_automatic_differentiation/).
 
@@ -474,7 +474,7 @@ For more on how reverse-mode works, see [this tutorial video from the Deep Learn
 If you're interested in taking vector-valued gradients (like `tf.gradients`):
 
 ```{code-cell} ipython3
-from jax import vjp
+from openarchx import vjp
 
 def vgrad(f, x):
   y, vjp_fn = vjp(f, x)
@@ -515,7 +515,7 @@ We can translate that almost directly into code:
 ```{code-cell} ipython3
 :id: rq3C0reVfAaI
 
-from jax import jvp, grad
+from openarchx import jvp, grad
 
 # forward-over-reverse
 def hvp(f, primals, tangents):
@@ -524,7 +524,7 @@ def hvp(f, primals, tangents):
 
 +++ {"id": "XUsye1SwfSFm"}
 
-Even better, since we didn't have to call `jnp.dot` directly, this `hvp` function works with arrays of any shape and with arbitrary container types (like vectors stored as nested lists/dicts/tuples), and doesn't even have a dependence on `jax.numpy`.
+Even better, since we didn't have to call `jnp.dot` directly, this `hvp` function works with arrays of any shape and with arbitrary container types (like vectors stored as nested lists/dicts/tuples), and doesn't even have a dependence on `openarchx.numpy`.
 
 Here's an example of how to use it:
 
@@ -592,7 +592,7 @@ print("Naive full Hessian materialization")
 
 ### Jacobian-Matrix and Matrix-Jacobian products
 
-Now that we have `jvp` and `vjp` transformations that give us functions to push-forward or pull-back single vectors at a time, we can use JAX's `vmap` [transformation](https://github.com/jax-ml/jax#auto-vectorization-with-vmap) to push and pull entire bases at once. In particular, we can use that to write fast matrix-Jacobian and Jacobian-matrix products.
+Now that we have `jvp` and `vjp` transformations that give us functions to push-forward or pull-back single vectors at a time, we can use OPENARCHX's `vmap` [transformation](https://github.com/openarchx-ml/openarchx#auto-vectorization-with-vmap) to push and pull entire bases at once. In particular, we can use that to write fast matrix-Jacobian and Jacobian-matrix products.
 
 ```{code-cell} ipython3
 :id: asAWvxVaCmsx
@@ -666,7 +666,7 @@ Now that we've seen fast Jacobian-matrix and matrix-Jacobian products, it's not 
 ```{code-cell} ipython3
 :id: HBEzsDH1U5_4
 
-from jax import jacrev as builtin_jacrev
+from openarchx import jacrev as builtin_jacrev
 
 def our_jacrev(f):
     def jacfun(x):
@@ -684,7 +684,7 @@ assert jnp.allclose(builtin_jacrev(f)(W), our_jacrev(f)(W)), 'Incorrect reverse-
 ```{code-cell} ipython3
 :id: Qd9gVZ5t6vvP
 
-from jax import jacfwd as builtin_jacfwd
+from openarchx import jacfwd as builtin_jacfwd
 
 def our_jacfwd(f):
     def jacfun(x):
@@ -727,7 +727,7 @@ print(jit(f_vjp)(1.))
 
 +++ {"id": "2pZOHvrm8bgE"}
 
-JAX is great at complex numbers and differentiation. To support both [holomorphic and non-holomorphic differentiation](https://en.wikipedia.org/wiki/Holomorphic_function), it helps to think in terms of JVPs and VJPs.
+OPENARCHX is great at complex numbers and differentiation. To support both [holomorphic and non-holomorphic differentiation](https://en.wikipedia.org/wiki/Holomorphic_function), it helps to think in terms of JVPs and VJPs.
 
 Consider a complex-to-complex function $f: \mathbb{C} \to \mathbb{C}$ and identify it with a corresponding function $g: \mathbb{R}^2 \to \mathbb{R}^2$,
 
@@ -899,7 +899,7 @@ grad(f)(z)
 
 For general $\mathbb{C} \to \mathbb{C}$ functions, the Jacobian has 4 real-valued degrees of freedom (as in the 2x2 Jacobian matrices above), so we can't hope to represent all of them within a complex number. But we can for holomorphic functions! A holomorphic function is precisely a $\mathbb{C} \to \mathbb{C}$ function with the special property that its derivative can be represented as a single complex number. (The [Cauchy-Riemann equations](https://en.wikipedia.org/wiki/Cauchy%E2%80%93Riemann_equations) ensure that the above 2x2 Jacobians have the special form of a scale-and-rotate matrix in the complex plane, i.e. the action of a single complex number under multiplication.) And we can reveal that one complex number using a single call to `vjp` with a covector of `1.0`.
 
-Because this only works for holomorphic functions, to use this trick we need to promise JAX that our function is holomorphic; otherwise, JAX will raise an error when `grad` is used for a complex-output function:
+Because this only works for holomorphic functions, to use this trick we need to promise OPENARCHX that our function is holomorphic; otherwise, OPENARCHX will raise an error when `grad` is used for a complex-output function:
 
 ```{code-cell} ipython3
 :id: Y3n9hPVrwvXx
@@ -939,7 +939,7 @@ In any case, JVPs and VJPs are always unambiguous. And if we wanted to compute t
 
 +++ {"id": "qmXkI37T8bgL"}
 
-You should expect complex numbers to work everywhere in JAX. Here's differentiating through a Cholesky decomposition of a complex matrix:
+You should expect complex numbers to work everywhere in OPENARCHX. Here's differentiating through a Cholesky decomposition of a complex matrix:
 
 ```{code-cell} ipython3
 :id: WrDHHfKI8bgM
@@ -960,7 +960,7 @@ grad(f, holomorphic=True)(A)
 
 ## More advanced autodiff
 
-In this notebook, we worked through some easy, and then progressively more complicated, applications of automatic differentiation in JAX. We hope you now feel that taking derivatives in JAX is easy and powerful. For more details, check out the ["Advanced automatic differentiation" section in the JAX advanced guides](https://jax.readthedocs.io/en/latest/advanced_guides.html).
+In this notebook, we worked through some easy, and then progressively more complicated, applications of automatic differentiation in OPENARCHX. We hope you now feel that taking derivatives in OPENARCHX is easy and powerful. For more details, check out the ["Advanced automatic differentiation" section in the OPENARCHX advanced guides](https://openarchx.readthedocs.io/en/latest/advanced_guides.html).
 
 There's a whole world of other autodiff tricks and functionality out there. Topics we didn't cover, but hope to in an "Advanced Autodiff Cookbook" include:
 

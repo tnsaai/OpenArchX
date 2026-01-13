@@ -41,10 +41,10 @@ jobs:
         uses: tj-actions/changed-files@ed68ef82c095e0d48ec87eccea555d944a631a4c # v46
         with:
           files: |
-            jax/_src/pallas/mosaic_gpu/**
-            jax/experimental/mosaic/gpu/**
-            jaxlib/mosaic/dialect/gpu/**
-            jaxlib/mosaic/gpu/**
+            openarchx/_src/pallas/mosaic_gpu/**
+            openarchx/experimental/mosaic/gpu/**
+            openarchxlib/mosaic/dialect/gpu/**
+            openarchxlib/mosaic/gpu/**
             .github/workflows/bazel_cuda_h100_b200.yml
       - name: List all changed files
         env:
@@ -146,4 +146,4 @@ jobs:
             //tests:python_callback_test_gpu \
             //tests:ragged_collective_test_gpu \
             //tests/multiprocess:gpu_tests \
-            //jax/experimental/jax2tf/tests/multiprocess:gpu_tests
+            //openarchx/experimental/jax2tf/tests/multiprocess:gpu_tests

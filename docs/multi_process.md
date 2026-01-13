@@ -1,8 +1,8 @@
-# Introduction to multi-controller JAX (aka multi-process/multi-host JAX)
+# Introduction to multi-controller OPENARCHX (aka multi-process/multi-host OPENARCHX)
 
 <!--* freshness: { reviewed: '2025-04-09' } *-->
 
-By reading this tutorial, you'll learn how to scale JAX computations to more
+By reading this tutorial, you'll learn how to scale OPENARCHX computations to more
 devices than can fit in a single host machine, e.g. when running on a GPU
 cluster, Cloud TPU pod, or multiple CPU-only machines.
 
@@ -10,46 +10,46 @@ The main idea
 
 - **Run multiple Python processes**, which we sometimes call "controllers." We
   can run one (or more) process per host machine.
-- **Initialize the cluster with {func}`jax.distributed.initialize`**.
-- **A {class}`jax.Array` can span all processes**, and if each process applies
-  the same JAX function to it, it's like programming against one big device.
+- **Initialize the cluster with {func}`openarchx.distributed.initialize`**.
+- **A {class}`openarchx.Array` can span all processes**, and if each process applies
+  the same OPENARCHX function to it, it's like programming against one big device.
 - **Use the same [unified sharding mechanism][unified_sharding]** as in
-  single-controller JAX to control how data is distributed and computation is
+  single-controller OPENARCHX to control how data is distributed and computation is
   parallelized. XLA automatically exploits high-speed networking links like TPU
   ICI or NVLink between hosts when available, and otherwise uses available host
   networking (e.g. Ethernet, InfiniBand).
 - **All processes (usually) run the same Python script**. You write this Python
   code almost exactly the same as you would for a single process — just run
-  multiple instances of it and JAX takes care of the rest. In other words,
-  except for array creation, you can write your JAX code as if there were one
+  multiple instances of it and OPENARCHX takes care of the rest. In other words,
+  except for array creation, you can write your OPENARCHX code as if there were one
   giant machine with all devices attached to it.
 
 This tutorial assumes you've read [Distributed arrays and automatic
-parallelization][distributed_arrays], which is about single-controller JAX.
+parallelization][distributed_arrays], which is about single-controller OPENARCHX.
 
 ```{figure} _static/multi_process/mcjax_overview.png
 :alt: Illustration of a multi-host TPU pod. Each host in the pod is attached via PCI to a board of four TPU chips. The TPUs chips themselves are connected via high-speed inter-chip interconnects.
 
 Illustration of a multi-host TPU pod. Each host in the pod (green) is attached
 via PCI to a board of four TPU chips (blue). The TPUs chips themselves are
-connected via high-speed inter-chip interconnects (ICI). JAX Python code runs on
-each host, e.g. via ssh. The JAX processes on each host are aware of each other,
+connected via high-speed inter-chip interconnects (ICI). OPENARCHX Python code runs on
+each host, e.g. via ssh. The OPENARCHX processes on each host are aware of each other,
 allowing you to orchestrate computation across the entire pods' worth of chips.
-The principle is the same for GPU, CPU, and other platforms with JAX support!
+The principle is the same for GPU, CPU, and other platforms with OPENARCHX support!
 ```
 
 ## Toy example
 
 Before we define terms and walk through the details, here's a toy example:
-making a process-spanning {class}`jax.Array` of values and applying
-{mod}`jax.numpy` functions to it.
+making a process-spanning {class}`openarchx.Array` of values and applying
+{mod}`openarchx.numpy` functions to it.
 
 ```python
 # call this file toy.py, to be run in each process simultaneously
 
-import jax
-import jax.numpy as jnp
-from jax.sharding import NamedSharding, PartitionSpec as P
+import openarchx
+import openarchx.numpy as jnp
+from openarchx.sharding import NamedSharding, PartitionSpec as P
 import numpy as np
 
 # in this example, get multi-process parameters from sys.argv
@@ -58,20 +58,20 @@ proc_id = int(sys.argv[1])
 num_procs = int(sys.argv[2])
 
 # initialize the distributed system
-jax.distributed.initialize('localhost:10000', num_procs, proc_id)
+openarchx.distributed.initialize('localhost:10000', num_procs, proc_id)
 
 # this example assumes 8 devices total
-assert jax.device_count() == 8
+assert openarchx.device_count() == 8
 
 # make a 2D mesh that refers to devices from all processes
-mesh = jax.make_mesh((4, 2), ('i', 'j'))
+mesh = openarchx.make_mesh((4, 2), ('i', 'j'))
 
 # create some toy data
 global_data = np.arange(32).reshape((4, 8))
 
 # make a process- and device-spanning array from our toy data
 sharding = NamedSharding(mesh, P('i', 'j'))
-global_array = jax.device_put(global_data, sharding)
+global_array = openarchx.device_put(global_data, sharding)
 assert global_array.shape == global_data.shape
 
 # each process has different shards of the global array
@@ -139,9 +139,9 @@ device TFRT_CPU_393217 has local data [[28 29 30 31]]
 process=3 got result: -0.12398731708526611
 ```
 
-This might not look so different from single-controller JAX code, and in fact,
+This might not look so different from single-controller OPENARCHX code, and in fact,
 this is exactly how you'd write the single-controller version of the same
-program! (We don't technically need to call {func}`jax.distributed.initialize`
+program! (We don't technically need to call {func}`openarchx.distributed.initialize`
 for single-controller, but it doesn't hurt.) Let's run the same code from a
 single process:
 
@@ -171,7 +171,7 @@ over the same data.
 
 It's worth pinning down some terminology.
 
-We sometimes call each Python process running JAX computations a **controller**,
+We sometimes call each Python process running OPENARCHX computations a **controller**,
 but the two terms are essentially synonymous.
 
 Each process has a set of **local devices**, meaning it can transfer data to and
@@ -179,7 +179,7 @@ from those devices' memories and run computation on those devices without
 involving any other processes. The local devices are usually physically attached
 to the process's corresponding host, e.g. via PCI. A device can only be local to
 one process; that is, the local device sets are disjoint. A process's local
-devices can be queried by evaluating {func}`jax.local_devices()`. We sometimes
+devices can be queried by evaluating {func}`openarchx.local_devices()`. We sometimes
 use the term **addressable** to mean the same thing as local.
 
 ```{figure} _static/multi_process/controller_and_local_devices.png
@@ -190,52 +190,52 @@ multi-host cluster. The "global devices" are all devices in the cluster.
 ```
 
 The devices across all processes are called the **global devices**. The list of
-global devices is queried by {func}`jax.devices()`. That list of all devices is
-populated by running {func}`jax.distributed.initialize` on all processes, which
+global devices is queried by {func}`openarchx.devices()`. That list of all devices is
+populated by running {func}`openarchx.distributed.initialize` on all processes, which
 sets up a simple distributed system connecting the processes.
 
 We often use the terms **global** and **local** to describe process-spanning and
 process-local concepts in general. For example, a "local array" could be a numpy
-array that's only visible to a single process, vs. a JAX "global array" is
+array that's only visible to a single process, vs. a OPENARCHX "global array" is
 conceptually visible to all processes.
 
-## Setting up multiple JAX processes
+## Setting up multiple OPENARCHX processes
 
-In practice, setting up multiple JAX processes looks a bit different from the
+In practice, setting up multiple OPENARCHX processes looks a bit different from the
 toy example, which is run from a single host machine. We usually launch each
 process on a separate host, or have multiple hosts with multiple processes each.
 We can do that directly using `ssh`, or with a cluster manager like Slurm or
-Kubernetes. In any case, **you must manually run your JAX program on each
-host!** JAX doesn’t automatically start multiple processes from a single program
+Kubernetes. In any case, **you must manually run your OPENARCHX program on each
+host!** OPENARCHX doesn’t automatically start multiple processes from a single program
 invocation.
 
 However they're launched, the Python processes need to run
-{func}`jax.distributed.initialize`. When using Slurm, Kubernetes, or any Cloud
-TPU deployment, we can run {func}`jax.distributed.initialize` with no arguments
+{func}`openarchx.distributed.initialize`. When using Slurm, Kubernetes, or any Cloud
+TPU deployment, we can run {func}`openarchx.distributed.initialize` with no arguments
 as they're automatically populated. Initializing the system means we can run
-{func}`jax.devices()` to report all devices across all processes.
+{func}`openarchx.devices()` to report all devices across all processes.
 
 ```{warning}
-{func}`jax.distributed.initialize` must be called before running
-{func}`jax.devices()`, {func}`jax.local_devices()`, or running any computations
-on devices (e.g. with {mod}`jax.numpy`). Otherwise the JAX process won't be
-aware of any non-local devices.  (Using {func}`jax.config` or other
-non-device-accessing functionality is ok.) {func}`jax.distributed.initialize`
+{func}`openarchx.distributed.initialize` must be called before running
+{func}`openarchx.devices()`, {func}`openarchx.local_devices()`, or running any computations
+on devices (e.g. with {mod}`openarchx.numpy`). Otherwise the OPENARCHX process won't be
+aware of any non-local devices.  (Using {func}`openarchx.config` or other
+non-device-accessing functionality is ok.) {func}`openarchx.distributed.initialize`
 will raise an error if you accidentally call it after accessing any devices.
 ```
 
 ### GPU Example
 
-We can run multi-controller JAX on a cluster of [GPU machines][gpu_machines].
+We can run multi-controller OPENARCHX on a cluster of [GPU machines][gpu_machines].
 For example, after creating four VMs on Google Cloud with two GPUs per VM, we
-can run the following JAX program on every VM. In this example, we provide
-arguments to {func}`jax.distributed.initialize` explicitly.  The coordinator
+can run the following OPENARCHX program on every VM. In this example, we provide
+arguments to {func}`openarchx.distributed.initialize` explicitly.  The coordinator
 address, process id, and number of processes are read from the command line.
 
 ```python
 # In file gpu_example.py...
 
-import jax
+import openarchx
 import sys
 
 # Get the coordinator_address, process_id, and num_processes from the command line.
@@ -244,18 +244,18 @@ proc_id = int(sys.argv[2])
 num_procs = int(sys.argv[3])
 
 # Initialize the GPU machines.
-jax.distributed.initialize(coordinator_address=coord_addr,
+openarchx.distributed.initialize(coordinator_address=coord_addr,
                            num_processes=num_procs,
                            process_id=proc_id)
-print("process id =", jax.process_index())
-print("global devices =", jax.devices())
-print("local devices =", jax.local_devices())
+print("process id =", openarchx.process_index())
+print("global devices =", openarchx.devices())
+print("local devices =", openarchx.local_devices())
 ```
 
 For example, if the first VM has address `192.168.0.1`, then you would run
 `python3 gpu_example.py 192.168.0.1:8000 0 4` on the first VM, `python3
 gpu_example.py 192.168.0.1:8000 1 4` on the second VM, and so on. After running
-the JAX program on all four VMs, the first process prints the following.
+the OPENARCHX program on all four VMs, the first process prints the following.
 
 ```text
 process id = 0
@@ -281,24 +281,24 @@ As another example, we can run on [Cloud TPU][cloud_tpu]. After creating a
 connect the processes and list all devices:
 
 ```text
-$ TPU_NAME=jax-demo
+$ TPU_NAME=openarchx-demo
 $ EXTERNAL_IPS=$(gcloud compute tpus tpu-vm describe $TPU_NAME --zone 'us-central1-a' \
                  | grep externalIp | cut -d: -f2)
 $ cat << EOF > demo.py
-import jax
-jax.distributed.initialize()
-if jax.process_index() == 0:
-  print(jax.devices())
+import openarchx
+openarchx.distributed.initialize()
+if openarchx.process_index() == 0:
+  print(openarchx.devices())
 EOF
 $ echo $EXTERNAL_IPS | xargs -n 1 -P 0 bash -c '
 scp demo.py $0:
-ssh $0 "pip -q install -U jax[tpu]"
+ssh $0 "pip -q install -U openarchx[tpu]"
 ssh $0 "python demo.py" '
 ```
 
 Here we're using `xargs` to run multiple `ssh` commands in parallel, each one
 running the same Python program on one of the TPU host machines. In the Python
-code, we use {func}`jax.process_index()` to print only on one process. Here's
+code, we use {func}`openarchx.process_index()` to print only on one process. Here's
 what it prints:
 
 ```text
@@ -309,13 +309,13 @@ Woohoo, look at all those TPU cores!
 
 ### Kubernetes Example
 
-Running multi-controller JAX on a Kubernetes cluster is almost identical in spirit to the GPU and TPU examples above: every pod runs the same Python program, JAX discovers its peers, and the cluster behaves like one giant machine.
+Running multi-controller OPENARCHX on a Kubernetes cluster is almost identical in spirit to the GPU and TPU examples above: every pod runs the same Python program, OPENARCHX discovers its peers, and the cluster behaves like one giant machine.
 
-1. **Container image** - start from a JAX-enabled image, e.g. one of the public JAX AI images on Google Artifact Registry ([TPU][google-artifact-tpu] / [GPU][google-artifact-gpu]) or NVIDIA ([NGC][nvidia-ngc] / [JAX-Toolbox][nvidia-jax-toolbox]).
+1. **Container image** - start from a OPENARCHX-enabled image, e.g. one of the public OPENARCHX AI images on Google Artifact Registry ([TPU][google-artifact-tpu] / [GPU][google-artifact-gpu]) or NVIDIA ([NGC][nvidia-ngc] / [OPENARCHX-Toolbox][nvidia-openarchx-toolbox]).
 
-2. **Workload type** - use either a [JobSet][k8s-jobset] or an [indexed Job][k8s-indexed-job]. Each replica corresponds to one JAX process.
+2. **Workload type** - use either a [JobSet][k8s-jobset] or an [indexed Job][k8s-indexed-job]. Each replica corresponds to one OPENARCHX process.
 
-3. **Service Account** - JAX needs permission to list the pods that belong to the job so that processes discover their peers. A minimal RBAC setup is provided in [examples/k8s/svc-acct.yaml][rbac-svc-acct].
+3. **Service Account** - OPENARCHX needs permission to list the pods that belong to the job so that processes discover their peers. A minimal RBAC setup is provided in [examples/k8s/svc-acct.yaml][rbac-svc-acct].
 
 Below is a [minimal JobSet][minimal-jobset] that launches two replicas. Replace the placeholders - 
 image, GPU count, and any private registry secrets - with values that match your environment.
@@ -335,14 +335,14 @@ spec:
         backoffLimit: 0
         template:
           spec:
-            serviceAccountName: jax-job-sa  # kubectl apply -f svc-acct.yaml
+            serviceAccountName: openarchx-job-sa  # kubectl apply -f svc-acct.yaml
             restartPolicy: Never
             imagePullSecrets:
               # https://k8s.io/docs/tasks/configure-pod-container/pull-image-private-registry/
             - name: null
             containers:
             - name: main
-              image: null  # e.g. ghcr.io/nvidia/jax:jax
+              image: null  # e.g. ghcr.io/nvidia/openarchx:openarchx
               imagePullPolicy: Always
               resources:
                 limits:
@@ -354,12 +354,12 @@ spec:
               args:
                 - -c
                 - |
-                  import jax
-                  jax.distributed.initialize()
-                  print(jax.devices())
-                  print(jax.local_devices())
-                  assert jax.process_count() > 1
-                  assert len(jax.devices()) > len(jax.local_devices())
+                  import openarchx
+                  openarchx.distributed.initialize()
+                  print(openarchx.devices())
+                  print(openarchx.local_devices())
+                  assert openarchx.process_count() > 1
+                  assert len(openarchx.devices()) > len(openarchx.local_devices())
 ```
 
 Apply the manifest and watch the pods complete:
@@ -382,53 +382,53 @@ $ kubectl logs -l jobset.sigs.k8s.io/jobset-name=jaxjob
 [CudaDevice(id=1)]
 ```
 
-Every pod should have the same set of global devices and a different set of local devices. At this point, you can replace the inline script with your real JAX program.
+Every pod should have the same set of global devices and a different set of local devices. At this point, you can replace the inline script with your real OPENARCHX program.
 
-Once the processes are set up, we can start building global {class}`jax.Array`s
+Once the processes are set up, we can start building global {class}`openarchx.Array`s
 and running computations. The remaining Python code examples in this tutorial
 are meant to be run on all processes simultaneously, after running
-{func}`jax.distributed.initialize`.
+{func}`openarchx.distributed.initialize`.
 
 ## Meshes, shardings, and computations can span processes and hosts
 
-Programming multiple processes from JAX usually looks just like programming a
+Programming multiple processes from OPENARCHX usually looks just like programming a
 single process, just with more devices! The main exceptions to this are around
-data coming in or out of JAX, e.g. when loading from external data sources.
+data coming in or out of OPENARCHX, e.g. when loading from external data sources.
 We'll first go over the basics of multi-process computations here, which largely
 look the same as their single-process counterparts. The next section goes over
-some data loading fundamentals, i.e. how to create JAX Arrays from non-JAX
+some data loading fundamentals, i.e. how to create OPENARCHX Arrays from non-OPENARCHX
 sources.
 
-Recall a {class}`jax.sharding.Mesh` pairs an array of {class}`jax.Device`s with
+Recall a {class}`openarchx.sharding.Mesh` pairs an array of {class}`openarchx.Device`s with
 a sequence of names, with one name per array axis. By creating a `Mesh` using
 devices from multiple processes, then using that mesh in a
-{class}`jax.sharding.Sharding`, we can construct {class}`jax.Array`s sharded
+{class}`openarchx.sharding.Sharding`, we can construct {class}`openarchx.Array`s sharded
 over devices from multiple processes.
 
-Here's an example that directly constructs a `Mesh` using {func}`jax.devices()`
+Here's an example that directly constructs a `Mesh` using {func}`openarchx.devices()`
 to get devices from all processes:
 
 ```python
-from jax.sharding import Mesh
-mesh = Mesh(jax.devices(), ('a',))
+from openarchx.sharding import Mesh
+mesh = Mesh(openarchx.devices(), ('a',))
 
 # in this case, the same as
-mesh = jax.make_mesh((jax.device_count(),), ('a',))  # use this in practice
+mesh = openarchx.make_mesh((openarchx.device_count(),), ('a',))  # use this in practice
 ```
 
-You should probably use the {func}`jax.make_mesh` helper in practice, not only
+You should probably use the {func}`openarchx.make_mesh` helper in practice, not only
 because it's simpler but also because it can choose more performant device
 orderings automatically, but we're spelling it out here. By default it includes
-all devices across processes, just like {func}`jax.devices()`.
+all devices across processes, just like {func}`openarchx.devices()`.
 
 Once we have a mesh, we can shard arrays over it. There are a few ways to
 efficiently build process-spanning arrays, detailed in the next section, but for
-now we'll stick to `jax.device_put` for simplicity:
+now we'll stick to `openarchx.device_put` for simplicity:
 
 ```python
-arr = jax.device_put(jnp.ones((32, 32)), NamedSharding(mesh, P('a')))
-if jax.process_index() == 0:
-  jax.debug.visualize_array_sharding(arr)
+arr = openarchx.device_put(jnp.ones((32, 32)), NamedSharding(mesh, P('a')))
+if openarchx.process_index() == 0:
+  openarchx.debug.visualize_array_sharding(arr)
 ```
 
 On process 0, this is printed:
@@ -472,21 +472,21 @@ On process 0, this is printed:
 Let's try a slightly more interesting computation!
 
 ```python
-mesh = jax.make_mesh((jax.device_count() // 2, 2), ('a', 'b'))
+mesh = openarchx.make_mesh((openarchx.device_count() // 2, 2), ('a', 'b'))
 
 def device_put(x, spec):
-  return jax.device_put(x, NamedSharding(mesh, spec))
+  return openarchx.device_put(x, NamedSharding(mesh, spec))
 
 # construct global arrays by sharding over the global mesh
 x = device_put(jnp.ones((4096, 2048)), P('a', 'b'))
 y = device_put(jnp.ones((2048, 4096)), P('b', None))
 
 # run a distributed matmul
-z = jax.nn.relu(x @ y)
+z = openarchx.nn.relu(x @ y)
 
 # inspect the sharding of the result
-if jax.process_index() == 0:
-  jax.debug.visualize_array_sharding(z)
+if openarchx.process_index() == 0:
+  openarchx.debug.visualize_array_sharding(z)
   print()
   print(z.sharding)
 ```
@@ -521,7 +521,7 @@ sharded against the mesh like `P('a', None)`, since in this case the matmul
 included a `psum` over the `'b'` axis.
 
 ```{warning}
-When applying JAX computations to process-spanning arrays, to avoid deadlocks
+When applying OPENARCHX computations to process-spanning arrays, to avoid deadlocks
 and hangs, **it's crucial that all processes with participating devices run the
 same computation in the same order**. That's because the computation may
 involve collective communication barriers. If a device over which an array is
@@ -532,9 +532,9 @@ x`, the computation would likely hang indefinitely. This assumption,
 computations on process-spanning arrays are run on all participating processes
 in the same order, is mostly unchecked.
 
-So the easiest way to avoid deadlocks in multi-process JAX is to run the same
+So the easiest way to avoid deadlocks in multi-process OPENARCHX is to run the same
 Python code on every process, and beware of any control flow that depends on
-{func}`jax.process_index()` and includes communication.
+{func}`openarchx.process_index()` and includes communication.
 ```
 
 If a process-spanning array is sharded over devices on different processes, it
@@ -543,55 +543,55 @@ available locally to a process, like printing. For example, if we run `print(z)`
 in the preceding example, we see
 
 ```
-RuntimeError: Fetching value for `jax.Array` that spans non-addressable (non process local) devices is not possible. You can use `jax.experimental.multihost_utils.process_allgather` to print the global array or use `.addressable_shards` method of jax.Array to inspect the addressable (process local) shards.
+RuntimeError: Fetching value for `openarchx.Array` that spans non-addressable (non process local) devices is not possible. You can use `openarchx.experimental.multihost_utils.process_allgather` to print the global array or use `.addressable_shards` method of openarchx.Array to inspect the addressable (process local) shards.
 ```
 
 To print the full array value, we must first ensure it's replicated over
 processes (but not necessarily over each process's local devices), e.g. using
-`jax.device_put`. In the above example, we can write at the end:
+`openarchx.device_put`. In the above example, we can write at the end:
 
 ```
 w = device_put(z, P(None, None))
-if jax.process_index() == 0:
+if openarchx.process_index() == 0:
   print(w)
 ```
 
-Be careful not to write the {func}`jax.device_put` under the `if process_index()
+Be careful not to write the {func}`openarchx.device_put` under the `if process_index()
 == 0`, because that would lead to a deadlock as only process 0 initiates the
 collective communication and waits indefinitely for the other processes.
-The {mod}`jax.experimental.multihost_utils` module has some functions that
-make it easier to process global {class}`jax.Array`s (e.g.,
-{func}`jax.experimental.multihost_utils.process_allgather`).
+The {mod}`openarchx.experimental.multihost_utils` module has some functions that
+make it easier to process global {class}`openarchx.Array`s (e.g.,
+{func}`openarchx.experimental.multihost_utils.process_allgather`).
 
 Alternatively, to print or otherwise perform Python operations on only
 process-local data, we can access `z.addressable_shards`. Accessing that
 attribute does not require any communication, so any subset of processes can do
 it without needing the others. That attribute is not available under a
-{func}`jax.jit`.
+{func}`openarchx.jit`.
 
 ## Making process-spanning arrays from external data
 
-There are three main ways to create process-spanning {class}`jax.Array`s from
+There are three main ways to create process-spanning {class}`openarchx.Array`s from
 external data sources (e.g. numpy arrays from a data loader):
 
 1. Create or load the full array on all processes, then shard onto devices using
-   {func}`jax.device_put`;
+   {func}`openarchx.device_put`;
 
 2. Create or load on each process an array representing just the data that will
    be locally sharded and stored on that process's devices, then shard onto
-   devices using {func}`jax.make_array_from_process_local_data`;
+   devices using {func}`openarchx.make_array_from_process_local_data`;
 
 3. Create or load on each process's devices separate arrays, each representing
    the data to be stored on that device, then assemble them without any data
-   movement using {func}`jax.make_array_from_single_device_arrays`.
+   movement using {func}`openarchx.make_array_from_single_device_arrays`.
 
 The latter two are most often used in practice, since it's often too expensive
 to materialize the full global data in every process.
 
-The toy example above uses {func}`jax.device_put`.
+The toy example above uses {func}`openarchx.device_put`.
 
-{func}`jax.make_array_from_process_local_data` is often used for distributed data
-loading. It's not as general as {func}`jax.make_array_from_single_device_arrays`,
+{func}`openarchx.make_array_from_process_local_data` is often used for distributed data
+loading. It's not as general as {func}`openarchx.make_array_from_single_device_arrays`,
 because it doesn't directly specify which slice of the process-local data goes
 on each local device. This is convenient when loading data-parallel batches,
 because it doesn't matter exactly which microbatch goes on each device. For
@@ -601,19 +601,19 @@ example:
 # target (micro)batch size across the whole cluster
 batch_size = 1024
 # how many examples each process should load per batch
-per_process_batch_size = batch_size // jax.process_count()
+per_process_batch_size = batch_size // openarchx.process_count()
 # how many examples each device will process per batch
-per_device_batch_size = batch_size // jax.device_count()
+per_device_batch_size = batch_size // openarchx.device_count()
 
 # make a data-parallel mesh and sharding
-mesh = jax.make_mesh((jax.device_count(),), ('batch'))
+mesh = openarchx.make_mesh((openarchx.device_count(),), ('batch'))
 sharding = NamedSharding(mesh, P('batch'))
 
 # our "data loader". each process loads a different set of "examples".
 process_batch = np.random.rand(per_process_batch_size, 2048, 42)
 
 # assemble a global array containing the per-process batches from all processes
-global_batch = jax.make_array_from_process_local_data(sharding, process_batch)
+global_batch = openarchx.make_array_from_process_local_data(sharding, process_batch)
 
 # sanity check that everything got sharded correctly
 assert global_batch.shape[0] == batch_size
@@ -621,47 +621,47 @@ assert process_batch.shape[0] == per_process_batch_size
 assert global_batch.addressable_shards[0].data.shape[0] == per_device_batch_size
 ```
 
-{func}`jax.make_array_from_single_device_arrays` is the most general way to
+{func}`openarchx.make_array_from_single_device_arrays` is the most general way to
 build a process-spanning array. It's often used after performing
-{func}`jax.device_put`s to send each device its required data. This is the
+{func}`openarchx.device_put`s to send each device its required data. This is the
 lowest-level option, since all data movement is performed manually (via e.g.
-{func}`jax.device_put`). Here's an example:
+{func}`openarchx.device_put`). Here's an example:
 
 ```python
-shape = (jax.process_count(), jax.local_device_count())
-mesh = jax.make_mesh(shape, ('i', 'j'))
+shape = (openarchx.process_count(), openarchx.local_device_count())
+mesh = openarchx.make_mesh(shape, ('i', 'j'))
 sharding = NamedSharding(mesh, P('i', 'j'))
 
-# manually create per-device data equivalent to np.arange(jax.device_count())
+# manually create per-device data equivalent to np.arange(openarchx.device_count())
 # i.e. each device will get a single scalar value from 0..N
 local_arrays = [
-    jax.device_put(
-        jnp.array([[jax.process_index() * jax.local_device_count() + i]]),
+    openarchx.device_put(
+        jnp.array([[openarchx.process_index() * openarchx.local_device_count() + i]]),
         device)
-    for i, device in enumerate(jax.local_devices())
+    for i, device in enumerate(openarchx.local_devices())
 ]
 
 # assemble a global array from the local_arrays across all processes
-global_array = jax.make_array_from_single_device_arrays(
+global_array = openarchx.make_array_from_single_device_arrays(
     shape=shape,
     sharding=sharding,
     arrays=local_arrays)
 
 # sanity check
 assert (np.all(
-    jax.experimental.multihost_utils.process_allgather(global_array) ==
-    np.arange(jax.device_count()).reshape(global_array.shape)))
+    openarchx.experimental.multihost_utils.process_allgather(global_array) ==
+    np.arange(openarchx.device_count()).reshape(global_array.shape)))
 ```
 
 [cloud_tpu]: https://cloud.google.com/tpu?hl=en
-[distributed_arrays]: https://jax.readthedocs.io/en/latest/notebooks/Distributed_arrays_and_automatic_parallelization.html
+[distributed_arrays]: https://openarchx.readthedocs.io/en/latest/notebooks/Distributed_arrays_and_automatic_parallelization.html
 [gpu_machines]: https://cloud.google.com/compute/docs/gpus
-[unified_sharding]: https://jax.readthedocs.io/en/latest/notebooks/Distributed_arrays_and_automatic_parallelization.html
-[google-artifact-tpu]: https://console.cloud.google.com/artifacts/docker/cloud-tpu-images/us/jax-ai-image/tpu
-[google-artifact-gpu]: https://console.cloud.google.com/artifacts/docker/deeplearning-images/us-central1/jax-ai-image/gpu
-[nvidia-ngc]: https://catalog.ngc.nvidia.com/orgs/nvidia/containers/jax
-[nvidia-jax-toolbox]: https://github.com/NVIDIA/JAX-Toolbox
+[unified_sharding]: https://openarchx.readthedocs.io/en/latest/notebooks/Distributed_arrays_and_automatic_parallelization.html
+[google-artifact-tpu]: https://console.cloud.google.com/artifacts/docker/cloud-tpu-images/us/openarchx-ai-image/tpu
+[google-artifact-gpu]: https://console.cloud.google.com/artifacts/docker/deeplearning-images/us-central1/openarchx-ai-image/gpu
+[nvidia-ngc]: https://catalog.ngc.nvidia.com/orgs/nvidia/containers/openarchx
+[nvidia-openarchx-toolbox]: https://github.com/NVIDIA/OPENARCHX-Toolbox
 [k8s-jobset]: https://github.com/kubernetes-sigs/jobset
 [k8s-indexed-job]: https://kubernetes.io/docs/concepts/workloads/controllers/job/#parallel-jobs
-[rbac-svc-acct]: https://github.com/jax-ml/jax/blob/main/examples/k8s/svc-acct.yaml
-[minimal-jobset]: https://github.com/jax-ml/jax/blob/main/examples/k8s/example.yaml
+[rbac-svc-acct]: https://github.com/openarchx-ml/openarchx/blob/main/examples/k8s/svc-acct.yaml
+[minimal-jobset]: https://github.com/openarchx-ml/openarchx/blob/main/examples/k8s/example.yaml

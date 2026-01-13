@@ -1,4 +1,4 @@
-# Copyright 2020 The JAX Authors.
+# Copyright 2020 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -16,13 +16,13 @@ import unittest
 
 from absl.testing import absltest
 
-import jax
-from jax._src import config
-from jax._src import test_util as jtu
-from jax._src import xla_bridge
-from jax._src.lib import xla_client
-import jax.dlpack
-import jax.numpy as jnp
+import openarchx
+from openarchx._src import config
+from openarchx._src import test_util as jtu
+from openarchx._src import xla_bridge
+from openarchx._src.lib import xla_client
+import openarchx.dlpack
+import openarchx.numpy as jnp
 
 config.parse_flags_with_absl()
 
@@ -96,8 +96,8 @@ class DLPackTest(jtu.JaxTestCase):
     rng = jtu.rand_default(self.rng())
     np = rng(shape, dtype)
     # Test across all devices
-    for device in jax.local_devices():
-      x = jax.device_put(np, device)
+    for device in openarchx.local_devices():
+      x = openarchx.device_put(np, device)
       y = torch.utils.dlpack.from_dlpack(x)
       if dtype == jnp.bfloat16:
         # .numpy() doesn't work on Torch bfloat16 tensors.
@@ -108,8 +108,8 @@ class DLPackTest(jtu.JaxTestCase):
         self.assertAllClose(np, y.cpu().numpy())
 
   def testTorchToJaxInt64(self):
-    # See https://github.com/jax-ml/jax/issues/11895
-    x = jax.dlpack.from_dlpack(
+    # See https://github.com/openarchx-ml/openarchx/issues/11895
+    x = openarchx.dlpack.from_dlpack(
         torch.ones((2, 3), dtype=torch.int64))
     dtype_expected = jnp.int64 if config.enable_x64.value else jnp.int32
     self.assertEqual(x.dtype, dtype_expected)
@@ -117,7 +117,7 @@ class DLPackTest(jtu.JaxTestCase):
   def testTorchToJaxNondefaultLayout(self):
     x = torch.arange(4).reshape(2, 2).T
     x = x.cuda() if jtu.test_device_matches(["gpu"]) else x
-    self.assertAllClose(x.cpu().numpy(), jax.dlpack.from_dlpack(x))
+    self.assertAllClose(x.cpu().numpy(), openarchx.dlpack.from_dlpack(x))
 
   @jtu.sample_product(shape=all_shapes, dtype=torch_dtypes)
   def testTorchToJax(self, shape, dtype):
@@ -135,11 +135,11 @@ class DLPackTest(jtu.JaxTestCase):
     else:
       x = torch.tensor(x_np)
     x = x.cuda() if jtu.test_device_matches(["gpu"]) else x
-    y = jax.dlpack.from_dlpack(x)
+    y = openarchx.dlpack.from_dlpack(x)
     self.assertAllClose(x_np, y)
 
     # Verify the resulting value can be passed to a jit computation.
-    z = jax.jit(lambda x: x + 1)(y)
+    z = openarchx.jit(lambda x: x + 1)(y)
     self.assertAllClose(x_np + dtype(1), z)
 
   @jtu.sample_product(shape=all_shapes, dtype=torch_dtypes)
@@ -158,11 +158,11 @@ class DLPackTest(jtu.JaxTestCase):
     else:
       x = torch.tensor(x_np)
     x = x.cuda() if jtu.test_device_matches(["gpu"]) else x
-    y = jax.dlpack.from_dlpack(x)
+    y = openarchx.dlpack.from_dlpack(x)
     self.assertAllClose(x_np, y)
 
     # Verify the resulting value can be passed to a jit computation.
-    z = jax.jit(lambda x: x + 1)(y)
+    z = openarchx.jit(lambda x: x + 1)(y)
     self.assertAllClose(x_np + dtype(1), z)
 
 

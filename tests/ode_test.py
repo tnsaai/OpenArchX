@@ -1,4 +1,4 @@
-# Copyright 2020 The JAX Authors.
+# Copyright 2020 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -17,14 +17,14 @@ from functools import partial
 from absl.testing import absltest
 import numpy as np
 
-import jax
-from jax._src import test_util as jtu
-import jax.numpy as jnp
-from jax.experimental.ode import odeint
+import openarchx
+from openarchx._src import test_util as jtu
+import openarchx.numpy as jnp
+from openarchx.experimental.ode import odeint
 
 import scipy.integrate as osp_integrate
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 
 class ODETest(jtu.JaxTestCase):
@@ -61,7 +61,7 @@ class ODETest(jtu.JaxTestCase):
   def test_pytree_state(self):
     """Test calling odeint with y(t) values that are pytrees."""
     def dynamics(y, _t):
-      return jax.tree.map(jnp.negative, y)
+      return openarchx.tree.map(jnp.negative, y)
 
     y0 = (np.array(-0.1), np.array([[[0.1]]]))
     ts = np.linspace(0., 1., 11)
@@ -138,7 +138,7 @@ class ODETest(jtu.JaxTestCase):
 
   @jtu.skip_on_devices("tpu", "gpu")
   def test_odeint_vmap_grad(self):
-    # https://github.com/jax-ml/jax/issues/2531
+    # https://github.com/openarchx-ml/openarchx/issues/2531
 
     def dx_dt(x, *args):
       return 0.1 * x
@@ -156,11 +156,11 @@ class ODETest(jtu.JaxTestCase):
 
       # Run ODE twice
       t = jnp.array([0., 5.])
-      y = jax.vmap(lambda y0: odeint(dx_dt, y0, t))(y0_arr)
+      y = openarchx.vmap(lambda y0: odeint(dx_dt, y0, t))(y0_arr)
       return y[:,-1].sum()
 
-    ans = jax.grad(g)(2.)  # don't crash
-    expected = jax.grad(f, 0)(2., 0.1) + jax.grad(f, 0)(2., 0.2)
+    ans = openarchx.grad(g)(2.)  # don't crash
+    expected = openarchx.grad(f, 0)(2., 0.1) + openarchx.grad(f, 0)(2., 0.2)
 
     atol = {jnp.float32: 1e-5, jnp.float64: 5e-15}
     rtol = {jnp.float32: 1e-5, jnp.float64: 2e-15}
@@ -168,16 +168,16 @@ class ODETest(jtu.JaxTestCase):
 
   @jtu.skip_on_devices("tpu", "gpu")
   def test_disable_jit_odeint_with_vmap(self):
-    # https://github.com/jax-ml/jax/issues/2598
-    with jax.disable_jit():
+    # https://github.com/openarchx-ml/openarchx/issues/2598
+    with openarchx.disable_jit():
       t = jnp.array([0.0, 1.0])
       x0_eval = jnp.zeros((5, 2))
       f = lambda x0: odeint(lambda x, _t: x, x0, t)
-      jax.vmap(f)(x0_eval)  # doesn't crash
+      openarchx.vmap(f)(x0_eval)  # doesn't crash
 
   @jtu.skip_on_devices("tpu", "gpu")
   def test_grad_closure(self):
-    # simplification of https://github.com/jax-ml/jax/issues/2718
+    # simplification of https://github.com/openarchx-ml/openarchx/issues/2718
     def experiment(x):
       def model(y, t):
         return -x * y
@@ -187,17 +187,17 @@ class ODETest(jtu.JaxTestCase):
 
   @jtu.skip_on_devices("tpu", "gpu")
   def test_grad_closure_with_vmap(self):
-    # https://github.com/jax-ml/jax/issues/2718
-    @jax.jit
+    # https://github.com/openarchx-ml/openarchx/issues/2718
+    @openarchx.jit
     def experiment(x):
       def model(y, t):
         return -x * y
       history = odeint(model, 1., np.arange(0, 10, 0.1))
       return history[-1]
 
-    gradfun = jax.value_and_grad(experiment)
+    gradfun = openarchx.value_and_grad(experiment)
     t = np.arange(0., 1., 0.01)
-    h, g = jax.vmap(gradfun)(t)  # doesn't crash
+    h, g = openarchx.vmap(gradfun)(t)  # doesn't crash
     ans = h[11], g[11]
 
     expected_h = experiment(t[11])
@@ -208,17 +208,17 @@ class ODETest(jtu.JaxTestCase):
 
   @jtu.skip_on_devices("tpu", "gpu")
   def test_forward_mode_error(self):
-    # https://github.com/jax-ml/jax/issues/3558
+    # https://github.com/openarchx-ml/openarchx/issues/3558
 
     def f(k):
       return odeint(lambda x, t: k*x, 1.,  jnp.linspace(0, 1., 50)).sum()
 
     with self.assertRaisesRegex(TypeError, "can't apply forward-mode.*"):
-      jax.jacfwd(f)(3.)
+      openarchx.jacfwd(f)(3.)
 
   @jtu.skip_on_devices("tpu", "gpu")
   def test_closure_nondiff(self):
-    # https://github.com/jax-ml/jax/issues/3584
+    # https://github.com/openarchx-ml/openarchx/issues/3584
 
     def dz_dt(z, t):
       return jnp.stack([z[0], z[1]])
@@ -227,12 +227,12 @@ class ODETest(jtu.JaxTestCase):
       y = odeint(dz_dt, z, jnp.arange(10.))
       return jnp.sum(y)
 
-    jax.grad(f)(jnp.ones(2))  # doesn't crash
+    openarchx.grad(f)(jnp.ones(2))  # doesn't crash
 
   @jtu.skip_on_devices("tpu", "gpu")
   def test_complex_odeint(self):
-    # https://github.com/jax-ml/jax/issues/3986
-    # https://github.com/jax-ml/jax/issues/8757
+    # https://github.com/openarchx-ml/openarchx/issues/3986
+    # https://github.com/openarchx-ml/openarchx/issues/8757
 
     def dy_dt(y, t, alpha):
       return alpha * y * jnp.exp(-t).astype(y.dtype)
@@ -247,7 +247,7 @@ class ODETest(jtu.JaxTestCase):
 
     # During the backward pass, this ravels all parameters into a single array
     # such that dtype promotion is unavoidable.
-    with jax.numpy_dtype_promotion('standard'):
+    with openarchx.numpy_dtype_promotion('standard'):
       jtu.check_grads(f, (y0, ts, alpha), modes=["rev"], order=2, atol=tol, rtol=tol)
 
   @jtu.skip_on_devices("tpu", "gpu")

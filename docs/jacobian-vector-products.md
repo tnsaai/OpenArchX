@@ -12,11 +12,11 @@ kernelspec:
 ---
 
 (advanced-guides-jvp-vjp)=
-# Forward- and reverse-mode autodiff in JAX
+# Forward- and reverse-mode autodiff in OPENARCHX
 
 ## Jacobian-Vector products (JVPs, a.k.a. forward-mode autodiff)
 
-JAX includes efficient and general implementations of both forward- and reverse-mode automatic differentiation. The familiar {func}`jax.grad` function is built on reverse-mode, but to explain the difference between the two modes, and when each can be useful, you need a bit of math background.
+OPENARCHX includes efficient and general implementations of both forward- and reverse-mode automatic differentiation. The familiar {func}`openarchx.grad` function is built on reverse-mode, but to explain the difference between the two modes, and when each can be useful, you need a bit of math background.
 
 ### JVPs in math
 
@@ -38,20 +38,20 @@ In particular, you can uncurry things so that given input point $x \in \mathbb{R
 
 $\qquad (x, v) \mapsto \partial f(x) v$
 
-### JVPs in JAX code
+### JVPs in OPENARCHX code
 
-Back in Python code, JAX's {func}`jax.jvp` function models this transformation. Given a Python function that evaluates $f$, JAX's {func}`jax.jvp` is a way to get a Python function for evaluating $(x, v) \mapsto (f(x), \partial f(x) v)$.
+Back in Python code, OPENARCHX's {func}`openarchx.jvp` function models this transformation. Given a Python function that evaluates $f$, OPENARCHX's {func}`openarchx.jvp` is a way to get a Python function for evaluating $(x, v) \mapsto (f(x), \partial f(x) v)$.
 
 ```{code-cell}
-import jax
-import jax.numpy as jnp
+import openarchx
+import openarchx.numpy as jnp
 
-key = jax.random.key(0)
+key = openarchx.random.key(0)
 
 # Initialize random model coefficients
-key, W_key, b_key = jax.random.split(key, 3)
-W = jax.random.normal(W_key, (3,))
-b = jax.random.normal(b_key, ())
+key, W_key, b_key = openarchx.random.split(key, 3)
+W = openarchx.random.normal(W_key, (3,))
+b = openarchx.random.normal(b_key, ())
 
 # Define a sigmoid function.
 def sigmoid(x):
@@ -70,11 +70,11 @@ inputs = jnp.array([[0.52, 1.12,  0.77],
 # Isolate the function from the weight matrix to the predictions
 f = lambda W: predict(W, b, inputs)
 
-key, subkey = jax.random.split(key)
-v = jax.random.normal(subkey, W.shape)
+key, subkey = openarchx.random.split(key)
+v = openarchx.random.normal(subkey, W.shape)
 
 # Push forward the vector `v` along `f` evaluated at `W`
-y, u = jax.jvp(f, (W,), (v,))
+y, u = openarchx.jvp(f, (W,), (v,))
 ```
 
 In terms of [Haskell-like type signatures](https://wiki.haskell.org/Type_signature), you could write:
@@ -123,20 +123,20 @@ $\qquad \partial f(x)^\mathsf{T} : \mathbb{R}^m \to \mathbb{R}^n$.
 The corresponding map on cotangent spaces is often called the [pullback](https://en.wikipedia.org/wiki/Pullback_(differential_geometry))
 of $f$ at $x$. The key for our purposes is that it goes from something that looks like the output of $f$ to something that looks like the input of $f$, just like we might expect from a transposed linear function.
 
-### VJPs in JAX code
+### VJPs in OPENARCHX code
 
-Switching from math back to Python, the JAX function `vjp` can take a Python function for evaluating $f$ and give us back a Python function for evaluating the VJP $(x, v) \mapsto (f(x), v^\mathsf{T} \partial f(x))$.
+Switching from math back to Python, the OPENARCHX function `vjp` can take a Python function for evaluating $f$ and give us back a Python function for evaluating the VJP $(x, v) \mapsto (f(x), v^\mathsf{T} \partial f(x))$.
 
 ```{code-cell}
-from jax import vjp
+from openarchx import vjp
 
 # Isolate the function from the weight matrix to the predictions
 f = lambda W: predict(W, b, inputs)
 
 y, vjp_fun = vjp(f, W)
 
-key, subkey = jax.random.split(key)
-u = jax.random.normal(subkey, y.shape)
+key, subkey = openarchx.random.split(key)
+u = openarchx.random.normal(subkey, y.shape)
 
 # Pull back the covector `u` along `f` evaluated at `W`
 v = vjp_fun(u)
@@ -150,9 +150,9 @@ vjp :: (a -> b) -> a -> (b, CT b -> CT a)
 
 where we use `CT a` to denote the type for the cotangent space for `a`. In words, `vjp` takes as arguments a function of type `a -> b` and a point of type `a`, and gives back a pair consisting of a value of type `b` and a linear map of type `CT b -> CT a`.
 
-This is great because it lets us build Jacobian matrices one row at a time, and the FLOP cost for evaluating $(x, v) \mapsto (f(x), v^\mathsf{T} \partial f(x))$ is only about three times the cost of evaluating $f$. In particular, if we want the gradient of a function $f : \mathbb{R}^n \to \mathbb{R}$, we can do it in just one call. That's how {func}`jax.grad` is efficient for gradient-based optimization, even for objectives like neural network training loss functions on millions or billions of parameters.
+This is great because it lets us build Jacobian matrices one row at a time, and the FLOP cost for evaluating $(x, v) \mapsto (f(x), v^\mathsf{T} \partial f(x))$ is only about three times the cost of evaluating $f$. In particular, if we want the gradient of a function $f : \mathbb{R}^n \to \mathbb{R}$, we can do it in just one call. That's how {func}`openarchx.grad` is efficient for gradient-based optimization, even for objectives like neural network training loss functions on millions or billions of parameters.
 
-There's a cost, though the FLOPs are friendly, memory scales with the depth of the computation. Also, the implementation is traditionally more complex than that of forward-mode, though JAX has some tricks up its sleeve (that's a story for a future notebook!).
+There's a cost, though the FLOPs are friendly, memory scales with the depth of the computation. Also, the implementation is traditionally more complex than that of forward-mode, though OPENARCHX has some tricks up its sleeve (that's a story for a future notebook!).
 
 For more on how reverse-mode works, check out [this tutorial video from the Deep Learning Summer School in 2017](http://videolectures.net/deeplearning2017_johnson_automatic_differentiation/).
 
@@ -162,7 +162,7 @@ If you're interested in taking vector-valued gradients (like `tf.gradients`):
 
 ```{code-cell}
 def vgrad(f, x):
-  y, vjp_fn = jax.vjp(f, x)
+  y, vjp_fn = openarchx.vjp(f, x)
   return vjp_fn(jnp.ones(y.shape))[0]
 
 print(vgrad(lambda x: 3*x**2, jnp.ones((2, 2))))
@@ -174,7 +174,7 @@ In a previous section, you implemented a Hessian-vector product function just us
 
 ```{code-cell}
 def hvp(f, x, v):
-    return jax.grad(lambda x: jnp.vdot(jax.grad(f)(x), v))(x)
+    return openarchx.grad(lambda x: jnp.vdot(openarchx.grad(f)(x), v))(x)
 ```
 
 That's efficient, but you can do even better and save some memory by using forward-mode together with reverse-mode.
@@ -192,10 +192,10 @@ We can translate that almost directly into code:
 ```{code-cell}
 # forward-over-reverse
 def hvp(f, primals, tangents):
-  return jax.jvp(jax.grad(f), primals, tangents)[1]
+  return openarchx.jvp(openarchx.grad(f), primals, tangents)[1]
 ```
 
-Even better, since you didn't have to call {func}`jnp.dot` directly, this `hvp` function works with arrays of any shape and with arbitrary container types (like vectors stored as nested lists/dicts/tuples), and doesn't even have a dependence on {mod}`jax.numpy`.
+Even better, since you didn't have to call {func}`jnp.dot` directly, this `hvp` function works with arrays of any shape and with arbitrary container types (like vectors stored as nested lists/dicts/tuples), and doesn't even have a dependence on {mod}`openarchx.numpy`.
 
 Here's an example of how to use it:
 
@@ -203,12 +203,12 @@ Here's an example of how to use it:
 def f(X):
   return jnp.sum(jnp.tanh(X)**2)
 
-key, subkey1, subkey2 = jax.random.split(key, 3)
-X = jax.random.normal(subkey1, (30, 40))
-V = jax.random.normal(subkey2, (30, 40))
+key, subkey1, subkey2 = openarchx.random.split(key, 3)
+X = openarchx.random.normal(subkey1, (30, 40))
+V = openarchx.random.normal(subkey2, (30, 40))
 
 def hessian(f):
-    return jax.jacfwd(jax.jacrev(f))
+    return openarchx.jacfwd(openarchx.jacrev(f))
 
 ans1 = hvp(f, (X,), (V,))
 ans2 = jnp.tensordot(hessian(f)(X), V, 2)
@@ -221,8 +221,8 @@ Another way you might consider writing this is using reverse-over-forward:
 ```{code-cell}
 # Reverse-over-forward
 def hvp_revfwd(f, primals, tangents):
-  g = lambda primals: jax.jvp(f, primals, tangents)[1]
-  return jax.grad(g)(primals)
+  g = lambda primals: openarchx.jvp(f, primals, tangents)[1]
+  return openarchx.grad(g)(primals)
 ```
 
 That's not quite as good, though, because forward-mode has less overhead than reverse-mode, and since the outer differentiation operator here has to differentiate a larger computation than the inner one, keeping forward-mode on the outside works best:
@@ -232,7 +232,7 @@ That's not quite as good, though, because forward-mode has less overhead than re
 def hvp_revrev(f, primals, tangents):
   x, = primals
   v, = tangents
-  return jax.grad(lambda x: jnp.vdot(jax.grad(f)(x), v))(x)
+  return openarchx.grad(lambda x: jnp.vdot(openarchx.grad(f)(x), v))(x)
 
 
 print("Forward over reverse")
@@ -243,14 +243,14 @@ print("Reverse over reverse")
 %timeit -n10 -r3 hvp_revrev(f, (X,), (V,))
 
 print("Naive full Hessian materialization")
-%timeit -n10 -r3 jnp.tensordot(jax.hessian(f)(X), V, 2)
+%timeit -n10 -r3 jnp.tensordot(openarchx.hessian(f)(X), V, 2)
 ```
 
-## Composing VJPs, JVPs, and `jax.vmap`
+## Composing VJPs, JVPs, and `openarchx.vmap`
 
 ## Jacobian-Matrix and Matrix-Jacobian products
 
-Now that you have {func}`jax.jvp` and {func}`jax.vjp` transformations that give you functions to push-forward or pull-back single vectors at a time, you can use JAX's {func}`jax.vmap` [transformation](https://github.com/jax-ml/jax#auto-vectorization-with-vmap) to push and pull entire bases at once. In particular, you can use that to write fast matrix-Jacobian and Jacobian-matrix products:
+Now that you have {func}`openarchx.jvp` and {func}`openarchx.vjp` transformations that give you functions to push-forward or pull-back single vectors at a time, you can use OPENARCHX's {func}`openarchx.vmap` [transformation](https://github.com/openarchx-ml/openarchx#auto-vectorization-with-vmap) to push and pull entire bases at once. In particular, you can use that to write fast matrix-Jacobian and Jacobian-matrix products:
 
 ```{code-cell}
 # Isolate the function from the weight matrix to the predictions
@@ -259,19 +259,19 @@ f = lambda W: predict(W, b, inputs)
 # Pull back the covectors `m_i` along `f`, evaluated at `W`, for all `i`.
 # First, use a list comprehension to loop over rows in the matrix M.
 def loop_mjp(f, x, M):
-    y, vjp_fun = jax.vjp(f, x)
+    y, vjp_fun = openarchx.vjp(f, x)
     return jnp.vstack([vjp_fun(mi) for mi in M])
 
 # Now, use vmap to build a computation that does a single fast matrix-matrix
 # multiply, rather than an outer loop over vector-matrix multiplies.
 def vmap_mjp(f, x, M):
-    y, vjp_fun = jax.vjp(f, x)
-    outs, = jax.vmap(vjp_fun)(M)
+    y, vjp_fun = openarchx.vjp(f, x)
+    outs, = openarchx.vmap(vjp_fun)(M)
     return outs
 
-key = jax.random.key(0)
+key = openarchx.random.key(0)
 num_covecs = 128
-U = jax.random.normal(key, (num_covecs,) + y.shape)
+U = openarchx.random.normal(key, (num_covecs,) + y.shape)
 
 loop_vs = loop_mjp(f, W, M=U)
 print('Non-vmapped Matrix-Jacobian product')
@@ -288,13 +288,13 @@ assert jnp.allclose(loop_vs, vmap_vs), 'Vmap and non-vmapped Matrix-Jacobian Pro
 def loop_jmp(f, W, M):
     # jvp immediately returns the primal and tangent values as a tuple,
     # so we'll compute and select the tangents in a list comprehension
-    return jnp.vstack([jax.jvp(f, (W,), (mi,))[1] for mi in M])
+    return jnp.vstack([openarchx.jvp(f, (W,), (mi,))[1] for mi in M])
 
 def vmap_jmp(f, W, M):
-    _jvp = lambda s: jax.jvp(f, (W,), (s,))[1]
-    return jax.vmap(_jvp)(M)
+    _jvp = lambda s: openarchx.jvp(f, (W,), (s,))[1]
+    return openarchx.vmap(_jvp)(M)
 num_vecs = 128
-S = jax.random.normal(key, (num_vecs,) + W.shape)
+S = openarchx.random.normal(key, (num_vecs,) + W.shape)
 
 loop_vs = loop_jmp(f, W, M=S)
 print('Non-vmapped Jacobian-Matrix product')
@@ -306,20 +306,20 @@ print('\nVmapped Jacobian-Matrix product')
 assert jnp.allclose(loop_vs, vmap_vs), 'Vmap and non-vmapped Jacobian-Matrix products should be identical'
 ```
 
-## The implementation of `jax.jacfwd` and `jax.jacrev`
+## The implementation of `openarchx.jacfwd` and `openarchx.jacrev`
 
-Now that we've seen fast Jacobian-matrix and matrix-Jacobian products, it's not hard to guess how to write {func}`jax.jacfwd` and {func}`jax.jacrev`. We just use the same technique to push-forward or pull-back an entire standard basis (isomorphic to an identity matrix) at once.
+Now that we've seen fast Jacobian-matrix and matrix-Jacobian products, it's not hard to guess how to write {func}`openarchx.jacfwd` and {func}`openarchx.jacrev`. We just use the same technique to push-forward or pull-back an entire standard basis (isomorphic to an identity matrix) at once.
 
 ```{code-cell}
-from jax import jacrev as builtin_jacrev
+from openarchx import jacrev as builtin_jacrev
 
 def our_jacrev(f):
     def jacfun(x):
-        y, vjp_fun = jax.vjp(f, x)
+        y, vjp_fun = openarchx.vjp(f, x)
         # Use vmap to do a matrix-Jacobian product.
         # Here, the matrix is the Euclidean basis, so we get all
         # entries in the Jacobian at once.
-        J, = jax.vmap(vjp_fun, in_axes=0)(jnp.eye(len(y)))
+        J, = openarchx.vmap(vjp_fun, in_axes=0)(jnp.eye(len(y)))
         return J
     return jacfun
 
@@ -327,21 +327,21 @@ assert jnp.allclose(builtin_jacrev(f)(W), our_jacrev(f)(W)), 'Incorrect reverse-
 ```
 
 ```{code-cell}
-from jax import jacfwd as builtin_jacfwd
+from openarchx import jacfwd as builtin_jacfwd
 
 def our_jacfwd(f):
     def jacfun(x):
-        _jvp = lambda s: jax.jvp(f, (x,), (s,))[1]
-        Jt = jax.vmap(_jvp, in_axes=1)(jnp.eye(len(x)))
+        _jvp = lambda s: openarchx.jvp(f, (x,), (s,))[1]
+        Jt = openarchx.vmap(_jvp, in_axes=1)(jnp.eye(len(x)))
         return jnp.transpose(Jt)
     return jacfun
 
 assert jnp.allclose(builtin_jacfwd(f)(W), our_jacfwd(f)(W)), 'Incorrect forward-mode Jacobian results!'
 ```
 
-Interestingly, the [Autograd](https://github.com/hips/autograd) library couldn't do this. The [implementation](https://github.com/HIPS/autograd/blob/96a03f44da43cd7044c61ac945c483955deba957/autograd/differential_operators.py#L60) of reverse-mode `jacobian` in Autograd had to pull back one vector at a time with an outer-loop `map`. Pushing one vector at a time through the computation is much less efficient than batching it all together with {func}`jax.vmap`.
+Interestingly, the [Autograd](https://github.com/hips/autograd) library couldn't do this. The [implementation](https://github.com/HIPS/autograd/blob/96a03f44da43cd7044c61ac945c483955deba957/autograd/differential_operators.py#L60) of reverse-mode `jacobian` in Autograd had to pull back one vector at a time with an outer-loop `map`. Pushing one vector at a time through the computation is much less efficient than batching it all together with {func}`openarchx.vmap`.
 
-Another thing that Autograd couldn't do is {func}`jax.jit`. Interestingly, no matter how much Python dynamism you use in your function to be differentiated, we could always use {func}`jax.jit` on the linear part of the computation. For example:
+Another thing that Autograd couldn't do is {func}`openarchx.jit`. Interestingly, no matter how much Python dynamism you use in your function to be differentiated, we could always use {func}`openarchx.jit` on the linear part of the computation. For example:
 
 ```{code-cell}
 def f(x):
@@ -353,6 +353,6 @@ def f(x):
     except ValueError:
         return jnp.pi * x
 
-y, f_vjp = jax.vjp(f, 4.)
-print(jax.jit(f_vjp)(1.))
+y, f_vjp = openarchx.vjp(f, 4.)
+print(openarchx.jit(f_vjp)(1.))
 ```

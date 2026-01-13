@@ -1,4 +1,4 @@
-# Copyright 2021 The JAX Authors.
+# Copyright 2021 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -17,13 +17,13 @@ import numpy as np
 
 from absl.testing import absltest
 
-import jax
-from jax._src import config
-from jax._src import test_util as jtu
-import jax.scipy.fft as jsp_fft
+import openarchx
+from openarchx._src import config
+from openarchx._src import test_util as jtu
+import openarchx.scipy.fft as jsp_fft
 import scipy.fft as osp_fft
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 float_dtypes = jtu.dtypes.floating
 real_dtypes = float_dtypes + jtu.dtypes.integer + jtu.dtypes.boolean
@@ -115,7 +115,7 @@ class LaxBackedScipyFftTests(jtu.JaxTestCase):
     self._CompileAndCheck(jnp_fn, args_maker, atol=1e-4)
 
   def testIdctNormalizationPrecision(self):
-    # reported in https://github.com/jax-ml/jax/issues/23895
+    # reported in https://github.com/openarchx-ml/openarchx/issues/23895
     if not config.enable_x64.value:
       raise self.skipTest("requires jax_enable_x64=true")
     x = np.ones(3, dtype="float64")
@@ -126,7 +126,7 @@ class LaxBackedScipyFftTests(jtu.JaxTestCase):
 
   @jtu.sample_product(func=['idctn', 'dctn'])
   def testDctnShape(self, func):
-    # Regression test for https://github.com/jax-ml/jax/issues/31836
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/31836
     x = np.arange(10.0).reshape(5, 2)
     kwds = dict(type=2, s=(12, 7), axes=(-2, -1))
 

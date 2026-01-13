@@ -1,4 +1,4 @@
-# Copyright 2018 The JAX Authors.
+# Copyright 2018 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""A basic variational autoencoder (VAE) on binarized MNIST using Numpy and JAX.
+"""A basic variational autoencoder (VAE) on binarized MNIST using Numpy and OPENARCHX.
 
 This file uses the stax network definition library and the optimizers
 optimization library.
@@ -24,12 +24,12 @@ import time
 
 import matplotlib.pyplot as plt
 
-import jax
-import jax.numpy as jnp
-from jax import jit, grad, lax, random
-from jax.example_libraries import optimizers
-from jax.example_libraries import stax
-from jax.example_libraries.stax import Dense, FanOut, Relu, Softplus
+import openarchx
+import openarchx.numpy as jnp
+from openarchx import jit, grad, lax, random
+from openarchx.example_libraries import optimizers
+from openarchx.example_libraries import stax
+from openarchx.example_libraries.stax import Dense, FanOut, Relu, Softplus
 from examples import datasets
 
 
@@ -101,8 +101,8 @@ if __name__ == "__main__":
 
   opt_init, opt_update, get_params = optimizers.momentum(step_size, mass=0.9)
 
-  train_images = jax.device_put(train_images)
-  test_images = jax.device_put(test_images)
+  train_images = openarchx.device_put(train_images)
+  test_images = openarchx.device_put(test_images)
 
   def binarize_batch(rng, i, images):
     i = i % num_batches

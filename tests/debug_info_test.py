@@ -1,4 +1,4 @@
-# Copyright 2018 The JAX Authors.
+# Copyright 2018 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -21,31 +21,31 @@ from typing import Any
 import unittest
 
 from absl.testing import absltest
-import jax
-from jax import ad_checkpoint
-from jax import lax
+import openarchx
+from openarchx import ad_checkpoint
+from openarchx import lax
 
-import jax.custom_batching
-import jax.custom_derivatives
-from jax.experimental import checkify
-import jax.experimental.custom_dce
-from jax.experimental import pallas as pl
-from jax._src.shard_map import shard_map
-import jax.numpy as jnp
-import jax.scipy as jsp
+import openarchx.custom_batching
+import openarchx.custom_derivatives
+from openarchx.experimental import checkify
+import openarchx.experimental.custom_dce
+from openarchx.experimental import pallas as pl
+from openarchx._src.shard_map import shard_map
+import openarchx.numpy as jnp
+import openarchx.scipy as jsp
 
-from jax.sharding import Mesh
-from jax.sharding import PartitionSpec as P
+from openarchx.sharding import Mesh
+from openarchx.sharding import PartitionSpec as P
 
-from jax._src import api_util
-from jax._src.ad_checkpoint import saved_residuals
-from jax._src import config
-from jax._src import core
-from jax._src import custom_transpose
-from jax._src import test_util as jtu
-from jax._src.compilation_cache import is_persistent_cache_enabled
-from jax._src.interpreters import mlir
-from jax._src import util as util
+from openarchx._src import api_util
+from openarchx._src.ad_checkpoint import saved_residuals
+from openarchx._src import config
+from openarchx._src import core
+from openarchx._src import custom_transpose
+from openarchx._src import test_util as jtu
+from openarchx._src.compilation_cache import is_persistent_cache_enabled
+from openarchx._src.interpreters import mlir
+from openarchx._src import util as util
 
 
 import numpy as np
@@ -73,7 +73,7 @@ def _collect_jaxprs(jaxpr: core.Jaxpr,
 
 def _debug_info_to_string(dbg: core.DebugInfo) -> list[str]:
   # Strip the absolute path and the line number but check that it references
-  # this file (to catch errors when the source info points in JAX internals)
+  # this file (to catch errors when the source info points in OPENARCHX internals)
   func_src_info = re.sub(r"^(\S+)( at .*.debug_info_test.py:\d+)?", "\\1", dbg.func_src_info)
   if dbg.arg_names is None:
     arg_names_str = "None"
@@ -370,7 +370,7 @@ class DebugInfoTest(jtu.JaxTestCase):
     x = jnp.array(1, dtype=int)
     x_f32 = x.astype(jnp.float32)
     x_i32 = x.astype(jnp.int32)
-    f_exe = jax.jit(f).lower(x_f32).compile()
+    f_exe = openarchx.jit(f).lower(x_f32).compile()
     self.assertRaisesRegex(
         TypeError,
         r"Argument types differ .*"
@@ -385,15 +385,15 @@ class DebugInfoTest(jtu.JaxTestCase):
     err_str = ("Error interpreting argument to .* as an abstract array. The problematic "
                "value is of type .* and was passed to the function at path x.")
     with self.assertRaisesRegex(TypeError, err_str):
-      jax.jit(f)("foo")
+      openarchx.jit(f)("foo")
 
-    # Jax type objects aren't valid data arguments.
+    # OpenArchX type objects aren't valid data arguments.
     with self.assertRaisesRegex(TypeError, err_str):
-      jax.jit(f)(jnp.int32)
+      openarchx.jit(f)(jnp.int32)
 
   @jtu.thread_unsafe_test()  # logging is not thread-safe
   def test_arg_names_cache_miss_explanations_new_function_in_loop(self):
-    @jax.jit
+    @openarchx.jit
     def f(x, y):
       return jnp.sin(x) * y['hi']
 
@@ -402,7 +402,7 @@ class DebugInfoTest(jtu.JaxTestCase):
     with config.explain_cache_misses(True):
       with self.assertLogs(level='WARNING') as cm:
         for _ in range(2):
-          jax.jit(lambda x: 2 * x)(3)
+          openarchx.jit(lambda x: 2 * x)(3)
     if is_persistent_cache_enabled():
       # number of warnings depends on the backend
       self.assertTrue(4 <= len(cm.output) <= 6)
@@ -418,13 +418,13 @@ class DebugInfoTest(jtu.JaxTestCase):
   def test_arg_names_cache_miss_explanations_unpacks_transforms(self):
     # Tests that the explain_tracing_cache_miss() function does not throw an
     # error when unpacking `transforms` with a length greater than 3.
-    @jax.jit
+    @openarchx.jit
     def f(key):
-      return jax.random.truncated_normal(key, 1, 1, dtype=jax.numpy.float32)
+      return openarchx.random.truncated_normal(key, 1, 1, dtype=openarchx.numpy.float32)
 
     with config.explain_cache_misses(True):
       with self.assertLogs(level="WARNING") as cm:
-        f(jax.random.key(seed=123))
+        f(openarchx.random.key(seed=123))
 
     if is_persistent_cache_enabled():
       # 5 warnings from tracing cache, 5-10 from persistent cache depending on
@@ -439,10 +439,10 @@ class DebugInfoTest(jtu.JaxTestCase):
   def test_arg_names_cache_miss_explanations_no_source_info(self):
     # ``operator.add`` is a built-in function and does not have source info.
     with config.explain_cache_misses(True):
-      jax.jit(operator.add)(42, 24)
+      openarchx.jit(operator.add)(42, 24)
 
   def test_concrete_error_because_arg_unary(self):
-    @jax.jit
+    @openarchx.jit
     def f(x):
       if x > 0:
         return x
@@ -454,7 +454,7 @@ class DebugInfoTest(jtu.JaxTestCase):
       f(1)
 
   def test_concrete_error_because_arg_binary(self):
-    @jax.jit
+    @openarchx.jit
     def f(x, y):
       if x > y:
         return x
@@ -466,7 +466,7 @@ class DebugInfoTest(jtu.JaxTestCase):
       f(1, 2)
 
   def test_concrete_error_because_arg_ternary(self):
-    @jax.jit
+    @openarchx.jit
     def f(x, y, z):
       if x > z:
         return x
@@ -484,7 +484,7 @@ class DebugInfoTest(jtu.JaxTestCase):
       f(1, y=2, z=3)
 
   def test_concrete_error_because_arg_varargs(self):
-    @jax.jit
+    @openarchx.jit
     def f(*args):
       x, y, z = args
       if x > z:
@@ -497,7 +497,7 @@ class DebugInfoTest(jtu.JaxTestCase):
       f(1, 2, 3)
 
   def test_concrete_error_because_arg_kwargs(self):
-    @jax.jit
+    @openarchx.jit
     def f(**kwargs):
       x, y, z = kwargs['x'], kwargs['y'], kwargs['z']
       if x > z:
@@ -510,7 +510,7 @@ class DebugInfoTest(jtu.JaxTestCase):
       f(x=1, y=2, z=3)
 
   def test_concrete_error_because_arg_pytree(self):
-    @jax.jit
+    @openarchx.jit
     def f(xy, z):
       x, y = xy
       if x > 0:
@@ -523,7 +523,7 @@ class DebugInfoTest(jtu.JaxTestCase):
       f((1, 2), z=3)
 
   def test_concrete_error_because_const(self):
-    @jax.jit
+    @openarchx.jit
     def f():
       assert jnp.add(1, 1) > 0
 
@@ -532,7 +532,7 @@ class DebugInfoTest(jtu.JaxTestCase):
       f()
 
   def test_concrete_error_because_const_2(self):
-    @jax.jit
+    @openarchx.jit
     def f():
       result = sum(jnp.add(1, 1) for _ in range(6))
       assert result > 0
@@ -542,12 +542,12 @@ class DebugInfoTest(jtu.JaxTestCase):
       f()
 
   def test_concrete_error_with_nested_call(self):
-    @jax.jit
+    @openarchx.jit
     def f(x, y):
       if y:
         return x
 
-    @jax.jit
+    @openarchx.jit
     def g(x):
       return f(x, True)
 
@@ -556,7 +556,7 @@ class DebugInfoTest(jtu.JaxTestCase):
       g(1)
 
   def test_remat_concrete_error(self):
-    @jax.remat  # no static_argnums or concrete
+    @openarchx.remat  # no static_argnums or concrete
     def g(x):
       if x > 0:
         return lax.sin(x)
@@ -566,7 +566,7 @@ class DebugInfoTest(jtu.JaxTestCase):
     with self.assertRaisesRegex(core.ConcretizationTypeError, "static_argnums"):
       g(3.)
 
-    @functools.partial(jax.remat, static_argnums=(0,))  # using static_argnums but...
+    @functools.partial(openarchx.remat, static_argnums=(0,))  # using static_argnums but...
     def g(x):
       if x > 0:  # jnp operations still get staged!
         return lax.sin(x)
@@ -577,9 +577,9 @@ class DebugInfoTest(jtu.JaxTestCase):
       g(jnp.array(3.))
 
     # But don't raise an error mentioning static_argnums here:
-    @jax.remat
+    @openarchx.remat
     def g(x):
-      jax.jit(lambda: 0 if jnp.add(1, 1) else 0)()
+      openarchx.jit(lambda: 0 if jnp.add(1, 1) else 0)()
       return lax.sin(x)
 
     try:
@@ -595,7 +595,7 @@ class DebugInfoTest(jtu.JaxTestCase):
       return dict(c=x_dict["a"] + x_dict["b"], d=y)
 
     self._check_tracers_and_jaxprs(
-        jax.jit(my_f),
+        openarchx.jit(my_f),
         dict(a=1, b=2), 3,
         tracer_spy=tracer_spy,
         expected_jaxpr_debug_infos=[
@@ -607,7 +607,7 @@ class DebugInfoTest(jtu.JaxTestCase):
 
   def test_jit_with_static_argnums(self):
     tracer_spy = TracerSpy()
-    @functools.partial(jax.jit, static_argnums=(1,))
+    @functools.partial(openarchx.jit, static_argnums=(1,))
     def my_f(a, d):
       tracer_spy.append(a)
       return a
@@ -617,7 +617,7 @@ class DebugInfoTest(jtu.JaxTestCase):
       return my_f(b, d)
 
     self._check_tracers_and_jaxprs(
-        jax.jit(my_g),
+        openarchx.jit(my_g),
         3,
         tracer_spy=tracer_spy,
         expected_jaxpr_debug_infos=[
@@ -639,7 +639,7 @@ class DebugInfoTest(jtu.JaxTestCase):
       return y['hi'] + args[1] + sum(kwargs.values())
 
     self._check_tracers_and_jaxprs(
-        jax.jit(f),
+        openarchx.jit(f),
         {"ho": 1.}, {"hi": 2.}, 3., 4., z=5., w=6.,
         expected_jaxpr_debug_infos=[
             "traced_for=jit, fun=f, arg_names=x['ho'],y['hi'],args[0],args[1],kwargs['w'],kwargs['z'], result_paths=result",
@@ -654,7 +654,7 @@ class DebugInfoTest(jtu.JaxTestCase):
             re.compile(r".*func.func public @main\(.*%arg1: tensor<f..> loc\(\"args\[1\]\"\)"),
             re.compile(r".*func.func public @main\(.*%arg2: tensor<f..> loc\(\"kwargs\['w'\]\"\)"),
             re.compile(r".*func.func public @main\(.*%arg3: tensor<f..> loc\(\"kwargs\['z'\]\"\)"),
-            re.compile(r".*func.func public @main\(.*\{jax.result_info = \"result\"\}"),
+            re.compile(r".*func.func public @main\(.*\{openarchx.result_info = \"result\"\}"),
         ]
     )
 
@@ -668,7 +668,7 @@ class DebugInfoTest(jtu.JaxTestCase):
       return x[0] + y["hi"] + args[1] + args[2] + kwargs["t"]
 
     self._check_tracers_and_jaxprs(
-        jax.jit(my_f, static_argnums=(0, 5)),
+        openarchx.jit(my_f, static_argnums=(0, 5)),
         (1.,), {"hi": 2.}, 3., 4., 5., 6.,  # x, y, z, args[0], args[1], args[2]
         t=11., w=12.,  # kwargs
         expected_jaxpr_debug_infos=[
@@ -682,7 +682,7 @@ class DebugInfoTest(jtu.JaxTestCase):
             re.compile(r".*func.func public @main\(%arg0: tensor<f..> loc\(\"y\['hi'\]\"\)"),
             re.compile(r".*func.func public @main\(.*%arg1: tensor<f..> loc\(\"args\[1\]\"\)"),
             re.compile(r".*func.func public @main\(.*%arg2: tensor<f..> loc\(\"kwargs\['t'\]\"\)"),
-            re.compile(r".*func.func public @main\(.*\{jax.result_info = \"result\"\}"),
+            re.compile(r".*func.func public @main\(.*\{openarchx.result_info = \"result\"\}"),
         ])
 
   def test_jit_arg_names_static_argnames(self):
@@ -694,7 +694,7 @@ class DebugInfoTest(jtu.JaxTestCase):
       return y['hi'] + args[1] + kwargs['a'] + kwargs['b'] + kwargs['w']
 
     self._check_tracers_and_jaxprs(
-        jax.jit(f, static_argnames=("a",)),
+        openarchx.jit(f, static_argnames=("a",)),
         (1.,), {'hi': 2.}, 3., 4.,  # x, y, args[0], args[1]
         z=5., w=6., a=7., b=8.,  # kwargs
         expected_jaxpr_debug_infos=[
@@ -709,7 +709,7 @@ class DebugInfoTest(jtu.JaxTestCase):
             re.compile(r".*func.func public @main\(.*%arg1: tensor<f..> loc\(\"args\[1\]\"\)"),
             re.compile(r".*func.func public @main\(.*%arg2: tensor<f..> loc\(\"kwargs\['b'\]\"\)"),
             re.compile(r".*func.func public @main\(.*%arg3: tensor<f..> loc\(\"kwargs\['w'\]\"\)"),
-            re.compile(r".*func.func public @main\(.*\{jax.result_info = \"result\"\}"),
+            re.compile(r".*func.func public @main\(.*\{openarchx.result_info = \"result\"\}"),
         ])
 
   def test_jit_arg_names_with_out_of_order_kwargs(self):
@@ -737,7 +737,7 @@ class DebugInfoTest(jtu.JaxTestCase):
       return a1[0] + b2[0] + z3[0] + y4[0] + x5[0] + u6[0] + t7[0]
 
     self._check_tracers_and_jaxprs(
-        jax.jit(my_f, static_argnums=(0,), static_argnames=("y4",)),
+        openarchx.jit(my_f, static_argnums=(0,), static_argnames=("y4",)),
         # Some positional args passed as keyword
         a1, b2, x5=x5, y4=y4, z3=z3, t7=t7, u6=u6,
         expected_jaxpr_debug_infos=[
@@ -759,7 +759,7 @@ class DebugInfoTest(jtu.JaxTestCase):
     tracer_spy.tracers = []
     util.clear_all_caches()
     self._check_tracers_and_jaxprs(
-        jax.jit(my_f, static_argnames=("y4",)),
+        openarchx.jit(my_f, static_argnames=("y4",)),
         # Positional argument y4 is static and passed by kwarg
         a1, b2, z3, x5=x5, y4=y4, t7=t7, u6=u6,
         expected_jaxpr_debug_infos=[
@@ -783,7 +783,7 @@ class DebugInfoTest(jtu.JaxTestCase):
     tracer_spy.tracers = []
     util.clear_all_caches()
     self._check_tracers_and_jaxprs(
-        jax.jit(my_f, static_argnames=("y4",)),
+        openarchx.jit(my_f, static_argnames=("y4",)),
         # Positional argument y4 is static (declared as static_argnames)
         a1, b2, z3, y4, x5=x5, t7=t7, u6=u6,
         expected_jaxpr_debug_infos=[
@@ -807,7 +807,7 @@ class DebugInfoTest(jtu.JaxTestCase):
     tracer_spy.tracers = []
     util.clear_all_caches()
     self._check_tracers_and_jaxprs(
-        jax.jit(my_f, static_argnums=(3,)),
+        openarchx.jit(my_f, static_argnums=(3,)),
         # Positional argument y4 is static (declared as static_argnums)
         a1, b2, z3, y4, x5=x5, t7=t7, u6=u6,
         expected_jaxpr_debug_infos=[
@@ -832,7 +832,7 @@ class DebugInfoTest(jtu.JaxTestCase):
     def f(x, y, z):
       return {'a': x, 'b': [y]}
     self._check_tracers_and_jaxprs(
-        jax.jit(f),
+        openarchx.jit(f),
         1., (2.,), [3.],
         expected_jaxpr_debug_infos=[
             "traced_for=jit, fun=f, arg_names=x,y[0],z[0], result_paths=result['a'],result['b'][0][0]",
@@ -840,8 +840,8 @@ class DebugInfoTest(jtu.JaxTestCase):
         expected_lowering_lines=[
             re.compile(r".*func.func public @main\(%arg0: tensor<f..> loc\(\"x\"\)"),
             re.compile(r".*func.func public @main\(.*%arg1: tensor<f..> loc\(\"y\[0\]\"\)"),
-            re.compile(r".*func.func public @main\(.*\{jax.result_info = \"result\['a'\]\"\}"),
-            re.compile(r".*func.func public @main\(.*\{jax.result_info = \"result\['b'\]\[0\]\[0\]\"\}"),
+            re.compile(r".*func.func public @main\(.*\{openarchx.result_info = \"result\['a'\]\"\}"),
+            re.compile(r".*func.func public @main\(.*\{openarchx.result_info = \"result\['b'\]\[0\]\[0\]\"\}"),
         ])
 
   def test_nested_jit(self):
@@ -853,10 +853,10 @@ class DebugInfoTest(jtu.JaxTestCase):
         tracer_spy.append(u)
         return dict(c=u * v, d=v)
 
-      return jax.jit(my_g)(y, x)["c"]
+      return openarchx.jit(my_g)(y, x)["c"]
 
     self._check_tracers_and_jaxprs(
-        jax.jit(my_f),
+        openarchx.jit(my_f),
         2, 3,
         tracer_spy=tracer_spy,
         expected_jaxpr_debug_infos=[
@@ -873,7 +873,7 @@ class DebugInfoTest(jtu.JaxTestCase):
       def my_g(u, v):  # u is unused
         return v + np.ones(v.shape, v.dtype)
 
-      return x + jax.jit(my_g)(y, x)
+      return x + openarchx.jit(my_g)(y, x)
 
     x = y = np.ones((8,), dtype=np.float32)
     expected_jaxpr_debug_infos = [
@@ -885,7 +885,7 @@ class DebugInfoTest(jtu.JaxTestCase):
           "traced_for=jit, fun=my_g, arg_names=u,v, result_paths=result",
       ])
       expected_lowering_lines = [
-          re.compile(r".*func.func public @main\(%arg0: tensor<8xf..> {jax.const = true} loc\(unknown\)"),
+          re.compile(r".*func.func public @main\(%arg0: tensor<8xf..> {openarchx.const = true} loc\(unknown\)"),
           re.compile(r".*func.func public @main\(.*%arg1: tensor<8xf..> loc\(\"x\"\)"),
       ]
     else:
@@ -896,7 +896,7 @@ class DebugInfoTest(jtu.JaxTestCase):
           re.compile(r".*func.func public @main\(%arg0: tensor<8xf..> loc\(\"x\"\)\)"),
       ]
     self._check_tracers_and_jaxprs(
-        jax.jit(my_f),
+        openarchx.jit(my_f),
         x, y,
         expected_jaxpr_debug_infos=expected_jaxpr_debug_infos,
         expected_lowering_lines=expected_lowering_lines
@@ -908,7 +908,7 @@ class DebugInfoTest(jtu.JaxTestCase):
       tracer_spy.append(x)
       return {'a': x, 'b': [y]}
     self._check_tracers_and_jaxprs(
-        lambda x, y, z: jax.jvp(jax.jit(f), (x, y, z), (x, y, z)),
+        lambda x, y, z: openarchx.jvp(openarchx.jit(f), (x, y, z), (x, y, z)),
         jnp.float32(1.), (jnp.float32(2.),), [jnp.float32(3.)],
         expected_jaxpr_debug_infos=[
             "traced_for=jit, fun=f, arg_names=None, result_paths=None",
@@ -924,7 +924,7 @@ class DebugInfoTest(jtu.JaxTestCase):
             re.compile(r".*func.func public @main\(.*%arg2: tensor<f..> loc\(unknown\)"),
             re.compile(r".*func.func public @main\(.*%arg3: tensor<f..> loc\(unknown\)"),
             # TODO(necula): missing result names
-            re.compile(r".*func.func public @main\(.*-> .*tensor<f..> {jax.result_info = \"\"}"),
+            re.compile(r".*func.func public @main\(.*-> .*tensor<f..> {openarchx.result_info = \"\"}"),
         ])
 
   def test_vjp_of_jit(self):
@@ -935,7 +935,7 @@ class DebugInfoTest(jtu.JaxTestCase):
       tracer_spy.append(y[0])
       return {'a': x * y[0], 'b': [y]}
     self._check_tracers_and_jaxprs(
-        lambda x, y, z: jax.vjp(jax.jit(my_f), x, y, z)[1](dict(a=x, b=[y])),
+        lambda x, y, z: openarchx.vjp(openarchx.jit(my_f), x, y, z)[1](dict(a=x, b=[y])),
         jnp.float32(1.), (jnp.float32(2.),), [jnp.float32(3.)],
         expected_jaxpr_debug_infos=[
             "traced_for=jit, fun=my_f, arg_names=x,y[0], result_paths=result",
@@ -952,7 +952,7 @@ class DebugInfoTest(jtu.JaxTestCase):
             re.compile(r".*func.func public @main\(%arg0: tensor<f..> loc\(unknown\)"),
             re.compile(r".*func.func public @main\(.*%arg1: tensor<f..> loc\(unknown\)"),
             # TODO(necula): result_paths?
-            re.compile(r".*func.func public @main\(.*-> \(tensor<f..> {jax.result_info = \"\"}"),
+            re.compile(r".*func.func public @main\(.*-> \(tensor<f..> {openarchx.result_info = \"\"}"),
         ])
 
   @unittest.skip("testing for incorrect debug info (pjit transpose)")
@@ -965,14 +965,14 @@ class DebugInfoTest(jtu.JaxTestCase):
         tracer_spy.append(u)
         return dict(c=u * v, d=v)
 
-      return jax.jit(my_g)(y, x)["c"]
+      return openarchx.jit(my_g)(y, x)["c"]
     expected_jaxpr_debug_infos = [
         "traced_for=jit, fun=<lambda>, arg_names=x,y,res_ct, result_paths=result[0],result[1]",
         "traced_for=jit, fun=my_g, arg_names=None, result_paths=None",
     ]
 
     self._check_tracers_and_jaxprs(
-        jax.jit(lambda x, y, res_ct: jax.vjp(my_f, x, y)[1](res_ct)),
+        openarchx.jit(lambda x, y, res_ct: openarchx.vjp(my_f, x, y)[1](res_ct)),
         2., 3., 0.3,
         tracer_spy=tracer_spy,
         expected_jaxpr_debug_infos=expected_jaxpr_debug_infos,
@@ -985,8 +985,8 @@ class DebugInfoTest(jtu.JaxTestCase):
             re.compile(r".*func.func public @main\(%arg0: tensor<f..> loc\(\"x\"\)"),
             re.compile(r".*func.func public @main\(.*%arg1: tensor<f..> loc\(\"y\"\)"),
             re.compile(r".*func.func public @main\(.*%arg2: tensor<f..> loc\(\"res_ct\"\)"),
-            re.compile(r".*func.func public @main\(.*jax.result_info = \"result\[0\]\"}"),
-            re.compile(r".*func.func public @main\(.*jax.result_info = \"result\[1\]\"}"),
+            re.compile(r".*func.func public @main\(.*openarchx.result_info = \"result\[0\]\"}"),
+            re.compile(r".*func.func public @main\(.*openarchx.result_info = \"result\[1\]\"}"),
         ])
 
   @unittest.skip("test fails despite looking like it matches...")
@@ -996,12 +996,12 @@ class DebugInfoTest(jtu.JaxTestCase):
       tracer_spy.append(inp)
       def to_remat(x):
         tracer_spy.append(x)
-        return jax.nn.relu(x * x)
-      fn = jax.checkpoint(to_remat)
-      return jax.vjp(fn, inp)
+        return openarchx.nn.relu(x * x)
+      fn = openarchx.checkpoint(to_remat)
+      return openarchx.vjp(fn, inp)
 
     self._check_tracers_and_jaxprs(
-        jax.jit(apply_fn),
+        openarchx.jit(apply_fn),
         2.,
         tracer_spy=tracer_spy,
         expected_jaxpr_debug_infos=[
@@ -1017,7 +1017,7 @@ class DebugInfoTest(jtu.JaxTestCase):
 
   def test_custom_jvp(self):
     tracer_spy = TracerSpy()
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def my_fun(x, y, c=1.):
       tracer_spy.append(y)
       return c * (x + y)
@@ -1033,7 +1033,7 @@ class DebugInfoTest(jtu.JaxTestCase):
 
 
     self._check_tracers_and_jaxprs(
-        jax.jit(lambda a: jax.jvp(top_f, (a, a),
+        openarchx.jit(lambda a: openarchx.jvp(top_f, (a, a),
                                   (jnp.ones_like(a), jnp.ones_like(a)))),
         42.,
         tracer_spy=tracer_spy,
@@ -1051,7 +1051,7 @@ class DebugInfoTest(jtu.JaxTestCase):
     tracer_spy = TracerSpy()
     def top_f(xy):
       tracer_spy.append(xy[0])
-      @functools.partial(jax.custom_jvp, nondiff_argnums=(0,))
+      @functools.partial(openarchx.custom_jvp, nondiff_argnums=(0,))
       def my_g(h, xy):
         x, y = xy
         tracer_spy.append(x)
@@ -1066,7 +1066,7 @@ class DebugInfoTest(jtu.JaxTestCase):
       return my_g(h, xy)
 
     self._check_tracers_and_jaxprs(
-        jax.jit(lambda a, b: jax.jvp(top_f, ((a, b),),
+        openarchx.jit(lambda a, b: openarchx.jvp(top_f, ((a, b),),
                                      ((jnp.ones_like(a), jnp.ones_like(b)),))),
         42., 43.,
         tracer_spy=tracer_spy,
@@ -1084,7 +1084,7 @@ class DebugInfoTest(jtu.JaxTestCase):
 
   def test_custom_vjp(self):
     tracer_spy = TracerSpy()
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def my_f(x):
       tracer_spy.append(x["a"])
       return {"b": jnp.sin(x["a"])}
@@ -1101,7 +1101,7 @@ class DebugInfoTest(jtu.JaxTestCase):
       return my_f(x)["b"]
 
     self._check_tracers_and_jaxprs(
-        jax.jit(jax.grad(to_diff)),
+        openarchx.jit(openarchx.grad(to_diff)),
         {"a" : 3.},
         tracer_spy=tracer_spy,
         expected_jaxpr_debug_infos=[
@@ -1117,7 +1117,7 @@ class DebugInfoTest(jtu.JaxTestCase):
 
   def test_custom_vjp_nondiff_args(self):
     tracer_spy = TracerSpy()
-    @functools.partial(jax.custom_vjp, nondiff_argnums=(0,))
+    @functools.partial(openarchx.custom_vjp, nondiff_argnums=(0,))
     def app(f, xy):
       tracer_spy.append(xy[0])
       return f(xy)
@@ -1131,7 +1131,7 @@ class DebugInfoTest(jtu.JaxTestCase):
     app.defvjp(app_fwd, app_rev)
 
     self._check_tracers_and_jaxprs(
-        jax.jit(jax.grad(lambda xy: app(lambda x: 2 * x[0], xy))),
+        openarchx.jit(openarchx.grad(lambda xy: app(lambda x: 2 * x[0], xy))),
         (3., 3.),
         tracer_spy=tracer_spy,
         expected_jaxpr_debug_infos=[
@@ -1161,7 +1161,7 @@ class DebugInfoTest(jtu.JaxTestCase):
     def custom_transpose_with_example_out(example_out):
       return functools.partial(
           _custom_transpose,
-          jax.tree.map(
+          openarchx.tree.map(
               lambda x: core.get_aval(x).to_tangent_aval(), example_out))
 
     tracer_spy = TracerSpy()
@@ -1185,7 +1185,7 @@ class DebugInfoTest(jtu.JaxTestCase):
 
     x = jnp.ones(2) * 6.
     self._check_tracers_and_jaxprs(
-        jax.jit(lambda x: jax.linear_transpose(functools.partial(my_f_with_cond, 7.),
+        openarchx.jit(lambda x: openarchx.linear_transpose(functools.partial(my_f_with_cond, 7.),
                                                x)),
         x,
         tracer_spy=tracer_spy,
@@ -1211,13 +1211,13 @@ class DebugInfoTest(jtu.JaxTestCase):
       def fn_tp(r, t):
         tracer_spy.append(t["b"])
         return dict(c=t["b"] * r)
-      return dict(a=x["c"] + jax.custom_derivatives.linear_call(fn, fn_tp, y, x)["b"])
+      return dict(a=x["c"] + openarchx.custom_derivatives.linear_call(fn, fn_tp, y, x)["b"])
 
     f1 = lambda x: my_f(x, jnp.ones(2) * 3.)
     x = jnp.ones(2) * 6.
 
     self._check_tracers_and_jaxprs(
-        jax.jit(lambda x: jax.linear_transpose(f1, dict(c=x))(dict(a=x))),
+        openarchx.jit(lambda x: openarchx.linear_transpose(f1, dict(c=x))(dict(a=x))),
         x,
         tracer_spy=tracer_spy,
         expected_jaxpr_debug_infos=[
@@ -1236,7 +1236,7 @@ class DebugInfoTest(jtu.JaxTestCase):
 
   def test_custom_vmap(self):
     tracer_spy = TracerSpy()
-    @jax.custom_batching.custom_vmap
+    @openarchx.custom_batching.custom_vmap
     def my_f(xdict):
       x = xdict["x"]
       tracer_spy.append(x)
@@ -1253,7 +1253,7 @@ class DebugInfoTest(jtu.JaxTestCase):
 
     xy = dict(x=np.ones((8,), dtype=np.float32), y=np.zeros((8,), dtype=np.float32))
     self._check_tracers_and_jaxprs(
-        jax.jit(jax.vmap(my_f)),
+        openarchx.jit(openarchx.vmap(my_f)),
         xy,
         tracer_spy=tracer_spy,
         expected_jaxpr_debug_infos=[
@@ -1278,7 +1278,7 @@ class DebugInfoTest(jtu.JaxTestCase):
       return lax.cond(x >= 0, my_true_branch, my_false_branch, x, x)
 
     self._check_tracers_and_jaxprs(
-        jax.jit(my_f),
+        openarchx.jit(my_f),
         0,
         tracer_spy=tracer_spy,
         expected_jaxpr_debug_infos=[
@@ -1306,7 +1306,7 @@ class DebugInfoTest(jtu.JaxTestCase):
       return lax.switch(x, [my_branch0, my_branch1, my_branch2], x)
 
     self._check_tracers_and_jaxprs(
-        jax.jit(my_f),
+        openarchx.jit(my_f),
         2,
         tracer_spy=tracer_spy,
         expected_jaxpr_debug_infos=[
@@ -1340,11 +1340,11 @@ class DebugInfoTest(jtu.JaxTestCase):
         tracer_spy.append(x1)
         return x1, y1
 
-      x2, y2 = jax.remat(my_g)(x, y)
+      x2, y2 = openarchx.remat(my_g)(x, y)
       return y2 + lax.sin(x2)
 
     self._check_tracers_and_jaxprs(
-        jax.jit(jax.grad(my_f)),
+        openarchx.jit(openarchx.grad(my_f)),
         1., 2.,
         tracer_spy=tracer_spy,
         expected_jaxpr_debug_infos=[
@@ -1374,16 +1374,16 @@ class DebugInfoTest(jtu.JaxTestCase):
     as_ = jnp.arange(6.).reshape((3, 2))
     c = jnp.array(1, dtype=as_.dtype)
 
-    @jax.jit
+    @openarchx.jit
     def my_f(x, as_):  # x: f32, as_: f32[3, 2]
       tracer_spy.append(x)
       def to_remat(a, b):
         return lax.scan(f, a, b)
-      return jax.remat(to_remat)(c, as_)  # c is closed-over
+      return openarchx.remat(to_remat)(c, as_)  # c is closed-over
 
     def the_grad(c, as_):  # c: f32[], as_: f32[3, 2],
       tracer_spy.append(c)
-      _, pullback = jax.vjp(my_f, c, as_)
+      _, pullback = openarchx.vjp(my_f, c, as_)
       return pullback((c, np.arange(3, dtype=c.dtype)))
 
     expected_jaxpr_debug_infos = [
@@ -1399,21 +1399,21 @@ class DebugInfoTest(jtu.JaxTestCase):
 
     if config.use_simplified_jaxpr_constants.value:
       expected_lowering_lines = [
-          re.compile(r".*func.func public @main\(%arg0: tensor<3xf..> {jax.const = true} loc\(unknown\)"),
+          re.compile(r".*func.func public @main\(%arg0: tensor<3xf..> {openarchx.const = true} loc\(unknown\)"),
           re.compile(r".*func.func public @main\(.*, %arg1: tensor<f..> loc\(\"c\"\)"),
           re.compile(r".*func.func public @main\(.*, %arg2: tensor<3x2xf..> loc\(\"as_\"\)"),
-          re.compile(r".*func.func public @main\(.* -> .*tensor<f..> {jax.result_info = \"result\[0\]\""),
-          re.compile(r".*func.func public @main\(.* -> .*tensor<3x2xf..> {jax.result_info = \"result\[1\]\""),
+          re.compile(r".*func.func public @main\(.* -> .*tensor<f..> {openarchx.result_info = \"result\[0\]\""),
+          re.compile(r".*func.func public @main\(.* -> .*tensor<3x2xf..> {openarchx.result_info = \"result\[1\]\""),
       ]
     else:
       expected_lowering_lines = [
           re.compile(r".*func.func public @main\(%arg0: tensor<f..> loc\(\"c\"\)"),
           re.compile(r".*func.func public @main\(.*, %arg1: tensor<3x2xf..> loc\(\"as_\"\)"),
-          re.compile(r".*func.func public @main\(.* -> .*tensor<f..> {jax.result_info = \"result\[0\]\""),
-          re.compile(r".*func.func public @main\(.* -> .*tensor<3x2xf..> {jax.result_info = \"result\[1\]\""),
+          re.compile(r".*func.func public @main\(.* -> .*tensor<f..> {openarchx.result_info = \"result\[0\]\""),
+          re.compile(r".*func.func public @main\(.* -> .*tensor<3x2xf..> {openarchx.result_info = \"result\[1\]\""),
       ]
     self._check_tracers_and_jaxprs(
-        jax.jit(the_grad),
+        openarchx.jit(the_grad),
         c, as_,
         tracer_spy=tracer_spy,
         expected_jaxpr_debug_infos=expected_jaxpr_debug_infos,
@@ -1439,7 +1439,7 @@ class DebugInfoTest(jtu.JaxTestCase):
       return lax.while_loop(my_cond, my_body, x)
 
     self._check_tracers_and_jaxprs(
-        jax.jit(my_f),
+        openarchx.jit(my_f),
         0,
         tracer_spy=tracer_spy,
         expected_jaxpr_debug_infos=[
@@ -1453,14 +1453,14 @@ class DebugInfoTest(jtu.JaxTestCase):
         ])
 
   def test_fori(self):
-    # See https://github.com/jax-ml/jax/issues/23637
+    # See https://github.com/openarchx-ml/openarchx/issues/23637
     tracer_spy = TracerSpy()
     def my_body(_, c):
       tracer_spy.append(c)
       return 0.
 
     self._check_tracers_and_jaxprs(
-        jax.jit(lambda x: jax.lax.fori_loop(0, 5, my_body, x)),
+        openarchx.jit(lambda x: openarchx.lax.fori_loop(0, 5, my_body, x)),
         3.,
         tracer_spy=tracer_spy,
         expected_jaxpr_debug_infos=[
@@ -1477,7 +1477,7 @@ class DebugInfoTest(jtu.JaxTestCase):
 
     # When the ubound is not a constant, we use a while_loop
     self._check_tracers_and_jaxprs(
-        jax.jit(lambda ub, x: jax.lax.fori_loop(0, ub, my_body, x)),
+        openarchx.jit(lambda ub, x: openarchx.lax.fori_loop(0, ub, my_body, x)),
         5, 3.,
         tracer_spy=tracer_spy,
         expected_jaxpr_debug_infos=[
@@ -1500,7 +1500,7 @@ class DebugInfoTest(jtu.JaxTestCase):
       return lax.scan(my_scan_body, 0, x)
 
     self._check_tracers_and_jaxprs(
-        jax.jit(my_f),
+        openarchx.jit(my_f),
         np.arange(8, dtype=np.int32),
         tracer_spy=tracer_spy,
         expected_jaxpr_debug_infos=[
@@ -1517,9 +1517,9 @@ class DebugInfoTest(jtu.JaxTestCase):
       tracer_spy.append(x)
       return x
 
-    _ = jax.eval_shape(my_f, 0)
+    _ = openarchx.eval_shape(my_f, 0)
     self._check_tracers_and_jaxprs(
-        lambda: jax.eval_shape(my_f, 0),
+        lambda: openarchx.eval_shape(my_f, 0),
         tracer_spy=tracer_spy,
         expected_jaxpr_debug_infos=[],
         expected_tracer_debug_infos=[
@@ -1535,10 +1535,10 @@ class DebugInfoTest(jtu.JaxTestCase):
         tracer_spy.append(u)
         return dict(c=u * v, d=v)
 
-      return jax.jit(my_g)(y, x)["c"]
+      return openarchx.jit(my_g)(y, x)["c"]
 
     self._check_tracers_and_jaxprs(
-        jax.jit(jax.vmap(my_f)),
+        openarchx.jit(openarchx.vmap(my_f)),
         np.ones((8,), dtype=np.float32), np.zeros((8,), dtype=np.float32),
         tracer_spy=tracer_spy,
         expected_jaxpr_debug_infos=[
@@ -1560,11 +1560,11 @@ class DebugInfoTest(jtu.JaxTestCase):
     if config.pmap_shmap_merge.value:
       expected_jaxpr_debug_infos = [
           # TODO(necula): We should not include `call_wrapped` in the debug info.
-          re.compile(r"traced_for=jit, fun=call_wrapped at .*jax._src.linear_util.py:.*, arg_names=args\[0\], result_paths=result\[0\]"),
-          re.compile(r"traced_for=shard_map, fun=call_wrapped at .*jax._src.linear_util.py:.*, arg_names=args\[0\], result_paths=result\[0\]"),
+          re.compile(r"traced_for=jit, fun=call_wrapped at .*openarchx._src.linear_util.py:.*, arg_names=args\[0\], result_paths=result\[0\]"),
+          re.compile(r"traced_for=shard_map, fun=call_wrapped at .*openarchx._src.linear_util.py:.*, arg_names=args\[0\], result_paths=result\[0\]"),
       ]
       expected_tracer_debug_infos = [
-          re.compile(r"traced_for=shard_map, fun=call_wrapped at .*jax._src.linear_util.py:.*, arg_names=args\[0\], from args\[0\]"),
+          re.compile(r"traced_for=shard_map, fun=call_wrapped at .*openarchx._src.linear_util.py:.*, arg_names=args\[0\], from args\[0\]"),
       ]
     else:
       expected_jaxpr_debug_infos = [
@@ -1575,8 +1575,8 @@ class DebugInfoTest(jtu.JaxTestCase):
       ]
 
     self._check_tracers_and_jaxprs(
-        jax.pmap(my_f),
-        np.ones((jax.device_count(),), dtype=np.float32),
+        openarchx.pmap(my_f),
+        np.ones((openarchx.device_count(),), dtype=np.float32),
         expected_jaxpr_debug_infos=expected_jaxpr_debug_infos,
         tracer_spy=tracer_spy,
         expected_tracer_debug_infos=expected_tracer_debug_infos,
@@ -1604,11 +1604,11 @@ class DebugInfoTest(jtu.JaxTestCase):
     if config.pmap_shmap_merge.value:
       expected_jaxpr_debug_infos = [
           # TODO(necula): We should not include `call_wrapped` in the debug info.
-          re.compile(r"traced_for=jit, fun=call_wrapped at .*jax._src.linear_util.py:.*, arg_names=(args\[\d+\],)+ result_paths=result\[0\],result\[1\]"),
-          re.compile(r"traced_for=shard_map, fun=call_wrapped at .*jax._src.linear_util.py:.*, arg_names=(args\[\d+\],)+ result_paths=result\[0\],result\[1\]"),
+          re.compile(r"traced_for=jit, fun=call_wrapped at .*openarchx._src.linear_util.py:.*, arg_names=(args\[\d+\],)+ result_paths=result\[0\],result\[1\]"),
+          re.compile(r"traced_for=shard_map, fun=call_wrapped at .*openarchx._src.linear_util.py:.*, arg_names=(args\[\d+\],)+ result_paths=result\[0\],result\[1\]"),
       ]
       expected_tracer_debug_infos = [
-          re.compile(r"traced_for=shard_map, fun=call_wrapped at .*jax._src.linear_util.py:.*, arg_names=(args\[\d+\],)+ from args\[\d+\]"),
+          re.compile(r"traced_for=shard_map, fun=call_wrapped at .*openarchx._src.linear_util.py:.*, arg_names=(args\[\d+\],)+ from args\[\d+\]"),
       ]
       expected_lowering_lines = []
     else:
@@ -1625,18 +1625,18 @@ class DebugInfoTest(jtu.JaxTestCase):
           re.compile(r".*func.func public @main\(.*%arg3: tensor<1x5xf..> loc\(unknown\)"),
           re.compile(r".*func.func public @main\(.*%arg4: tensor<1x4xf..> loc\(unknown\)"),
           re.compile(r".*func.func public @main\(.*%arg5: tensor<1x6xf..> loc\(unknown\)"),
-          re.compile(r".*func.func public @main\(.* -> .*\{jax.result_info = \"\"\}"),
-          re.compile(r".*func.func public @main\(.* -> .*\{jax.result_info = \"\"\}"),
+          re.compile(r".*func.func public @main\(.* -> .*\{openarchx.result_info = \"\"\}"),
+          re.compile(r".*func.func public @main\(.* -> .*\{openarchx.result_info = \"\"\}"),
       ]
     self._check_tracers_and_jaxprs(
-        jax.pmap(my_f, static_broadcasted_argnums=(0,)),
+        openarchx.pmap(my_f, static_broadcasted_argnums=(0,)),
         1.,  # x0
-        np.ones((jax.device_count(), 1), dtype=np.float32),  # y1
-        np.ones((jax.device_count(), 2), dtype=np.float32),  # args[0]
-        np.ones((jax.device_count(), 3), dtype=np.float32),  # args[1]
-        b4=np.ones((jax.device_count(), 4), dtype=np.float32),
-        a5=np.ones((jax.device_count(), 5), dtype=np.float32),
-        c6=np.ones((jax.device_count(), 6), dtype=np.float32),
+        np.ones((openarchx.device_count(), 1), dtype=np.float32),  # y1
+        np.ones((openarchx.device_count(), 2), dtype=np.float32),  # args[0]
+        np.ones((openarchx.device_count(), 3), dtype=np.float32),  # args[1]
+        b4=np.ones((openarchx.device_count(), 4), dtype=np.float32),
+        a5=np.ones((openarchx.device_count(), 5), dtype=np.float32),
+        c6=np.ones((openarchx.device_count(), 6), dtype=np.float32),
 
         expected_jaxpr_debug_infos=expected_jaxpr_debug_infos,
         tracer_spy=tracer_spy,
@@ -1653,16 +1653,16 @@ class DebugInfoTest(jtu.JaxTestCase):
     if config.pmap_shmap_merge.value:
       expected_jaxpr_debug_infos = [
           # TODO(necula): We should not include `call_wrapped` in the debug info.
-          re.compile(r"traced_for=jit, fun=call_wrapped at .*jax._src.linear_util.py:.*, arg_names=args\[0\], result_paths=result\[0\]"),
-          re.compile(r"traced_for=shard_map, fun=call_wrapped at .*jax._src.linear_util.py:.*, arg_names=args\[0\], result_paths=result\[0\]"),
+          re.compile(r"traced_for=jit, fun=call_wrapped at .*openarchx._src.linear_util.py:.*, arg_names=args\[0\], result_paths=result\[0\]"),
+          re.compile(r"traced_for=shard_map, fun=call_wrapped at .*openarchx._src.linear_util.py:.*, arg_names=args\[0\], result_paths=result\[0\]"),
       ]
     else:
       expected_jaxpr_debug_infos = [
           "traced_for=pmap, fun=my_f, arg_names=None, result_paths=None",
       ]
     self._check_tracers_and_jaxprs(
-        jax.pmap(jax.grad(my_f)),
-        np.ones((jax.device_count(),), dtype=np.float32),
+        openarchx.pmap(openarchx.grad(my_f)),
+        np.ones((openarchx.device_count(),), dtype=np.float32),
         expected_jaxpr_debug_infos=expected_jaxpr_debug_infos,
         tracer_spy=tracer_spy,
         expected_tracer_debug_infos=[
@@ -1682,22 +1682,22 @@ class DebugInfoTest(jtu.JaxTestCase):
       s = x + args[1]
       return dict(u=s, v=x)
 
-    x = jnp.ones((jax.device_count(), 1), dtype=np.float32)
+    x = jnp.ones((openarchx.device_count(), 1), dtype=np.float32)
     x_tan = jnp.full_like(x, .1)
 
     if config.pmap_shmap_merge.value:
       expected_jaxpr_debug_infos = [
           # TODO(necula): We should not include `call_wrapped` in the debug info.
-          re.compile(r"traced_for=jit, fun=call_wrapped at .*jax._src.linear_util.py:.*, arg_names=,,,, result_paths=,,,"),
-          re.compile(r"traced_for=shard_map, fun=call_wrapped at .*jax._src.linear_util.py:.*, arg_names=,,,, result_paths=,,,"),
+          re.compile(r"traced_for=jit, fun=call_wrapped at .*openarchx._src.linear_util.py:.*, arg_names=,,,, result_paths=,,,"),
+          re.compile(r"traced_for=shard_map, fun=call_wrapped at .*openarchx._src.linear_util.py:.*, arg_names=,,,, result_paths=,,,"),
       ]
       # TODO(dsuo): Need to add tpu_pjrt_c_api and tpu_v3 to this conditional.
       if jtu.test_device_matches(["cpu"]):
         expected_jaxpr_debug_infos.extend([
-            re.compile(r"traced_for=jit, fun=dynamic_slice at .*jax._src.dispatch.py:.*, arg_names=(args\[\d+\],)+ result_paths=result"),
+            re.compile(r"traced_for=jit, fun=dynamic_slice at .*openarchx._src.dispatch.py:.*, arg_names=(args\[\d+\],)+ result_paths=result"),
         ])
       expected_tracer_debug_infos = [
-          re.compile(r"traced_for=shard_map, fun=call_wrapped at .*jax._src.linear_util.py:.*, arg_names=(args\[\d+\],)+ from args\[\d+\]"),
+          re.compile(r"traced_for=shard_map, fun=call_wrapped at .*openarchx._src.linear_util.py:.*, arg_names=(args\[\d+\],)+ from args\[\d+\]"),
       ]
     else:
       expected_jaxpr_debug_infos = [
@@ -1711,7 +1711,7 @@ class DebugInfoTest(jtu.JaxTestCase):
       ]
 
     self._check_tracers_and_jaxprs(
-        lambda x, x_tan: jax.jvp(jax.pmap(my_f),
+        lambda x, x_tan: openarchx.jvp(openarchx.pmap(my_f),
                                  (x, x, x, x), (x_tan, x_tan, x_tan, x_tan)),
         x, x_tan,
         expected_jaxpr_debug_infos=expected_jaxpr_debug_infos,
@@ -1727,18 +1727,18 @@ class DebugInfoTest(jtu.JaxTestCase):
       tracer_spy.append(x)
       return jnp.sin(x) + y
 
-    x = np.ones((jax.device_count(), 1), dtype=np.float32)
+    x = np.ones((openarchx.device_count(), 1), dtype=np.float32)
     x_tan = np.full_like(x, .1)
 
     if config.pmap_shmap_merge.value:
       expected_jaxpr_debug_infos = [
           # TODO(necula): We should not include `call_wrapped` in the debug info.
-          re.compile(r"traced_for=jit, fun=call_wrapped at .*jax._src.linear_util.py:.*, arg_names=None, result_paths=None"),
+          re.compile(r"traced_for=jit, fun=call_wrapped at .*openarchx._src.linear_util.py:.*, arg_names=None, result_paths=None"),
           r"traced_for=jit, fun=<lambda>, arg_names=x,x_tan, result_paths=result[0],result[1]",
-          re.compile(r"traced_for=shard_map, fun=call_wrapped at .*jax._src.linear_util.py:.*, arg_names=None, result_paths=None"),
+          re.compile(r"traced_for=shard_map, fun=call_wrapped at .*openarchx._src.linear_util.py:.*, arg_names=None, result_paths=None"),
       ]
       expected_tracer_debug_infos = [
-          re.compile(r"traced_for=shard_map, fun=call_wrapped at .*jax._src.linear_util.py:.*, arg_names=args\[0\],args\[1\], from args\[0\]"),
+          re.compile(r"traced_for=shard_map, fun=call_wrapped at .*openarchx._src.linear_util.py:.*, arg_names=args\[0\],args\[1\], from args\[0\]"),
       ]
     else:
       expected_jaxpr_debug_infos = [
@@ -1751,7 +1751,7 @@ class DebugInfoTest(jtu.JaxTestCase):
       ]
 
     self._check_tracers_and_jaxprs(
-        jax.jit(lambda x, x_tan: jax.jvp(jax.pmap(my_f), (x, x), (x_tan, x_tan))),
+        openarchx.jit(lambda x, x_tan: openarchx.jvp(openarchx.pmap(my_f), (x, x), (x_tan, x_tan))),
         x, x_tan,
         expected_jaxpr_debug_infos=expected_jaxpr_debug_infos,
         tracer_spy=tracer_spy,
@@ -1766,7 +1766,7 @@ class DebugInfoTest(jtu.JaxTestCase):
       tracer_spy.append(x)
       return jnp.square(x).mean()
 
-    x = jax.random.uniform(jax.random.key(0), shape=(8, 4))
+    x = openarchx.random.uniform(openarchx.random.key(0), shape=(8, 4))
 
     expected_jaxpr_debug_infos = [
         "traced_for=jit, fun=my_f, arg_names=x, result_paths=result",
@@ -1774,7 +1774,7 @@ class DebugInfoTest(jtu.JaxTestCase):
     ]
 
     self._check_tracers_and_jaxprs(
-        jax.jit(jax.hessian(jax.jit(my_f))),
+        openarchx.jit(openarchx.hessian(openarchx.jit(my_f))),
         x,
         expected_jaxpr_debug_infos=expected_jaxpr_debug_infos,
         tracer_spy=tracer_spy,
@@ -1788,7 +1788,7 @@ class DebugInfoTest(jtu.JaxTestCase):
   def test_remat(self):
     tracer_spy = TracerSpy()
     def my_f(x):
-      @jax.remat
+      @openarchx.remat
       def my_g(y):
         tracer_spy.append(y)
         return lax.sin(y)
@@ -1796,7 +1796,7 @@ class DebugInfoTest(jtu.JaxTestCase):
       return my_g(x)
 
     self._check_tracers_and_jaxprs(
-        jax.jit(my_f),
+        openarchx.jit(my_f),
         0.,
         tracer_spy=tracer_spy,
         expected_jaxpr_debug_infos=[
@@ -1811,7 +1811,7 @@ class DebugInfoTest(jtu.JaxTestCase):
   def test_grad_remat(self):
     tracer_spy = TracerSpy()
     def my_f(x):
-      @jax.remat
+      @openarchx.remat
       def my_g(y):
         tracer_spy.append(y)
         return lax.sin(lax.sin(y))
@@ -1819,7 +1819,7 @@ class DebugInfoTest(jtu.JaxTestCase):
       return my_g(my_g(x))
 
     self._check_tracers_and_jaxprs(
-        jax.jit(jax.grad(my_f)),
+        openarchx.jit(openarchx.grad(my_f)),
         0.,
         tracer_spy=tracer_spy,
         expected_jaxpr_debug_infos=[
@@ -1832,20 +1832,20 @@ class DebugInfoTest(jtu.JaxTestCase):
 
   def test_remat_shard_map(self):
     tracer_spy = TracerSpy()
-    if len(jax.devices()) < 2:
+    if len(openarchx.devices()) < 2:
       self.skipTest("requires at least 2 devices")
     # this tests remat-of-shmap
-    mesh = Mesh(np.array(jax.devices()[:2]), ('x',))
+    mesh = Mesh(np.array(openarchx.devices()[:2]), ('x',))
 
     # check param updating is handled
-    @jax.remat
+    @openarchx.remat
     @functools.partial(shard_map, mesh=mesh, in_specs=P('x'), out_specs=P('x'))
     def my_f(x):
       tracer_spy.append(x)
       return jnp.sin(jnp.sin(x))
 
     self._check_tracers_and_jaxprs(
-        jax.jit(jax.grad(lambda x: my_f(x).sum())),
+        openarchx.jit(openarchx.grad(lambda x: my_f(x).sum())),
         jnp.arange(2, dtype=np.float32),
         tracer_spy=tracer_spy,
         expected_jaxpr_debug_infos=[
@@ -1858,7 +1858,7 @@ class DebugInfoTest(jtu.JaxTestCase):
         ])
 
   def test_remat_saved_residuals(self):
-    @functools.partial(jax.remat,
+    @functools.partial(openarchx.remat,
                        static_argnums=(1,),
                        policy=lambda p, *_, **__: "mul" in str(p))
     def my_f(x, y):
@@ -1872,10 +1872,10 @@ class DebugInfoTest(jtu.JaxTestCase):
 
   @unittest.skip("Test fails during no-thunks rewrite")
   def test_checkify_pmap_basic(self):
-    if len(jax.devices()) < 2:
+    if len(openarchx.devices()) < 2:
       self.skipTest("requires at least 2 devices")
     tracer_spy = TracerSpy()
-    @jax.pmap
+    @openarchx.pmap
     def my_f(my_x):
       tracer_spy.append(my_x)
       y1 = jnp.sin(1./my_x)
@@ -1885,17 +1885,17 @@ class DebugInfoTest(jtu.JaxTestCase):
     if config.pmap_shmap_merge.value:
       expected_jaxpr_debug_infos = [
           # TODO(necula): We should not include `call_wrapped` in the debug info.
-          re.compile(r"traced_for=jit, fun=call_wrapped at .*jax._src.linear_util.py:.*, arg_names=None, result_paths=None"),
-          re.compile(r"traced_for=shard_map, fun=call_wrapped at .*jax._src.linear_util.py:.*, arg_names=None, result_paths=None"),
-          re.compile(r"traced_for=jit, fun=checked_fun at .*jax._src.checkify.py:.*, arg_names=args\[0\], result_paths=(result\[\d+\]\[\d+\]\[ErrorEffect\(error_type=<class.*>, shape_dtypes=.*\)\])*"),
+          re.compile(r"traced_for=jit, fun=call_wrapped at .*openarchx._src.linear_util.py:.*, arg_names=None, result_paths=None"),
+          re.compile(r"traced_for=shard_map, fun=call_wrapped at .*openarchx._src.linear_util.py:.*, arg_names=None, result_paths=None"),
+          re.compile(r"traced_for=jit, fun=checked_fun at .*openarchx._src.checkify.py:.*, arg_names=args\[0\], result_paths=(result\[\d+\]\[\d+\]\[ErrorEffect\(error_type=<class.*>, shape_dtypes=.*\)\])*"),
       ]
       expected_tracer_debug_infos = [
-          re.compile(r"traced_for=shard_map, fun=call_wrapped at .*jax._src.linear_util.py:.*, arg_names=args\[0\], from args\[0\]"),
+          re.compile(r"traced_for=shard_map, fun=call_wrapped at .*openarchx._src.linear_util.py:.*, arg_names=args\[0\], from args\[0\]"),
       ]
     else:
       expected_jaxpr_debug_infos = [
-          # TODO(necula): this should not be pointing into the JAX internals
-          re.compile(r"traced_for=jit, fun=checked_fun at .*jax._src.checkify.py:.*, arg_names=args\[0\]"),
+          # TODO(necula): this should not be pointing into the OPENARCHX internals
+          re.compile(r"traced_for=jit, fun=checked_fun at .*openarchx._src.checkify.py:.*, arg_names=args\[0\]"),
           re.compile(r"traced_for=jit, fun=argsort at .*numpy.sorting.py:.*, arg_names=a, result_paths=result"),
           "traced_for=pmap, fun=my_f, arg_names=None, result_paths=None",
         ]
@@ -1904,8 +1904,8 @@ class DebugInfoTest(jtu.JaxTestCase):
       ]
 
     self._check_tracers_and_jaxprs(
-        jax.jit(checkify.checkify(my_f, errors=checkify.nan_checks)),
-        np.arange(len(jax.devices()), dtype=np.float32),
+        openarchx.jit(checkify.checkify(my_f, errors=checkify.nan_checks)),
+        np.arange(len(openarchx.devices()), dtype=np.float32),
         tracer_spy=tracer_spy,
         expected_jaxpr_debug_infos=expected_jaxpr_debug_infos,
         expected_tracer_debug_infos=expected_tracer_debug_infos,
@@ -1914,7 +1914,7 @@ class DebugInfoTest(jtu.JaxTestCase):
 
   def test_custom_dce_static_argnums(self):
     tracer_spy = TracerSpy()
-    @functools.partial(jax.experimental.custom_dce.custom_dce,
+    @functools.partial(openarchx.experimental.custom_dce.custom_dce,
                        static_argnums=(0,))
     def my_g(f, x):
       tracer_spy.append(x)
@@ -1931,7 +1931,7 @@ class DebugInfoTest(jtu.JaxTestCase):
       return jnp.exp(x)
 
     self._check_tracers_and_jaxprs(
-        jax.jit(lambda x: my_g(my_f, x)[0]),
+        openarchx.jit(lambda x: my_g(my_f, x)[0]),
         0.,
         tracer_spy=tracer_spy,
         expected_jaxpr_debug_infos=[
@@ -1945,7 +1945,7 @@ class DebugInfoTest(jtu.JaxTestCase):
 
   def test_custom_dce_consts(self):
     tracer_spy = TracerSpy()
-    @jax.experimental.custom_dce.custom_dce
+    @openarchx.experimental.custom_dce.custom_dce
     def my_f(x):
       tracer_spy.append(x)
       return np.eye(1) * jnp.sin(x), jnp.cos(x)
@@ -1970,7 +1970,7 @@ class DebugInfoTest(jtu.JaxTestCase):
           "traced_for=custom_dce, fun=my_f, arg_names=,x, result_paths=result[0],result[1]",
       ])
     self._check_tracers_and_jaxprs(
-        jax.jit(lambda x: my_f(x)[0]),
+        openarchx.jit(lambda x: my_f(x)[0]),
         np.array(1.1234),
         tracer_spy=tracer_spy,
         expected_jaxpr_debug_infos=expected_jaxpr_debug_infos,
@@ -2002,7 +2002,7 @@ class DebugInfoTest(jtu.JaxTestCase):
     b = 0.5 * rng.randn(2) + 0.5j * rng.randn(2)
 
     self._check_tracers_and_jaxprs(
-        jax.jit(lambda a, b: jax.jvp(solve, (a, b), (a, b))),
+        openarchx.jit(lambda a, b: openarchx.jvp(solve, (a, b), (a, b))),
         a, b,
         tracer_spy=tracer_spy,
         expected_jaxpr_debug_infos=[
@@ -2041,7 +2041,7 @@ class DebugInfoTest(jtu.JaxTestCase):
       return lax.custom_root(my_f, 0., my_solve, my_transpose_solve)
 
     self._check_tracers_and_jaxprs(
-        jax.jit(lambda x: jax.jvp(dummy_root_usage, (x,), (0.0,))),
+        openarchx.jit(lambda x: openarchx.jvp(dummy_root_usage, (x,), (0.0,))),
         0.,
         tracer_spy=tracer_spy,
         expected_jaxpr_debug_infos=[
@@ -2070,7 +2070,7 @@ class DebugInfoTest(jtu.JaxTestCase):
         return (i, j)
 
       return pl.pallas_call(my_kernel,
-                            out_shape=jax.ShapeDtypeStruct(x.shape, x.dtype),
+                            out_shape=openarchx.ShapeDtypeStruct(x.shape, x.dtype),
                             in_specs=(pl.BlockSpec((128, 8), my_index_map),
                                       pl.BlockSpec((128, 8), my_index_map)),
                             out_specs=pl.BlockSpec((128, 8), my_index_map),
@@ -2078,7 +2078,7 @@ class DebugInfoTest(jtu.JaxTestCase):
                             name="my_custom_kernel_name")(x, x)
 
     self._check_tracers_and_jaxprs(
-        jax.jit(my_f), x,
+        openarchx.jit(my_f), x,
         tracer_spy=tracer_spy,
         expected_jaxpr_debug_infos=[
             "traced_for=jit, fun=my_f, arg_names=x, result_paths=result",
@@ -2100,7 +2100,7 @@ class DebugInfoTest(jtu.JaxTestCase):
       y_ref[...] = jnp.log(x_ref[...])
 
     def my_f(input):
-      out_shape = jax.ShapeDtypeStruct(input.shape, input.dtype)
+      out_shape = openarchx.ShapeDtypeStruct(input.shape, input.dtype)
       pallas_call = pl.pallas_call(kernel,
                                    out_shape=out_shape,
                                    name="my_custom_kernel_name")
@@ -2109,12 +2109,12 @@ class DebugInfoTest(jtu.JaxTestCase):
       return checked_call(input)[1]
 
     self._check_tracers_and_jaxprs(
-        jax.jit(my_f),
+        openarchx.jit(my_f),
         jnp.arange(4, dtype=jnp.float32) - 2,
         tracer_spy=tracer_spy,
         expected_jaxpr_debug_infos=[
             "traced_for=jit, fun=my_f, arg_names=input, result_paths=result",
-            # TODO(necula): function source location points in JAX internals
+            # TODO(necula): function source location points in OPENARCHX internals
             # TODO(necula): arg_names and result_paths are wrong
             re.compile(r"traced_for=checkify_pallas, fun=checked_kernel_fn at .*.pallas_call.py:.*, arg_names=args\[0\],.*, result_paths="),
             re.compile(r"traced_for=pallas_call index_map, fun=default_index_map at .*.pallas.core.py:.*, arg_names=, result_paths=result\[0\].*"),
@@ -2147,7 +2147,7 @@ class DebugInfoTest(jtu.JaxTestCase):
           "traced_for=composite, fun=my_consts, arg_names=,x, result_paths=result",
       ]
     self._check_tracers_and_jaxprs(
-        jax.jit(my_consts), x,
+        openarchx.jit(my_consts), x,
         tracer_spy=tracer_spy,
         expected_jaxpr_debug_infos=expected_jaxpr_debug_infos,
         expected_tracer_debug_infos=[

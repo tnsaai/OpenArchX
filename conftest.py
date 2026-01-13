@@ -1,4 +1,4 @@
-# Copyright 2021 The JAX Authors.
+# Copyright 2021 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -19,12 +19,12 @@ import pytest
 
 @pytest.fixture(autouse=True)
 def add_imports(doctest_namespace):
-  import jax
+  import openarchx
   import numpy
 
-  doctest_namespace["jax"] = jax
-  doctest_namespace["lax"] = jax.lax
-  doctest_namespace["jnp"] = jax.numpy
+  doctest_namespace["openarchx"] = openarchx
+  doctest_namespace["lax"] = openarchx.lax
+  doctest_namespace["jnp"] = openarchx.numpy
   doctest_namespace["np"] = numpy
 
 
@@ -33,7 +33,7 @@ def add_imports(doctest_namespace):
 # GPU or Cloud TPU, we use this hook to set the env vars needed to run multiple
 # test processes across different chips.
 #
-# It's important that the hook runs before test collection, since jax tests end
+# It's important that the hook runs before test collection, since openarchx tests end
 # up initializing the TPU runtime on import (e.g. to query supported test
 # types). It's also important that the hook gets called by each xdist worker
 # process. Luckily each worker does its own test collection.

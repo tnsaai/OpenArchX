@@ -1,4 +1,4 @@
-# Copyright 2018 The JAX Authors.
+# Copyright 2018 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -15,14 +15,14 @@
 from functools import partial
 import time
 
-from jax import NamedSharding
+from openarchx import NamedSharding
 import numpy as np
 import numpy.random as npr
-import jax
-from jax import jit, grad
-from jax.sharding import PartitionSpec as P, AxisType, reshard
-from jax.scipy.special import logsumexp
-import jax.numpy as jnp
+import openarchx
+from openarchx import jit, grad
+from openarchx.sharding import PartitionSpec as P, AxisType, reshard
+from openarchx.scipy.special import logsumexp
+import openarchx.numpy as jnp
 import datasets
 
 
@@ -50,7 +50,7 @@ def loss(params, batch):
   return -jnp.mean(jnp.sum(preds * targets, axis=1))
 
 
-@partial(jax.jit, donate_argnums=0)
+@partial(openarchx.jit, donate_argnums=0)
 def train_step(params, batch):
   grads = grad(loss)(params, batch)
   return [
@@ -76,7 +76,7 @@ if __name__ == "__main__":
   train_images, train_labels, test_images, test_labels = datasets.mnist()
   num_train = train_images.shape[0]
 
-  num_devices = jax.device_count()
+  num_devices = openarchx.device_count()
   print(f"Using {num_devices} devices")
 
   if batch_size % num_devices != 0:
@@ -86,9 +86,9 @@ if __name__ == "__main__":
   num_complete_batches, leftover = divmod(num_train, batch_size)
   num_batches = num_complete_batches + bool(leftover)
 
-  devices = np.array(jax.devices())
-  mesh = jax.make_mesh(
-    (jax.device_count(),), ("batch",), axis_types=(AxisType.Explicit,)
+  devices = np.array(openarchx.devices())
+  mesh = openarchx.make_mesh(
+    (openarchx.device_count(),), ("batch",), axis_types=(AxisType.Explicit,)
   )
 
   replicated_sharding = NamedSharding(mesh, P())
@@ -108,21 +108,21 @@ if __name__ == "__main__":
           images_np = np.concatenate([images_np, images_np[:pad_len]], axis=0)
           labels_np = np.concatenate([labels_np, labels_np[:pad_len]], axis=0)
 
-        images = jax.device_put(images_np, data_sharding)
-        labels = jax.device_put(labels_np, data_sharding)
+        images = openarchx.device_put(images_np, data_sharding)
+        labels = openarchx.device_put(labels_np, data_sharding)
         yield images, labels
 
   batches = data_stream()
 
   params = init_random_params(param_scale, layer_sizes)
-  replicated_params = jax.device_put(params, replicated_sharding)
+  replicated_params = openarchx.device_put(params, replicated_sharding)
 
   for epoch in range(num_epochs):
     start_time = time.time()
     for i in range(num_batches - 1):
       print(f"Batch no {i+1} of {num_batches}")
       batch = next(batches)
-      with jax.set_mesh(mesh):
+      with openarchx.set_mesh(mesh):
         replicated_params = train_step(replicated_params, batch)
     epoch_time = time.time() - start_time
 

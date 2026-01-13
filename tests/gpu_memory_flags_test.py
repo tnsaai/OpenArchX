@@ -1,4 +1,4 @@
-# Copyright 2023 The JAX Authors.
+# Copyright 2023 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -16,9 +16,9 @@ import os
 import unittest
 
 from absl.testing import absltest
-import jax
-from jax._src import config
-from jax._src import test_util as jtu
+import openarchx
+from openarchx._src import config
+from openarchx._src import test_util as jtu
 
 config.parse_flags_with_absl()
 
@@ -37,10 +37,10 @@ class GpuMemoryAllocationTest(absltest.TestCase):
         os.environ.get("XLA_PYTHON_CLIENT_PREALLOCATE", "1")
         not in falsey_values
     )
-    device = jax.devices()[0]
+    device = openarchx.devices()[0]
     mem_stats = device.memory_stats()
     self.assertEqual(mem_stats["pool_bytes"], 0)
-    x = jax.lax.add(1, 2).block_until_ready()
+    x = openarchx.lax.add(1, 2).block_until_ready()
 
     mem_stats = device.memory_stats()
     if preallocate:

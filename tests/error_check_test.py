@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors.
+# Copyright 2025 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -17,14 +17,14 @@ import traceback
 
 from absl.testing import absltest
 from absl.testing import parameterized
-import jax
-from jax._src import config
-from jax._src import error_check
-from jax._src import mesh as mesh_lib
-from jax._src import test_util as jtu
-import jax.export
-import jax.numpy as jnp
-from jax.sharding import NamedSharding, PartitionSpec as P
+import openarchx
+from openarchx._src import config
+from openarchx._src import error_check
+from openarchx._src import mesh as mesh_lib
+from openarchx._src import test_util as jtu
+import openarchx.export
+import openarchx.numpy as jnp
+from openarchx.sharding import NamedSharding, PartitionSpec as P
 
 
 JaxValueError = error_check.JaxValueError
@@ -35,7 +35,7 @@ jtu.request_cpu_devices(4)
 
 
 # TODO: AOT tests fails with the tracer leak checker.
-# Re-enable once https://github.com/jax-ml/jax/issues/27315 is fixed.
+# Re-enable once https://github.com/openarchx-ml/openarchx/issues/27315 is fixed.
 # @jtu.with_config(jax_check_tracer_leaks=True)
 class ErrorCheckTests(jtu.JaxTestCase):
 
@@ -46,7 +46,7 @@ class ErrorCheckTests(jtu.JaxTestCase):
       return x + 1
 
     if jit:
-      f = jax.jit(f)
+      f = openarchx.jit(f)
 
     x = jnp.full((4,), -1, dtype=jnp.int32)
     f(x)
@@ -60,7 +60,7 @@ class ErrorCheckTests(jtu.JaxTestCase):
       return x + 1
 
     if jit:
-      f = jax.jit(f)
+      f = openarchx.jit(f)
 
     x = jnp.full((4,), 1, dtype=jnp.int32)
     f(x)
@@ -77,8 +77,8 @@ class ErrorCheckTests(jtu.JaxTestCase):
       return x + 1
 
     if jit:
-      f = jax.jit(f)
-      g = jax.jit(g)
+      f = openarchx.jit(f)
+      g = openarchx.jit(g)
 
     x = jnp.full((4,), 0, dtype=jnp.int32)
 
@@ -99,8 +99,8 @@ class ErrorCheckTests(jtu.JaxTestCase):
       return x + 1
 
     if jit:
-      f = jax.jit(f)
-      g = jax.jit(g)
+      f = openarchx.jit(f)
+      g = openarchx.jit(g)
 
     x = jnp.full((4,), -1, dtype=jnp.int32)
     f(x)
@@ -122,7 +122,7 @@ class ErrorCheckTests(jtu.JaxTestCase):
       return x + 1
 
     if jit:
-      function_that_triggers_error_for_traceback_test = jax.jit(
+      function_that_triggers_error_for_traceback_test = openarchx.jit(
           function_that_triggers_error_for_traceback_test
       )
 
@@ -150,10 +150,10 @@ class ErrorCheckTests(jtu.JaxTestCase):
       return x + 1
 
     def body(pred, x):
-      return jax.lax.cond(pred, f, g, x)
+      return openarchx.lax.cond(pred, f, g, x)
 
     if jit:
-      body = jax.jit(body)
+      body = openarchx.jit(body)
 
     x = jnp.zeros((4,), dtype=jnp.int32)
 
@@ -172,10 +172,10 @@ class ErrorCheckTests(jtu.JaxTestCase):
       return x + 1
 
     def body(x):
-      return jax.lax.while_loop(lambda x: (x < 10).any(), f, x)
+      return openarchx.lax.while_loop(lambda x: (x < 10).any(), f, x)
 
     if jit:
-      body = jax.jit(body)
+      body = openarchx.jit(body)
 
     x = jnp.arange(4, dtype=jnp.int32)
     _ = body(x)
@@ -189,10 +189,10 @@ class ErrorCheckTests(jtu.JaxTestCase):
       return carry + x, x + 1
 
     def body(init, xs):
-      return jax.lax.scan(f, init=init, xs=xs)
+      return openarchx.lax.scan(f, init=init, xs=xs)
 
     if jit:
-      body = jax.jit(body)
+      body = openarchx.jit(body)
 
     init = jnp.int32(0)
     xs = jnp.arange(5, dtype=jnp.int32)
@@ -211,7 +211,7 @@ class ErrorCheckTests(jtu.JaxTestCase):
       return x + 1
 
     if jit:
-      f = jax.jit(f)
+      f = openarchx.jit(f)
 
     x = jnp.full((4,), 1, dtype=jnp.int32)
     f(x)
@@ -222,7 +222,7 @@ class ErrorCheckTests(jtu.JaxTestCase):
             " such as within a jitted function."
         ),
     ):
-      jax.jit(error_check.raise_if_error)()
+      openarchx.jit(error_check.raise_if_error)()
 
   @parameterized.product(jit=[True, False])
   @jtu.with_explicit_mesh((2, 2), ("x", "y"))
@@ -232,7 +232,7 @@ class ErrorCheckTests(jtu.JaxTestCase):
       return x + 1
 
     if jit:
-      f = jax.jit(f)
+      f = openarchx.jit(f)
 
     with error_check.error_checking_context():
       x = jnp.full((4, 4), -1, dtype=jnp.int32)
@@ -274,7 +274,7 @@ class ErrorCheckTests(jtu.JaxTestCase):
       return x + 1
 
     if jit:
-      f = jax.jit(f)
+      f = openarchx.jit(f)
 
     with error_check.error_checking_context():
       sharding = NamedSharding(mesh, P("x", "y"))
@@ -289,14 +289,14 @@ class ErrorCheckTests(jtu.JaxTestCase):
         error_check.set_error_if(x <= 0, "x must be greater than 0")
         return x + 1
 
-      f = jax.jit(error_check.wrap_for_export(jax.jit(f)))
-      x = jax.ShapeDtypeStruct((), jnp.float32)
-      serialized = jax.export.export(f)(x).serialize()
+      f = openarchx.jit(error_check.wrap_for_export(openarchx.jit(f)))
+      x = openarchx.ShapeDtypeStruct((), jnp.float32)
+      serialized = openarchx.export.export(f)(x).serialize()
       return serialized
 
     def run_import(serialized):
-      f = jax.export.deserialize(serialized).call
-      f = jax.jit(error_check.unwrap_from_import(jax.jit(f)))
+      f = openarchx.export.deserialize(serialized).call
+      f = openarchx.jit(error_check.unwrap_from_import(openarchx.jit(f)))
       x = jnp.float32(-3.)
       _ = f(x)
       with self.assertRaisesRegex(JaxValueError, "x must be greater than 0"):
@@ -313,18 +313,18 @@ class ErrorCheckTests(jtu.JaxTestCase):
         )
         return x + 1
 
-      f = jax.jit(
+      f = openarchx.jit(
           error_check.wrap_for_export(
-              jax.jit(function_that_triggers_error_for_traceback_test)
+              openarchx.jit(function_that_triggers_error_for_traceback_test)
           )
       )
-      x = jax.ShapeDtypeStruct((), jnp.float32)
-      serialized = jax.export.export(f)(x).serialize()
+      x = openarchx.ShapeDtypeStruct((), jnp.float32)
+      serialized = openarchx.export.export(f)(x).serialize()
       return serialized
 
     def run_import(serialized):
-      f = jax.export.deserialize(serialized).call
-      f = jax.jit(error_check.unwrap_from_import(jax.jit(f)))
+      f = openarchx.export.deserialize(serialized).call
+      f = openarchx.jit(error_check.unwrap_from_import(openarchx.jit(f)))
       x = jnp.float32(-3.0)
       _ = f(x)
 
@@ -350,14 +350,14 @@ class ErrorCheckTests(jtu.JaxTestCase):
         error_check.set_error_if(x <= 0, "x must be greater than 0 in f2")
         return x + 1
 
-      f2 = jax.jit(error_check.wrap_for_export(jax.jit(f2)))
-      x = jax.ShapeDtypeStruct((), jnp.float32)
-      serialized = jax.export.export(f2)(x).serialize()
+      f2 = openarchx.jit(error_check.wrap_for_export(openarchx.jit(f2)))
+      x = openarchx.ShapeDtypeStruct((), jnp.float32)
+      serialized = openarchx.export.export(f2)(x).serialize()
       return serialized
 
     def run_import(serialized):
-      f2 = jax.export.deserialize(serialized).call
-      f2 = jax.jit(error_check.unwrap_from_import(jax.jit(f2)))
+      f2 = openarchx.export.deserialize(serialized).call
+      f2 = openarchx.jit(error_check.unwrap_from_import(openarchx.jit(f2)))
       return f2
 
     x = jnp.float32(-3.)

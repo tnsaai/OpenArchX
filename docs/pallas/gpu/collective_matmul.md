@@ -91,26 +91,26 @@ We use three Pallas functions for inter-device communication:
 ```{note}
 Here, we only present a simplified version of the kernel, which allows us to
 focus on the most interesting details. You can find [the full implementation in
-our examples directory](https://github.com/jax-ml/jax/blob/main/jax/experimental/pallas/ops/gpu/collective_matmul_mgpu.py).
+our examples directory](https://github.com/openarchx-ml/openarchx/blob/main/openarchx/experimental/pallas/ops/gpu/collective_matmul_mgpu.py).
 ```
 
 First, we focus on the set-up of our kernel. For the compute part, we will reuse
 our optimized matmul kernel implementation from `hopper_matmul_mgpu`. Since the
 compute kernel will utilize warp-specialization, we use 3 Pallas threads. It
 is also persistent, which means that we launch a grid as large as the number of
-SMs (queried from `.core_count` on the JAX device). The compute kernel uses
+SMs (queried from `.core_count` on the OPENARCHX device). The compute kernel uses
 `pl.run_scoped` for SMEM allocations, so we don't use `scratch_shapes`.
 
 ```python
 def all_gather_lhs_matmul(
-    lhs: jax.Array,
-    rhs: jax.Array,
+    lhs: openarchx.Array,
+    rhs: openarchx.Array,
     axis_name,
     *,
     config: hopper_matmul_mgpu.TuningConfig,
     dtype: jnp.dtype = jnp.bfloat16,
-) -> jax.Array:
-  if (num_devices := jax.device_count()) != jax.process_count():
+) -> openarchx.Array:
+  if (num_devices := openarchx.device_count()) != openarchx.process_count():
     raise ValueError("The kernel only supports one device per process")
   if (axis_size := lax.axis_size(axis_name)) != num_devices:
     raise ValueError("The kernel can only work over all devices in a Mesh.")
@@ -120,7 +120,7 @@ def all_gather_lhs_matmul(
   _, n_shard = rhs.shape
   tile_m, tile_n, tile_k = config.tile_m, config.tile_n, config.tile_k
   cta_tile_m = tile_m * (1 + (config.wg_dimension == MatmulDimension.M))
-  num_sms = jax.extend.backend.get_default_device().core_count
+  num_sms = openarchx.extend.backend.get_default_device().core_count
 
   def kernel_body(lhs_local_ref, rhs_ref, out_ref, scratch_ref):
     ...
@@ -129,9 +129,9 @@ def all_gather_lhs_matmul(
       kernel_body,
       out_shape=[
           # The output (with M gathered)
-          jax.ShapeDtypeStruct((axis_size * m_shard, n_shard), dtype),
+          openarchx.ShapeDtypeStruct((axis_size * m_shard, n_shard), dtype),
           # A scratch buffer for LHS all-gather
-          jax.ShapeDtypeStruct((axis_size - 1, m_shard, k), dtype),
+          openarchx.ShapeDtypeStruct((axis_size - 1, m_shard, k), dtype),
       ],
       grid=(num_sms,),
       num_threads=3, # The matmul kernel uses 3 threads: 2 compute and 1 memory
@@ -271,19 +271,19 @@ A few things happen here in a sequence:
    that, all threads wait until they are sure that all the data for the next
    step of the loop has been received (the wait is skipped on the last step).
 
-## Integrating the kernel with JAX
+## Integrating the kernel with OPENARCHX
 
-To invoke the kernel, you need to wrap it into `jax.shard_map`:
+To invoke the kernel, you need to wrap it into `openarchx.shard_map`:
 ```python
 m_shard, n_shard, k = 1024, 1024, 1024
 dtype = jnp.float16
-mesh = jax.make_mesh((jax.device_count(),), ("x",),
-                     axis_types=(jax.sharding.AxisType.Explicit,))
-with jax.set_mesh(mesh):
-  a = jax.random.normal(jax.random.key(1), (m_shard * jax.device_count(), k), dtype)
-  b = jax.random.normal(jax.random.key(2), (k, n_shard * jax.device_count()), dtype)
-  a = jax.sharding.reshard(a, P("x", None))
-  b = jax.sharding.reshard(b, P(None, "x"))
+mesh = openarchx.make_mesh((openarchx.device_count(),), ("x",),
+                     axis_types=(openarchx.sharding.AxisType.Explicit,))
+with openarchx.set_mesh(mesh):
+  a = openarchx.random.normal(openarchx.random.key(1), (m_shard * openarchx.device_count(), k), dtype)
+  b = openarchx.random.normal(openarchx.random.key(2), (k, n_shard * openarchx.device_count()), dtype)
+  a = openarchx.sharding.reshard(a, P("x", None))
+  b = openarchx.sharding.reshard(b, P(None, "x"))
 
   # Example config for 8xH100. You might need to retune to your shape.
   config = hopper_matmul_mgpu.TuningConfig(
@@ -292,8 +292,8 @@ with jax.set_mesh(mesh):
       wg_dimension=MatmulDimension.N,
   )
 
-  kernel = jax.jit(
-      jax.shard_map(
+  kernel = openarchx.jit(
+      openarchx.shard_map(
           functools.partial(all_gather_lhs_matmul, axis_name="x", config=config),
           out_specs=P(None, "x"),
           check_vma=False,

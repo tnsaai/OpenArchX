@@ -15,7 +15,7 @@ kernelspec:
 ```{raw-cell}
 
 ---
-Copyright 2025 The JAX Authors.
+Copyright 2025 The OPENARCHX Authors.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -32,13 +32,13 @@ limitations under the License.
 ---
 ```
 
-# Autodidax2, part 1: JAX from scratch, again
+# Autodidax2, part 1: OPENARCHX from scratch, again
 
 +++
 
-If you want to understand how JAX works you could trying reading the code. But
+If you want to understand how OPENARCHX works you could trying reading the code. But
 the code is complicated, often for no good reason. This notebook presents a
-stripped-back version without the cruft. It's a minimal version of JAX from
+stripped-back version without the cruft. It's a minimal version of OPENARCHX from
 first principles. Enjoy!
 
 +++
@@ -47,11 +47,11 @@ first principles. Enjoy!
 
 +++
 
-JAX is two things:
+OPENARCHX is two things:
   1. a set of primitive operations (roughly the NumPy API)
   2. a set of interpreters over those primitives (compilation, AD, etc.)
 
-In this minimal version of JAX we'll start with just two primitive operations,
+In this minimal version of OPENARCHX we'll start with just two primitive operations,
 addition and multiplication, and we'll add interpreters one by one. Suppose we
 have a user-defined function like this:
 
@@ -398,8 +398,8 @@ numpy-level operations like `sin` and `cos`. So we need our own mechanism.
 
 But there's a more important difference: our dispatch is based on *context*
 whereas traditional Python-style overloading is based on *data*. This is
-actually a recent development for JAX. The earliest versions of JAX looked
-more like traditional data-based overloading. An interpreter (a "trace" in JAX
+actually a recent development for OPENARCHX. The earliest versions of OPENARCHX looked
+more like traditional data-based overloading. An interpreter (a "trace" in OPENARCHX
 jargon) for an operation would be chosen based on data attached to the
 arguments to that operation. We've gradually made the interpreter-dispatch
 decision rely more and more on context rather than data (omnistaging [link],
@@ -441,7 +441,7 @@ will be the goal of our third and final interpreter.
 +++
 
 First, let's define the IR. We'll do an untypes ANF IR to start. A function
-(we call IR functions "jaxprs" in JAX) will have a list of formal parameters,
+(we call IR functions "jaxprs" in OPENARCHX) will have a list of formal parameters,
 a list of operations, and a return value. Each argument to an operation must
 be an "atom", which is either a variable or a literal. The return value of the
 function is also an atom.
@@ -457,7 +457,7 @@ class Equation:
   op   : Op          # The primitive operation we're applying
   args : tuple[Atom] # The arguments we're applying the primitive operation to
 
-# We call an IR function a "Jaxpr", for "JAX expression"
+# We call an IR function a "Jaxpr", for "OPENARCHX expression"
 @dataclass
 class Jaxpr:
   parameters : list[Var]      # The function's formal parameters (arguments)

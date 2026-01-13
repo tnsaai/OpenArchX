@@ -6,9 +6,9 @@
 #
 # It consists of the following job:
 # run-tests:
-#    - Downloads the jaxlib and CUDA artifacts from a GCS bucket if build_jaxlib is `false`.
+#    - Downloads the openarchxlib and CUDA artifacts from a GCS bucket if build_jaxlib is `false`.
 #       Otherwise, the artifacts are built from source.
-#    - Downloads the jax artifact from a GCS bucket if build_jax is `false`.
+#    - Downloads the openarchx artifact from a GCS bucket if build_jax is `false`.
 #       Otherwise, the artifact is built from source.
 #    - If `run_multiaccelerator_tests` is `false`, executes the `run_bazel_test_cuda_rbe.sh` script,
 #      which performs the following actions:
@@ -41,28 +41,28 @@ on:
         description: "Should x64 mode be enabled?"
         type: string
         default: "0"
-      jaxlib-version:
-        description: "Which jaxlib version to test? (head/pypi_latest)"
+      openarchxlib-version:
+        description: "Which openarchxlib version to test? (head/pypi_latest)"
         type: string
         default: "head"
-      download-jax-from-gcs:
-        description: "Whether to download the jax wheel from GCS"
+      download-openarchx-from-gcs:
+        description: "Whether to download the openarchx wheel from GCS"
         default: '1'
         type: string
-      skip-download-jaxlib-and-cuda-plugins-from-gcs:
-        description: "Whether to skip downloading the jaxlib and cuda plugins from GCS (e.g for testing a jax only release)"
+      skip-download-openarchxlib-and-cuda-plugins-from-gcs:
+        description: "Whether to skip downloading the openarchxlib and cuda plugins from GCS (e.g for testing a openarchx only release)"
         default: '0'
         type: string
       gcs_download_uri:
         description: "GCS location URI from where the artifacts should be downloaded"
-        default: 'gs://general-ml-ci-transient/jax-github-actions/jax/${{ github.workflow }}/${{ github.run_number }}/${{ github.run_attempt }}'
+        default: 'gs://general-ml-ci-transient/openarchx-github-actions/openarchx/${{ github.workflow }}/${{ github.run_number }}/${{ github.run_attempt }}'
         type: string
       build_jaxlib:
-        description: 'Should jaxlib be built from source?'
+        description: 'Should openarchxlib be built from source?'
         required: true
         type: string
       build_jax:
-        description: 'Should jax be built from source?'
+        description: 'Should openarchx be built from source?'
         required: true
         type: string
       write_to_bazel_remote_cache:
@@ -99,21 +99,21 @@ jobs:
 # Begin Presubmit Naming Check - name modification requires internal check to be updated
     name: "${{ (contains(inputs.runner, 'linux-x86') && 'linux x86') ||
         (contains(inputs.runner, 'linux-arm64') && 'linux arm64') ||
-        (contains(inputs.runner, 'windows-x86') && 'windows x86') }}, jaxlib=${{ inputs.jaxlib-version }}, CUDA=${{ inputs.cuda-version }}, Python=${{ inputs.python }}, x64=${{ inputs.enable-x64 }}, build_jax=${{ inputs.build_jax }}, build_jaxlib=${{ inputs.build_jaxlib }}"
+        (contains(inputs.runner, 'windows-x86') && 'windows x86') }}, openarchxlib=${{ inputs.openarchxlib-version }}, CUDA=${{ inputs.cuda-version }}, Python=${{ inputs.python }}, x64=${{ inputs.enable-x64 }}, build_jax=${{ inputs.build_jax }}, build_jaxlib=${{ inputs.build_jaxlib }}"
 # End Presubmit Naming Check github-cuda-presubmits
     steps:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
         with:
           persist-credentials: false
-      - name: Download JAX CUDA wheels
+      - name: Download OPENARCHX CUDA wheels
         if: inputs.build_jaxlib == 'false'
-        uses: ./.github/actions/download-jax-cuda-wheels
+        uses: ./.github/actions/download-openarchx-cuda-wheels
         with:
           python: ${{ inputs.python }}
           cuda-version: ${{ inputs.cuda-version }}
-          download-jax-from-gcs: ${{ inputs.download-jax-from-gcs }}
-          skip-download-jaxlib-and-cuda-plugins-from-gcs: ${{ inputs.skip-download-jaxlib-and-cuda-plugins-from-gcs }}
-          jaxlib-version: ${{ inputs.jaxlib-version }}
+          download-openarchx-from-gcs: ${{ inputs.download-openarchx-from-gcs }}
+          skip-download-openarchxlib-and-cuda-plugins-from-gcs: ${{ inputs.skip-download-openarchxlib-and-cuda-plugins-from-gcs }}
+          openarchxlib-version: ${{ inputs.openarchxlib-version }}
           gcs_download_uri: ${{ inputs.gcs_download_uri }}
       # Halt for testing
       - name: Wait For Connection

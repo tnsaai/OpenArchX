@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors.
+# Copyright 2025 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -14,14 +14,14 @@
 
 from absl.testing import absltest
 
-import jax
-import jax.numpy as jnp
-from jax._src import test_util as jtu
+import openarchx
+import openarchx.numpy as jnp
+from openarchx._src import test_util as jtu
 
-from jax.experimental.scheduling_groups import (
+from openarchx.experimental.scheduling_groups import (
     scheduling_group, xla_metadata_call)
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 
 class SchedulingGroupsTest(jtu.JaxTestCase):
@@ -48,7 +48,7 @@ class SchedulingGroupsTest(jtu.JaxTestCase):
       z = fn1(x, y)
       return c, z
 
-    lowered = jax.jit(fn).lower(a, b, x, y)
+    lowered = openarchx.jit(fn).lower(a, b, x, y)
     self.assertIn('scheduling_group = "grp0"', lowered.as_text())
 
   def test_transforms(self):
@@ -56,10 +56,10 @@ class SchedulingGroupsTest(jtu.JaxTestCase):
     def f(x):
       return 2 * x
 
-    ans = jax.vmap(f)(jnp.arange(3.))
+    ans = openarchx.vmap(f)(jnp.arange(3.))
     self.assertAllClose(ans, 2. * jnp.arange(3.))
 
-    ans = jax.grad(f)(3.)
+    ans = openarchx.grad(f)(3.)
     self.assertAllClose(ans, 2., check_dtypes=False)
 
   # TODO(yashkatariya): Enable this on TPU once XLA:TPU knows about inlineable
@@ -71,14 +71,14 @@ class SchedulingGroupsTest(jtu.JaxTestCase):
     def g(x):
       return x * 2
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       y = g(x)
       return jnp.sin(y).sum()
 
     f(inp)  # doesn't crash
 
-    lowered = jax.jit(jax.grad(f)).lower(inp)
+    lowered = openarchx.jit(openarchx.grad(f)).lower(inp)
     self.assertIn('inlineable = "false"', lowered.as_text())
     compiled = lowered.compile()
     self.assertIn('inlineable="false"', compiled.as_text())
@@ -91,11 +91,11 @@ class SchedulingGroupsTest(jtu.JaxTestCase):
       return x + y, (x + y).sum()
 
     def g(x, use_remat=True):
-      maybe_rematted_f = jax.remat(f) if use_remat else f
+      maybe_rematted_f = openarchx.remat(f) if use_remat else f
       _, b = maybe_rematted_f(x, x)
       return b
 
-    grad_f = jax.jit(jax.grad(g), static_argnums=(1,))
+    grad_f = openarchx.jit(openarchx.grad(g), static_argnums=(1,))
     grads = grad_f(jnp.array(5.0), use_remat=False)
     self.assertIsNotNone(grads)
     grads = grad_f(jnp.array(5.0), use_remat=True)
@@ -106,7 +106,7 @@ class SchedulingGroupsTest(jtu.JaxTestCase):
     inp = jnp.arange(8.)
 
     @xla_metadata_call(inlineable='false')
-    @jax.jit
+    @openarchx.jit
     def g(x):
       return x * 2
 
@@ -116,14 +116,14 @@ class SchedulingGroupsTest(jtu.JaxTestCase):
       return z.sum()
 
     f(inp)  # doesn't crash
-    lowered = jax.jit(f).lower(inp)
+    lowered = openarchx.jit(f).lower(inp)
     self.assertEqual(
         lowered.as_text().count('func.func private @xla_metadata_call'), 1)
     compiled = lowered.compile()
     compiled(inp)  # doesn't crash
 
-    jax.jit(jax.grad(f))(inp)  # doesn't crash
-    lowered = jax.jit(jax.grad(f)).lower(inp)
+    openarchx.jit(openarchx.grad(f))(inp)  # doesn't crash
+    lowered = openarchx.jit(openarchx.grad(f)).lower(inp)
     self.assertEqual(
         lowered.as_text().count('func.func private @xla_metadata_call'), 1)
     compiled = lowered.compile()
@@ -133,9 +133,9 @@ class SchedulingGroupsTest(jtu.JaxTestCase):
   def test_xla_metadata_call_deduplication_remat(self):
     inp = jnp.arange(8.)
 
-    @jax.remat
+    @openarchx.remat
     @xla_metadata_call(inlineable='false')
-    @jax.jit
+    @openarchx.jit
     def g(x):
       return x * 2
 
@@ -145,14 +145,14 @@ class SchedulingGroupsTest(jtu.JaxTestCase):
       return z.sum()
 
     f(inp)  # doesn't crash
-    lowered = jax.jit(f).lower(inp)
+    lowered = openarchx.jit(f).lower(inp)
     self.assertEqual(
         lowered.as_text().count('func.func private @xla_metadata_call'), 1)
     compiled = lowered.compile()
     compiled(inp)  # doesn't crash
 
-    jax.jit(jax.value_and_grad(f))(inp)  # doesn't crash
-    lowered = jax.jit(jax.value_and_grad(f)).lower(inp)
+    openarchx.jit(openarchx.value_and_grad(f))(inp)  # doesn't crash
+    lowered = openarchx.jit(openarchx.value_and_grad(f)).lower(inp)
     self.assertEqual(
         lowered.as_text().count('func.func private @xla_metadata_call'), 2)
     compiled = lowered.compile()
@@ -163,7 +163,7 @@ class SchedulingGroupsTest(jtu.JaxTestCase):
     inp = jnp.arange(8.)
 
     @xla_metadata_call(inlineable='false')
-    @jax.jit
+    @openarchx.jit
     def g(x):
       return x * 2
 

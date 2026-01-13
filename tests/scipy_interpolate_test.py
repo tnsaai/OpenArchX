@@ -1,4 +1,4 @@
-# Copyright 2022 The JAX Authors.
+# Copyright 2022 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -18,13 +18,13 @@ import operator
 from functools import reduce
 import numpy as np
 
-import jax
-from jax._src import test_util as jtu
+import openarchx
+from openarchx._src import test_util as jtu
 import scipy.interpolate as sp_interp
-import jax.scipy.interpolate as jsp_interp
+import openarchx.scipy.interpolate as jsp_interp
 
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 
 class LaxBackedScipyInterpolateTests(jtu.JaxTestCase):

@@ -1,4 +1,4 @@
-# Copyright 2024 The JAX Authors. All Rights Reserved.
+# Copyright 2024 The OPENARCHX Authors. All Rights Reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -14,16 +14,16 @@
 # ==============================================================================
 
 from absl.testing import absltest, parameterized
-from jax._src import config
-from jax._src import test_util as jtu
-import jax.numpy as jnp
+from openarchx._src import config
+from openarchx._src import test_util as jtu
+import openarchx.numpy as jnp
 try:
-  import jax._src.lib.mosaic_gpu  # noqa: F401
+  import openarchx._src.lib.mosaic_gpu  # noqa: F401
   HAS_MOSAIC_GPU = True
 except ImportError:
   HAS_MOSAIC_GPU = False
 else:
-  from jax.experimental.mosaic.gpu import profiler
+  from openarchx.experimental.mosaic.gpu import profiler
 
 
 # ruff: noqa: F405
@@ -34,7 +34,7 @@ class ProfilerCuptiTest(parameterized.TestCase):
 
   def setUp(self):
     if not HAS_MOSAIC_GPU:
-      self.skipTest("jaxlib built without Mosaic GPU")
+      self.skipTest("openarchxlib built without Mosaic GPU")
     if (not jtu.test_device_matches(["cuda"])):
       self.skipTest("Only works on NVIDIA GPUs")
     super().setUp()
@@ -93,7 +93,7 @@ class ProfilerCuptiTest(parameterized.TestCase):
     self.skipTest("Must run in a separate process from other profiler tests")
     # Initialize profiler manually, which subscribes to CUPTI. There can only
     # be one CUPTI subscriber at a time.
-    jax._src.lib.mosaic_gpu._mosaic_gpu_ext._cupti_init()
+    openarchx._src.lib.mosaic_gpu._mosaic_gpu_ext._cupti_init()
     with self.assertRaisesRegex(RuntimeError,
       "Attempted to subscribe to CUPTI while another subscriber, "
       "such as Nsight Systems or Nsight Compute, is active."):

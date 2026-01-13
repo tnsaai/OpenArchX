@@ -1,4 +1,4 @@
-# Copyright 2021 The JAX Authors.
+# Copyright 2021 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -14,9 +14,9 @@
 
 from absl.testing import absltest
 
-import jax
-from jax._src import test_util as jtu
-from jax._src.interpreters import pxla
+import openarchx
+from openarchx._src import test_util as jtu
+from openarchx._src.interpreters import pxla
 
 
 class XlaInterpreterTest(jtu.JaxTestCase):
@@ -25,7 +25,7 @@ class XlaInterpreterTest(jtu.JaxTestCase):
     def f(*args):
       return args[0]
 
-    closed_jaxpr = jax.make_jaxpr(f)(*range(10))
+    closed_jaxpr = openarchx.make_jaxpr(f)(*range(10))
     pruned_jaxpr, kept_const_idx, kept_var_idx = pxla.prune_unused_inputs(
         closed_jaxpr.jaxpr)
     assert len(pruned_jaxpr.invars) == 1

@@ -1,4 +1,4 @@
-# Copyright 2019 The JAX Authors.
+# Copyright 2019 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -19,12 +19,12 @@ from scipy.sparse import csgraph, csr_matrix
 
 from absl.testing import absltest
 
-import jax
-from jax._src import dtypes
-from jax import numpy as jnp
-from jax._src import test_util as jtu
+import openarchx
+from openarchx._src import dtypes
+from openarchx import numpy as jnp
+from openarchx._src import test_util as jtu
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 
 all_dtypes = jtu.dtypes.floating + jtu.dtypes.integer + jtu.dtypes.complex

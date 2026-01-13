@@ -7,7 +7,7 @@ We’d like to expose APIs in Pallas to explicitly overlap computation and commu
 
 ### XLA Async Decomposition
 
-As motivation, consider the following JAX pseudocode:
+As motivation, consider the following OPENARCHX pseudocode:
 
 ```py
 def f(x):
@@ -83,11 +83,11 @@ We can do this via extending Pallas to support returning semaphores from kernels
 def ppermute_start_kernel(
     in_ref, send_sem, recv_sem, out_ref, *, axis_name,
 ):
-  axis_size = jax.lax.psum(1, axis_name)
-  left_neighbor = jax.lax.rem(
-      jax.lax.axis_index(axis_name) - 1 + axis_size, axis_size
+  axis_size = openarchx.lax.psum(1, axis_name)
+  left_neighbor = openarchx.lax.rem(
+      openarchx.lax.axis_index(axis_name) - 1 + axis_size, axis_size
   )
-  right_neighbor = jax.lax.rem(jax.lax.axis_index(axis_name) + 1, axis_size)
+  right_neighbor = openarchx.lax.rem(openarchx.lax.axis_index(axis_name) + 1, axis_size)
   barrier_sem = pltpu.get_barrier_semaphore()
   pltpu.semaphore_signal(barrier_sem, device_id=left_neighbor)
   pltpu.semaphore_wait(barrier_sem, 1)
@@ -101,7 +101,7 @@ def ppermute_start(x, *, axis_name) -> tuple[Semaphore, Semaphore, Array]:
       out_shape=(
           pltpu.SemaphoreType.DMA(()),
           pltpu.SemaphoreType.DMA(()),
-          jax.ShapeDtypeStruct(
+          openarchx.ShapeDtypeStruct(
               x.shape,
               dtype=x.dtype,
           ),
@@ -133,7 +133,7 @@ def ppermute_done(send_sem, recv_sem, out) ->Array:
   out = pl.pallas_call(
       ppermute_done_kernel,
       out_shape=(
-          jax.ShapeDtypeStruct(
+          openarchx.ShapeDtypeStruct(
               out.shape,
               dtype=out.dtype,
           ),
@@ -167,7 +167,7 @@ def f(x):
 
 There are three remaining issues with this, each of which exists outside of Pallas to some degree. Here they are at a high level.
 
-1. Scheduling \- just because we write `ppermute_start`, then `x + 1`, then `ppermute_done` doesn’t guarantee that they will happen in that order. XLA is responsible for scheduling, so when we write JAX programs, we are setting up data dependencies that XLA will respect but XLA will not respect the specific order of operations written in JAX.
+1. Scheduling \- just because we write `ppermute_start`, then `x + 1`, then `ppermute_done` doesn’t guarantee that they will happen in that order. XLA is responsible for scheduling, so when we write OPENARCHX programs, we are setting up data dependencies that XLA will respect but XLA will not respect the specific order of operations written in OPENARCHX.
 2. Lifetimes \- XLA assumes that once a value is out of scope in the dependency graph, its memory can be freed for use by other values. If we have an op that asynchronously copies x \-\> y, we need to ensure that x is alive until the copy is complete, otherwise we will be copying from garbage memory.
 3. Defensive copies \- XLA reserves the right to create copies of values. We need to make sure we don’t introduce unnecessary copies to a) avoid unnecessary runtime overhead and b) ensure correctness.
 
@@ -175,7 +175,7 @@ We will go over these issues one by one and suggest fixes.
 
 ### Scheduling
 
-How do we explicitly force ops to happen in a particular order in JAX? Note that this is not a Pallas specific problem, and if we had async ops implemented using an alternative method, we’d still run into this.
+How do we explicitly force ops to happen in a particular order in OPENARCHX? Note that this is not a Pallas specific problem, and if we had async ops implemented using an alternative method, we’d still run into this.
 
 One way is to introduce an optimization barrier into the XLA program. The optimization barrier will prevent XLA moving ops around it.
 
@@ -264,11 +264,11 @@ First, we rewrite `ppermute_start` to return `x`, aliasing it through the kernel
 def ppermute_start_kernel(
     in_ref, send_sem, recv_sem, out_ref, _, *, axis_name,
 ):
-  axis_size = jax.lax.psum(1, axis_name)
-  left_neighbor = jax.lax.rem(
-      jax.lax.axis_index(axis_name) - 1 + axis_size, axis_size
+  axis_size = openarchx.lax.psum(1, axis_name)
+  left_neighbor = openarchx.lax.rem(
+      openarchx.lax.axis_index(axis_name) - 1 + axis_size, axis_size
   )
-  right_neighbor = jax.lax.rem(jax.lax.axis_index(axis_name) + 1, axis_size)
+  right_neighbor = openarchx.lax.rem(openarchx.lax.axis_index(axis_name) + 1, axis_size)
   barrier_sem = pltpu.get_barrier_semaphore()
   pltpu.semaphore_signal(barrier_sem, device_id=left_neighbor)
   pltpu.semaphore_wait(barrier_sem, 1)
@@ -282,11 +282,11 @@ def ppermute_start(x, *, axis_name) -> tuple[Semaphore, Semaphore, Array, Array]
       out_shape=(
           pltpu.SemaphoreType.DMA(()),
           pltpu.SemaphoreType.DMA(()),
-          jax.ShapeDtypeStruct(
+          openarchx.ShapeDtypeStruct(
               x.shape,
               dtype=x.dtype,
           ),
-	   jax.ShapeDtypeStruct(
+	   openarchx.ShapeDtypeStruct(
               x.shape,
               dtype=x.dtype,
           ),
@@ -316,7 +316,7 @@ def ppermute_done(send_sem, recv_sem, x, out) ->Array:
   out = pl.pallas_call(
       ppermute_done_kernel,
       out_shape=(
-          jax.ShapeDtypeStruct(
+          openarchx.ShapeDtypeStruct(
               out.shape,
               dtype=out.dtype,
           ),
@@ -641,7 +641,7 @@ def f(x):
   return y_ref[...]
 ```
 
-Before, we ran into scheduling ambiguity, where XLA could re-order the add w.r.t. the `ppermute`. With stateful semantics, we actually add in an ordering constraint\! `x_ref[...] += 1` mutates `x_ref` so it can’t be moved wrt to `ppermute_done_stateful`. JAX can inject these scheduling constraints as part of the lowering to HLO.
+Before, we ran into scheduling ambiguity, where XLA could re-order the add w.r.t. the `ppermute`. With stateful semantics, we actually add in an ordering constraint\! `x_ref[...] += 1` mutates `x_ref` so it can’t be moved wrt to `ppermute_done_stateful`. OPENARCHX can inject these scheduling constraints as part of the lowering to HLO.
 
 The final key difference is evident when we try our loop examples.
 
@@ -673,4 +673,4 @@ Another important fundamental limitation is that we eventually stage out an HLO 
 
 ## Conclusion
 
-We’ve gone over some tricky challenges when it comes to async ops in Pallas and JAX. `Ref`s seem like a promising way of representing these ops that circumvents some of the issues that come up with value semantics. However, a downside is that it puts stateful JAX front and center, which we haven’t done yet outside of Pallas. It’s worth thinking whether we should educate users about stateful ops, or provide a more dangerous API. We also don’t know if everything we want to do is expressible via `Ref`s as well. We should also brainstorm alternatives to state to flesh out the design space. For example, what if XLA offered a first-class futures API that respected lifetimes, and it could automatically do things like double buffer loops with futures in them? That might be a viable alternative but the tradeoff would be giving more control to the compiler vs explicit control from the user.
+We’ve gone over some tricky challenges when it comes to async ops in Pallas and OPENARCHX. `Ref`s seem like a promising way of representing these ops that circumvents some of the issues that come up with value semantics. However, a downside is that it puts stateful OPENARCHX front and center, which we haven’t done yet outside of Pallas. It’s worth thinking whether we should educate users about stateful ops, or provide a more dangerous API. We also don’t know if everything we want to do is expressible via `Ref`s as well. We should also brainstorm alternatives to state to flesh out the design space. For example, what if XLA offered a first-class futures API that respected lifetimes, and it could automatically do things like double buffer loops with futures in them? That might be a viable alternative but the tradeoff would be giving more control to the compiler vs explicit control from the user.

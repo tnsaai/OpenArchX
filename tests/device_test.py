@@ -1,4 +1,4 @@
-# Copyright 2024 The JAX Authors.
+# Copyright 2024 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -13,16 +13,16 @@
 # limitations under the License.
 
 from absl.testing import absltest
-import jax
-from jax._src import test_util as jtu
+import openarchx
+from openarchx._src import test_util as jtu
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 
 class DeviceTest(jtu.JaxTestCase):
 
   def test_repr(self):
-    device = jax.devices()[0]
+    device = openarchx.devices()[0]
 
     # TODO(pobudzey): Add a test for rocm devices when available.
     if jtu.is_device_cuda():
@@ -39,7 +39,7 @@ class DeviceTest(jtu.JaxTestCase):
       self.assertEqual(repr(device), 'CpuDevice(id=0)')
 
   def test_str(self):
-    device = jax.devices()[0]
+    device = openarchx.devices()[0]
 
     # TODO(pobudzey): Add a test for rocm devices when available.
     if jtu.is_device_cuda():

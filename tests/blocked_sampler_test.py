@@ -1,4 +1,4 @@
-# Copyright 2024 The JAX Authors.
+# Copyright 2024 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -14,11 +14,11 @@
 
 from absl.testing import absltest
 from absl.testing import parameterized
-import jax
-from jax import numpy as jnp
-from jax._src import blocked_sampler
-from jax._src import config
-from jax._src import test_util as jtu
+import openarchx
+from openarchx import numpy as jnp
+from openarchx._src import blocked_sampler
+from openarchx._src import config
+from openarchx._src import test_util as jtu
 import numpy as np
 
 
@@ -29,7 +29,7 @@ def call_kernel(
   kernel,
   grid: tuple[int, int],
   transpose_grid: bool,
-  key: jax.Array,
+  key: openarchx.Array,
   total_size: tuple[int, int],
   block_size: tuple[int, int],
   tile_size: tuple[int, int],
@@ -79,7 +79,7 @@ def uniform_kernel(block_index, key, total_size, block_size, tile_size):
                          total_size=total_size,
                          block_size=block_size,
                          tile_size=tile_size)
-  return blocked_sampler.sample_block(jax.random.uniform,
+  return blocked_sampler.sample_block(openarchx.random.uniform,
                                          keys,
                                          block_size=block_size,
                                          tile_size=tile_size,
@@ -110,7 +110,7 @@ class BlockedSamplerTest(jtu.JaxTestCase):
   )
   def test_block_shape_invariance(self, total_size, block_size_a,
                           block_size_b, tile_size, transpose_grid):
-    global_key = jax.random.key(0)
+    global_key = openarchx.random.key(0)
     ceil_div = lambda x, y: (x + y - 1) // y
     grid_a = tuple(ceil_div(_tot, _blk)
                    for _tot, _blk in zip(total_size, block_size_a))
@@ -139,7 +139,7 @@ class BlockedFoldInTest(jtu.JaxTestCase):
   )
   def test_blocked_fold_in_shape_invariance(self, total_size, block_size_a,
                                             block_size_b, tile_size):
-    global_key = jax.random.key(0)
+    global_key = openarchx.random.key(0)
     grid_a = tuple(_tot // _blk for _tot, _blk in zip(total_size, block_size_a))
     result_a = call_kernel_3d(
         blocked_fold_in, grid_a, global_key, total_size,
@@ -149,8 +149,8 @@ class BlockedFoldInTest(jtu.JaxTestCase):
     result_b = call_kernel_3d(
         blocked_fold_in, grid_b, global_key, total_size,
         block_size_b, tile_size)
-    np.testing.assert_array_equal(jax.random.key_data(result_a),
-                                  jax.random.key_data(result_b))
+    np.testing.assert_array_equal(openarchx.random.key_data(result_a),
+                                  openarchx.random.key_data(result_b))
 
 
 

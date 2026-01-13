@@ -1,4 +1,4 @@
-# Copyright 2022 The JAX Authors.
+# Copyright 2022 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -13,18 +13,18 @@
 # limitations under the License.
 
 from absl.testing import absltest
-import jax
-from jax._src import api
-from jax._src import test_util as jtu
-from jax._src import xla_bridge as xb
+import openarchx
+from openarchx._src import api
+from openarchx._src import test_util as jtu
+from openarchx._src import xla_bridge as xb
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 
 class ClearBackendsTest(jtu.JaxTestCase):
 
   def test_clear_backends(self):
-    g = jax.jit(lambda x, y: x * y)
+    g = openarchx.jit(lambda x, y: x * y)
     self.assertEqual(g(1, 2), 2)
     self.assertNotEmpty(xb.get_backend().live_executables())
     api.clear_backends()

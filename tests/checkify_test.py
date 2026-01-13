@@ -1,4 +1,4 @@
-# Copyright 2021 The JAX Authors.
+# Copyright 2021 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -19,17 +19,17 @@ from absl.testing import absltest
 from absl.testing import parameterized
 import numpy as np
 
-import jax
-from jax import lax
-from jax.experimental import checkify
-from jax._src import shard_map
-from jax.sharding import NamedSharding, PartitionSpec as P
-from jax._src import array
-from jax._src import config
-from jax._src import core
-from jax._src import test_util as jtu
-from jax._src.checkify import JaxRuntimeError, FailedCheckError, ErrorEffect, OOBError
-import jax.numpy as jnp
+import openarchx
+from openarchx import lax
+from openarchx.experimental import checkify
+from openarchx._src import shard_map
+from openarchx.sharding import NamedSharding, PartitionSpec as P
+from openarchx._src import array
+from openarchx._src import config
+from openarchx._src import core
+from openarchx._src import test_util as jtu
+from openarchx._src.checkify import JaxRuntimeError, FailedCheckError, ErrorEffect, OOBError
+import openarchx.numpy as jnp
 
 config.parse_flags_with_absl()
 
@@ -45,7 +45,7 @@ class CheckifyTransformTests(jtu.JaxTestCase):
       y2 = jnp.sin(x2)
       return y1 + y2
 
-    f = jax.jit(f) if jit else f
+    f = openarchx.jit(f) if jit else f
     checked_f = checkify.checkify(f, errors=checkify.float_checks)
 
     err, _ = checked_f(3., 4.)
@@ -63,7 +63,7 @@ class CheckifyTransformTests(jtu.JaxTestCase):
       w = jnp.cos(z)
       return w
 
-    f = jax.jit(f) if jit else f
+    f = openarchx.jit(f) if jit else f
     checked_f = checkify.checkify(f, errors=checkify.index_checks)
 
     err, _ = checked_f(jnp.arange(3), 2)
@@ -84,7 +84,7 @@ class CheckifyTransformTests(jtu.JaxTestCase):
       ("max", lambda x: x.max(1)),
   )
   def test_jit_oob_update(self, update_fn):
-    f = jax.jit(lambda x, i: update_fn(x.at[i]))
+    f = openarchx.jit(lambda x, i: update_fn(x.at[i]))
     checked_f = checkify.checkify(f, errors=checkify.index_checks)
 
     err, _ = checked_f(jnp.arange(3), 2)
@@ -95,12 +95,12 @@ class CheckifyTransformTests(jtu.JaxTestCase):
     self.assertStartsWith(err.get(), "out-of-bounds indexing")
 
   @jtu.sample_product(jit=[False, True])
-  @jax.numpy_dtype_promotion('standard')
+  @openarchx.numpy_dtype_promotion('standard')
   def test_jit_div_errors(self, jit):
     def f(x, y):
       return x / y
 
-    f = jax.jit(f) if jit else f
+    f = openarchx.jit(f) if jit else f
     checked_f = checkify.checkify(f, errors=checkify.float_checks)
 
     err, _ = checked_f(jnp.ones((3,)), jnp.ones((3,)))
@@ -121,7 +121,7 @@ class CheckifyTransformTests(jtu.JaxTestCase):
       z = jnp.cos(y)
       return z
 
-    f = jax.jit(f) if jit else f
+    f = openarchx.jit(f) if jit else f
     checked_f = checkify.checkify(f, errors=checkify.automatic_checks)
 
     # no error
@@ -150,7 +150,7 @@ class CheckifyTransformTests(jtu.JaxTestCase):
   )
   def test_numpy_indexing_oobs(self, update_op):
     def raises_oob(fn, idx, *expected_strs):
-      err, _ = checkify.checkify(jax.jit(fn), errors=checkify.index_checks)(x, idx)
+      err, _ = checkify.checkify(openarchx.jit(fn), errors=checkify.index_checks)(x, idx)
       error_txt = err.get()
       self.assertIsNotNone(error_txt)
       self.assertStartsWith(error_txt, "out-of-bounds indexing")
@@ -182,7 +182,7 @@ class CheckifyTransformTests(jtu.JaxTestCase):
 
   def test_dynamic_slice_oobs(self):
     def raises_oob(fn, x, idx, *expected_strs):
-      err, _ = checkify.checkify(jax.jit(fn), errors=checkify.index_checks)(x, idx)
+      err, _ = checkify.checkify(openarchx.jit(fn), errors=checkify.index_checks)(x, idx)
       error_txt = err.get()
       self.assertIsNotNone(error_txt)
       self.assertStartsWith(error_txt, "out-of-bounds indexing")
@@ -199,7 +199,7 @@ class CheckifyTransformTests(jtu.JaxTestCase):
 
   def test_dynamic_update_slice_oobs(self):
     def raises_oob(fn, x, y, idx, *expected_strs):
-      err, _ = checkify.checkify(jax.jit(fn), errors=checkify.index_checks)(x, y, idx)
+      err, _ = checkify.checkify(openarchx.jit(fn), errors=checkify.index_checks)(x, y, idx)
       error_txt = err.get()
       self.assertIsNotNone(error_txt)
       self.assertStartsWith(error_txt, "out-of-bounds indexing")
@@ -222,7 +222,7 @@ class CheckifyTransformTests(jtu.JaxTestCase):
       z = jnp.sin(x)
       return y * z
 
-    f = jax.jit(f) if jit else f
+    f = openarchx.jit(f) if jit else f
     checked_f = checkify.checkify(f, errors=checkify.automatic_checks)
 
     # both oob and nan error, but oob happens first
@@ -231,10 +231,10 @@ class CheckifyTransformTests(jtu.JaxTestCase):
     self.assertStartsWith(err.get(), "out-of-bounds indexing")
 
   def test_pmap_basic(self):
-    if len(jax.devices()) < 2:
+    if len(openarchx.devices()) < 2:
       raise unittest.SkipTest("requires at least 2 devices")
 
-    @jax.pmap
+    @openarchx.pmap
     def f(x):
       y1 = jnp.sin(1./x)
       y2 = jnp.sin(x)
@@ -251,12 +251,12 @@ class CheckifyTransformTests(jtu.JaxTestCase):
     self.assertIn("nan generated by primitive: sin", err.get())
 
   def test_pmap_collectives(self):
-    if len(jax.devices()) < 4:
+    if len(openarchx.devices()) < 4:
       raise unittest.SkipTest("requires at least 2 devices")
 
-    @partial(jax.pmap, axis_name="i")
+    @partial(openarchx.pmap, axis_name="i")
     def f(x1):
-      return jax.lax.all_gather(x1, axis_name="i")
+      return openarchx.lax.all_gather(x1, axis_name="i")
     checked_f = checkify.checkify(f, errors=checkify.float_checks)
 
     xs = jnp.array([0., 2., 3., 6.])
@@ -265,7 +265,7 @@ class CheckifyTransformTests(jtu.JaxTestCase):
 
   @jtu.skip_on_devices("tpu")
   def test_cond_basic(self):
-    @jax.jit
+    @openarchx.jit
     def f(x):
       def true_fun(x):
         return jnp.sin(x)
@@ -291,7 +291,7 @@ class CheckifyTransformTests(jtu.JaxTestCase):
     self.assertStartsWith(err.get(), "division by zero")
 
   def test_cond_different_payloads(self):
-    @jax.jit
+    @openarchx.jit
     def f(x):
       def true_fun(x):
         checkify.check(~x, "{one}", one=x)
@@ -310,7 +310,7 @@ class CheckifyTransformTests(jtu.JaxTestCase):
     self.assertStartsWith(err.get(), "False and False")
 
   def test_cond_nd_payloads(self):
-    @jax.jit
+    @openarchx.jit
     def f(x):
       def true_fun(x):
         checkify.check(jnp.all(x > 0), "{one}", one=x)
@@ -333,7 +333,7 @@ class CheckifyTransformTests(jtu.JaxTestCase):
     def scan_body(_, x):
       return None, jnp.sin(x)
 
-    @jax.jit
+    @openarchx.jit
     def f(xs):
       return lax.scan(scan_body, None, xs)
 
@@ -359,7 +359,7 @@ class CheckifyTransformTests(jtu.JaxTestCase):
       possible_nan = jnp.sin(1./carry)
       return carry, x+possible_nan
 
-    @jax.jit
+    @openarchx.jit
     def f(carry, xs):
       return lax.scan(scan_body, carry, xs)
 
@@ -401,7 +401,7 @@ class CheckifyTransformTests(jtu.JaxTestCase):
       possible_nan = jnp.sin(1./i)
       return i+1., x+possible_nan
 
-    @jax.jit
+    @openarchx.jit
     def f(init_val):
       return lax.while_loop(while_cond, while_body, (init_val, 0.))
 
@@ -429,7 +429,7 @@ class CheckifyTransformTests(jtu.JaxTestCase):
     def while_body(val):
       return val+1.
 
-    @jax.jit
+    @openarchx.jit
     def f(init_val):
       return lax.while_loop(while_cond, while_body, init_val)
 
@@ -455,7 +455,7 @@ class CheckifyTransformTests(jtu.JaxTestCase):
       possible_nan = jnp.sin(1./val)
       return jnp.logical_not(jnp.isnan(possible_nan))
 
-    @jax.jit
+    @openarchx.jit
     def f(init_val):
       return lax.while_loop(while_cond, lambda val: val-1, init_val)
 
@@ -477,12 +477,12 @@ class CheckifyTransformTests(jtu.JaxTestCase):
     mesh = jtu.create_mesh((2,), ('x',))
 
     @checkify.checkify
-    @jax.jit(donate_argnums=(0,))
-    def f(x: jax.Array) -> jax.Array:
+    @openarchx.jit(donate_argnums=(0,))
+    def f(x: openarchx.Array) -> openarchx.Array:
       checkify.check(jnp.all(x > 0), "a")
       return x
 
-    x = jax.device_put(jnp.zeros(64, dtype="int32"), NamedSharding(mesh, P()))
+    x = openarchx.device_put(jnp.zeros(64, dtype="int32"), NamedSharding(mesh, P()))
     err, y = f(x)
     err, z = f(y)  # doesn't crash
 
@@ -498,7 +498,7 @@ class CheckifyTransformTests(jtu.JaxTestCase):
       possible_nan = jnp.cos(body_val)
       return i+1., cond_val, possible_nan
 
-    @jax.jit
+    @openarchx.jit
     def f(cond_val, body_val):
       return lax.while_loop(while_cond, while_body, (0., cond_val, body_val))
 
@@ -532,17 +532,17 @@ class CheckifyTransformTests(jtu.JaxTestCase):
       # binary func
       return x / y
 
-    devices = jax.local_devices()[:8] # Taking up to 8 devices
-    mesh = jax.sharding.Mesh(np.array(devices), ["dev"])
-    ps = NamedSharding(mesh, jax.sharding.PartitionSpec("dev"))
+    devices = openarchx.local_devices()[:8] # Taking up to 8 devices
+    mesh = openarchx.sharding.Mesh(np.array(devices), ["dev"])
+    ps = NamedSharding(mesh, openarchx.sharding.PartitionSpec("dev"))
     inp = np.arange(8)
     x = array.make_array_from_callback(inp.shape, ps, lambda idx: inp[idx])
 
-    f = jax.jit(f, in_shardings=ps, out_shardings=ps)
+    f = openarchx.jit(f, in_shardings=ps, out_shardings=ps)
     f = checkify.checkify(f, errors=checkify.float_checks)
-    g = jax.jit(g, in_shardings=ps, out_shardings=ps)
+    g = openarchx.jit(g, in_shardings=ps, out_shardings=ps)
     g = checkify.checkify(g, errors=checkify.float_checks)
-    with jax.set_mesh(mesh):
+    with openarchx.set_mesh(mesh):
       u_err, _ = f(x)
       b_err, _ = g(x, x)
 
@@ -555,15 +555,15 @@ class CheckifyTransformTests(jtu.JaxTestCase):
   def test_shard_map(self, check_vma):
     def f(x):
       # unary func
-      return jax.lax.axis_index("dev") * x / x
+      return openarchx.lax.axis_index("dev") * x / x
 
     def g(x, y):
       # binary func
-      return jax.lax.axis_index("dev") * x / y
+      return openarchx.lax.axis_index("dev") * x / y
 
-    devices = jax.local_devices()[:8] # Taking up to 8 devices
-    mesh = jax.sharding.Mesh(np.array(devices), ["dev"])
-    pspec = jax.sharding.PartitionSpec("dev")
+    devices = openarchx.local_devices()[:8] # Taking up to 8 devices
+    mesh = openarchx.sharding.Mesh(np.array(devices), ["dev"])
+    pspec = openarchx.sharding.PartitionSpec("dev")
     ps = NamedSharding(mesh, pspec)
     inp = np.tile(np.arange(4, dtype=np.int32), 2)
     x = array.make_array_from_callback(inp.shape, ps, lambda idx: inp[idx])
@@ -571,12 +571,12 @@ class CheckifyTransformTests(jtu.JaxTestCase):
     f = shard_map.shard_map(
         f, mesh=mesh, in_specs=pspec, out_specs=pspec, check_vma=check_vma
     )
-    f = jax.jit(f, in_shardings=ps, out_shardings=ps)
+    f = openarchx.jit(f, in_shardings=ps, out_shardings=ps)
     f = checkify.checkify(f, errors=checkify.float_checks)
     g = shard_map.shard_map(
         g, mesh=mesh, in_specs=(pspec, pspec), out_specs=pspec, check_vma=check_vma
     )
-    g = jax.jit(g, in_shardings=(ps, ps), out_shardings=ps)
+    g = openarchx.jit(g, in_shardings=(ps, ps), out_shardings=ps)
     g = checkify.checkify(g, errors=checkify.float_checks)
     u_err, _ = f(x)
     b_err, _ = g(x, x)
@@ -628,7 +628,7 @@ class CheckifyTransformTests(jtu.JaxTestCase):
   def test_post_process_call(self):
     @partial(checkify.checkify, errors=checkify.float_checks)
     def g(x):
-      @jax.jit
+      @openarchx.jit
       def f(y):
         return jnp.sin(x * y)
       return f(jnp.inf)
@@ -640,7 +640,7 @@ class CheckifyTransformTests(jtu.JaxTestCase):
   def test_post_process_map(self):
     @partial(checkify.checkify, errors=checkify.float_checks)
     def g(x):
-      @jax.pmap
+      @openarchx.pmap
       def f(y):
         return jnp.sin(x * y), jnp.cos(x * y)
       return f(jnp.array([jnp.inf]))[0]
@@ -650,7 +650,7 @@ class CheckifyTransformTests(jtu.JaxTestCase):
 
   @jtu.skip_on_devices("tpu")
   def test_custom_jvp(self):
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def sin(x):
       return jnp.sin(x)
 
@@ -668,20 +668,20 @@ class CheckifyTransformTests(jtu.JaxTestCase):
     self.assertStartsWith(err.get(), 'nan generated by primitive: sin')
 
     # When we hit the custom jvp rule with jvp-of-checkify, no checks are added.
-    (err, y), (errdot, ydot) = jax.jvp(f, (3.,), (1.,))  # doesn't crash
+    (err, y), (errdot, ydot) = openarchx.jvp(f, (3.,), (1.,))  # doesn't crash
     self.assertIsNone(err.get())  # no error
     self.assertEmpty(err._metadata)    # and no checks were added!
     self.assertEmpty(errdot._metadata)
-    y_expected, ydot_expected = jax.jvp(jnp.sin, (3.,), (1.,))
+    y_expected, ydot_expected = openarchx.jvp(jnp.sin, (3.,), (1.,))
     self.assertAllClose(y, y_expected)
     self.assertAllClose(ydot, ydot_expected)
 
     # Grad-of-checkify doesn't crash either.
-    x_bar = jax.grad(lambda x: f(x)[1])(3.)
+    x_bar = openarchx.grad(lambda x: f(x)[1])(3.)
     self.assertAllClose(x_bar, jnp.cos(3.))
 
     # Checkify-of-jvp adds checks (unlike jvp-of-checkify above).
-    g = checkify.checkify(lambda x, xdot: jax.jvp(sin, (x,), (xdot,)),
+    g = checkify.checkify(lambda x, xdot: openarchx.jvp(sin, (x,), (xdot,)),
                           errors=checkify.float_checks)
     err, (y, ydot) = g(3., 1.)  # doesn't crash
     self.assertIsNone(err.get())  # no error
@@ -694,7 +694,7 @@ class CheckifyTransformTests(jtu.JaxTestCase):
 
   @jtu.skip_on_devices("tpu")
   def test_custom_vjp(self):
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def sin(x):
       return jnp.sin(x)
 
@@ -716,15 +716,15 @@ class CheckifyTransformTests(jtu.JaxTestCase):
     self.assertStartsWith(err.get(), 'nan generated by primitive: sin')
 
     # When we hit the custom vjp rule with vjp-of-checkify, no checks are added.
-    (err, y), f_vjp = jax.vjp(f, 3.)
+    (err, y), f_vjp = openarchx.vjp(f, 3.)
     self.assertIsNone(err.get())  # no error
     self.assertEmpty(err._metadata)    # and no checks were added!
 
     # Checkify-of-vjp adds checks (unlike vjp-of-checkify above).
-    err, y = checkify.checkify(jax.grad(sin), errors=checkify.float_checks)(3.)
+    err, y = checkify.checkify(openarchx.grad(sin), errors=checkify.float_checks)(3.)
     self.assertIsNone(err.get())   # no error
     self.assertNotEmpty(err._metadata)  # but checks were added!
-    err, y = checkify.checkify(jax.grad(sin),
+    err, y = checkify.checkify(openarchx.grad(sin),
                                errors=checkify.float_checks)(jnp.inf)
     self.assertIsNotNone(err.get())
     self.assertStartsWith(err.get(), "nan generated by primitive: sin")
@@ -785,7 +785,7 @@ class CheckifyTransformTests(jtu.JaxTestCase):
 
   def test_nd_payloads(self):
     cf = checkify.checkify(lambda x, i: x[i], errors=checkify.index_checks)
-    errs, _ = jax.vmap(cf)(jnp.ones((3, 2)), jnp.array([5, 0, 100]))
+    errs, _ = openarchx.vmap(cf)(jnp.ones((3, 2)), jnp.array([5, 0, 100]))
     self.assertIsNotNone(errs.get())
     self.assertIn("index 5", errs.get())
     self.assertIn("index 100", errs.get())
@@ -796,20 +796,20 @@ class CheckifyTransformTests(jtu.JaxTestCase):
       return x/0
 
     cf = checkify.checkify(f, errors=checkify.automatic_checks)
-    errs, _ = jax.vmap(cf)(jnp.ones((2, 1)), jnp.array([0, 100]))
+    errs, _ = openarchx.vmap(cf)(jnp.ones((2, 1)), jnp.array([0, 100]))
     self.assertIsNotNone(errs.get())
     self.assertIn("division by zero", errs.get())
     self.assertIn("index 100", errs.get())
 
-  @jax.legacy_prng_key('allow')
+  @openarchx.legacy_prng_key('allow')
   def test_checking_key_split_with_nan_check(self):
     cf = checkify.checkify(
-        lambda k: jax.random.permutation(k, jnp.array([0, 1, 2])),
+        lambda k: openarchx.random.permutation(k, jnp.array([0, 1, 2])),
         errors=checkify.float_checks)
-    cf(jax.random.PRNGKey(123))  # does not crash.
+    cf(openarchx.random.PRNGKey(123))  # does not crash.
 
   def test_pmap_one_device(self):
-    @jax.pmap
+    @openarchx.pmap
     def f(x, y):
       return x/y
 
@@ -819,7 +819,7 @@ class CheckifyTransformTests(jtu.JaxTestCase):
     self.assertIn("division by zero", errs.get())
 
   def test_psum_nan_check(self):
-    @partial(jax.vmap, axis_name="i")
+    @partial(openarchx.vmap, axis_name="i")
     def f(x, y):
       return lax.psum((x, y), axis_name="i")
 
@@ -835,13 +835,13 @@ class CheckifyTransformTests(jtu.JaxTestCase):
       return x
 
     f = checkify.checkify(f, errors=checkify.all_checks)
-    err, _ = jax.vmap(f)(jnp.ones((2, 3))*-1, jnp.array([0, 5]))
+    err, _ = openarchx.vmap(f)(jnp.ones((2, 3))*-1, jnp.array([0, 5]))
     self.assertIsNotNone(err.get())
 
   def test_effects_total_ordering(self):
-    sds0 = jax.ShapeDtypeStruct((2,), jnp.float32)
-    sds1 = jax.ShapeDtypeStruct((2,), jnp.int32)
-    sds2 = jax.ShapeDtypeStruct((3,), jnp.int32)
+    sds0 = openarchx.ShapeDtypeStruct((2,), jnp.float32)
+    sds1 = openarchx.ShapeDtypeStruct((2,), jnp.int32)
+    sds2 = openarchx.ShapeDtypeStruct((3,), jnp.int32)
     self.assertTotallyOrdered(
         [ErrorEffect(FailedCheckError, (sds0,))],
         [ErrorEffect(FailedCheckError, (sds0, sds0))],
@@ -856,17 +856,17 @@ class CheckifyTransformTests(jtu.JaxTestCase):
     def f(_, x):
       return None, jnp.reshape(x, (2, 2))
 
-    @jax.jit
+    @openarchx.jit
     def g(x):
-      return jax.lax.scan(f, None, x)
+      return openarchx.lax.scan(f, None, x)
 
     checked_f = checkify.checkify(g)
-    checked_f = jax.jit(checked_f)
+    checked_f = openarchx.jit(checked_f)
     err, _ = checked_f(jnp.ones((2, 4)))
     self.assertIsNone(err.get())
 
   def test_retracing(self):
-    f = checkify.checkify(jax.jit(lambda x: jnp.sin(x) ** 2))
+    f = checkify.checkify(openarchx.jit(lambda x: jnp.sin(x) ** 2))
     _ = f(3.)
     with jtu.count_jit_and_pmap_lowerings() as count:
       _ = f(3.)
@@ -875,7 +875,7 @@ class CheckifyTransformTests(jtu.JaxTestCase):
   def test_goodfellow_custom_jvp(self):
     def h(fext):
       checkify.check(True, "")
-      return jax.nn.relu(fext)
+      return openarchx.nn.relu(fext)
 
     h = checkify.checkify(h)
 
@@ -883,11 +883,11 @@ class CheckifyTransformTests(jtu.JaxTestCase):
       _, out = h(fext)
       return out
 
-    h_grad = jax.grad(h_out)
+    h_grad = openarchx.grad(h_out)
     h_grad(0.)  # doesn't crash
 
   def test_goodfellow_custom_vjp(self):
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def sin(x):
       return jnp.sin(x)
     def sin_fwd(x):
@@ -906,34 +906,34 @@ class CheckifyTransformTests(jtu.JaxTestCase):
       _, out = h(fext)
       return out
 
-    h_grad = jax.grad(h_out)
+    h_grad = openarchx.grad(h_out)
     h_grad(0.)  # doesn't crash
 
   def test_closed_call(self):
     # lots of golfing went into this test
     y = jnp.array([3.14])
     summify = lambda f: lambda x: f(x).sum()
-    f = checkify.checkify(jax.grad(summify(jax.remat(
-        partial(partial, jax.lax.map)(lambda x: jnp.sin(x * y))))))
+    f = checkify.checkify(openarchx.grad(summify(openarchx.remat(
+        partial(partial, openarchx.lax.map)(lambda x: jnp.sin(x * y))))))
     f(jnp.array([3.]))  # don't crash
 
   def test_while_loop_leaks(self):
     def f(x):
       n = jnp.minimum(1, 2)
-      return jax.lax.while_loop(lambda i: i < n, lambda i: i + 1, x)
+      return openarchx.lax.while_loop(lambda i: i < n, lambda i: i + 1, x)
 
-    jax.jit(checkify.checkify(f))(0)  # Does not crash bc of leaked tracer.
+    openarchx.jit(checkify.checkify(f))(0)  # Does not crash bc of leaked tracer.
 
   @parameterized.parameters(True, False)
   def test_remat(self, jit):
-    # basic test from https://github.com/jax-ml/jax/issues/23867
-    def fn(x: jax.Array):
+    # basic test from https://github.com/openarchx-ml/openarchx/issues/23867
+    def fn(x: openarchx.Array):
       checkify.check(jnp.all(x > 0), "x must be positive")
       return x + 1
 
-    fn = jax.remat(fn)
+    fn = openarchx.remat(fn)
     if jit:
-      fn = jax.jit(fn)
+      fn = openarchx.jit(fn)
     fn = checkify.checkify(fn)
     err, y = fn(jnp.array([1, 2, 3]))
     self.assertIsNone(err.get())
@@ -955,7 +955,7 @@ class AssertPrimitiveTests(jtu.JaxTestCase):
       f()
 
   def test_assert_primitive_lowering(self):
-    @jax.jit
+    @openarchx.jit
     def f():
       checkify.check(False, "hi")
 
@@ -966,26 +966,26 @@ class AssertPrimitiveTests(jtu.JaxTestCase):
     def f(x):
       checkify.check(False, "hi: {}", x)
 
-    jaxpr = jax.make_jaxpr(f)(jnp.ones(4, jnp.int32))
+    jaxpr = openarchx.make_jaxpr(f)(jnp.ones(4, jnp.int32))
     self.assertSetEqual(jaxpr.effects,
                         {ErrorEffect(FailedCheckError, (
-                            jax.ShapeDtypeStruct((4,), jnp.int32),))})
+                            openarchx.ShapeDtypeStruct((4,), jnp.int32),))})
     def g(x, y):
       checkify.check(False, "hi: {} {}", x, y)
 
     self.assertSetEqual(
-        jax.make_jaxpr(g)(
+        openarchx.make_jaxpr(g)(
             jnp.ones(4, jnp.int32), jnp.ones(2, jnp.float32)).effects,
         {ErrorEffect(FailedCheckError, (
-            jax.ShapeDtypeStruct((4,), jnp.int32),
-            jax.ShapeDtypeStruct((2,), jnp.float32)))})
+            openarchx.ShapeDtypeStruct((4,), jnp.int32),
+            openarchx.ShapeDtypeStruct((2,), jnp.float32)))})
 
   def test_assert_primitive_eval_shape(self):
     # The check is abstractly evaluated but not lowered.
     def f():
       checkify.check(False, "hi")
 
-    jax.eval_shape(f)  # does not crash.
+    openarchx.eval_shape(f)  # does not crash.
 
   def test_assert_discharging(self):
     @checkify.checkify
@@ -1000,7 +1000,7 @@ class AssertPrimitiveTests(jtu.JaxTestCase):
     self.assertIsNotNone(err.get())
     self.assertStartsWith(err.get(), "must be positive")
 
-    f = jax.jit(f)
+    f = openarchx.jit(f)
 
     err, _ = f(1.)
     self.assertIsNone(err.get())
@@ -1010,7 +1010,7 @@ class AssertPrimitiveTests(jtu.JaxTestCase):
     self.assertStartsWith(err.get(), "must be positive")
 
   def test_assert_discharging_no_data_dependence(self):
-    @jax.jit
+    @openarchx.jit
     def g(x):
       @checkify.checkify
       def f():
@@ -1032,7 +1032,7 @@ class AssertPrimitiveTests(jtu.JaxTestCase):
       return carry, x
 
     def f(x):
-      return jax.lax.scan(body, (None,), x)
+      return openarchx.lax.scan(body, (None,), x)
 
     err, _ = checkify.checkify(f)(jnp.array([-1]))
     self.assertIsNotNone(err.get())
@@ -1053,7 +1053,7 @@ class AssertPrimitiveTests(jtu.JaxTestCase):
       checkify.check(x < 0, "x must be negative")
       return i+1., x+1
 
-    @jax.jit
+    @openarchx.jit
     def f(init_i, init_val):
       return lax.while_loop(while_cond, while_body, (init_i, init_val))
 
@@ -1076,7 +1076,7 @@ class AssertPrimitiveTests(jtu.JaxTestCase):
       checkify.check(jnp.all(x >= 0), "x must be positive")
       return x*2
 
-    @jax.jit
+    @openarchx.jit
     def f(pred, x):
       return lax.cond(pred, true_branch, false_branch, x)
 
@@ -1095,7 +1095,7 @@ class AssertPrimitiveTests(jtu.JaxTestCase):
     self.assertIsNone(err.get())
 
   def test_assert_batching_rule(self):
-    @jax.vmap
+    @openarchx.vmap
     def f(x):
       checkify.check(jnp.sum(x) == 1., "x must sum to one.")
       return x
@@ -1150,7 +1150,7 @@ class AssertPrimitiveTests(jtu.JaxTestCase):
       return carry, (x, err)
 
     def f(x):
-      _, (xs, errs) = jax.lax.scan(checked_body, (None,), x)
+      _, (xs, errs) = openarchx.lax.scan(checked_body, (None,), x)
       checkify.check_error(errs)
       return xs
 
@@ -1165,7 +1165,7 @@ class AssertPrimitiveTests(jtu.JaxTestCase):
   def test_discharge_recharge(self):
     def ejit(f):
       f = checkify.checkify(f)
-      f = jax.jit(f)
+      f = openarchx.jit(f)
       def jitted_f(*args):
         err, out = f(*args)
         checkify.check_error(err)
@@ -1187,14 +1187,14 @@ class AssertPrimitiveTests(jtu.JaxTestCase):
 
   def test_cond_of_named_call(self):
     def g(x):
-      branch = jax.named_call(lambda x: x)
-      out = jax.lax.cond(True, branch, branch, x)
+      branch = openarchx.named_call(lambda x: x)
+      out = openarchx.lax.cond(True, branch, branch, x)
       return out
 
     checkify.checkify(g)(0.)  # does not crash
 
   def test_grad(self):
-    @jax.grad
+    @openarchx.grad
     def f(x):
       checkify.check(jnp.all(x > 0), "should be positive!")
       return x
@@ -1208,7 +1208,7 @@ class AssertPrimitiveTests(jtu.JaxTestCase):
     self.assertIn("should be positive", err.get())
 
   def test_checkify_of_vmap_of_while_errors(self):
-    @jax.vmap
+    @openarchx.vmap
     def fun(n, v):
       def while_cond(s):
         counter, value = s
@@ -1220,7 +1220,7 @@ class AssertPrimitiveTests(jtu.JaxTestCase):
         checkify.check(value >= 0, "value needs to be positive!")
         return counter/value, value - 1.
 
-      _, result = jax.lax.while_loop(while_cond, while_body, (n, v))
+      _, result = openarchx.lax.while_loop(while_cond, while_body, (n, v))
       return result
 
     checked_f = checkify.checkify(fun, errors=checkify.all_checks)
@@ -1248,7 +1248,7 @@ class AssertPrimitiveTests(jtu.JaxTestCase):
       checkify.check(x < 5, "should never happen")
       return x + 1
 
-    @jax.vmap
+    @openarchx.vmap
     def fun(x):
       return lax.while_loop(cond, body, x)
 
@@ -1265,7 +1265,7 @@ class AssertPrimitiveTests(jtu.JaxTestCase):
     def false_fun():
       return checkify.check(False, "bye!")
     def f():
-      return jax.lax.cond(True, true_fun, false_fun)
+      return openarchx.lax.cond(True, true_fun, false_fun)
 
     f = checkify.checkify(f)
     err, _ = f()
@@ -1291,9 +1291,9 @@ class AssertPrimitiveTests(jtu.JaxTestCase):
       return x
     x = jnp.ones(())
     f(x)  # no error.
-    jax.jit(f)(x)  # no error.
-    jax.vmap(f)(jnp.ones((2,)))  # no error.
-    jax.grad(f)(x)  # no error.
+    openarchx.jit(f)(x)  # no error.
+    openarchx.vmap(f)(jnp.ones((2,)))  # no error.
+    openarchx.grad(f)(x)  # no error.
 
   @parameterized.named_parameters(("with_jit", True), ("without_jit", False))
   def test_debug_check_nonscalar_pred(self, with_jit):
@@ -1302,7 +1302,7 @@ class AssertPrimitiveTests(jtu.JaxTestCase):
       return x
     checked_f = checkify.checkify(f)
     if with_jit:
-      checked_f = jax.jit(checked_f)
+      checked_f = openarchx.jit(checked_f)
 
     with self.assertRaisesRegex(TypeError, "debug_check takes a scalar pred"):
       checked_f(jnp.ones((5,)))
@@ -1315,7 +1315,7 @@ class AssertPrimitiveTests(jtu.JaxTestCase):
       return x
     checked_f = checkify.checkify(f)
     if with_jit:
-      checked_f = jax.jit(checked_f)
+      checked_f = openarchx.jit(checked_f)
     err, _ = checked_f(jnp.ones(()))
     self.assertIsNotNone(err.get())
     self.assertStartsWith(err.get(), "1.0 cannot be 1.0")
@@ -1327,7 +1327,7 @@ class AssertPrimitiveTests(jtu.JaxTestCase):
       return x
     checked_f = checkify.checkify(f, errors={})
     if with_jit:
-      checked_f = jax.jit(checked_f)
+      checked_f = openarchx.jit(checked_f)
     err, _ = checked_f(jnp.ones((1,)))
     self.assertIsNone(err.get())
 
@@ -1336,9 +1336,9 @@ class AssertPrimitiveTests(jtu.JaxTestCase):
       checkify.debug_check(jnp.all(x != x), "{x} cannot be {x}", x=x)
       return x
     x = jnp.ones(())
-    jaxpr = jax.make_jaxpr(f)(x)
+    jaxpr = openarchx.make_jaxpr(f)(x)
     roundtrip_f = partial(core.eval_jaxpr, jaxpr.jaxpr, jaxpr.consts)
-    checked_f = checkify.checkify(jax.jit(roundtrip_f))
+    checked_f = checkify.checkify(openarchx.jit(roundtrip_f))
     err, _ = checked_f(jnp.ones(()))
     self.assertIsNotNone(err.get())
     self.assertStartsWith(err.get(), "1.0 cannot be 1.0")
@@ -1367,10 +1367,10 @@ class AssertPrimitiveTests(jtu.JaxTestCase):
       if x:
         return
 
-    _ = jax.jit(f, static_argnums=(0,))(True)
+    _ = openarchx.jit(f, static_argnums=(0,))(True)
 
   def test_check_pp_rule(self):
-    jaxpr = jax.make_jaxpr(lambda: checkify.check(False, "hi"))()
+    jaxpr = openarchx.make_jaxpr(lambda: checkify.check(False, "hi"))()
     jaxpr.pretty_print(source_info=True, name_stack=True)  # Does not crash.
 
 
@@ -1381,12 +1381,12 @@ class LowerableChecksTest(jtu.JaxTestCase):
 
   @jtu.run_on_devices("cpu", "gpu")
   def test_jit(self):
-    @jax.jit
+    @openarchx.jit
     def f(x):
       checkify.check(x > 0, "x needs to be positive")
       return x
 
-    with self.assertRaisesRegex(jax.errors.JaxRuntimeError,
+    with self.assertRaisesRegex(openarchx.errors.JaxRuntimeError,
                                 "x needs to be positive"):
       f(-1.).block_until_ready()
 

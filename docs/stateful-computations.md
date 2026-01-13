@@ -17,10 +17,10 @@ kernelspec:
 
 <!--* freshness: { reviewed: '2024-05-03' } *-->
 
-JAX transformations like {func}`~jax.jit`, {func}`~jax.vmap`, {func}`~jax.grad`, require the functions
+OPENARCHX transformations like {func}`~openarchx.jit`, {func}`~openarchx.vmap`, {func}`~openarchx.grad`, require the functions
 they wrap to be pure: that is, functions whose outputs depend *solely* on the inputs, and which have
 no side effects such as updating of global state.
-You can find a discussion of this in [JAX sharp bits: Pure functions](https://docs.jax.dev/en/latest/notebooks/Common_Gotchas_in_JAX.html#pure-functions).
+You can find a discussion of this in [OPENARCHX sharp bits: Pure functions](https://docs.openarchx.dev/en/latest/notebooks/Common_Gotchas_in_JAX.html#pure-functions).
 
 This constraint can pose some challenges in the context of machine learning, where state may exist in
 many forms. For example:
@@ -29,15 +29,15 @@ many forms. For example:
 * optimizer state, and
 * stateful layers, such as [BatchNorm](https://en.wikipedia.org/wiki/Batch_normalization).
 
-This section offers some advice of how to properly handle state in a JAX program.
+This section offers some advice of how to properly handle state in a OPENARCHX program.
 
 ## A simple example: Counter
 
 Let's start by looking at a simple stateful program: a counter.
 
 ```{code-cell}
-import jax
-import jax.numpy as jnp
+import openarchx
+import openarchx.numpy as jnp
 
 class Counter:
   """A simple counter."""
@@ -64,11 +64,11 @@ for _ in range(3):
 The counter's `n` attribute maintains the counter's _state_ between successive calls of `count`. It is modified as a side effect of calling `count`.
 
 Let's say we want to count fast, so we JIT-compile the `count` method.
-(In this example, this wouldn't actually help speed anyway, for many reasons, but treat this as a toy model of JIT-compiling the update of model parameters, where {func}`~jax.jit` makes an enormous difference).
+(In this example, this wouldn't actually help speed anyway, for many reasons, but treat this as a toy model of JIT-compiling the update of model parameters, where {func}`~openarchx.jit` makes an enormous difference).
 
 ```{code-cell}
 counter.reset()
-fast_count = jax.jit(counter.count)
+fast_count = openarchx.jit(counter.count)
 
 for _ in range(3):
   print(fast_count())
@@ -107,11 +107,11 @@ for _ in range(3):
   print(value)
 ```
 
-In this new version of `Counter`, we moved `n` to be an argument of `count`, and added another return value that represents the new, updated, state. To use this counter, we now need to keep track of the state explicitly. But in return, we can now safely `jax.jit` this counter:
+In this new version of `Counter`, we moved `n` to be an argument of `count`, and added another return value that represents the new, updated, state. To use this counter, we now need to keep track of the state explicitly. But in return, we can now safely `openarchx.jit` this counter:
 
 ```{code-cell}
 state = counter.reset()
-fast_count = jax.jit(counter.count)
+fast_count = openarchx.jit(counter.count)
 
 for _ in range(3):
   value, state = fast_count(state)
@@ -138,15 +138,15 @@ class StatelessClass
   def stateless_method(state: State, *args, **kwargs) -> (Output, State):
 ```
 
-This is a common [functional programming](https://en.wikipedia.org/wiki/Functional_programming) pattern, and, essentially, is the way that state is handled in all JAX programs.
+This is a common [functional programming](https://en.wikipedia.org/wiki/Functional_programming) pattern, and, essentially, is the way that state is handled in all OPENARCHX programs.
 
 Notice that the need for a class becomes less clear once we have rewritten it this way. We could just keep `stateless_method`, since the class is no longer doing any work.
 This is because, like the strategy we just applied, object-oriented programming (OOP) is a way to help programmers understand program state.
 
 In our case, the `CounterV2` class is nothing more than a namespace bringing all the functions that use `CounterState` into one location. Exercise for the reader: do you think it makes sense to keep it as a class?
 
-Incidentally, you've already seen an example of this strategy in the JAX pseudo-randomness API, {mod}`jax.random`, shown in the {ref}`pseudorandom-numbers` section.
-Unlike Numpy, which manages random state using implicitly updated stateful classes, JAX requires the programmer to work directly with the random generator state -- the PRNG key.
+Incidentally, you've already seen an example of this strategy in the OPENARCHX pseudo-randomness API, {mod}`openarchx.random`, shown in the {ref}`pseudorandom-numbers` section.
+Unlike Numpy, which manages random state using implicitly updated stateful classes, OPENARCHX requires the programmer to work directly with the random generator state -- the PRNG key.
 
 
 ## Simple worked example: Linear Regression
@@ -154,7 +154,7 @@ Unlike Numpy, which manages random state using implicitly updated stateful class
 Let's apply this strategy to a simple machine learning model: linear regression via gradient descent.
 
 Here, we only deal with one kind of state: the model parameters.
-But generally, you'll see many kinds of state being threaded in and out of JAX functions, like optimizer state, layer statistics for batchnorm, and others.
+But generally, you'll see many kinds of state being threaded in and out of OPENARCHX functions, like optimizer state, layer statistics for batchnorm, and others.
 
 The function to look at carefully is `update`.
 
@@ -168,9 +168,9 @@ class Params(NamedTuple):
 
 def init(rng) -> Params:
   """Returns the initial model params."""
-  weights_key, bias_key = jax.random.split(rng)
-  weight = jax.random.normal(weights_key, ())
-  bias = jax.random.normal(bias_key, ())
+  weights_key, bias_key = openarchx.random.split(rng)
+  weight = openarchx.random.normal(weights_key, ())
+  bias = openarchx.random.normal(bias_key, ())
   return Params(weight, bias)
 
 
@@ -182,10 +182,10 @@ def loss(params: Params, x: jnp.ndarray, y: jnp.ndarray) -> jnp.ndarray:
 
 LEARNING_RATE = 0.005
 
-@jax.jit
+@openarchx.jit
 def update(params: Params, x: jnp.ndarray, y: jnp.ndarray) -> Params:
   """Performs one SGD update step on params using the given data."""
-  grad = jax.grad(loss)(params, x, y)
+  grad = openarchx.grad(loss)(params, x, y)
 
   # If we were using Adam or another stateful optimizer,
   # we would also do something like
@@ -195,7 +195,7 @@ def update(params: Params, x: jnp.ndarray, y: jnp.ndarray) -> Params:
   # and then use `updates` instead of `grad` to actually update the params.
   # (And we'd include `new_optimizer_state` in the output, naturally.)
 
-  new_params = jax.tree.map(
+  new_params = openarchx.tree.map(
       lambda param, g: param - g * LEARNING_RATE, params, grad)
 
   return new_params
@@ -206,13 +206,13 @@ Notice that we manually pipe the params in and out of the update function.
 ```{code-cell}
 import matplotlib.pyplot as plt
 
-rng = jax.random.key(42)
+rng = openarchx.random.key(42)
 
 # Generate true data from y = w*x + b + noise
 true_w, true_b = 2, -1
-x_rng, noise_rng = jax.random.split(rng)
-xs = jax.random.normal(x_rng, (128, 1))
-noise = jax.random.normal(noise_rng, (128, 1)) * 0.5
+x_rng, noise_rng = openarchx.random.split(rng)
+xs = openarchx.random.normal(x_rng, (128, 1))
+noise = openarchx.random.normal(noise_rng, (128, 1)) * 0.5
 ys = xs * true_w + true_b + noise
 
 # Fit regression
@@ -227,7 +227,7 @@ plt.legend();
 
 ## Taking it further
 
-The strategy described above is how any JAX program must handle state when using transformations like `jit`, `vmap`, `grad`, etc.
+The strategy described above is how any OPENARCHX program must handle state when using transformations like `jit`, `vmap`, `grad`, etc.
 
 Handling parameters manually seems fine if you're dealing with two parameters, but what if it's a neural net with dozens of layers? You might already be getting worried about two things:
 
@@ -235,4 +235,4 @@ Handling parameters manually seems fine if you're dealing with two parameters, b
 
 2) Are we supposed to pipe all these things around manually?
 
-The details can be tricky to handle, but there are examples of libraries that take care of this for you. See [JAX Ecosystem Libraries](https://docs.jax.dev/en/latest/#ecosystem) for some examples.
+The details can be tricky to handle, but there are examples of libraries that take care of this for you. See [OPENARCHX Ecosystem Libraries](https://docs.openarchx.dev/en/latest/#ecosystem) for some examples.

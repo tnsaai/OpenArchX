@@ -19,35 +19,35 @@ kernelspec:
 
 Do you have exploding gradients? Are NaNs making you gnash your teeth? Just want
 to poke around the intermediate values in your computation? This section
-introduces you to a set of built-in JAX debugging methods that you can use with
-various JAX transformations.
+introduces you to a set of built-in OPENARCHX debugging methods that you can use with
+various OPENARCHX transformations.
 
 **Summary:**
 
-- Use {func}`jax.debug.print` to print values to stdout in `jax.jit`-,`jax.pmap`-, and `pjit`-decorated functions,
-  and {func}`jax.debug.breakpoint` to pause execution of your compiled function to inspect values in the call stack.
-- {mod}`jax.experimental.checkify` lets you add `jit`-able runtime error checking (e.g. out of bounds indexing) to your JAX
+- Use {func}`openarchx.debug.print` to print values to stdout in `openarchx.jit`-,`openarchx.pmap`-, and `pjit`-decorated functions,
+  and {func}`openarchx.debug.breakpoint` to pause execution of your compiled function to inspect values in the call stack.
+- {mod}`openarchx.experimental.checkify` lets you add `jit`-able runtime error checking (e.g. out of bounds indexing) to your OPENARCHX
   code.
-- JAX offers config flags and context managers that enable catching errors more easily. For example, enable the
-  `jax_debug_nans` flag to automatically detect when NaNs are produced in `jax.jit`-compiled code and enable the
+- OPENARCHX offers config flags and context managers that enable catching errors more easily. For example, enable the
+  `jax_debug_nans` flag to automatically detect when NaNs are produced in `openarchx.jit`-compiled code and enable the
   `jax_disable_jit` flag to disable JIT-compilation.
 
-## `jax.debug.print` for simple inspection
+## `openarchx.debug.print` for simple inspection
 
 Here is a rule of thumb:
 
-- Use {func}`jax.debug.print` for traced (dynamic) array values with {func}`jax.jit`, {func}`jax.vmap` and others.
+- Use {func}`openarchx.debug.print` for traced (dynamic) array values with {func}`openarchx.jit`, {func}`openarchx.vmap` and others.
 - Use Python {func}`print` for static values, such as dtypes and array shapes.
 
-Recall from {ref}`jit-compilation` that when transforming a function with {func}`jax.jit`,
+Recall from {ref}`jit-compilation` that when transforming a function with {func}`openarchx.jit`,
 the Python code is executed with abstract tracers in place of your arrays. Because of this,
 the Python {func}`print` function will only print this tracer value:
 
 ```{code-cell}
-import jax
-import jax.numpy as jnp
+import openarchx
+import openarchx.numpy as jnp
 
-@jax.jit
+@openarchx.jit
 def f(x):
   print("print(x) ->", x)
   y = jnp.sin(x)
@@ -58,74 +58,74 @@ result = f(2.)
 ```
 
 Python's `print` executes at trace-time, before the runtime values exist.
-If you want to print the actual runtime values, you can use {func}`jax.debug.print`:
+If you want to print the actual runtime values, you can use {func}`openarchx.debug.print`:
 
 ```{code-cell}
-@jax.jit
+@openarchx.jit
 def f(x):
-  jax.debug.print("jax.debug.print(x) -> {x}", x=x)
+  openarchx.debug.print("openarchx.debug.print(x) -> {x}", x=x)
   y = jnp.sin(x)
-  jax.debug.print("jax.debug.print(y) -> {y}", y=y)
+  openarchx.debug.print("openarchx.debug.print(y) -> {y}", y=y)
   return y
 
 result = f(2.)
 ```
 
-Similarly, within {func}`jax.vmap`, using Python's `print` will only print the tracer;
-to print the values being mapped over, use {func}`jax.debug.print`:
+Similarly, within {func}`openarchx.vmap`, using Python's `print` will only print the tracer;
+to print the values being mapped over, use {func}`openarchx.debug.print`:
 
 ```{code-cell}
 def f(x):
-  jax.debug.print("jax.debug.print(x) -> {}", x)
+  openarchx.debug.print("openarchx.debug.print(x) -> {}", x)
   y = jnp.sin(x)
-  jax.debug.print("jax.debug.print(y) -> {}", y)
+  openarchx.debug.print("openarchx.debug.print(y) -> {}", y)
   return y
 
 xs = jnp.arange(3.)
 
-result = jax.vmap(f)(xs)
+result = openarchx.vmap(f)(xs)
 ```
 
-Here's the result with {func}`jax.lax.map`, which is a sequential map rather than a
+Here's the result with {func}`openarchx.lax.map`, which is a sequential map rather than a
 vectorization:
 
 ```{code-cell}
-result = jax.lax.map(f, xs)
+result = openarchx.lax.map(f, xs)
 ```
 
-Notice the order is different, as {func}`jax.vmap` and {func}`jax.lax.map` compute the same results in different ways. When debugging, the evaluation order details are exactly what you may need to inspect.
+Notice the order is different, as {func}`openarchx.vmap` and {func}`openarchx.lax.map` compute the same results in different ways. When debugging, the evaluation order details are exactly what you may need to inspect.
 
-Below is an example with {func}`jax.grad`, where {func}`jax.debug.print` only prints the forward pass. In this case, the behavior is similar to Python's {func}`print`, but it's consistent if you apply {func}`jax.jit` during the call.
+Below is an example with {func}`openarchx.grad`, where {func}`openarchx.debug.print` only prints the forward pass. In this case, the behavior is similar to Python's {func}`print`, but it's consistent if you apply {func}`openarchx.jit` during the call.
 
 ```{code-cell}
 def f(x):
-  jax.debug.print("jax.debug.print(x) -> {}", x)
+  openarchx.debug.print("openarchx.debug.print(x) -> {}", x)
   return x ** 2
 
-result = jax.grad(f)(1.)
+result = openarchx.grad(f)(1.)
 ```
 
-Sometimes, when the arguments don't depend on one another, calls to {func}`jax.debug.print` may print them in a different order when staged out with a JAX transformation. If you need the original order, such as `x: ...` first and then `y: ...` second, add the `ordered=True` parameter.
+Sometimes, when the arguments don't depend on one another, calls to {func}`openarchx.debug.print` may print them in a different order when staged out with a OPENARCHX transformation. If you need the original order, such as `x: ...` first and then `y: ...` second, add the `ordered=True` parameter.
 
 For example:
 
 ```{code-cell}
-@jax.jit
+@openarchx.jit
 def f(x, y):
-  jax.debug.print("jax.debug.print(x) -> {}", x, ordered=True)
-  jax.debug.print("jax.debug.print(y) -> {}", y, ordered=True)
+  openarchx.debug.print("openarchx.debug.print(x) -> {}", x, ordered=True)
+  openarchx.debug.print("openarchx.debug.print(y) -> {}", y, ordered=True)
   return x + y
 
 f(1, 2)
 ```
 
-To learn more about {func}`jax.debug.print` and its Sharp Bits, refer to {ref}`advanced-debugging`.
+To learn more about {func}`openarchx.debug.print` and its Sharp Bits, refer to {ref}`advanced-debugging`.
 
-## `jax.debug.breakpoint` for `pdb`-like debugging
+## `openarchx.debug.breakpoint` for `pdb`-like debugging
 
-**Summary:** Use {func}`jax.debug.breakpoint` to pause the execution of your JAX program to inspect values.
+**Summary:** Use {func}`openarchx.debug.breakpoint` to pause the execution of your OPENARCHX program to inspect values.
 
-To pause your compiled JAX program during certain points during debugging, you can use {func}`jax.debug.breakpoint`. The prompt is similar to Python `pdb`, and it allows you to inspect the values in the call stack. In fact, {func}`jax.debug.breakpoint` is an application of {func}`jax.debug.callback` that captures information about the call stack.
+To pause your compiled OPENARCHX program during certain points during debugging, you can use {func}`openarchx.debug.breakpoint`. The prompt is similar to Python `pdb`, and it allows you to inspect the values in the call stack. In fact, {func}`openarchx.debug.breakpoint` is an application of {func}`openarchx.debug.callback` that captures information about the call stack.
 
 To print all available commands during a `breakpoint` debugging session, use the `help` command. (Full debugger commands, the Sharp Bits, its strengths and limitations are covered in {ref}`advanced-debugging`.)
 
@@ -134,18 +134,18 @@ Here is an example of what a debugger session might look like:
 ```{code-cell}
 :tags: [skip-execution]
 
-@jax.jit
+@openarchx.jit
 def f(x):
   y, z = jnp.sin(x), jnp.cos(x)
-  jax.debug.breakpoint()
+  openarchx.debug.breakpoint()
   return y * z
 
 f(2.) # ==> Pauses during execution
 ```
 
-![JAX debugger](_static/debugger.gif)
+![OPENARCHX debugger](_static/debugger.gif)
 
-For value-dependent breakpointing, you can use runtime conditionals like {func}`jax.lax.cond`:
+For value-dependent breakpointing, you can use runtime conditionals like {func}`openarchx.lax.cond`:
 
 ```{code-cell}
 def breakpoint_if_nonfinite(x):
@@ -153,10 +153,10 @@ def breakpoint_if_nonfinite(x):
   def true_fn(x):
     pass
   def false_fn(x):
-    jax.debug.breakpoint()
-  jax.lax.cond(is_finite, true_fn, false_fn, x)
+    openarchx.debug.breakpoint()
+  openarchx.lax.cond(is_finite, true_fn, false_fn, x)
 
-@jax.jit
+@openarchx.jit
 def f(x, y):
   z = x / y
   breakpoint_if_nonfinite(z)
@@ -171,12 +171,12 @@ f(2., 1.) # ==> No breakpoint
 f(2., 0.) # ==> Pauses during execution
 ```
 
-## `jax.debug.callback` for more control during debugging
+## `openarchx.debug.callback` for more control during debugging
 
-Both {func}`jax.debug.print` and {func}`jax.debug.breakpoint` are implemented using
-the more flexible {func}`jax.debug.callback`, which gives greater control over the
+Both {func}`openarchx.debug.print` and {func}`openarchx.debug.breakpoint` are implemented using
+the more flexible {func}`openarchx.debug.callback`, which gives greater control over the
 host-side logic executed via a Python callback.
-It is compatible with {func}`jax.jit`, {func}`jax.vmap`, {func}`jax.grad` and other
+It is compatible with {func}`openarchx.jit`, {func}`openarchx.vmap`, {func}`openarchx.grad` and other
 transformations (refer to the {ref}`external-callbacks-flavors-of-callback` table in
 {ref}`external-callbacks` for more information).
 
@@ -188,39 +188,39 @@ import logging
 def log_value(x):
   logging.warning(f'Logged value: {x}')
 
-@jax.jit
+@openarchx.jit
 def f(x):
-  jax.debug.callback(log_value, x)
+  openarchx.debug.callback(log_value, x)
   return x
 
 f(1.0);
 ```
 
-This callback is compatible with other transformations, including {func}`jax.vmap` and {func}`jax.grad`:
+This callback is compatible with other transformations, including {func}`openarchx.vmap` and {func}`openarchx.grad`:
 
 ```{code-cell}
 x = jnp.arange(5.0)
-jax.vmap(f)(x);
+openarchx.vmap(f)(x);
 ```
 
 ```{code-cell}
-jax.grad(f)(1.0);
+openarchx.grad(f)(1.0);
 ```
 
-This can make {func}`jax.debug.callback` useful for general-purpose debugging.
+This can make {func}`openarchx.debug.callback` useful for general-purpose debugging.
 
-You can learn more about {func}`jax.debug.callback` and other kinds of JAX callbacks in {ref}`external-callbacks`.
+You can learn more about {func}`openarchx.debug.callback` and other kinds of OPENARCHX callbacks in {ref}`external-callbacks`.
 
 Read more in [](debugging/print_breakpoint).
 
-## Functional error checks with `jax.experimental.checkify`
+## Functional error checks with `openarchx.experimental.checkify`
 
-**Summary:** Checkify lets you add `jit`-able runtime error checking (e.g. out of bounds indexing) to your JAX code. Use the `checkify.checkify` transformation together with the assert-like `checkify.check` function to add runtime checks to JAX code:
+**Summary:** Checkify lets you add `jit`-able runtime error checking (e.g. out of bounds indexing) to your OPENARCHX code. Use the `checkify.checkify` transformation together with the assert-like `checkify.check` function to add runtime checks to OPENARCHX code:
 
 ```python
-from jax.experimental import checkify
-import jax
-import jax.numpy as jnp
+from openarchx.experimental import checkify
+import openarchx
+import openarchx.numpy as jnp
 
 def f(x, i):
   checkify.check(i >= 0, "index needs to be non-negative!")
@@ -230,7 +230,7 @@ def f(x, i):
 
 jittable_f = checkify.checkify(f)
 
-err, z = jax.jit(jittable_f)(jnp.ones((5,)), -1)
+err, z = openarchx.jit(jittable_f)(jnp.ones((5,)), -1)
 print(err.get())
 # >> index needs to be non-negative! (check failed at <...>:6 (f))
 ```
@@ -256,22 +256,22 @@ err.throw()
 
 Read more in [](debugging/checkify_guide).
 
-### Throwing Python errors with JAX's debug flags
+### Throwing Python errors with OPENARCHX's debug flags
 
-**Summary:** Enable the `jax_debug_nans` flag to automatically detect when NaNs are produced in `jax.jit`-compiled code (but not in `jax.pmap` or `jax.pjit`-compiled code) and enable the `jax_disable_jit` flag to disable JIT-compilation, enabling use of traditional Python debugging tools like `print` and `pdb`.
+**Summary:** Enable the `jax_debug_nans` flag to automatically detect when NaNs are produced in `openarchx.jit`-compiled code (but not in `openarchx.pmap` or `openarchx.pjit`-compiled code) and enable the `jax_disable_jit` flag to disable JIT-compilation, enabling use of traditional Python debugging tools like `print` and `pdb`.
 
 ```python
-import jax
-jax.config.update("jax_debug_nans", True)
+import openarchx
+openarchx.config.update("jax_debug_nans", True)
 
 def f(x, y):
   return x / y
 
-jax.jit(f)(0., 0.)  # ==> raises FloatingPointError exception!
+openarchx.jit(f)(0., 0.)  # ==> raises FloatingPointError exception!
 ```
 
 Read more in [](debugging/flags).
 
 ## Next steps
 
-Check out the {ref}`advanced-debugging` to learn more about debugging in JAX.
+Check out the {ref}`advanced-debugging` to learn more about debugging in OPENARCHX.

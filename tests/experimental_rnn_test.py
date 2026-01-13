@@ -1,4 +1,4 @@
-# Copyright 2022 The JAX Authors.
+# Copyright 2022 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -14,11 +14,11 @@
 from functools import partial
 from absl.testing import absltest
 import numpy as np
-import jax
-import jax.numpy as jnp
-from jax._src import config
-from jax._src import test_util as jtu
-from jax.experimental import rnn
+import openarchx
+import openarchx.numpy as jnp
+from openarchx._src import config
+from openarchx._src import test_util as jtu
+from openarchx.experimental import rnn
 
 config.parse_flags_with_absl()
 
@@ -35,7 +35,7 @@ class RnnTest(jtu.JaxTestCase):
       bidirectional=[True, False],
   )
   @jtu.run_on_devices("cuda", "rocm")
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def test_lstm(self, batch_size: int, seq_len: int, input_size: int,
                 hidden_size: int, num_layers: int, bidirectional: bool):
     # TODO(ruturaj4): Bidirectional doesn't quite work well with rocm.
@@ -43,18 +43,18 @@ class RnnTest(jtu.JaxTestCase):
       self.skipTest("Bidirectional mode is not available for ROCm.")
 
     num_directions = 2 if bidirectional else 1
-    seq_length_key, root_key = jax.random.split(jax.random.PRNGKey(0))
+    seq_length_key, root_key = openarchx.random.split(openarchx.random.PRNGKey(0))
 
-    seq_lengths = jax.random.randint(
+    seq_lengths = openarchx.random.randint(
       seq_length_key, (batch_size,), 1, seq_len, dtype=jnp.int32)
 
-    k1, k2, k3, k4 = jax.random.split(root_key, 4)
-    x = jax.random.normal(
+    k1, k2, k3, k4 = openarchx.random.split(root_key, 4)
+    x = openarchx.random.normal(
         k1, (batch_size, seq_len, input_size), dtype=jnp.float32)
-    h_0 = jax.random.normal(
+    h_0 = openarchx.random.normal(
         k2, (num_directions * num_layers, batch_size, hidden_size),
         dtype=jnp.float32)
-    c_0 = jax.random.normal(
+    c_0 = openarchx.random.normal(
         k3, (num_directions * num_layers, batch_size, hidden_size),
         dtype=jnp.float32)
     weights = rnn.init_lstm_weight(k4, input_size, hidden_size, num_layers,
@@ -80,7 +80,7 @@ class RnnTest(jtu.JaxTestCase):
 
     jtu.check_grads(f, (weights, x, h_0, c_0), modes=["rev"], order=1, atol=5E-3, rtol=5E-3)
 
-    (loss, (y, h_n, c_n)), weights_grad = jax.value_and_grad(f, has_aux=True)(
+    (loss, (y, h_n, c_n)), weights_grad = openarchx.value_and_grad(f, has_aux=True)(
         weights, x, h_0, c_0)
 
     def g(weights, x, h_0, c_0):
@@ -107,7 +107,7 @@ class RnnTest(jtu.JaxTestCase):
       return loss, (y_ref, h_n_ref, c_n_ref)
 
     (loss_ref, (y_ref, h_n_ref, c_n_ref)), weights_grad_ref = (
-        jax.value_and_grad(g, has_aux=True)(weights, x, h_0, c_0))
+        openarchx.value_and_grad(g, has_aux=True)(weights, x, h_0, c_0))
 
     self.assertAllClose(weights_grad_ref, weights_grad, rtol=1e-5, atol=1e-5)
     np.testing.assert_allclose(loss_ref, loss, rtol=1e-05, atol=1e-5)
@@ -128,23 +128,23 @@ class RnnTest(jtu.JaxTestCase):
 
     num_directions = 2 if bidirectional else 1
 
-    seq_lengths = jax.random.randint(
-      jax.random.PRNGKey(0), (batch_size,), 0, seq_len, dtype=jnp.int32)
+    seq_lengths = openarchx.random.randint(
+      openarchx.random.PRNGKey(0), (batch_size,), 0, seq_len, dtype=jnp.int32)
 
-    root_key = jax.random.PRNGKey(1)
-    k1, k2, k3, k4 = jax.random.split(root_key, 4)
-    x = jax.random.normal(
+    root_key = openarchx.random.PRNGKey(1)
+    k1, k2, k3, k4 = openarchx.random.split(root_key, 4)
+    x = openarchx.random.normal(
         k1, (batch_size, seq_len, input_size), dtype=jnp.float32)
-    h_0 = jax.random.normal(
+    h_0 = openarchx.random.normal(
         k2, (num_directions * num_layers, batch_size, hidden_size),
         dtype=jnp.float32)
-    c_0 = jax.random.normal(
+    c_0 = openarchx.random.normal(
         k3, (num_directions * num_layers, batch_size, hidden_size),
         dtype=jnp.float32)
     weights = rnn.init_lstm_weight(k4, input_size, hidden_size, num_layers,
                                    bidirectional)
 
-    @partial(jax.value_and_grad, has_aux=True)
+    @partial(openarchx.value_and_grad, has_aux=True)
     def f(weights, x, h_0, c_0):
       W_ih, W_hh, b_ih, b_hh = rnn.unpack_lstm_weights(weights, input_size,
                                                       hidden_size, num_layers,
@@ -189,11 +189,11 @@ class RnnTest(jtu.JaxTestCase):
         bidirectional = False
         num_directions = 2 if bidirectional else 1
         num_layers = 1
-        x = jax.random.normal(k1, (batch_size, seq_len, input_size), dtype=jnp.float32)
-        h_0 = jax.random.normal(
+        x = openarchx.random.normal(k1, (batch_size, seq_len, input_size), dtype=jnp.float32)
+        h_0 = openarchx.random.normal(
             k2, (num_directions * num_layers, batch_size, hidden_size),
             dtype=jnp.float32)
-        c_0 = jax.random.normal(
+        c_0 = openarchx.random.normal(
             k3, (num_directions * num_layers, batch_size, hidden_size),
             dtype=jnp.float32)
         seq_lengths = jnp.ones((batch_size,), dtype=jnp.int32) * seq_len
@@ -211,8 +211,8 @@ class RnnTest(jtu.JaxTestCase):
             dropout=False,
             bidirectional=bidirectional)
 
-    k = jax.random.split(jax.random.PRNGKey(1), 4)
-    stablehlo = jax.jit(f).lower(*k).as_text("stablehlo")
+    k = openarchx.random.split(openarchx.random.PRNGKey(1), 4)
+    stablehlo = openarchx.jit(f).lower(*k).as_text("stablehlo")
     self.assertIn('"\\01\\00\\00\\00\\01\\00\\00\\00\\01\\00\\00\\00\\01\\00\\00\\00\\01\\00\\00\\00\\00\\00\\00\\00\\00\\00\\00\\00\\01\\00\\00\\00@\\03\\80\\00\\00\\00\\00\\00@\\01\\00\\00\\00\\00\\00\\00"',
                     stablehlo)
 
@@ -223,15 +223,15 @@ class RnnTest(jtu.JaxTestCase):
     num_layers, hidden_size = 1, 256
     num_params = rnn.get_num_params_in_lstm(
         input_size, hidden_size, num_layers, True)
-    x = jax.ShapeDtypeStruct(
+    x = openarchx.ShapeDtypeStruct(
         (batch_size, max_seq_length, input_size), jnp.float32)
-    h_0 = jax.ShapeDtypeStruct(
+    h_0 = openarchx.ShapeDtypeStruct(
         (2 * num_layers, batch_size, hidden_size), jnp.float32)
-    c_0 = jax.ShapeDtypeStruct(
+    c_0 = openarchx.ShapeDtypeStruct(
         (2 * num_layers, batch_size, hidden_size), jnp.float32)
-    weights = jax.ShapeDtypeStruct((num_params,), jnp.float32)
-    seq_lengths = jax.ShapeDtypeStruct((batch_size,), jnp.int32)
-    fun = jax.jit(partial(
+    weights = openarchx.ShapeDtypeStruct((num_params,), jnp.float32)
+    seq_lengths = openarchx.ShapeDtypeStruct((batch_size,), jnp.int32)
+    fun = openarchx.jit(partial(
         rnn.lstm, input_size=input_size, hidden_size=hidden_size,
         num_layers=num_layers, dropout=0.0, bidirectional=True))
     fun.lower(x, h_0, c_0, weights, seq_lengths)  # Doesn't crash.

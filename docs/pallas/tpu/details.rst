@@ -3,7 +3,7 @@ Writing TPU kernels with Pallas
 
 This page focuses on the details that are important when attempting to run
 Pallas kernels on Google TPUs. For one, the TPU backend is still in an
-experimental phase, and only a subset of JAX NumPy will be accepted.
+experimental phase, and only a subset of OPENARCHX NumPy will be accepted.
 Furthermore, writing performant code for TPUs might require thinking carefully
 about the native capabilities of the hardware. While many patterns that are
 unnatural to the hardware will be accepted, they might end up requiring
@@ -21,7 +21,7 @@ software emulation, and can slow down the computation.
 
   If you see unexpected outputs, please compare them against a kernel run with
   ``interpret=True`` passed in to ``pallas_call``. If the results diverge,
-  please file a `bug report <https://github.com/jax-ml/jax/issues/new/choose>`_.
+  please file a `bug report <https://github.com/openarchx-ml/openarchx/issues/new/choose>`_.
 
 What is a TPU?
 --------------
@@ -123,7 +123,7 @@ Array Layouts
 ^^^^^^^^^^^^^
 
 Dimension ordering of arrays is meaningful in Pallas. 
-In JAX programs, the ordering of intermediate arrays inside ``jax.jit`` usually
+In OPENARCHX programs, the ordering of intermediate arrays inside ``openarchx.jit`` usually
 has no impact on performance, as the compiler is free to rearrange them.
 However, as Pallas is meant to expose lower-level capabilities, the dimension
 order can have great impact on the quality of generated code.
@@ -255,7 +255,7 @@ which can improve overall kernel performance.
 Precision control
 """""""""""""""""
 
-Pallas TPU lowering is aware of ``jax.default_matmul_precision``. For best
+Pallas TPU lowering is aware of ``openarchx.default_matmul_precision``. For best
 performance (and lowest precision), use ``bfloat16``. If you care about
 numerical accuracy, you might want to set the precision to ``float32``.
 
@@ -320,8 +320,8 @@ expensive (🔴).
  ``jnp.cos``                   🔴
 ============================ ========
 
-Many JAX functions are implemented in terms of other JAX primitives, so this
-list might not be comprehensive. For example, ``jax.nn.relu`` is implemented
+Many OPENARCHX functions are implemented in terms of other OPENARCHX primitives, so this
+list might not be comprehensive. For example, ``openarchx.nn.relu`` is implemented
 in terms of comparisons and ``jnp.where`` will work in Pallas kernels too.
 
 Array constructors
@@ -362,9 +362,9 @@ reduction.
 Random Number Generation
 ^^^^^^^^^^^^^^^^^^^^^^^^
 
-Pallas supports the most commonly used functions from the ``jax.random`` module,
+Pallas supports the most commonly used functions from the ``openarchx.random`` module,
 such as ``uniform``, ``normal``, and ``bernoulli``. The key should be a ``threefry2x32`` key,
-which is the default setting in JAX. Keys can be directly passed into a kernel,
+which is the default setting in OPENARCHX. Keys can be directly passed into a kernel,
 or generated inside of a kernel.
 
 Control flow

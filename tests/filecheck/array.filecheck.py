@@ -1,4 +1,4 @@
-# Copyright 2021 The JAX Authors.
+# Copyright 2021 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -19,13 +19,13 @@
 from absl import app
 from functools import partial
 
-import jax
-from jax import lax
+import openarchx
+from openarchx import lax
 import numpy as np
 
-from jax.tests.filecheck.jax_filecheck_helpers import print_ir
+from openarchx.tests.filecheck.jax_filecheck_helpers import print_ir
 
-jax.config.update("jax_enable_x64", True)
+openarchx.config.update("jax_enable_x64", True)
 
 
 def main(_):

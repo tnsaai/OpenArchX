@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors. All Rights Reserved.
+# Copyright 2025 The OPENARCHX Authors. All Rights Reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -14,21 +14,21 @@
 # ==============================================================================
 
 from absl.testing import absltest, parameterized
-import jax
-from jax._src import config
-from jax._src import test_util as jtu
-from jax._src.interpreters import mlir
-from jax._src.lib.mlir import ir
-from jax.experimental.mosaic.gpu import dialect as mgpu_dialect  # pylint: disable=g-importing-member
-import jax.numpy as jnp
+import openarchx
+from openarchx._src import config
+from openarchx._src import test_util as jtu
+from openarchx._src.interpreters import mlir
+from openarchx._src.lib.mlir import ir
+from openarchx.experimental.mosaic.gpu import dialect as mgpu_dialect  # pylint: disable=g-importing-member
+import openarchx.numpy as jnp
 import numpy as np
 try:
-  import jax._src.lib.mosaic_gpu  # noqa: F401
+  import openarchx._src.lib.mosaic_gpu  # noqa: F401
   HAS_MOSAIC_GPU = True
 except ImportError:
   HAS_MOSAIC_GPU = False
 else:
-  import jax.experimental.mosaic.gpu as mgpu
+  import openarchx.experimental.mosaic.gpu as mgpu
 
 
 # ruff: noqa: F405
@@ -40,7 +40,7 @@ class TestCase(parameterized.TestCase):
 
   def setUp(self):
     if not HAS_MOSAIC_GPU:
-      self.skipTest("jaxlib built without Mosaic GPU")
+      self.skipTest("openarchxlib built without Mosaic GPU")
     if (not jtu.test_device_matches(["cuda"]) or
         not jtu.is_cuda_compute_capability_at_least("9.0")):
       self.skipTest("Only works on GPU with capability >= sm90")
@@ -57,17 +57,17 @@ class TestCase(parameterized.TestCase):
 class ProfilerTest(TestCase):
 
   def test_multigpu(self):
-    if len(jax.devices()) < 2:
+    if len(openarchx.devices()) < 2:
       self.skipTest("Need at least 2 devices")
     def kernel(ctx, src, dst, _):
       mgpu.FragmentedArray.load_strided(src).store_untiled(dst)
     x = np.arange(64 * 64, dtype=jnp.float32).reshape(64, 64)
-    f = jax.jit(mgpu.as_gpu_kernel(
+    f = openarchx.jit(mgpu.as_gpu_kernel(
         kernel, (1, 1, 1), (128, 1, 1), x, x, ()
     ))
     # Make sure we can invoke the same program on different devices.
-    for xd in (jax.device_put(x, d) for d in jax.devices()[:2]):
-      jax.block_until_ready(f(xd))
+    for xd in (openarchx.device_put(x, d) for d in openarchx.devices()[:2]):
+      openarchx.block_until_ready(f(xd))
 
 
 if __name__ == "__main__":

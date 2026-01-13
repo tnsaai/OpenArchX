@@ -1,4 +1,4 @@
-# Copyright 2018 The JAX Authors.
+# Copyright 2018 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -14,15 +14,15 @@
 
 import unittest
 
-import jax
-from jax import lax
-from jax import numpy as jnp
-from jax._src import test_util as jtu
-from jax._src.tpu.linalg import eigh as lax_eigh
+import openarchx
+from openarchx import lax
+from openarchx import numpy as jnp
+from openarchx._src import test_util as jtu
+from openarchx._src.tpu.linalg import eigh as lax_eigh
 
 from absl.testing import absltest
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 
 linear_sizes = [16, 97, 128]

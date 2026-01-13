@@ -1,4 +1,4 @@
-# Copyright 2020 The JAX Authors.
+# Copyright 2020 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -19,17 +19,17 @@ from absl.testing import absltest
 import numpy as np
 import scipy.sparse.linalg
 
-import jax
-import jax.numpy as jnp
-import jax.scipy.sparse.linalg
-from jax import jit
-from jax import lax
-from jax.tree_util import register_pytree_node_class
+import openarchx
+import openarchx.numpy as jnp
+import openarchx.scipy.sparse.linalg
+from openarchx import jit
+from openarchx import lax
+from openarchx.tree_util import register_pytree_node_class
 
-import jax._src.scipy.sparse.linalg as sp_linalg
-from jax._src import config
-from jax._src import dtypes
-from jax._src import test_util as jtu
+import openarchx._src.scipy.sparse.linalg as sp_linalg
+from openarchx._src import config
+from openarchx._src import dtypes
+from openarchx._src import test_util as jtu
 
 config.parse_flags_with_absl()
 
@@ -52,9 +52,9 @@ def solver(func, A, b, M=None, atol=0.0, **kwargs):
   return x
 
 
-lax_cg = partial(solver, jax.scipy.sparse.linalg.cg)
-lax_gmres = partial(solver, jax.scipy.sparse.linalg.gmres)
-lax_bicgstab = partial(solver, jax.scipy.sparse.linalg.bicgstab)
+lax_cg = partial(solver, openarchx.scipy.sparse.linalg.cg)
+lax_gmres = partial(solver, openarchx.scipy.sparse.linalg.gmres)
+lax_bicgstab = partial(solver, openarchx.scipy.sparse.linalg.bicgstab)
 scipy_cg = partial(solver, scipy.sparse.linalg.cg)
 scipy_gmres = partial(solver, scipy.sparse.linalg.gmres)
 scipy_bicgstab = partial(solver, scipy.sparse.linalg.bicgstab)
@@ -156,14 +156,14 @@ class LaxBackedScipyTests(jtu.JaxTestCase):
     A = lambda x: 2 * x
     b = jnp.arange(9.0).reshape((3, 3))
     expected = b / 2
-    actual, _ = jax.scipy.sparse.linalg.cg(A, b)
+    actual, _ = openarchx.scipy.sparse.linalg.cg(A, b)
     self.assertAllClose(expected, actual)
 
   def test_cg_pytree(self):
     A = lambda x: {"a": x["a"] + 0.5 * x["b"], "b": 0.5 * x["a"] + x["b"]}
     b = {"a": 1.0, "b": -4.0}
     expected = {"a": 4.0, "b": -6.0}
-    actual, _ = jax.scipy.sparse.linalg.cg(A, b)
+    actual, _ = openarchx.scipy.sparse.linalg.cg(A, b)
     self.assertEqual(expected.keys(), actual.keys())
     self.assertAlmostEqual(expected["a"], actual["a"], places=6)
     self.assertAlmostEqual(expected["b"], actual["b"], places=6)
@@ -173,7 +173,7 @@ class LaxBackedScipyTests(jtu.JaxTestCase):
     A = CustomOperator(2 * jnp.eye(3))
     b = jnp.arange(9.0).reshape(3, 3)
     expected = b / 2
-    actual, _ = jax.scipy.sparse.linalg.cg(A, b)
+    actual, _ = openarchx.scipy.sparse.linalg.cg(A, b)
     self.assertAllClose(expected, actual)
 
   def test_cg_errors(self):
@@ -181,15 +181,15 @@ class LaxBackedScipyTests(jtu.JaxTestCase):
     b = jnp.zeros((2,))
     with self.assertRaisesRegex(
         ValueError, "x0 and b must have matching tree structure"):
-      jax.scipy.sparse.linalg.cg(A, {'x': b}, {'y': b})
+      openarchx.scipy.sparse.linalg.cg(A, {'x': b}, {'y': b})
     with self.assertRaisesRegex(
         ValueError, "x0 and b must have matching shape"):
-      jax.scipy.sparse.linalg.cg(A, b, b[:, np.newaxis])
+      openarchx.scipy.sparse.linalg.cg(A, b, b[:, np.newaxis])
     with self.assertRaisesRegex(ValueError, "must be a square matrix"):
-      jax.scipy.sparse.linalg.cg(jnp.zeros((3, 2)), jnp.zeros((2,)))
+      openarchx.scipy.sparse.linalg.cg(jnp.zeros((3, 2)), jnp.zeros((2,)))
     with self.assertRaisesRegex(
         TypeError, "linear operator must be either a function or ndarray"):
-      jax.scipy.sparse.linalg.cg([[1]], jnp.zeros((1,)))
+      openarchx.scipy.sparse.linalg.cg([[1]], jnp.zeros((1,)))
 
   def test_cg_without_pytree_equality(self):
 
@@ -206,11 +206,11 @@ class LaxBackedScipyTests(jtu.JaxTestCase):
     A = lambda x: MinimalPytree(2 * x.value)
     b = MinimalPytree(jnp.arange(5.0))
     expected = b.value / 2
-    actual, _ = jax.scipy.sparse.linalg.cg(A, b)
+    actual, _ = openarchx.scipy.sparse.linalg.cg(A, b)
     self.assertAllClose(expected, actual.value)
 
   def test_cg_weak_types(self):
-    x, _ = jax.scipy.sparse.linalg.bicgstab(lambda x: x, 1.0)
+    x, _ = openarchx.scipy.sparse.linalg.bicgstab(lambda x: x, 1.0)
     self.assertTrue(dtypes.is_weakly_typed(x))
 
   # BICGSTAB
@@ -269,7 +269,7 @@ class LaxBackedScipyTests(jtu.JaxTestCase):
     M = self._fetch_preconditioner(preconditioner, A, rng=rng)
     b = matmul_high_precision(A, solution)
     tol = shape[0] * float(jnp.finfo(dtype).eps)
-    x, info = jax.scipy.sparse.linalg.bicgstab(A, b, tol=tol, atol=tol,
+    x, info = openarchx.scipy.sparse.linalg.bicgstab(A, b, tol=tol, atol=tol,
                                                M=M)
     using_x64 = solution.dtype.kind in {np.float64, np.complex128}
     solution_tol = 1e-8 if using_x64 else 1e-4
@@ -288,11 +288,11 @@ class LaxBackedScipyTests(jtu.JaxTestCase):
     M = self._fetch_preconditioner(preconditioner, A, rng=rng)
     b = matmul_high_precision(A, solution)
     tol = shape[0] * float(jnp.finfo(A.dtype).eps)
-    x, info = jax.scipy.sparse.linalg.bicgstab(A, b, tol=tol, atol=tol, M=M)
+    x, info = openarchx.scipy.sparse.linalg.bicgstab(A, b, tol=tol, atol=tol, M=M)
     using_x64 = solution.dtype.kind in {np.float64, np.complex128}
     solution_tol = 1e-8 if using_x64 else 1e-4
     self.assertAllClose(x, solution, atol=solution_tol, rtol=solution_tol)
-    # solve = lambda A, b: jax.scipy.sparse.linalg.bicgstab(A, b)[0]
+    # solve = lambda A, b: openarchx.scipy.sparse.linalg.bicgstab(A, b)[0]
     # jtu.check_grads(solve, (A, b), order=1, rtol=3e-1)
 
 
@@ -300,13 +300,13 @@ class LaxBackedScipyTests(jtu.JaxTestCase):
     A = lambda x: {"a": x["a"] + 0.5 * x["b"], "b": 0.5 * x["a"] + x["b"]}
     b = {"a": 1.0, "b": -4.0}
     expected = {"a": 4.0, "b": -6.0}
-    actual, _ = jax.scipy.sparse.linalg.bicgstab(A, b)
+    actual, _ = openarchx.scipy.sparse.linalg.bicgstab(A, b)
     self.assertEqual(expected.keys(), actual.keys())
     self.assertAlmostEqual(expected["a"], actual["a"], places=5)
     self.assertAlmostEqual(expected["b"], actual["b"], places=5)
 
   def test_bicgstab_weak_types(self):
-    x, _ = jax.scipy.sparse.linalg.bicgstab(lambda x: x, 1.0)
+    x, _ = openarchx.scipy.sparse.linalg.bicgstab(lambda x: x, 1.0)
     self.assertTrue(dtypes.is_weakly_typed(x))
 
   @jtu.skip_on_devices('tpu')
@@ -314,7 +314,7 @@ class LaxBackedScipyTests(jtu.JaxTestCase):
     A = CustomOperator(2 * jnp.eye(3))
     b = jnp.arange(9.0).reshape(3, 3)
     expected = b / 2
-    actual, _ = jax.scipy.sparse.linalg.bicgstab(A, b)
+    actual, _ = openarchx.scipy.sparse.linalg.bicgstab(A, b)
     self.assertAllClose(expected, actual)
 
   # GMRES
@@ -378,7 +378,7 @@ class LaxBackedScipyTests(jtu.JaxTestCase):
     b = matmul_high_precision(A, solution)
     restart = shape[-1]
     tol = shape[0] * float(jnp.finfo(dtype).eps)
-    x, info = jax.scipy.sparse.linalg.gmres(A, b, tol=tol, atol=tol,
+    x, info = openarchx.scipy.sparse.linalg.gmres(A, b, tol=tol, atol=tol,
                                             restart=restart,
                                             M=M, solve_method=solve_method)
     using_x64 = solution.dtype.kind in {np.float64, np.complex128}
@@ -402,30 +402,30 @@ class LaxBackedScipyTests(jtu.JaxTestCase):
     b = matmul_high_precision(A, solution)
     restart = shape[-1]
     tol = shape[0] * float(jnp.finfo(A.dtype).eps)
-    x, info = jax.scipy.sparse.linalg.gmres(A, b, tol=tol, atol=tol,
+    x, info = openarchx.scipy.sparse.linalg.gmres(A, b, tol=tol, atol=tol,
                                             restart=restart,
                                             M=M, solve_method=solve_method)
     using_x64 = solution.dtype.kind in {np.float64, np.complex128}
     solution_tol = 1e-8 if using_x64 else 1e-4
     self.assertAllClose(x, solution, atol=solution_tol, rtol=solution_tol)
-    # solve = lambda A, b: jax.scipy.sparse.linalg.gmres(A, b)[0]
+    # solve = lambda A, b: openarchx.scipy.sparse.linalg.gmres(A, b)[0]
     # jtu.check_grads(solve, (A, b), order=1, rtol=2e-1)
 
   def test_gmres_pytree(self):
     A = lambda x: {"a": x["a"] + 0.5 * x["b"], "b": 0.5 * x["a"] + x["b"]}
     b = {"a": 1.0, "b": -4.0}
     expected = {"a": 4.0, "b": -6.0}
-    actual, _ = jax.scipy.sparse.linalg.gmres(A, b)
+    actual, _ = openarchx.scipy.sparse.linalg.gmres(A, b)
     self.assertEqual(expected.keys(), actual.keys())
     self.assertAlmostEqual(expected["a"], actual["a"], places=5)
     self.assertAlmostEqual(expected["b"], actual["b"], places=5)
 
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def test_gmres_matmul(self):
     A = CustomOperator(2 * jnp.eye(3))
     b = jnp.arange(9.0).reshape(3, 3)
     expected = b / 2
-    actual, _ = jax.scipy.sparse.linalg.gmres(A, b)
+    actual, _ = openarchx.scipy.sparse.linalg.gmres(A, b)
     self.assertAllClose(expected, actual)
 
   @jtu.sample_product(
@@ -454,7 +454,7 @@ class LaxBackedScipyTests(jtu.JaxTestCase):
     Q = jnp.array(Q)
     H = jnp.eye(n, n + 1, dtype=dtype)
 
-    @jax.tree_util.Partial
+    @openarchx.tree_util.Partial
     def A_mv(x):
       return matmul_high_precision(A, x)
     for k in range(n):
@@ -465,21 +465,21 @@ class LaxBackedScipyTests(jtu.JaxTestCase):
     self.assertAllClose(QAQ, H.T[:n, :], rtol=2e-5, atol=2e-5)
 
   def test_gmres_weak_types(self):
-    x, _ = jax.scipy.sparse.linalg.gmres(lambda x: x, 1.0)
+    x, _ = openarchx.scipy.sparse.linalg.gmres(lambda x: x, 1.0)
     self.assertTrue(dtypes.is_weakly_typed(x))
 
   def test_linear_solve_batching_via_jacrev(self):
-    # See https://github.com/jax-ml/jax/issues/14249
+    # See https://github.com/openarchx-ml/openarchx/issues/14249
     rng = np.random.RandomState(0)
     M = rng.randn(5, 5)
     A = np.dot(M, M.T)
     matvec = lambda x: (jnp.dot(A, x[0]), jnp.dot(A, x[1]))
 
     def f(b):
-      return jax.scipy.sparse.linalg.cg(matvec, (b, b))[0]
+      return openarchx.scipy.sparse.linalg.cg(matvec, (b, b))[0]
 
     b = rng.randn(5)
-    jax.jacrev(f)(b)  # doesn't crash
+    openarchx.jacrev(f)(b)  # doesn't crash
 
 
 if __name__ == "__main__":

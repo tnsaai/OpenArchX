@@ -2,7 +2,7 @@
 
 <!--* freshness: { reviewed: '2024-11-07' } *-->
 
-JAX has an optional disk cache for compiled programs. If enabled, JAX will
+OPENARCHX has an optional disk cache for compiled programs. If enabled, OPENARCHX will
 store copies of compiled programs on disk, which can save recompilation time
 when running the same or similar tasks repeatedly.
 
@@ -18,15 +18,15 @@ pip install etils
 ### Quick start
 
 ```python
-import jax
-import jax.numpy as jnp
+import openarchx
+import openarchx.numpy as jnp
 
-jax.config.update("jax_compilation_cache_dir", "/tmp/jax_cache")
-jax.config.update("jax_persistent_cache_min_entry_size_bytes", -1)
-jax.config.update("jax_persistent_cache_min_compile_time_secs", 0)
-jax.config.update("jax_persistent_cache_enable_xla_caches", "xla_gpu_per_fusion_autotune_cache_dir")
+openarchx.config.update("jax_compilation_cache_dir", "/tmp/jax_cache")
+openarchx.config.update("jax_persistent_cache_min_entry_size_bytes", -1)
+openarchx.config.update("jax_persistent_cache_min_compile_time_secs", 0)
+openarchx.config.update("jax_persistent_cache_enable_xla_caches", "xla_gpu_per_fusion_autotune_cache_dir")
 
-@jax.jit
+@openarchx.jit
 def f(x):
   return x + 1
 
@@ -37,7 +37,7 @@ f(x)
 ### Setting cache directory
 
 The compilation cache is enabled when the
-[cache location](https://github.com/jax-ml/jax/blob/jax-v0.4.26/jax/_src/config.py#L1206)
+[cache location](https://github.com/openarchx-ml/openarchx/blob/openarchx-v0.4.26/openarchx/_src/config.py#L1206)
 is set. This should be done prior to the first compilation. Set the location as
 follows:
 
@@ -56,16 +56,16 @@ import os
 os.environ["JAX_COMPILATION_CACHE_DIR"] = "/tmp/jax_cache"
 ```
 
-(2) Using `jax.config.update()`
+(2) Using `openarchx.config.update()`
 
 ```python
-jax.config.update("jax_compilation_cache_dir", "/tmp/jax_cache")
+openarchx.config.update("jax_compilation_cache_dir", "/tmp/jax_cache")
 ```
 
-(3) Using [`set_cache_dir()`](https://github.com/jax-ml/jax/blob/jax-v0.4.26/jax/experimental/compilation_cache/compilation_cache.py#L18)
+(3) Using [`set_cache_dir()`](https://github.com/openarchx-ml/openarchx/blob/openarchx-v0.4.26/openarchx/experimental/compilation_cache/compilation_cache.py#L18)
 
 ```python
-from jax.experimental.compilation_cache import compilation_cache as cc
+from openarchx.experimental.compilation_cache import compilation_cache as cc
 cc.set_cache_dir("/tmp/jax_cache")
 ```
 
@@ -90,7 +90,7 @@ Note that both criteria need to be satisfied for a function to be cached.
 
 ### Additional caching
 
-XLA supports additional caching mechanism which can be enabled alongside JAX's
+XLA supports additional caching mechanism which can be enabled alongside OPENARCHX's
 persistent compilation cache to further improve recompilation time.
 
 * `jax_persistent_cache_enable_xla_caches`: Possible values:
@@ -134,7 +134,7 @@ Cloud Storage (GCS) bucket. We recommend the following configuration:
 
 It is **recommended** to use
 [Google Cloud Storage Fuse](https://cloud.google.com/storage/docs/cloud-storage-fuse)
-to mount the GCS bucket as a local directory. This is because when running JAX
+to mount the GCS bucket as a local directory. This is because when running OPENARCHX
 in a multi-node setup, multiple nodes might try to write to the cache
 simultaneously, leading to GCS rate-limit errors. GCSFuse handles this by
 ensuring that only one process can write to a file at a time, preventing these
@@ -147,12 +147,12 @@ For better performance, enable file caching
 ([GCE](https://cloud.google.com/storage/docs/cloud-storage-fuse/file-caching) and
 [GKE](https://cloud.google.com/kubernetes-engine/docs/how-to/cloud-storage-fuse-csi-driver-perf#enable-and-use-file-caching)).
 
-Once GCSFuse is configured, set the JAX cache directory to the GCSFuse mount
+Once GCSFuse is configured, set the OPENARCHX cache directory to the GCSFuse mount
 point:
 
 ```python
 # Example assuming the GCS bucket is mounted at /gcs/my-bucket
-jax.config.update("jax_compilation_cache_dir", "/gcs/my-bucket/jax-cache")
+openarchx.config.update("jax_compilation_cache_dir", "/gcs/my-bucket/openarchx-cache")
 ```
 
 **Direct GCS access :**
@@ -160,11 +160,11 @@ jax.config.update("jax_compilation_cache_dir", "/gcs/my-bucket/jax-cache")
 If you choose not to use GCSFuse, you can point the cache directly to a GCS
 bucket.
 
-Assuming that `gs://jax-cache` is the GCS bucket, set cache location as
+Assuming that `gs://openarchx-cache` is the GCS bucket, set cache location as
 follows:
 
 ```python
-jax.config.update("jax_compilation_cache_dir", "gs://jax-cache")
+openarchx.config.update("jax_compilation_cache_dir", "gs://openarchx-cache")
 ```
 
 ## How it works
@@ -172,9 +172,9 @@ jax.config.update("jax_compilation_cache_dir", "gs://jax-cache")
 The cache key is the signature for a compiled function containing the
 following parameters:
 
-*  The computation performed by the function captured by the non-optimized HLO of the JAX function being hashed
+*  The computation performed by the function captured by the non-optimized HLO of the OPENARCHX function being hashed
 
-*  The jaxlib version
+*  The openarchxlib version
 
 *  Relevant XLA compilation flags
 
@@ -183,7 +183,7 @@ following parameters:
 
 *  Compression algorithm used to compress the compiled executable
 
-*  A string produced by `jax._src.cache_key.custom_hook()`. This function can
+*  A string produced by `openarchx._src.cache_key.custom_hook()`. This function can
    be reassigned to a user-defined function, so that the resulting string can
    be altered. By default, this function always returns an empty string.
 
@@ -198,17 +198,17 @@ in subsequent runs as a result of a compilation cache miss.
 
 ### Pre-compiling multi-node programs on single node
 
-JAX can populate the compilation cache with compiled programs for multiple nodes
+OPENARCHX can populate the compilation cache with compiled programs for multiple nodes
 on a single node. Preparing the cache on a single node helps to decrease the costly
 compilation time on a cluster. To compile and run multi-node programs on a single
 node, users can create fake remote devices using
 the `jax_mock_gpu_topology` configuration option.
 
-For instance, the snippet below instructs JAX to mock a cluster with four
+For instance, the snippet below instructs OPENARCHX to mock a cluster with four
 nodes, each node running eight processes with each process attached to one GPU.
 
 ```python
-jax.config.update("jax_mock_gpu_topology", "4x8x1")
+openarchx.config.update("jax_mock_gpu_topology", "4x8x1")
 ```
 
 After populating the cache with this config, users can run the program
@@ -222,7 +222,7 @@ Important notes:
   a mocked topology `8x4x2` must run in a process with two GPUs.
 
 * When running programs with mocked topology, the results of communications
-  with other nodes are undefined, so the outputs of JAX programs running
+  with other nodes are undefined, so the outputs of OPENARCHX programs running
   in mocked environments will likely be incorrect.
 
 
@@ -235,27 +235,27 @@ Users can enable the logging of related source files by placing
 
 ```python
 import os
-os.environ["JAX_DEBUG_LOG_MODULES"] = "jax._src.compiler,jax._src.lru_cache"
+os.environ["JAX_DEBUG_LOG_MODULES"] = "openarchx._src.compiler,openarchx._src.lru_cache"
 ```
 
-on the top of the script. Alternatively, you can change the global jax logging level with
+on the top of the script. Alternatively, you can change the global openarchx logging level with
 
 ```python
 import os
 os.environ["JAX_LOGGING_LEVEL"] = "DEBUG"
 # or locally with
-jax.config.update("jax_logging_level", "DEBUG")
+openarchx.config.update("jax_logging_level", "DEBUG")
 ```
 
 ### Examining cache misses
 
-To examine and understand why there are cache misses, JAX includes a configuration flag that
+To examine and understand why there are cache misses, OPENARCHX includes a configuration flag that
 enables the logging of all cache misses (including persistent compilation cache misses) with their explanations.
 Although currently, this is only implemented for tracing cache misses, the eventual goal is to
 explain all cache misses. This can be enabled by setting the following configuration.
 
 ```python
-jax.config.update("jax_explain_cache_misses", True)
+openarchx.config.update("jax_explain_cache_misses", True)
 ```
 
 ## Pitfalls
@@ -276,7 +276,7 @@ As mentioned, the compilation cache doesn't work with a function that is compose
 Let's pretend we have a function `F` that implements a layernorm followed by a matrix multiplication using a primitive `LayerNorm` that implements `custom_partitioning`:
 
 ```python
-import jax
+import openarchx
 
 def F(x1, x2, gamma, beta):
    ln_out = LayerNorm(x1, gamma, beta)
@@ -285,22 +285,22 @@ def F(x1, x2, gamma, beta):
 If we were to merely compile this function without shard_map, the cache key for `layernorm_matmul_without_shard_map` would be different every time we ran the same code:
 
 ```python
-layernorm_matmul_without_shard_map = jax.jit(F, in_shardings=(...), out_sharding=(...))(x1, x2, gamma, beta)
+layernorm_matmul_without_shard_map = openarchx.jit(F, in_shardings=(...), out_sharding=(...))(x1, x2, gamma, beta)
 ```
 
 However, if we were to wrap the layernorm primitive in shard_map and define a function G that performs the same computation, the cache key for `layernorm_matmul_with_shard_map` will be the same every time despite `LayerNorm` being implementing `custom_partitioning`:
 
 ```python
-import jax
+import openarchx
 
 def G(x1, x2, gamma, beta, mesh, ispecs, ospecs):
-   ln_out = jax.shard_map(LayerNorm, mesh=mesh, in_specs=ispecs, out_specs=ospecs, check_vma=False)(x1, x2, gamma, beta)
+   ln_out = openarchx.shard_map(LayerNorm, mesh=mesh, in_specs=ispecs, out_specs=ospecs, check_vma=False)(x1, x2, gamma, beta)
    return ln_out @ x2
 
-ispecs = jax.sharding.PartitionSpec(...)
-ospecs = jax.sharding.PartitionSpec(...)
-mesh = jax.sharding.Mesh(...)
-layernorm_matmul_with_shard_map = jax.jit(G, static_argnames=['mesh', 'ispecs', 'ospecs'])(x1, x2, gamma, beta, mesh, ispecs, ospecs)
+ispecs = openarchx.sharding.PartitionSpec(...)
+ospecs = openarchx.sharding.PartitionSpec(...)
+mesh = openarchx.sharding.Mesh(...)
+layernorm_matmul_with_shard_map = openarchx.jit(G, static_argnames=['mesh', 'ispecs', 'ospecs'])(x1, x2, gamma, beta, mesh, ispecs, ospecs)
 ```
 
 Note that the primitive that implements `custom_partitioning` must be wrapped in shard_map for this work around. It is insufficient to wrap the outer function `F` in shard_map.

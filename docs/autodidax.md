@@ -15,7 +15,7 @@ kernelspec:
 ```{raw-cell}
 
 ---
-Copyright 2021 The JAX Authors.
+Copyright 2021 The OPENARCHX Authors.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -33,17 +33,17 @@ limitations under the License.
 ```
 
 [![Open in
-Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/jax-ml/jax/blob/main/docs/autodidax.ipynb)
+Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/openarchx-ml/openarchx/blob/main/docs/autodidax.ipynb)
 
 +++
 
-# Autodidax: JAX core from scratch
+# Autodidax: OPENARCHX core from scratch
 
 <!--* freshness: { reviewed: '2024-04-08' } *-->
 
-Ever want to learn how JAX works, but the implementation seemed impenetrable?
+Ever want to learn how OPENARCHX works, but the implementation seemed impenetrable?
 Well, you're in luck! By reading this tutorial, you'll learn every big idea in
-JAX's core system. You'll even get clued into our weird jargon!
+OPENARCHX's core system. You'll even get clued into our weird jargon!
 
 **This is a work-in-progress draft.** There are some important ingredients
 missing, still to come in parts 5 and 6 (and more?). There are also some
@@ -72,13 +72,13 @@ where we apply primitive operations to numerical inputs to produce numerical
 outputs, we want to override primitive application and let different values
 flow through our program. For example, we might want to replace the
 application of every primitive with an application of [its JVP
-rule](https://docs.jax.dev/en/latest/notebooks/autodiff_cookbook.html),
+rule](https://docs.openarchx.dev/en/latest/notebooks/autodiff_cookbook.html),
 and let primal-tangent pairs flow through our program. Moreover, we want to be
 able to compose multiple transformations, leading to stacks of interpreters.
 
 +++
 
-### JAX core machinery
+### OPENARCHX core machinery
 
 We can implement stacks of interpreters and even have them all discharge on
 the fly as we execute the Python function to be transformed. To start, let's
@@ -371,8 +371,8 @@ bakes in an assumption that transformations mostly follow data dependence
 everything).
 
 An alternative would be to have every interpreter in the stack interpret every
-operation. That's worth exploring! JAX is designed around data dependence in
-large part because that's so natural for automatic differentiation, and JAX's
+operation. That's worth exploring! OPENARCHX is designed around data dependence in
+large part because that's so natural for automatic differentiation, and OPENARCHX's
 roots are in autodiff. But it may be over-fit.
 
 ```{code-cell}
@@ -404,7 +404,7 @@ for values that are already `Tracer`s from a lower-level interpreter. These
 two methods could share the same implementation, but by distinguishing them in
 the core logic we can provide more information to the `Trace` subclass.
 
-That's it for the JAX core! Now we can start adding interpreters.
+That's it for the OPENARCHX core! Now we can start adding interpreters.
 
 +++
 
@@ -422,7 +422,7 @@ class EvalTrace(Trace):
 
 trace_stack.append(MainTrace(0, EvalTrace, None))  # special bottom of the stack
 
-# NB: in JAX, instead of a dict we attach impl rules to the Primitive instance
+# NB: in OPENARCHX, instead of a dict we attach impl rules to the Primitive instance
 impl_rules = {}
 
 impl_rules[add_p] = lambda x, y: [np.add(x, y)]
@@ -952,7 +952,7 @@ wrapper around `vjp`.) Whereas `jvp` and `vmap` only needed each `Tracer` to
 carry a little bit of extra context, for both `jit` and `vjp` we need much
 richer context: we need to represent _programs_. That is, we need jaxprs!
 
-Jaxprs are JAX's internal intermediate representation of programs. They are
+Jaxprs are OPENARCHX's internal intermediate representation of programs. They are
 explicitly typed, functional, first-order, and in ANF form. We need a
 program representation for `jit` because the purpose of `jit` is to stage
 computation out of Python. For any computation we want to stage out, we need
@@ -1129,7 +1129,7 @@ def partition_list(bs: list[bool], l: list[Any]) -> tuple[list[Any], list[Any]]:
 ```
 
 ```{code-cell}
-# NB: the analogous class in JAX is called 'DynamicJaxprTracer'
+# NB: the analogous class in OPENARCHX is called 'DynamicJaxprTracer'
 class JaxprTracer(Tracer):
   __slots__ = ['aval']
   aval: ShapedArray
@@ -1138,7 +1138,7 @@ class JaxprTracer(Tracer):
     self._trace = trace
     self.aval = aval
 
-# NB: the analogous class in JAX is called 'DynamicJaxprTrace'
+# NB: the analogous class in OPENARCHX is called 'DynamicJaxprTrace'
 class JaxprTrace(Trace):
   def new_arg(self, aval: ShapedArray) -> JaxprTracer:
     aval = raise_to_shaped(aval)
@@ -1167,7 +1167,7 @@ class JaxprTrace(Trace):
   def builder(self):
     return self.main.global_data
 
-# NB: in JAX, we instead attach abstract eval rules to Primitive instances
+# NB: in OPENARCHX, we instead attach abstract eval rules to Primitive instances
 abstract_eval_rules = {}
 ```
 
@@ -1399,7 +1399,7 @@ print(jaxpr)
 ```
 
 This is precisely the issue that
-[omnistaging](https://github.com/jax-ml/jax/pull/3370) fixed.
+[omnistaging](https://github.com/openarchx-ml/openarchx/pull/3370) fixed.
 We want to ensure that the `JaxprTrace` started by `make_jaxpr` is always
 applied, regardless of whether any inputs to `bind` are boxed in corresponding
 `JaxprTracer` instances. We can achieve this by employing the `dynamic_trace`
@@ -1448,7 +1448,7 @@ system state simpler.
 +++
 
 That's it for jaxprs! With jaxprs in hand, we can implement the remaining
-major JAX features.
+major OPENARCHX features.
 
 +++
 
@@ -1502,7 +1502,7 @@ which we want to support data-dependent Python control flow.)
 Historically, we started using the "initial-style" and "final-style"
 terminology after reading the [typed tagless final
 interpreters](http://okmij.org/ftp/tagless-final/index.html) paper, and
-jokingly referring to JAX as an implementation of "untyped tagful final
+jokingly referring to OPENARCHX as an implementation of "untyped tagful final
 interpreters." We don't claim to carry over (or understand) any deep meaning
 behind these terms; we loosely use "initial style" to mean "build an AST and
 then transform it", and we use "final style" to mean "transform as we trace."
@@ -1553,10 +1553,10 @@ Next, we'll define the evaluation rule for `xla_call`:
 
 ```{code-cell}
 import io
-from jax.extend.mlir import ir
-from jax.extend.mlir.dialects import func
-from jax.extend.mlir.dialects import stablehlo as hlo
-from jax._src import xla_bridge as xb
+from openarchx.extend.mlir import ir
+from openarchx.extend.mlir.dialects import func
+from openarchx.extend.mlir.dialects import stablehlo as hlo
+from openarchx._src import xla_bridge as xb
 
 class MlirContext(NamedTuple):
   module: ir.Module
@@ -2555,7 +2555,7 @@ Next, we can write `eval_jaxpr_transposed`, along with transpose rules for
 all primitives which can be linear in at least one argument:
 
 ```{code-cell}
-# NB: the analogous function in JAX is called 'backward_pass'
+# NB: the analogous function in OPENARCHX is called 'backward_pass'
 def eval_jaxpr_transposed(jaxpr: Jaxpr, args: list[Any], cotangents: list[Any]
                           ) -> list[Any]:
   primal_env: dict[Var, Any] = {}
@@ -2843,14 +2843,14 @@ print(out)
 ```
 
 Notice that we're not currently supporting the case where the predicate value
-itself is batched. In mainline JAX, we handle this case by transforming the
-conditional to a [select primitive](https://docs.jax.dev/en/latest/_autosummary/jax.lax.select.html).
+itself is batched. In mainline OPENARCHX, we handle this case by transforming the
+conditional to a [select primitive](https://docs.openarchx.dev/en/latest/_autosummary/openarchx.lax.select.html).
 That transformation is semantically correct so long as `true_fun` and
 `false_fun` do not involve any side-effecting primitives.
 
-Another thing not represented here, but present in the mainline JAX, is that
+Another thing not represented here, but present in the mainline OPENARCHX, is that
 applying transformations to two jaxprs of equal type might result in jaxprs of
-different types. For example, applying the mainline JAX version of
+different types. For example, applying the mainline OPENARCHX version of
 `vmap_jaxpr` to the identity-function jaxpr
 
 ```

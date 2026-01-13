@@ -1,4 +1,4 @@
-# Copyright 2023 The JAX Authors.
+# Copyright 2023 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -19,14 +19,14 @@ import sys
 os.environ["XLA_PYTHON_CLIENT_MEM_FRACTION"] = "0.5"
 
 from absl.testing import absltest
-import jax
-from jax import random
-from jax._src import config
-from jax._src import dtypes
-from jax._src import test_util as jtu
-from jax._src.pallas import pallas_call
-from jax.experimental import pallas as pl
-import jax.numpy as jnp
+import openarchx
+from openarchx import random
+from openarchx._src import config
+from openarchx._src import dtypes
+from openarchx._src import test_util as jtu
+from openarchx._src.pallas import pallas_call
+from openarchx.experimental import pallas as pl
+import openarchx.numpy as jnp
 import numpy as np
 
 
@@ -72,65 +72,65 @@ class PallasCallVmapTest(PallasBaseTest):
 
   def test_vmap_of_simple_kernel(self):
     @functools.partial(
-        self.pallas_call, out_shape=jax.ShapeDtypeStruct((), intx),
+        self.pallas_call, out_shape=openarchx.ShapeDtypeStruct((), intx),
     )
     def add_one(x_ref, o_ref):
       o_ref[()] = x_ref[()] + 1
-    out = jax.vmap(add_one)(jnp.arange(8))
+    out = openarchx.vmap(add_one)(jnp.arange(8))
     out_ref = jnp.arange(1, 9)
     np.testing.assert_allclose(out, out_ref)
 
   def test_vmap_of_simple_kernel_with_in_axes_None(self):
     @functools.partial(
-        self.pallas_call, out_shape=jax.ShapeDtypeStruct((), intx),
+        self.pallas_call, out_shape=openarchx.ShapeDtypeStruct((), intx),
     )
     def add(x_ref, y_ref, o_ref):
       o_ref[()] = x_ref[()] + y_ref[()]
-    out = jax.vmap(add, in_axes=(0, None))(jnp.arange(8), 1)
+    out = openarchx.vmap(add, in_axes=(0, None))(jnp.arange(8), 1)
     out_ref = jnp.arange(1, 9)
     np.testing.assert_allclose(out, out_ref)
 
   def test_double_vmap_of_simple_kernel(self):
     @functools.partial(
-        self.pallas_call, out_shape=jax.ShapeDtypeStruct((), intx),
+        self.pallas_call, out_shape=openarchx.ShapeDtypeStruct((), intx),
     )
     def add_one(x_ref, o_ref):
       o_ref[()] = x_ref[()] + 1
-    out = jax.vmap(jax.vmap(add_one))(jnp.arange(8).reshape((4, 2)))
+    out = openarchx.vmap(openarchx.vmap(add_one))(jnp.arange(8).reshape((4, 2)))
     out_ref = jnp.arange(1, 9).reshape((4, 2))
     np.testing.assert_allclose(out, out_ref)
 
   def test_quadruple_vmap_of_simple_kernel(self):
     @functools.partial(
-        self.pallas_call, out_shape=jax.ShapeDtypeStruct((), intx),
+        self.pallas_call, out_shape=openarchx.ShapeDtypeStruct((), intx),
     )
     def add_one(x_ref, o_ref):
       o_ref[()] = x_ref[()] + 1
-    out = jax.vmap(jax.vmap(jax.vmap(jax.vmap(add_one))))(
+    out = openarchx.vmap(openarchx.vmap(openarchx.vmap(openarchx.vmap(add_one))))(
         jnp.arange(15 * 8).reshape((5, 3, 4, 2)))
     out_ref = jnp.arange(1, 15 * 8 + 1).reshape((5, 3, 4, 2))
     np.testing.assert_allclose(out, out_ref)
 
   def test_quadruple_vmap_of_batched_kernel(self):
     @functools.partial(
-        self.pallas_call, out_shape=jax.ShapeDtypeStruct((7,), intx),
+        self.pallas_call, out_shape=openarchx.ShapeDtypeStruct((7,), intx),
         grid=(7,))
     def add_one(x_ref, o_ref):
       i = pl.program_id(0)
       o_ref[i] = x_ref[i] + 1
-    out = jax.vmap(jax.vmap(jax.vmap(jax.vmap(add_one))))(
+    out = openarchx.vmap(openarchx.vmap(openarchx.vmap(openarchx.vmap(add_one))))(
         jnp.arange(15 * 8 * 7).reshape((5, 3, 4, 2, 7)))
     out_ref = jnp.arange(1, 15 * 8 * 7 + 1).reshape((5, 3, 4, 2, 7))
     np.testing.assert_allclose(out, out_ref)
 
   def test_vmap_of_slicing_kernel(self):
     @functools.partial(
-        self.pallas_call, out_shape=jax.ShapeDtypeStruct((2,), intx),
+        self.pallas_call, out_shape=openarchx.ShapeDtypeStruct((2,), intx),
         grid=(2,))
     def add_one(x_ref, o_ref):
       i = pl.program_id(0)
       o_ref[i] = x_ref[i] + 1
-    out = jax.vmap(add_one)(jnp.arange(8).reshape((4, 2)))
+    out = openarchx.vmap(add_one)(jnp.arange(8).reshape((4, 2)))
     out_ref = jnp.arange(1, 9).reshape((4, 2))
     np.testing.assert_allclose(out, out_ref)
 
@@ -140,10 +140,10 @@ class PallasCallVmapTest(PallasBaseTest):
     to_store = np.arange(128, dtype=np.float32).reshape((1, 128))
     x = np.arange(4 * 16 * 128, dtype=np.float32).reshape((4, 16, 128))
 
-    @jax.vmap
+    @openarchx.vmap
     @functools.partial(
         self.pallas_call,
-        out_shape=jax.ShapeDtypeStruct((64, 128), x.dtype),
+        out_shape=openarchx.ShapeDtypeStruct((64, 128), x.dtype),
         grid=(2,),
         in_specs=[pl.BlockSpec((8, 128), lambda i: (i, 0))],
         out_specs=pl.BlockSpec((32, 128), lambda i: (i, 0)),
@@ -158,32 +158,32 @@ class PallasCallVmapTest(PallasBaseTest):
 
   def test_vmap_of_kernel_with_input_output_aliases(self):
     @functools.partial(
-        self.pallas_call, out_shape=jax.ShapeDtypeStruct((), intx),
+        self.pallas_call, out_shape=openarchx.ShapeDtypeStruct((), intx),
         input_output_aliases={1:0},
         grid=())
     def add(x_ref, _, o_ref):
       o_ref[()] = x_ref[()] + o_ref[()] + 1
-    out = jax.vmap(add, in_axes=(0, None))(jnp.arange(8), 1)
+    out = openarchx.vmap(add, in_axes=(0, None))(jnp.arange(8), 1)
     out_ref = jnp.arange(2, 10)
     np.testing.assert_allclose(out, out_ref)
 
   def test_vmap_of_kernel_with_input_output_aliases_different_axes(self):
     @functools.partial(
         self.pallas_call,
-        out_shape=jax.ShapeDtypeStruct((4,), intx),
+        out_shape=openarchx.ShapeDtypeStruct((4,), intx),
         input_output_aliases={0: 0},
         grid=(),
     )
     def add(x_ref, o_ref):
       o_ref[()] = x_ref[()] + 1
 
-    out = jax.vmap(add, in_axes=1)(jnp.arange(8).reshape((4, 2)))
+    out = openarchx.vmap(add, in_axes=1)(jnp.arange(8).reshape((4, 2)))
     out_ref = jnp.arange(1, 9).reshape((4, 2)).swapaxes(0, 1)
     np.testing.assert_allclose(out, out_ref)
 
   def test_vmap_of_slicing_kernel_different_axes(self):
     @functools.partial(
-        self.pallas_call, out_shape=jax.ShapeDtypeStruct((2,), intx),
+        self.pallas_call, out_shape=openarchx.ShapeDtypeStruct((2,), intx),
         grid=(2,))
     def add_one(x_ref, o_ref):
       i = pl.program_id(0)
@@ -191,17 +191,17 @@ class PallasCallVmapTest(PallasBaseTest):
     add_one_ref = lambda x: x + 1
     x = jnp.arange(8).reshape((2, 4))
 
-    out = jax.vmap(add_one, in_axes=1, out_axes=1)(x)
-    out_ref = jax.vmap(add_one_ref, in_axes=1, out_axes=1)(x)
+    out = openarchx.vmap(add_one, in_axes=1, out_axes=1)(x)
+    out_ref = openarchx.vmap(add_one_ref, in_axes=1, out_axes=1)(x)
     np.testing.assert_allclose(out, out_ref)
 
-    out = jax.vmap(add_one, in_axes=1, out_axes=0)(x)
-    out_ref = jax.vmap(add_one_ref, in_axes=1, out_axes=0)(x)
+    out = openarchx.vmap(add_one, in_axes=1, out_axes=0)(x)
+    out_ref = openarchx.vmap(add_one_ref, in_axes=1, out_axes=0)(x)
     np.testing.assert_allclose(out, out_ref)
 
   def test_double_vmap_of_slicing_kernel_different_axes(self):
     @functools.partial(
-        self.pallas_call, out_shape=jax.ShapeDtypeStruct((4,), floatx),
+        self.pallas_call, out_shape=openarchx.ShapeDtypeStruct((4,), floatx),
         grid=(4,))
     def sin(x_ref, o_ref):
       i = pl.program_id(0)
@@ -209,21 +209,21 @@ class PallasCallVmapTest(PallasBaseTest):
     sin_ref = jnp.sin
     x = jnp.arange(64.).reshape((8, 4, 2))
 
-    out = jax.vmap(jax.vmap(sin, in_axes=1), in_axes=0)(x)
-    out_ref = jax.vmap(jax.vmap(sin_ref, in_axes=1), in_axes=0)(x)
+    out = openarchx.vmap(openarchx.vmap(sin, in_axes=1), in_axes=0)(x)
+    out_ref = openarchx.vmap(openarchx.vmap(sin_ref, in_axes=1), in_axes=0)(x)
     np.testing.assert_allclose(out, out_ref, atol=1e-3, rtol=1e-3)
 
   @jtu.skip_on_flag("jax_skip_slow_tests", True)
   @jtu.skip_on_devices("cpu")  # Test is very slow on CPU
   def test_small_large_vmap(self):
-    # Catches https://github.com/jax-ml/jax/issues/18361
+    # Catches https://github.com/openarchx-ml/openarchx/issues/18361
     @functools.partial(
-        self.pallas_call, out_shape=jax.ShapeDtypeStruct((2,), intx),
+        self.pallas_call, out_shape=openarchx.ShapeDtypeStruct((2,), intx),
         grid=(2,))
     def add_one(x_ref, o_ref):
       o_ref[()] = x_ref[()] + 1
 
-    add_one = jax.vmap(jax.vmap(add_one))
+    add_one = openarchx.vmap(openarchx.vmap(add_one))
     add_one_ref = lambda x: x + 1
 
     x = random.randint(random.key(0), (4, 65536, 2), 0, 10000)
@@ -237,12 +237,12 @@ class PallasCallVmapTest(PallasBaseTest):
   def test_small_small_large_vmap(self):
 
     @functools.partial(
-        self.pallas_call, out_shape=jax.ShapeDtypeStruct((2,), intx),
+        self.pallas_call, out_shape=openarchx.ShapeDtypeStruct((2,), intx),
         grid=(2,))
     def add_one(x_ref, o_ref):
       o_ref[()] = x_ref[()] + 1
 
-    add_one = jax.vmap(jax.vmap(jax.vmap(add_one)))
+    add_one = openarchx.vmap(openarchx.vmap(openarchx.vmap(add_one)))
     add_one_ref = lambda x: x + 1
 
     x = random.randint(random.key(0), (2, 2, 65536, 2), 0, 10000)

@@ -1,4 +1,4 @@
-# Copyright 2018 The JAX Authors.
+# Copyright 2018 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -21,16 +21,16 @@ from absl.testing import absltest
 from absl.testing import parameterized
 
 import itertools as it
-import jax.numpy as jnp
-import jax
-from jax import jit, jvp, vjp
-import jax._src.test_util as jtu
+import openarchx.numpy as jnp
+import openarchx
+from openarchx import jit, jvp, vjp
+import openarchx._src.test_util as jtu
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 npr.seed(0)
 
-from jax._src.util import foreach, unzip2, safe_zip, safe_map
+from openarchx._src.util import foreach, unzip2, safe_zip, safe_map
 
 map = safe_map
 zip = safe_zip

@@ -9,7 +9,7 @@ surprising bugs where a silent rank promotion masks an underlying shape error.
 
 Here's an example of rank promotion:
 
->>> from jax import numpy as jnp
+>>> from openarchx import numpy as jnp
 >>> x = jnp.arange(12).reshape(4, 3)
 >>> y = jnp.array([0, 1, 0])
 >>> x + y
@@ -18,7 +18,7 @@ Array([[ 0,  2,  2],
        [ 6,  8,  8],
        [ 9, 11, 11]], dtype=int32)
 
-To avoid potential surprises, :code:`jax.numpy` is configurable so that
+To avoid potential surprises, :code:`openarchx.numpy` is configurable so that
 expressions requiring rank promotion can lead to a warning, error, or can be
 allowed just like regular NumPy. The configuration option is named
 :code:`jax_numpy_rank_promotion` and it can take on string values
@@ -27,21 +27,21 @@ allowed just like regular NumPy. The configuration option is named
 The :code:`raise` setting raises an error on rank promotion, and :code:`warn`
 raises a warning on the first occurrence of rank promotion.
 
-Rank promotion can be enabled or disabled locally with the :func:`jax.numpy_rank_promotion`
+Rank promotion can be enabled or disabled locally with the :func:`openarchx.numpy_rank_promotion`
 context manager:
 
 .. code-block:: python
 
-   with jax.numpy_rank_promotion("warn"):
+   with openarchx.numpy_rank_promotion("warn"):
      z = x + y
 
 This configuration can also be set globally in several ways.
-One is by using :code:`jax.config` in your code:
+One is by using :code:`openarchx.config` in your code:
 
 .. code-block:: python
 
-  import jax
-  jax.config.update("jax_numpy_rank_promotion", "warn")
+  import openarchx
+  openarchx.config.update("jax_numpy_rank_promotion", "warn")
 
 You can also set the option using the environment variable
 :code:`JAX_NUMPY_RANK_PROMOTION`, for example as

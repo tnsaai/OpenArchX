@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors.
+# Copyright 2025 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -14,14 +14,14 @@
 
 from absl.testing import absltest
 from absl.testing import parameterized
-import jax
-from jax._src import test_util as jtu
-from jax.experimental import pallas as pl
-from jax.experimental.pallas import tpu as pltpu
-import jax.numpy as jnp
+import openarchx
+from openarchx._src import test_util as jtu
+from openarchx.experimental import pallas as pl
+from openarchx.experimental.pallas import tpu as pltpu
+import openarchx.numpy as jnp
 import numpy as np
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 
 class SideEffectsTest(jtu.JaxTestCase):
@@ -42,11 +42,11 @@ class SideEffectsTest(jtu.JaxTestCase):
     def kernel(x_ref, o_ref):
       pltpu.sync_copy(x_ref, o_ref)
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       return pl.pallas_call(
           kernel,
-          out_shape=jax.ShapeDtypeStruct(x.shape, x.dtype),
+          out_shape=openarchx.ShapeDtypeStruct(x.shape, x.dtype),
           compiler_params=pltpu.CompilerParams(
               has_side_effects=side_effect_type
           ),
@@ -60,11 +60,11 @@ class SideEffectsTest(jtu.JaxTestCase):
     def kernel(x_ref, o_ref):
       o_ref[...] = x_ref[...]
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       return pl.pallas_call(
           kernel,
-          out_shape=jax.ShapeDtypeStruct(x.shape, x.dtype),
+          out_shape=openarchx.ShapeDtypeStruct(x.shape, x.dtype),
           compiler_params=pltpu.CompilerParams(has_side_effects="invalid"),
       )(x)
 
@@ -76,17 +76,17 @@ class SideEffectsTest(jtu.JaxTestCase):
       pltpu.sync_copy(x_ref, o_ref)
 
     def get_compiled_hlo(side_effect_type):
-      @jax.jit
+      @openarchx.jit
       def f(x):
         # We use dce_sink to consume the output but allow DCE if the op is pure/dce-able.
         out = pl.pallas_call(
             kernel,
-            out_shape=jax.ShapeDtypeStruct(x.shape, x.dtype),
+            out_shape=openarchx.ShapeDtypeStruct(x.shape, x.dtype),
             compiler_params=pltpu.CompilerParams(
                 has_side_effects=side_effect_type
             ),
         )(x)
-        jax.lax.dce_sink(out)
+        openarchx.lax.dce_sink(out)
         return x
 
       lowered = f.lower(jnp.ones((8, 8), dtype=jnp.float32))

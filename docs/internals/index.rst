@@ -1,4 +1,4 @@
-JAX Internal Implementation Notes
+OPENARCHX Internal Implementation Notes
 =================================
 
 This section of the documentation describes implementation details that

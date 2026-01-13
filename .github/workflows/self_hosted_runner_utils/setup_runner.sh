@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# Copyright 2022 The JAX Authors.
+# Copyright 2022 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -31,7 +31,7 @@ runner_token="$3"
 # - sets empty string as default to avoid unbound variable error from set -u
 jax_repo_url="${4-}"
 if [ -z "${jax_repo_url}" ]; then
-  jax_repo_url="https://github.com/jax-ml/jax"
+  jax_repo_url="https://github.com/openarchx-ml/openarchx"
 fi
 
 # Create `runner` user. This user won't have sudo access unless you ssh into the
@@ -67,7 +67,7 @@ cd ~/
 
 git clone ${jax_repo_url}
 
-# Based on https://github.com/jax-ml/jax/settings/actions/runners/new
+# Based on https://github.com/openarchx-ml/openarchx/settings/actions/runners/new
 # (will be 404 for github users with insufficient repo permissions)
 mkdir actions-runner && cd actions-runner
 curl -o actions-runner-linux-x64.tar.gz -L ${actions_runner_download}
@@ -81,10 +81,10 @@ tar xzf ./actions-runner-linux-x64.tar.gz
 --name ${runner_name}
 
 # Setup pre-job hook
-cat ~/jax/.github/workflows/self_hosted_runner_utils/runner.env | envsubst >> ~/actions-runner/.env
+cat ~/openarchx/.github/workflows/self_hosted_runner_utils/runner.env | envsubst >> ~/actions-runner/.env
 
 # Setup Github Actions Runner to automatically start on reboot (e.g. due to TPU
 # VM maintenance events)
-echo "@reboot \${HOME}/jax/.github/workflows/self_hosted_runner_utils/start_github_runner.sh" | crontab -
+echo "@reboot \${HOME}/openarchx/.github/workflows/self_hosted_runner_utils/start_github_runner.sh" | crontab -
 
 EOF

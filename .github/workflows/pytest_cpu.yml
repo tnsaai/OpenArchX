@@ -5,9 +5,9 @@
 #
 # It consists of the following job:
 # run-tests:
-#    - Downloads the jaxlib wheel from a GCS bucket.
+#    - Downloads the openarchxlib wheel from a GCS bucket.
 #    - Executes the `run_pytest_cpu.sh` script, which performs the following actions:
-#      - Installs the downloaded jaxlib wheel.
+#      - Installs the downloaded openarchxlib wheel.
 #      - Runs the CPU tests with Pytest.
 name: CI - Pytest CPU
 
@@ -26,13 +26,13 @@ on:
         description: "Should x64 mode be enabled?"
         type: string
         default: "0"
-      skip-download-jaxlib-from-gcs:
-        description: "Whether to skip downloading the jaxlib artifact from GCS (e.g for testing a jax only release)"
+      skip-download-openarchxlib-from-gcs:
+        description: "Whether to skip downloading the openarchxlib artifact from GCS (e.g for testing a openarchx only release)"
         default: '0'
         type: string
       gcs_download_uri:
         description: "GCS location prefix from where the artifacts should be downloaded"
-        default: 'gs://general-ml-ci-transient/jax-github-actions/jax/${{ github.workflow }}/${{ github.run_number }}/${{ github.run_attempt }}'
+        default: 'gs://general-ml-ci-transient/openarchx-github-actions/openarchx/${{ github.workflow }}/${{ github.run_number }}/${{ github.run_attempt }}'
         type: string
       halt-for-connection:
         description: 'Should this workflow run wait for a remote connection?'
@@ -74,12 +74,12 @@ jobs:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
         with:
           persist-credentials: false
-      - name: Download JAX CPU wheels
-        uses: ./.github/actions/download-jax-cpu-wheels
+      - name: Download OPENARCHX CPU wheels
+        uses: ./.github/actions/download-openarchx-cpu-wheels
         with:
           runner: ${{ inputs.runner }}
           python: ${{ inputs.python }}
-          skip-download-jaxlib-from-gcs: ${{ inputs.skip-download-jaxlib-from-gcs }}
+          skip-download-openarchxlib-from-gcs: ${{ inputs.skip-download-openarchxlib-from-gcs }}
           gcs_download_uri: ${{ inputs.gcs_download_uri }}
       - name: Install Python dependencies
         run: |

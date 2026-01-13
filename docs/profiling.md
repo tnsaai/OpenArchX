@@ -4,17 +4,17 @@
 
 ## Viewing program traces with Perfetto
 
-We can use the JAX profiler to generate traces of a JAX program that can be
+We can use the OPENARCHX profiler to generate traces of a OPENARCHX program that can be
 visualized using the [Perfetto visualizer](https://ui.perfetto.dev). Currently,
 this method blocks the program until a link is clicked and the Perfetto UI loads
 the trace. If you wish to get profiling information without any interaction,
 check out the XProf profiler below.
 
 ```python
-with jax.profiler.trace("/tmp/jax-trace", create_perfetto_link=True):
+with openarchx.profiler.trace("/tmp/openarchx-trace", create_perfetto_link=True):
   # Run the operations to be profiled
-  key = jax.random.key(0)
-  x = jax.random.normal(key, (5000, 5000))
+  key = openarchx.random.key(0)
+  x = openarchx.random.normal(key, (5000, 5000))
   y = x @ x
   y.block_until_ready()
 ```
@@ -45,16 +45,16 @@ $ gcloud compute ssh <machine-name> -- -L 9001:127.0.0.1:9001
 
 ### Manual capture
 
-Instead of capturing traces programmatically using `jax.profiler.trace`, you can
+Instead of capturing traces programmatically using `openarchx.profiler.trace`, you can
 instead start a profiling server in the script of interest by calling
-`jax.profiler.start_server(<port>)`. If you only need the profiler server to be
+`openarchx.profiler.start_server(<port>)`. If you only need the profiler server to be
 active for a portion of your script, you can shut it down by calling
-`jax.profiler.stop_server()`.
+`openarchx.profiler.stop_server()`.
 
 Once the script is running and after the profiler server has started, we can
 manually capture and trace by running:
 ```bash
-$ python -m jax.collect_profile <port> <duration_in_ms>
+$ python -m openarchx.collect_profile <port> <duration_in_ms>
 ```
 
 By default, the resulting trace information is dumped into a temporary directory
@@ -70,7 +70,7 @@ Tensorboard to the `log_dir` to analyze the trace (see the
 ## XProf (TensorBoard profiling)
 
 [XProf](https://openxla.org/xprof)
-can be used to profile JAX programs. XProf is a great way to acquire and
+can be used to profile OPENARCHX programs. XProf is a great way to acquire and
 visualize performance traces and profiles of your program, including activity on
 GPU and TPU. The end result looks something like this:
 
@@ -100,40 +100,40 @@ pip install tb-nightly xprof-nightly
 ### Programmatic capture
 
 You can instrument your code to capture a profiler trace via the
-{func}`jax.profiler.start_trace` and {func}`jax.profiler.stop_trace` methods.
-Call {func}`~jax.profiler.start_trace` with the directory to write trace files
+{func}`openarchx.profiler.start_trace` and {func}`openarchx.profiler.stop_trace` methods.
+Call {func}`~openarchx.profiler.start_trace` with the directory to write trace files
 to. This should be the same `--logdir` directory used to start XProf.
 Then, you can XProf to view the traces.
 
 For example, to take a profiler trace:
 
 ```python
-import jax
+import openarchx
 
-jax.profiler.start_trace("/tmp/profile-data")
+openarchx.profiler.start_trace("/tmp/profile-data")
 
 # Run the operations to be profiled
-key = jax.random.key(0)
-x = jax.random.normal(key, (5000, 5000))
+key = openarchx.random.key(0)
+x = openarchx.random.normal(key, (5000, 5000))
 y = x @ x
 y.block_until_ready()
 
-jax.profiler.stop_trace()
+openarchx.profiler.stop_trace()
 ```
 
 Note the {func}`block_until_ready` call. We use this to make sure on-device
 execution is captured by the trace. See {ref}`async-dispatch` for details on why
 this is necessary.
 
-You can also use the {func}`jax.profiler.trace` context manager as an
+You can also use the {func}`openarchx.profiler.trace` context manager as an
 alternative to `start_trace` and `stop_trace`:
 
 ```python
-import jax
+import openarchx
 
-with jax.profiler.trace("/tmp/profile-data"):
-  key = jax.random.key(0)
-  x = jax.random.normal(key, (5000, 5000))
+with openarchx.profiler.trace("/tmp/profile-data"):
+  key = openarchx.random.key(0)
+  x = openarchx.random.normal(key, (5000, 5000))
   y = x @ x
   y.block_until_ready()
 ```
@@ -177,19 +177,19 @@ from a running program.
 
     You should be able to load XProf at <http://localhost:8791/>. You can
     specify a different port with the `--port` flag. See {ref}`remote_profiling`
-    below if running JAX on a remote server.<br /><br />
+    below if running OPENARCHX on a remote server.<br /><br />
 
 1. In the Python program or process you'd like to profile, add the following
    somewhere near the beginning:
 
    ```python
-   import jax.profiler
-   jax.profiler.start_server(9999)
+   import openarchx.profiler
+   openarchx.profiler.start_server(9999)
    ```
 
     This starts the profiler server that XProf connects to. The profiler
     server must be running before you move on to the next step. When you're done
-    using the server, you can call `jax.profiler.stop_server()` to shut it down.
+    using the server, you can call `openarchx.profiler.stop_server()` to shut it down.
 
     If you'd like to profile a snippet of a long-running program (e.g. a long
     training loop), you can put this at the beginning of the program and start
@@ -211,7 +211,7 @@ from a running program.
    running.<br /><br />
 
 1. After the capture finishes, XProf should automatically refresh. (Not
-   all of the XProf profiling features are hooked up with JAX, so it may
+   all of the XProf profiling features are hooked up with OPENARCHX, so it may
    initially look like nothing was captured.) On the left under "Tools", select
    `trace_viewer`.
 
@@ -249,35 +249,35 @@ TensorBoard 2.19.0 at http://localhost:6006/ (Press CTRL+C to quit)
 
 ### Adding custom trace events
 
-By default, the events in the trace viewer are mostly low-level internal JAX
+By default, the events in the trace viewer are mostly low-level internal OPENARCHX
 functions. You can add your own events and functions by using
-{class}`jax.profiler.TraceAnnotation` and {func}`jax.profiler.annotate_function` in
+{class}`openarchx.profiler.TraceAnnotation` and {func}`openarchx.profiler.annotate_function` in
 your code.
 
 ### Configuring profiler options
 
 The `start_trace` method accepts an optional `profiler_options` parameter, which
 allows for fine-grained control over the profiler's behavior. This parameter
-should be an instance of `jax.profiler.ProfileOptions`.
-<!-- TODO: Add API documentation for jax.profiler.ProfileOptions -->
+should be an instance of `openarchx.profiler.ProfileOptions`.
+<!-- TODO: Add API documentation for openarchx.profiler.ProfileOptions -->
 
 For example, to disable all python and host traces:
 
 ```python
-import jax
+import openarchx
 
-options = jax.profiler.ProfileOptions()
+options = openarchx.profiler.ProfileOptions()
 options.python_tracer_level = 0
 options.host_tracer_level = 0
-jax.profiler.start_trace("/tmp/profile-data", profiler_options=options)
+openarchx.profiler.start_trace("/tmp/profile-data", profiler_options=options)
 
 # Run the operations to be profiled
-key = jax.random.key(0)
-x = jax.random.normal(key, (5000, 5000))
+key = openarchx.random.key(0)
+x = openarchx.random.normal(key, (5000, 5000))
 y = x @ x
 y.block_until_ready()
 
-jax.profiler.stop_trace()
+openarchx.profiler.stop_trace()
 ```
 
 #### General options
@@ -430,7 +430,7 @@ for more information.
 (remote_profiling)=
 #### Profiling on a remote machine
 
-If the JAX program you'd like to profile is running on a remote machine, one
+If the OPENARCHX program you'd like to profile is running on a remote machine, one
 option is to run all the instructions above on the remote machine (in
 particular, start the TensorBoard server on the remote machine), then use SSH
 local port forwarding to access the TensorBoard web UI from your local
@@ -466,6 +466,6 @@ pip install tensorboard xprof
 
 ## Nsight
 
-NVIDIA's `Nsight` tools can be used to trace and profile JAX code on GPU. For
+NVIDIA's `Nsight` tools can be used to trace and profile OPENARCHX code on GPU. For
 details, see the [`Nsight`
 documentation](https://developer.nvidia.com/tools-overview).

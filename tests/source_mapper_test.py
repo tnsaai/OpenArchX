@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors.
+# Copyright 2025 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -15,10 +15,10 @@ import sys
 
 from absl.testing import absltest
 from absl.testing import parameterized
-from jax import numpy as jnp
-from jax._src import test_util as jtu
-from jax.experimental import source_mapper
-from jax.experimental.source_mapper import hlo
+from openarchx import numpy as jnp
+from openarchx._src import test_util as jtu
+from openarchx.experimental import source_mapper
+from openarchx.experimental.source_mapper import hlo
 
 
 HLO_EXAMPLE = r"""HloModule m, entry_computation_layout={()->pred[]}

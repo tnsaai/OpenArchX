@@ -1,4 +1,4 @@
-# Copyright 2024 The JAX Authors.
+# Copyright 2024 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -13,8 +13,8 @@
 # limitations under the License.
 
 from absl.testing import absltest
-from jax._src import pretty_printer as pp
-from jax._src import test_util as jtu
+from openarchx._src import pretty_printer as pp
+from openarchx._src import test_util as jtu
 
 
 class PrettyPrinterTest(jtu.JaxTestCase):

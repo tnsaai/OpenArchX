@@ -2,13 +2,13 @@
 orphan: true
 ---
 (direct-linearize-migration)=
-# JAX direct linearize
+# OPENARCHX direct linearize
 
 <!--* freshness: { reviewed: '2025-07-21 } *-->
 
 ### What’s going on?
 
-We're changing the way JAX implements autodiff internally. Previously grad was
+We're changing the way OPENARCHX implements autodiff internally. Previously grad was
 done by a three-stage process: JVP, partial eval, transposition. With this
 change we've bundled together the first two steps, JVP and partial eval, into a
 new transformation: linearization.
@@ -36,7 +36,7 @@ For now, you can still get the old behavior by unsetting the use_direct_lineariz
 
   * set the shell environment variable to something falsey, e.g. JAX_USE_DIRECT_LINEARIZE=0
 
-  * set the config option jax.config.update('jax_use_direct_linearize', False)
+  * set the config option openarchx.config.update('jax_use_direct_linearize', False)
 
   * if you parse flags with absl, you can pass the command-line flag --jax_use_direct_linearize=false
 

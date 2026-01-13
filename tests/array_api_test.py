@@ -1,4 +1,4 @@
-# Copyright 2023 The JAX Authors.
+# Copyright 2023 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Smoketest for JAX's array API.
+"""Smoketest for OPENARCHX's array API.
 
 The full test suite for the array API is run via the array-api-tests CI;
 this is just a minimal smoke test to catch issues early.
@@ -22,11 +22,11 @@ from __future__ import annotations
 from types import ModuleType
 
 from absl.testing import absltest, parameterized
-import jax
-import jax.numpy as jnp
-from jax._src import config, test_util as jtu
-from jax._src.dtypes import default_types
-from jax._src import xla_bridge as xb
+import openarchx
+import openarchx.numpy as jnp
+from openarchx._src import config, test_util as jtu
+from openarchx._src.dtypes import default_types
+from openarchx._src import xla_bridge as xb
 
 ARRAY_API_NAMESPACE = jnp
 
@@ -244,7 +244,7 @@ class ArrayAPISmokeTest(absltest.TestCase):
 
   def test_array_namespace_method(self):
     x = ARRAY_API_NAMESPACE.arange(20)
-    self.assertIsInstance(x, jax.Array)
+    self.assertIsInstance(x, openarchx.Array)
     self.assertIs(x.__array_namespace__(), ARRAY_API_NAMESPACE)
 
 
@@ -287,7 +287,7 @@ class ArrayAPIInspectionUtilsTest(jtu.JaxTestCase):
     devices = set(self.info.devices())
     assert None in devices
     for backend in xb.backends():
-      assert devices.issuperset(jax.devices(backend))
+      assert devices.issuperset(openarchx.devices(backend))
 
   def test_default_dtypes_info(self):
     _default_dtypes = {

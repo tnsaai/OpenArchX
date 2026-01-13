@@ -1,4 +1,4 @@
-# Copyright 2019 The JAX Authors.
+# Copyright 2019 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -22,25 +22,25 @@ from absl.testing import parameterized
 
 import scipy.stats
 
-from jax._src import ad_checkpoint
-from jax._src import config
-from jax._src import core
-from jax._src import dtypes as _dtypes
-from jax._src import test_util as jtu
-from jax._src.cudnn.scaled_matmul_stablehlo import (
+from openarchx._src import ad_checkpoint
+from openarchx._src import config
+from openarchx._src import core
+from openarchx._src import dtypes as _dtypes
+from openarchx._src import test_util as jtu
+from openarchx._src.cudnn.scaled_matmul_stablehlo import (
     quantize,
     shape_normalization,
 )
-from jax.test_util import check_grads
-from jax import nn
-from jax import random
-import jax
-import jax.numpy as jnp
+from openarchx.test_util import check_grads
+from openarchx import nn
+from openarchx import random
+import openarchx
+import openarchx.numpy as jnp
 
 config.parse_flags_with_absl()
 
 def _check_cudnn_backend(fn, *args, **kwargs):
-  lowered = jax.jit(fn).lower(*args, **kwargs)
+  lowered = openarchx.jit(fn).lower(*args, **kwargs)
   hlo = lowered.as_text('stablehlo', debug_info=True)
   return '__cudnn$fmha' in hlo
 
@@ -74,16 +74,16 @@ def _generate_quantized_tensors(
       compute_dtype=dtype,
   )
 
-  k1, k2 = jax.random.split(jax.random.key(123), 2)
+  k1, k2 = openarchx.random.split(openarchx.random.key(123), 2)
 
   a = cast_to_representable(
-      jax.random.uniform(
+      openarchx.random.uniform(
           k1, (batch, lhs_non_contract, contract), minval=-1.0, dtype=dtype
       ),
       configs[0].data_type,
   )
   b = cast_to_representable(
-      jax.random.uniform(
+      openarchx.random.uniform(
           k2, (batch, rhs_non_contract, contract), minval=-1.0, dtype=dtype
       ),
       configs[1].data_type,
@@ -145,16 +145,16 @@ class NNFunctionsTest(jtu.JaxTestCase):
         scale=jnp.ones((1,)),
         compute_dtype=jnp.float32,
     )
-    k1, k2 = jax.random.split(jax.random.key(0), 2)
+    k1, k2 = openarchx.random.split(openarchx.random.key(0), 2)
     a_shape = [2, 256, 96]
     b_shape = [2, 96, 160]
     dimension_numbers = (([2], [1]), ([0], [0]))
     a = cast_to_representable(
-        jax.random.uniform(k1, a_shape, minval=-1.0, dtype=output_type),
+        openarchx.random.uniform(k1, a_shape, minval=-1.0, dtype=output_type),
         configs[0].data_type,
     )
     b = cast_to_representable(
-        jax.random.uniform(k2, b_shape, minval=-1.0, dtype=output_type),
+        openarchx.random.uniform(k2, b_shape, minval=-1.0, dtype=output_type),
         configs[1].data_type,
     )
 
@@ -162,16 +162,16 @@ class NNFunctionsTest(jtu.JaxTestCase):
         nn.scaled_dot_general, configs=configs
     )
     def fwd(a, b, is_ref=False):
-      fn = jax.lax.dot_general if is_ref else scaled_dot_general_fn
+      fn = openarchx.lax.dot_general if is_ref else scaled_dot_general_fn
       y = fn(a, b, dimension_numbers,
              preferred_element_type=output_type)
       return jnp.sum(y)
 
     if is_training:
-      j_train = jax.jit(jax.value_and_grad(fwd, argnums=[0, 1]))
+      j_train = openarchx.jit(openarchx.value_and_grad(fwd, argnums=[0, 1]))
 
-      j_train_ref = jax.jit(
-          jax.value_and_grad(partial(fwd, is_ref=True), argnums=[0, 1])
+      j_train_ref = openarchx.jit(
+          openarchx.value_and_grad(partial(fwd, is_ref=True), argnums=[0, 1])
       )
       out, (x_grad, w_grad) = j_train(a, b)
       out_ref, (x_grad_ref, w_grad_ref) = j_train_ref(a, b)
@@ -180,8 +180,8 @@ class NNFunctionsTest(jtu.JaxTestCase):
       self.assertArraysAllClose(x_grad, x_grad_ref, rtol=1e-2, atol=1e1)
       self.assertArraysAllClose(w_grad, w_grad_ref, rtol=1e-2, atol=1e1)
     else:
-      j_inference = jax.jit(fwd)
-      j_inference_ref = jax.jit(partial(fwd, is_ref=True))
+      j_inference = openarchx.jit(fwd)
+      j_inference_ref = openarchx.jit(partial(fwd, is_ref=True))
       out = j_inference(a, b)
       out_ref = j_inference_ref(a, b)
       self.assertArraysAllClose(out, out_ref, rtol=1e-2, atol=1e-2)
@@ -215,8 +215,8 @@ class NNFunctionsTest(jtu.JaxTestCase):
     sdpa_ref_lse = partial(sdpa, implementation=None, return_residual=True)
     sdpa_ans_lse = partial(sdpa, implementation=impl, return_residual=True)
     if use_vmap:
-      sdpa_ans = jax.vmap(sdpa_ans, in_axes=(0, 0, 0, None, None), out_axes=0)
-      spda_ans_lse = jax.vmap(
+      sdpa_ans = openarchx.vmap(sdpa_ans, in_axes=(0, 0, 0, None, None), out_axes=0)
+      spda_ans_lse = openarchx.vmap(
           sdpa_ans_lse, in_axes=(0, 0, 0, None, None), out_axes=0
       )
 
@@ -224,11 +224,11 @@ class NNFunctionsTest(jtu.JaxTestCase):
     # reference code
     K_ref = jnp.repeat(K, G, axis=2)
     V_ref = jnp.repeat(V, G, axis=2)
-    out_ref, sdpa_vjp_ref = jax.vjp(sdpa_ref, Q, K_ref, V_ref, bias, mask)
-    out_ans, sdpa_vjp_ans = jax.vjp(sdpa_ans, Q, K, V, bias, mask)
+    out_ref, sdpa_vjp_ref = openarchx.vjp(sdpa_ref, Q, K_ref, V_ref, bias, mask)
+    out_ans, sdpa_vjp_ans = openarchx.vjp(sdpa_ans, Q, K, V, bias, mask)
 
-    out_ref_lse, sdpa_vjp_ref_lse = jax.vjp(sdpa_ref_lse, Q, K_ref, V_ref, bias, mask)
-    out_ans_lse, sdpa_vjp_ans_lse = jax.vjp(sdpa_ans_lse, Q, K, V, bias, mask)
+    out_ref_lse, sdpa_vjp_ref_lse = openarchx.vjp(sdpa_ref_lse, Q, K_ref, V_ref, bias, mask)
+    out_ans_lse, sdpa_vjp_ans_lse = openarchx.vjp(sdpa_ans_lse, Q, K, V, bias, mask)
 
     dQ_ref, dK_ref, dV_ref = sdpa_vjp_ref(grad)[:3]
     dQ_ans, dK_ans, dV_ans = sdpa_vjp_ans(grad)[:3]
@@ -301,7 +301,7 @@ class NNFunctionsTest(jtu.JaxTestCase):
     args = (Q, K, V, bias, mask)
     kwargs = {'query_seq_lengths': q_seqlen, 'key_value_seq_lengths': kv_seqlen}
 
-    # Convert the kargs to positional args for the jax.vjp.
+    # Convert the kargs to positional args for the openarchx.vjp.
     fn_ref = lambda q, k, v, b, m, qs, kvs: sdpa_ref(
         q, k, v, b, m, query_seq_lengths=qs, key_value_seq_lengths=kvs,
         local_window_size=window_size,
@@ -310,8 +310,8 @@ class NNFunctionsTest(jtu.JaxTestCase):
         q, k, v, b, m, query_seq_lengths=qs, key_value_seq_lengths=kvs,
         local_window_size=window_size,
     )
-    out_ref, sdpa_vjp_ref = jax.vjp(fn_ref, *args, q_seqlen, kv_seqlen)
-    out_ans, sdpa_vjp_ans = jax.vjp(fn_ans, *args, q_seqlen, kv_seqlen)
+    out_ref, sdpa_vjp_ref = openarchx.vjp(fn_ref, *args, q_seqlen, kv_seqlen)
+    out_ans, sdpa_vjp_ans = openarchx.vjp(fn_ans, *args, q_seqlen, kv_seqlen)
     dQ_ref, dK_ref, dV_ref, dbias_ref = sdpa_vjp_ref(grad)[:4]
     dQ_ans, dK_ans, dV_ans, dbias_ans = sdpa_vjp_ans(grad)[:4]
 
@@ -343,7 +343,7 @@ class NNFunctionsTest(jtu.JaxTestCase):
     mask = jnp.ones((1, 1, S), dtype=jnp.bool_)
 
     def attention(x, bias, mask, impl):
-      return jax.nn.dot_product_attention(
+      return openarchx.nn.dot_product_attention(
           query=x,
           key=x,
           value=x,
@@ -355,25 +355,25 @@ class NNFunctionsTest(jtu.JaxTestCase):
     attn_ref = partial(attention, impl=None)
     attn_ans = partial(attention, impl='cudnn')
     if use_vmap:
-      attn_batched_ref = jax.vmap(attn_ref, in_axes=(0, 0, None))
-      attn_batched_ans = jax.vmap(attn_ans, in_axes=(0, 0, None))
+      attn_batched_ref = openarchx.vmap(attn_ref, in_axes=(0, 0, None))
+      attn_batched_ans = openarchx.vmap(attn_ans, in_axes=(0, 0, None))
     else:
       attn_batched_ref = attn_ref
       attn_batched_ans = attn_ans
 
-    fwd_ref = jax.jit(attn_batched_ref)
-    fwd_ans = jax.jit(attn_batched_ans)
+    fwd_ref = openarchx.jit(attn_batched_ref)
+    fwd_ans = openarchx.jit(attn_batched_ans)
     y_ref = fwd_ref(x, bias, mask)
     y_ans = fwd_ans(x, bias, mask)
     self.assertAllClose(y_ref, y_ans)
 
-    @jax.jit
+    @openarchx.jit
     def bwd_ref(x, bias, mask):
-      _, f_vjp = jax.vjp(attn_ref, x, bias, mask)
+      _, f_vjp = openarchx.vjp(attn_ref, x, bias, mask)
       return f_vjp(x)
-    @jax.jit
+    @openarchx.jit
     def bwd_ans(x, bias, mask):
-      _, f_vjp = jax.vjp(attn_ans, x, bias, mask)
+      _, f_vjp = openarchx.vjp(attn_ans, x, bias, mask)
       return f_vjp(x)
 
     _, dbias_ref, _ = bwd_ref(x, bias, mask)
@@ -394,7 +394,7 @@ class NNFunctionsTest(jtu.JaxTestCase):
 
   def testSoftplusGradInf(self):
     self.assertAllClose(
-        1., jax.grad(nn.softplus)(float('inf')))
+        1., openarchx.grad(nn.softplus)(float('inf')))
 
   def testSoftplusGradNegInf(self):
     check_grads(nn.softplus, (-float('inf'),), order=1,
@@ -418,13 +418,13 @@ class NNFunctionsTest(jtu.JaxTestCase):
 
   def testSparseplusAndSparseSigmoid(self):
     self.assertAllClose(
-        jax.grad(nn.sparse_plus)(0.), nn.sparse_sigmoid(0.),
+        openarchx.grad(nn.sparse_plus)(0.), nn.sparse_sigmoid(0.),
         check_dtypes=False)
     self.assertAllClose(
-        jax.grad(nn.sparse_plus)(2.), nn.sparse_sigmoid(2.),
+        openarchx.grad(nn.sparse_plus)(2.), nn.sparse_sigmoid(2.),
         check_dtypes=False)
     self.assertAllClose(
-        jax.grad(nn.sparse_plus)(-2.), nn.sparse_sigmoid(-2.),
+        openarchx.grad(nn.sparse_plus)(-2.), nn.sparse_sigmoid(-2.),
         check_dtypes=False)
 
   def testSquareplusGrad(self):
@@ -479,20 +479,20 @@ class NNFunctionsTest(jtu.JaxTestCase):
     rtol = 1e-2 if jtu.test_device_matches(["tpu"]) else None
     check_grads(nn.relu, (1.,), order=3, rtol=rtol)
     check_grads(nn.relu, (-1.,), order=3, rtol=rtol)
-    jaxpr = jax.make_jaxpr(jax.grad(nn.relu))(0.)
+    jaxpr = openarchx.make_jaxpr(openarchx.grad(nn.relu))(0.)
     self.assertGreaterEqual(len(jaxpr.jaxpr.eqns), 2)
 
   def testReluGradAtZero(self):
     # https://dl.acm.org/doi/10.5555/3540261.3540297
-    grad = jax.grad(nn.relu)(0.)
+    grad = openarchx.grad(nn.relu)(0.)
     self.assertEqual(grad, 0.)
 
   def testRelu6Grad(self):
     rtol = 1e-2 if jtu.test_device_matches(["tpu"]) else None
     check_grads(nn.relu6, (1.,), order=3, rtol=rtol)
     check_grads(nn.relu6, (-1.,), order=3, rtol=rtol)
-    self.assertAllClose(jax.grad(nn.relu6)(0.), 0., check_dtypes=False)
-    self.assertAllClose(jax.grad(nn.relu6)(6.), 0., check_dtypes=False)
+    self.assertAllClose(openarchx.grad(nn.relu6)(0.), 0., check_dtypes=False)
+    self.assertAllClose(openarchx.grad(nn.relu6)(6.), 0., check_dtypes=False)
 
   def testSoftplusValue(self):
     val = nn.softplus(89.)
@@ -561,14 +561,14 @@ class NNFunctionsTest(jtu.JaxTestCase):
     self.assertEqual(out.dtype, dtype)
 
   def testEluMemory(self):
-    # see https://github.com/jax-ml/jax/pull/1640
-    with jax.enable_checks(False):  # With checks we materialize the array
-      jax.make_jaxpr(lambda: nn.elu(jnp.ones((10 ** 12,))))  # don't oom
+    # see https://github.com/openarchx-ml/openarchx/pull/1640
+    with openarchx.enable_checks(False):  # With checks we materialize the array
+      openarchx.make_jaxpr(lambda: nn.elu(jnp.ones((10 ** 12,))))  # don't oom
 
   def testHardTanhMemory(self):
-    # see https://github.com/jax-ml/jax/pull/1640
-    with jax.enable_checks(False):  # With checks we materialize the array
-      jax.make_jaxpr(lambda: nn.hard_tanh(jnp.ones((10 ** 12,))))  # don't oom
+    # see https://github.com/openarchx-ml/openarchx/pull/1640
+    with openarchx.enable_checks(False):  # With checks we materialize the array
+      openarchx.make_jaxpr(lambda: nn.hard_tanh(jnp.ones((10 ** 12,))))  # don't oom
 
   @parameterized.parameters([nn.softmax, nn.log_softmax])
   def testSoftmaxEmptyArray(self, fn):
@@ -603,13 +603,13 @@ class NNFunctionsTest(jtu.JaxTestCase):
 
   @parameterized.parameters([nn.softmax, nn.log_softmax])
   def testSoftmaxWhereGrad(self, fn):
-    # regression test for https://github.com/jax-ml/jax/issues/19490
+    # regression test for https://github.com/openarchx-ml/openarchx/issues/19490
     x = jnp.array([36., 10000.])
     mask = x < 1000
 
     f = lambda x, mask: fn(x, where=mask)[0]
 
-    self.assertAllClose(jax.grad(f)(x, mask), jnp.zeros_like(x))
+    self.assertAllClose(openarchx.grad(f)(x, mask), jnp.zeros_like(x))
 
   def testSoftmaxGrad(self):
     x = jnp.array([5.5, 1.3, -4.2, 0.9])
@@ -625,12 +625,12 @@ class NNFunctionsTest(jtu.JaxTestCase):
   def testSoftmaxGradFlag(self):
     x = jnp.array([5.5, 1.3, -4.2, 0.9])
 
-    with jax.softmax_custom_jvp(False):
+    with openarchx.softmax_custom_jvp(False):
       res = ad_checkpoint.saved_residuals(nn.softmax, x)
     self.assertLen(res, 3)
     self.assertEqual(sum(a.size for a, _ in res), 6)
 
-    with jax.softmax_custom_jvp(True):
+    with openarchx.softmax_custom_jvp(True):
       res = ad_checkpoint.saved_residuals(nn.softmax, x)
     self.assertLen(res, 1)
     self.assertEqual(sum(a.size for a, _ in res), 4)
@@ -646,9 +646,9 @@ class NNFunctionsTest(jtu.JaxTestCase):
     self.assertAllClose(out_masked, out_filtered)
 
   def testStandardizeNegativeVariance(self):
-    # Regression test for https://github.com/google/jax/issues/30426
+    # Regression test for https://github.com/google/openarchx/issues/30426
     x = jnp.array([-11., -11., -11.]) + 3e-6
-    result = jax.nn.standardize(x)
+    result = openarchx.nn.standardize(x)
     self.assertFalse(jnp.any(jnp.isnan(result)))
 
   def testOneHot(self):
@@ -685,10 +685,10 @@ class NNFunctionsTest(jtu.JaxTestCase):
     self.assertAllClose(actual, expected)
 
   def testOneHotConcretizationError(self):
-    # https://github.com/jax-ml/jax/issues/3654
-    msg = r"in jax.nn.one_hot argument `num_classes`"
+    # https://github.com/openarchx-ml/openarchx/issues/3654
+    msg = r"in openarchx.nn.one_hot argument `num_classes`"
     with self.assertRaisesRegex(core.ConcretizationTypeError, msg):
-      jax.jit(nn.one_hot)(3, 5)
+      openarchx.jit(nn.one_hot)(3, 5)
 
   def testOneHotAxis(self):
     expected = jnp.array([[0., 1., 0.],
@@ -702,41 +702,41 @@ class NNFunctionsTest(jtu.JaxTestCase):
     self.assertAllClose(actual, expected, check_dtypes=False)
 
   def testOneHotNonInteger(self):
-    with self.assertDeprecationWarnsOrRaises("jax-nn-one-hot-float-input",
-                                             "jax.nn.one_hot input should be integer-typed"):
+    with self.assertDeprecationWarnsOrRaises("openarchx-nn-one-hot-float-input",
+                                             "openarchx.nn.one_hot input should be integer-typed"):
       nn.one_hot(jnp.array([1.0]), 3)
 
   def testTanhExists(self):
     nn.tanh  # doesn't crash
 
   def testCustomJVPLeak(self):
-    # https://github.com/jax-ml/jax/issues/8171
-    @jax.jit
+    # https://github.com/openarchx-ml/openarchx/issues/8171
+    @openarchx.jit
     def fwd():
       a = jnp.array(1.)
 
       def f(hx, _):
-        hx = jax.nn.sigmoid(hx + a)
+        hx = openarchx.nn.sigmoid(hx + a)
         return hx, None
 
       hx = jnp.array(0.)
-      jax.lax.scan(f, hx, None, length=2)
+      openarchx.lax.scan(f, hx, None, length=2)
 
-    with jax.checking_leaks():
+    with openarchx.checking_leaks():
       fwd()  # doesn't crash
 
   def testCustomJVPLeak2(self):
-    # https://github.com/jax-ml/jax/issues/8171
-    # The above test uses jax.nn.sigmoid, as in the original #8171, but that
+    # https://github.com/openarchx-ml/openarchx/issues/8171
+    # The above test uses openarchx.nn.sigmoid, as in the original #8171, but that
     # function no longer actually has a custom_jvp! So we inline the old def.
 
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def sigmoid(x):
       one = jnp.float32(1)
-      return jax.lax.div(one, jax.lax.add(one, jax.lax.exp(jax.lax.neg(x))))
+      return openarchx.lax.div(one, openarchx.lax.add(one, openarchx.lax.exp(openarchx.lax.neg(x))))
     sigmoid.defjvps(lambda g, ans, x: g * ans * (jnp.float32(1) - ans))
 
-    @jax.jit
+    @openarchx.jit
     def fwd():
       a = jnp.array(1., 'float32')
 
@@ -745,9 +745,9 @@ class NNFunctionsTest(jtu.JaxTestCase):
         return hx, None
 
       hx = jnp.array(0., 'float32')
-      jax.lax.scan(f, hx, None, length=2)
+      openarchx.lax.scan(f, hx, None, length=2)
 
-    with jax.checking_leaks():
+    with openarchx.checking_leaks():
       fwd()  # doesn't crash
 
   @parameterized.product(
@@ -877,7 +877,7 @@ class NNInitializersTest(jtu.JaxTestCase):
     val = initializer(rng, shape, dtype)
 
     self.assertEqual(shape, jnp.shape(val))
-    self.assertEqual(jax.dtypes.canonicalize_dtype(dtype), val.dtype)
+    self.assertEqual(openarchx.dtypes.canonicalize_dtype(dtype), val.dtype)
 
   @parameterized.parameters(itertools.chain.from_iterable(
     jtu.sample_product_testcases(
@@ -893,7 +893,7 @@ class NNInitializersTest(jtu.JaxTestCase):
     val = initializer(rng, shape)
 
     self.assertEqual(shape, jnp.shape(val))
-    self.assertEqual(jax.dtypes.canonicalize_dtype(dtype), val.dtype)
+    self.assertEqual(openarchx.dtypes.canonicalize_dtype(dtype), val.dtype)
 
   def testVarianceScalingMultiAxis(self):
     rng = random.PRNGKey(0)
@@ -932,7 +932,7 @@ class NNInitializersTest(jtu.JaxTestCase):
   def testIdentity(self):
     x  = jnp.array([1., 2., 3.])
     self.assertAllClose(nn.identity(x), x, check_dtypes=False)
-    grad = jax.grad(nn.identity)(6.0)
+    grad = openarchx.grad(nn.identity)(6.0)
     self.assertEqual(grad, 1.)
 
   def testAccidentalUpcasting(self):

@@ -1,4 +1,4 @@
-# Copyright 2018 The JAX Authors.
+# Copyright 2018 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -21,19 +21,19 @@ import numpy as np
 from absl.testing import absltest
 from absl.testing import parameterized
 
-import jax
-from jax import lax
-from jax import numpy as jnp
-from jax import jvp, linearize, vjp, jit, make_jaxpr
-from jax.api_util import flatten_fun_nokwargs, debug_info
-from jax._src import config
-from jax._src import core
-from jax._src import linear_util as lu
-from jax._src import util
-from jax._src import test_util as jtu
-from jax._src.core import ShapedArray
-from jax._src.interpreters import partial_eval as pe
-from jax._src.lax import control_flow as lax_control_flow
+import openarchx
+from openarchx import lax
+from openarchx import numpy as jnp
+from openarchx import jvp, linearize, vjp, jit, make_jaxpr
+from openarchx.api_util import flatten_fun_nokwargs, debug_info
+from openarchx._src import config
+from openarchx._src import core
+from openarchx._src import linear_util as lu
+from openarchx._src import util
+from openarchx._src import test_util as jtu
+from openarchx._src.core import ShapedArray
+from openarchx._src.interpreters import partial_eval as pe
+from openarchx._src.lax import control_flow as lax_control_flow
 
 config.parse_flags_with_absl()
 
@@ -43,21 +43,21 @@ def call(f, *args):
   return jit(f)(*args)
 
 def core_call(f, *args):
-  args, in_tree = jax.tree.flatten(args)
+  args, in_tree = openarchx.tree.flatten(args)
   dbg = debug_info("core_call_test", f, args, {})
   f, out_tree = flatten_fun_nokwargs(lu.wrap_init(f, debug_info=dbg), in_tree)
   out = core.call_p.bind(f, *args)
-  return jax.tree.unflatten(out_tree(), out)
+  return openarchx.tree.unflatten(out_tree(), out)
 # call = core_call
 core_call = util.curry(core_call)
 
 @util.curry
 def core_closed_call(f, *args):
-  args, in_tree = jax.tree.flatten(args)
+  args, in_tree = openarchx.tree.flatten(args)
   dbg = debug_info("core_closed_call_test", f, args, {})
   f, out_tree = flatten_fun_nokwargs(lu.wrap_init(f, debug_info=dbg), in_tree)
   out = core.closed_call_p.bind(f, *args)
-  return jax.tree.unflatten(out_tree(), out)
+  return openarchx.tree.unflatten(out_tree(), out)
 
 def simple_fun(x, y):
   return jnp.sin(x * y)
@@ -173,24 +173,24 @@ class CoreTest(jtu.JaxTestCase):
     zs = ({'a': 11}, [22, 33])
 
     f = lambda x, y: x + y
-    assert jax.tree.map(f, xs, ys) == zs
+    assert openarchx.tree.map(f, xs, ys) == zs
     try:
-      jax.tree.map(f, xs, ys_bad)
+      openarchx.tree.map(f, xs, ys_bad)
       assert False
     except (TypeError, ValueError):
       pass
 
   def test_tree_flatten(self):
-    flat, _ = jax.tree.flatten(({'a': 1}, [2, 3], 4))
+    flat, _ = openarchx.tree.flatten(({'a': 1}, [2, 3], 4))
     assert flat == [1, 2, 3, 4]
 
   def test_tree_unflatten(self):
     tree = [(1, 2), {"roy": (3, [4, 5, ()])}]
-    flat, treedef = jax.tree.flatten(tree)
+    flat, treedef = openarchx.tree.flatten(tree)
     assert flat == [1, 2, 3, 4, 5]
-    tree2 = jax.tree.unflatten(treedef, flat)
-    nodes_equal = jax.tree.map(operator.eq, tree, tree2)
-    assert jax.tree.reduce(operator.and_, nodes_equal)
+    tree2 = openarchx.tree.unflatten(treedef, flat)
+    nodes_equal = openarchx.tree.map(operator.eq, tree, tree2)
+    assert openarchx.tree.reduce(operator.and_, nodes_equal)
 
   @jtu.sample_product(
       dtype=[*jtu.dtypes.all, object, [('i', 'i4'), ('f', 'f4')]]
@@ -341,11 +341,11 @@ class CoreTest(jtu.JaxTestCase):
       gc.set_debug(debug)
 
   def test_invalid_shape_error_with_jit_tracer_passed(self):
-    @jax.jit
+    @openarchx.jit
     def g_jit(x):
       return jnp.zeros(shape=(2, x))
 
-    @jax.vmap
+    @openarchx.vmap
     def g_vmap(x):
       return jnp.zeros(shape=(2, x))
 
@@ -362,11 +362,11 @@ class CoreTest(jtu.JaxTestCase):
 
   def test_aval_str_short_mem_space(self):
     aval = core.ShapedArray((8,), jnp.float32,
-                            memory_space=jax.memory.Space.Host)
+                            memory_space=openarchx.memory.Space.Host)
     self.assertEqual(aval.str_short(True), "f32<host>[8]")
 
     aval = core.ShapedArray((8,), jnp.float32,
-                            memory_space=jax.memory.Space.Device)
+                            memory_space=openarchx.memory.Space.Device)
     self.assertEqual(aval.str_short(True), "f32[8]")
 
   def test_dropvar_avals(self):
@@ -374,7 +374,7 @@ class CoreTest(jtu.JaxTestCase):
       def body(c, _):
         x1, x2 = c
         return (2 * x1, 2 * x2), None
-      (x1, x2), _ = jax.lax.scan(body, (x, x), None, length=1)
+      (x1, x2), _ = openarchx.lax.scan(body, (x, x), None, length=1)
       return [x2]
 
     aval = core.ShapedArray((), jnp.dtype('int32'))
@@ -386,18 +386,18 @@ class CoreTest(jtu.JaxTestCase):
     self.assertEqual(dropvar.aval, aval)
 
   def test_input_residual_forwarding(self):
-    # https://github.com/jax-ml/jax/pull/11151
+    # https://github.com/openarchx-ml/openarchx/pull/11151
     x = jnp.arange(3 * 4.).reshape(3, 4)
     y = jnp.arange(4 * 3.).reshape(4, 3)
 
-    g = jax.jit(jnp.dot)
+    g = openarchx.jit(jnp.dot)
 
     def f(y):
-      z, g_lin = jax.linearize(lambda y: g(x, y), y)
+      z, g_lin = openarchx.linearize(lambda y: g(x, y), y)
       zdot = g_lin(y)
       return z, zdot
 
-    jaxpr = jax.make_jaxpr(f)(y)
+    jaxpr = openarchx.make_jaxpr(f)(y)
     e1, e2 = jaxpr.jaxpr.eqns
     self.assertLen(e1.outvars, 1)  # only primal out, no residuals
     self.assertEqual(e1.outvars[0].aval.shape, (3, 3))  # only primal out shape
@@ -409,19 +409,19 @@ class CoreTest(jtu.JaxTestCase):
       return x.sum()
     x_repr = ""
 
-    jax.jit(f)(jnp.arange(10.0, dtype='float32'))
+    openarchx.jit(f)(jnp.arange(10.0, dtype='float32'))
     self.assertEqual(x_repr, "JitTracer(float32[10])")
 
-    jax.vmap(f)(jnp.arange(20, dtype='int32'))
+    openarchx.vmap(f)(jnp.arange(20, dtype='int32'))
     self.assertEqual(x_repr, "VmapTracer(aval=int32[], batched=int32[20])")
 
-    jax.grad(f)(jnp.float16(1.0))
+    openarchx.grad(f)(jnp.float16(1.0))
     self.assertEqual(x_repr, "GradTracer(primal=1.0, typeof(tangent)=f16[])")
 
-    jax.jacrev(f)(jnp.arange(4, dtype='float32'))
+    openarchx.jacrev(f)(jnp.arange(4, dtype='float32'))
     self.assertEqual(x_repr, "GradTracer(primal=[0. 1. 2. 3.], typeof(tangent)=f32[4])")
 
-    jax.jacfwd(f)(jnp.arange(3, dtype='float32'))
+    openarchx.jacfwd(f)(jnp.arange(3, dtype='float32'))
     self.assertEqual(x_repr, "JVPTracer(primal=[0. 1. 2.], tangent=VmapTracer(aval=float32[3], batched=float32[3,3]))")
 
   def test_verbose_tracer_reprs(self):
@@ -432,13 +432,13 @@ class CoreTest(jtu.JaxTestCase):
       return x.sum()
     x_repr = ""
 
-    jax.jit(f)(jnp.arange(10.0, dtype='float32'))
+    openarchx.jit(f)(jnp.arange(10.0, dtype='float32'))
     self.assertRegex(x_repr, r"^Traced<float32\[10\]>with<DynamicJaxprTrace>")
 
-    jax.vmap(f)(jnp.arange(20, dtype='int32'))
+    openarchx.vmap(f)(jnp.arange(20, dtype='int32'))
     self.assertRegex(x_repr, r"^Traced<int32\[\]>with<BatchTrace>")
 
-    jax.grad(f)(jnp.float16(1.0))
+    openarchx.grad(f)(jnp.float16(1.0))
     self.assertRegex(x_repr, r"^Traced<float16\[\]>with<(JVP)|(Linearize)Trace>")
 
 
@@ -465,7 +465,7 @@ class JaxprTypeChecks(jtu.JaxTestCase):
 
   @jtu.thread_unsafe_test()  # in-place mutation of possibly-cached jaxpr
   def test_check_jaxpr_jit_invalid(self):
-    jaxpr = make_jaxpr(jax.jit(lambda x, y: x + 1))(1., 2.).jaxpr
+    jaxpr = make_jaxpr(openarchx.jit(lambda x, y: x + 1))(1., 2.).jaxpr
     pjit_eqn, = jaxpr.eqns
     jaxpr._eqns[0] = pjit_eqn.replace(invars=())
     self.assertRaisesRegex(

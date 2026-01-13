@@ -1,4 +1,4 @@
-# Copyright 2023 The JAX Authors.
+# Copyright 2023 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -18,11 +18,11 @@ from functools import partial
 from absl.testing import absltest
 
 import numpy as np
-import jax
-import jax.numpy as jnp
-from jax._src import test_util as jtu
+import openarchx
+import openarchx.numpy as jnp
+from openarchx._src import test_util as jtu
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 
 def scalar_add(x, y):
@@ -94,7 +94,7 @@ all_shapes = nonscalar_shapes + empty_shapes
 def cast_outputs(fun):
   def wrapped(*args, **kwargs):
     dtype = np.asarray(args[0]).dtype
-    return jax.tree.map(lambda x: np.asarray(x, dtype=dtype), fun(*args, **kwargs))
+    return openarchx.tree.map(lambda x: np.asarray(x, dtype=dtype), fun(*args, **kwargs))
   return wrapped
 
 
@@ -150,7 +150,7 @@ class LaxNumpyUfuncTests(jtu.JaxTestCase):
       rhs_shape=broadcast_compatible_shapes,
       dtype=jtu.dtypes.floating,
   )
-  @jax.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
+  @openarchx.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
   def test_frompyfunc_call(self, func, nin, nout, identity, lhs_shape, rhs_shape, dtype):
     jnp_fun = jnp.frompyfunc(func, nin=nin, nout=nout, identity=identity)
     np_fun = cast_outputs(np.frompyfunc(func, nin=nin, nout=nout, identity=identity))
@@ -179,7 +179,7 @@ class LaxNumpyUfuncTests(jtu.JaxTestCase):
       lhs_shape=broadcast_compatible_shapes,
       rhs_shape=broadcast_compatible_shapes,
   )
-  @jax.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
+  @openarchx.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
   def test_binary_ufunc_call(self, name, dtype, lhs_shape, rhs_shape):
     jnp_fun = getattr(jnp, name)
     np_fun = getattr(np, name)
@@ -512,7 +512,7 @@ class LaxNumpyUfuncTests(jtu.JaxTestCase):
     self._CompileAndCheck(jnp_fun_at, args_maker)
 
   def test_frompyfunc_at_broadcasting(self):
-    # Regression test for https://github.com/jax-ml/jax/issues/18004
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/18004
     args_maker = lambda: [np.ones((5, 3)), np.array([0, 4, 2]),
                           np.arange(9.0).reshape(3, 3)]
     def np_fun(x, idx, y):

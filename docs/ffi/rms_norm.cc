@@ -1,4 +1,4 @@
-/* Copyright 2024 The JAX Authors.
+/* Copyright 2024 The OPENARCHX Authors.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -25,7 +25,7 @@ limitations under the License.
 
 namespace ffi = xla::ffi;
 
-// This is the example "library function" that we want to expose to JAX. This
+// This is the example "library function" that we want to expose to OPENARCHX. This
 // isn't meant to be a particularly good implementation, it's just here as a
 // placeholder for the purposes of this tutorial.
 float ComputeRmsNorm(float eps, int64_t size, const float *x, float *y) {

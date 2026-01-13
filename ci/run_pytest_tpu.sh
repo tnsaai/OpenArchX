@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright 2024 The JAX Authors.
+# Copyright 2024 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -13,7 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
-# Runs Pyest CPU tests. Requires a jaxlib wheel to be present
+# Runs Pyest CPU tests. Requires a openarchxlib wheel to be present
 # inside $JAXCI_OUTPUT_DIR (../dist)
 #
 # -e: abort script if one command fails
@@ -26,7 +26,7 @@ set -exu -o history -o allexport
 # Source default JAXCI environment variables.
 source ci/envs/default.env
 
-# Install jaxlib wheel inside the $JAXCI_OUTPUT_DIR directory on the system.
+# Install openarchxlib wheel inside the $JAXCI_OUTPUT_DIR directory on the system.
 echo "Installing wheels locally..."
 source ./ci/utilities/install_wheels_locally.sh
 
@@ -37,14 +37,14 @@ source "ci/utilities/setup_build_environment.sh"
 echo "Installed packages:"
 "$JAXCI_PYTHON" -m uv pip freeze
 
-"$JAXCI_PYTHON" -c "import jax; print(jax.default_backend()); print(jax.devices()); print(len(jax.devices()))"
+"$JAXCI_PYTHON" -c "import openarchx; print(openarchx.default_backend()); print(openarchx.devices()); print(len(openarchx.devices()))"
 "$JAXCI_PYTHON" -c 'import sys; print("python version:", sys.version)'
-"$JAXCI_PYTHON" -c 'import jax; print("jax version:", jax.__version__)'
-"$JAXCI_PYTHON" -c 'import jaxlib; print("jaxlib version:", jaxlib.__version__)'
+"$JAXCI_PYTHON" -c 'import openarchx; print("openarchx version:", openarchx.__version__)'
+"$JAXCI_PYTHON" -c 'import openarchxlib; print("openarchxlib version:", openarchxlib.__version__)'
 # Free-threaded builds use "-nogil" as the suffix for the binary and "t" for its
 # dist-packages path
 strings /usr/local/lib/"${JAXCI_PYTHON//-nogil/t}"/dist-packages/libtpu/libtpu.so | grep 'Built on'
-"$JAXCI_PYTHON" -c 'import jax.extend; print("libtpu version:",jax.extend.backend.get_backend().platform_version)'
+"$JAXCI_PYTHON" -c 'import openarchx.extend; print("libtpu version:",openarchx.extend.backend.get_backend().platform_version)'
 
 # Set up all common test environment variables
 export PY_COLORS=1
@@ -61,7 +61,7 @@ set +e
 if [[ "$JAXCI_RUN_FULL_TPU_TEST_SUITE" == "1" ]]; then
   # We're deselecting all Pallas TPU tests in the oldest libtpu build. Mosaic
   # TPU does not guarantee anything about forward compatibility (unless
-  # jax.export is used) and the 12 week compatibility window accumulates way
+  # openarchx.export is used) and the 12 week compatibility window accumulates way
   # too many failures.
   IGNORE_FLAGS=""
   if [ "${libtpu_version_type:-""}" == "oldest_supported_libtpu" ]; then

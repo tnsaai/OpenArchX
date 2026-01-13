@@ -1,4 +1,4 @@
-# Copyright 2023 The JAX Authors.
+# Copyright 2023 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -18,17 +18,17 @@ import functools
 import re
 from absl.testing import absltest
 from absl.testing import parameterized
-import jax
-from jax._src import test_util as jtu
-from jax._src.pallas import pallas_test_util as ptu
-from jax.experimental import pallas as pl
-from jax.experimental.pallas import tpu as pltpu
-import jax.numpy as jnp
+import openarchx
+from openarchx._src import test_util as jtu
+from openarchx._src.pallas import pallas_test_util as ptu
+from openarchx.experimental import pallas as pl
+from openarchx.experimental.pallas import tpu as pltpu
+import openarchx.numpy as jnp
 import numpy as np
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
-P = jax.sharding.PartitionSpec
+P = openarchx.sharding.PartitionSpec
 
 partial = functools.partial
 
@@ -39,19 +39,19 @@ class PallasCallPrintTest(ptu.PallasTPUTest):
   def test_debug_print(self):
     @functools.partial(
         self.pallas_call,
-        out_shape=jax.ShapeDtypeStruct((8, 128), jnp.float32),
+        out_shape=openarchx.ShapeDtypeStruct((8, 128), jnp.float32),
     )
     def kernel(x_ref, o_ref):
       pl.debug_print('It works!')
 
     x = jnp.arange(8 * 128, dtype=jnp.float32).reshape((8, 128))
     compiled_kernel = (
-        jax.jit(kernel)
+        openarchx.jit(kernel)
         .lower(x)
         .compile({'xla_tpu_enable_log_recorder': 'true'})
     )
     with jtu.capture_stderr() as get_output:
-      jax.block_until_ready(compiled_kernel(x))
+      openarchx.block_until_ready(compiled_kernel(x))
     self.assertIn('It works!', get_output())
 
   def test_debug_print_in_index_map(self):
@@ -63,19 +63,19 @@ class PallasCallPrintTest(ptu.PallasTPUTest):
         self.pallas_call,
         grid=(1,),
         in_specs=(pl.BlockSpec(index_map=index_map),),
-        out_shape=jax.ShapeDtypeStruct((8, 128), jnp.float32),
+        out_shape=openarchx.ShapeDtypeStruct((8, 128), jnp.float32),
     )
     def kernel(x_ref, o_ref):
       o_ref[...] = x_ref[...]
 
     x = jnp.arange(8 * 128, dtype=jnp.float32).reshape((8, 128))
     compiled_kernel = (
-        jax.jit(kernel)
+        openarchx.jit(kernel)
         .lower(x)
         .compile({'xla_tpu_enable_log_recorder': 'true'})
     )
     with jtu.capture_stderr() as get_output:
-      jax.block_until_ready(compiled_kernel(x))
+      openarchx.block_until_ready(compiled_kernel(x))
     self.assertIn('It works!', get_output())
 
   @parameterized.product(dtype=[jnp.int32, jnp.float32])
@@ -83,7 +83,7 @@ class PallasCallPrintTest(ptu.PallasTPUTest):
     @functools.partial(
         self.pallas_call,
         in_specs=(pl.BlockSpec(memory_space=pltpu.SMEM),),
-        out_shape=jax.ShapeDtypeStruct((8, 128), jnp.float32),
+        out_shape=openarchx.ShapeDtypeStruct((8, 128), jnp.float32),
     )
     def kernel(x_ref, o_ref):
       if dtype == jnp.int32:
@@ -96,12 +96,12 @@ class PallasCallPrintTest(ptu.PallasTPUTest):
 
     x = jnp.array([42, 24], dtype=dtype)
     compiled_kernel = (
-        jax.jit(kernel)
+        openarchx.jit(kernel)
         .lower(x)
         .compile({'xla_tpu_enable_log_recorder': 'true'})
     )
     with jtu.capture_stderr() as get_output:
-      jax.block_until_ready(compiled_kernel(x))
+      openarchx.block_until_ready(compiled_kernel(x))
     output = get_output()
     if dtype == jnp.int32:
       self.assertIn('BEGIN1 x[0] == 42', output)
@@ -124,7 +124,7 @@ class PallasCallPrintTest(ptu.PallasTPUTest):
   def test_debug_print_vector(self, shape, dtype):
     @functools.partial(
         self.pallas_call,
-        out_shape=jax.ShapeDtypeStruct(shape, dtype),
+        out_shape=openarchx.ShapeDtypeStruct(shape, dtype),
     )
     def kernel(x_ref, o_ref):
       pl.debug_print("{}", x_ref[...])
@@ -133,12 +133,12 @@ class PallasCallPrintTest(ptu.PallasTPUTest):
     n = np.prod(shape)
     x = jnp.arange(n, dtype=dtype).reshape(shape)
     compiled_kernel = (
-        jax.jit(kernel)
+        openarchx.jit(kernel)
         .lower(x)
         .compile({"xla_tpu_enable_log_recorder": "true"})
     )
     with jtu.capture_stderr() as get_output:
-      jax.block_until_ready(compiled_kernel(x))
+      openarchx.block_until_ready(compiled_kernel(x))
     output = get_output()
     numbers = [
         int(num)

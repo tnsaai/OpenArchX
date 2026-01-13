@@ -17,11 +17,11 @@ kernelspec:
 
 # Distributed Computing in Pallas for TPUs
 
-In this tutorial, we will cover the basics of distributed computing in Pallas on TPUs. We will learn about TPU topologies, communication using the remote DMA primitive, and calling a distributed kernel from JAX using `jax.shard_map`. We will also cover some more advanced kernel writing techniques, such as double-buffering, bi-directional bandwidth optimization, and nested pipelining. As educational examples, we will learn how to implement various collective primitives from JAX, such as `lax.ppermute`, `lax.all_gather`, `lax.psum`, and `lax.psum_scatter`.
+In this tutorial, we will cover the basics of distributed computing in Pallas on TPUs. We will learn about TPU topologies, communication using the remote DMA primitive, and calling a distributed kernel from OPENARCHX using `openarchx.shard_map`. We will also cover some more advanced kernel writing techniques, such as double-buffering, bi-directional bandwidth optimization, and nested pipelining. As educational examples, we will learn how to implement various collective primitives from OPENARCHX, such as `lax.ppermute`, `lax.all_gather`, `lax.psum`, and `lax.psum_scatter`.
 
 Some recommended readings beforehand:
  - [Pallas Pipelining on TPU](pallas_tpu_pipelining)
- - [Collectives with `jax.shard_map`](shard_map_collectives_tutorial)
+ - [Collectives with `openarchx.shard_map`](shard_map_collectives_tutorial)
 
 ```{code-cell} ipython3
 ---
@@ -37,18 +37,18 @@ id: PyAGnWc9yI8T
 outputId: c5912653-c34b-4810-c373-4a2787691317
 ---
 import functools
-import jax
-from jax import lax
-from jax import numpy as jnp
-from jax.experimental import pallas as pl
-from jax.experimental.pallas import tpu as pltpu
+import openarchx
+from openarchx import lax
+from openarchx import numpy as jnp
+from openarchx.experimental import pallas as pl
+from openarchx.experimental.pallas import tpu as pltpu
 
-P = jax.sharding.PartitionSpec
+P = openarchx.sharding.PartitionSpec
 
-num_devices = jax.local_device_count()
+num_devices = openarchx.local_device_count()
 assert num_devices > 1, "Please run this notebook with more than one device."
-assert "TPU" in jax.devices()[0].device_kind, "Please run this notebook with TPU devices."
-print(f"Running with {num_devices} {jax.devices()[0].device_kind} devices.")
+assert "TPU" in openarchx.devices()[0].device_kind, "Please run this notebook with TPU devices."
+print(f"Running with {num_devices} {openarchx.devices()[0].device_kind} devices.")
 ```
 
 +++ {"id": "DySMGNByclMi"}
@@ -190,7 +190,7 @@ Let's dive into a very basic example. We will implement a kernel that performs a
 
 Suppose we had an array with 512 elements, which we shard into slices of size 128 across 4 devices. Each device will pass its slice to the next device, and the output will consist of the same data, but with the slices rotated by 1. This is identical to the `lax.ppermute` operation where the permutation is set to `(n, (n+1) % 4)`.
 
-In order to call the kernel in distributed mode, we wrap the `pallas_call` in a `shard_map` transformation. From there, we can write the kernel the same way as you would write a normal single-device Pallas kernel, except we now have access to remote DMA instructions. JAX collective primitives such as `lax.axis_index` can be used to obtain a `device_id` that can be used to compute which target devices to copy to, by referencing the same named axes names passed into `shard_map`.
+In order to call the kernel in distributed mode, we wrap the `pallas_call` in a `shard_map` transformation. From there, we can write the kernel the same way as you would write a normal single-device Pallas kernel, except we now have access to remote DMA instructions. OPENARCHX collective primitives such as `lax.axis_index` can be used to obtain a `device_id` that can be used to compute which target devices to copy to, by referencing the same named axes names passed into `shard_map`.
 
 ```{code-cell} ipython3
 ---
@@ -206,13 +206,13 @@ id: YkyIKN2thZ-V
 outputId: 26719bb9-87ff-46dd-af90-a114ce332417
 ---
 partition = P(None, 'x')
-mesh = jax.make_mesh((num_devices,), ('x',))
-sharding = jax.sharding.NamedSharding(mesh, partition)
+mesh = openarchx.make_mesh((num_devices,), ('x',))
+sharding = openarchx.sharding.NamedSharding(mesh, partition)
 
 # Create an input array that shards the last dimension across
 # all devices.
-input_arr = jax.random.uniform(jax.random.key(0), (8, 128 * num_devices))
-input_arr = jax.device_put(input_arr, sharding)
+input_arr = openarchx.random.uniform(openarchx.random.key(0), (8, 128 * num_devices))
+input_arr = openarchx.device_put(input_arr, sharding)
 
 
 def right_permute_kernel(input_ref, output_ref, send_sem, recv_sem):
@@ -230,7 +230,7 @@ def right_permute_kernel(input_ref, output_ref, send_sem, recv_sem):
   remote_copy_op.wait()
 
 
-out_shape = jax.ShapeDtypeStruct((8, 128), jnp.float32)
+out_shape = openarchx.ShapeDtypeStruct((8, 128), jnp.float32)
 grid_spec = pltpu.PrefetchScalarGridSpec(
     num_scalar_prefetch=0,
     # MemorySpace.ANY will (usually) place the tensor in HBM.
@@ -249,8 +249,8 @@ right_permute = pl.pallas_call(
     grid_spec=grid_spec,
 )
 # Wrap the kernel within a shard_map to call.
-pallas_result = jax.jit(
-    jax.shard_map(
+pallas_result = openarchx.jit(
+    openarchx.shard_map(
         right_permute,
         mesh=mesh,
         in_specs=partition,
@@ -262,8 +262,8 @@ pallas_result = jax.jit(
 # Compare Pallas result to XLA shard_map result.
 perm = tuple((src, (src + 1) % num_devices) for src in range(num_devices))
 
-xla_result = jax.jit(
-    jax.shard_map(
+xla_result = openarchx.jit(
+    openarchx.shard_map(
         lambda x: lax.ppermute(x, 'x', perm),
         mesh=mesh, in_specs=partition, out_specs=partition)
 )(input_arr)
@@ -281,7 +281,7 @@ print(
 
 ### Example: All-gather (`lax.all_gather`)
 
-In this next example we will implement the all-gather collective operation, which has a JAX equivalent in `lax.all_gather`. In contrast with the right-permute example from above which only involves a pair of source and destination neighbors, an all-gather operation requires communication between all devices and therefore we must think about how data is routed between them. The specifics of how we implement this are dictated by the device topology, for which we assume is a ring.
+In this next example we will implement the all-gather collective operation, which has a OPENARCHX equivalent in `lax.all_gather`. In contrast with the right-permute example from above which only involves a pair of source and destination neighbors, an all-gather operation requires communication between all devices and therefore we must think about how data is routed between them. The specifics of how we implement this are dictated by the device topology, for which we assume is a ring.
 
 #### Ring Communication Pattern
 
@@ -307,13 +307,13 @@ id: ojQEZB5mBRqM
 outputId: 3a4373f8-1fb5-4a6b-b88e-3461c2609021
 ---
 partition = P('x', None)
-mesh = jax.make_mesh((num_devices,), ('x',))
-sharding = jax.sharding.NamedSharding(mesh, partition)
+mesh = openarchx.make_mesh((num_devices,), ('x',))
+sharding = openarchx.sharding.NamedSharding(mesh, partition)
 
 # Create an input array that shards the first dimension across
 # all devices.
-input_arr = jax.random.uniform(jax.random.key(0), (8 * num_devices, 128))
-input_arr = jax.device_put(input_arr, sharding)
+input_arr = openarchx.random.uniform(openarchx.random.key(0), (8 * num_devices, 128))
+input_arr = openarchx.device_put(input_arr, sharding)
 
 
 def all_gather_kernel(input_ref,
@@ -352,7 +352,7 @@ def all_gather_kernel(input_ref,
   remote_copy_op.start()
   remote_copy_op.wait()
 
-out_shape = jax.ShapeDtypeStruct((num_devices, 8, 128), jnp.float32)
+out_shape = openarchx.ShapeDtypeStruct((num_devices, 8, 128), jnp.float32)
 grid_spec = pltpu.PrefetchScalarGridSpec(
             num_scalar_prefetch=0,
             in_specs=[
@@ -382,8 +382,8 @@ all_gather = pl.pallas_call(
   )
 
 # Wrap the kernel within a shard_map to call.
-pallas_result = jax.jit(
-      jax.shard_map(
+pallas_result = openarchx.jit(
+      openarchx.shard_map(
           all_gather,
           mesh=mesh,
           in_specs=partition,
@@ -393,8 +393,8 @@ pallas_result = jax.jit(
 )(input_arr)
 
 # Compare Pallas result to XLA shard_map result.
-xla_result = jax.jit(
-    jax.shard_map(
+xla_result = openarchx.jit(
+    openarchx.shard_map(
         lambda x: lax.all_gather(x, 'x'),
         mesh=mesh, in_specs=partition, out_specs=partition
     )
@@ -445,7 +445,7 @@ def semaphore_wait(
     
 def semaphore_read(
     sem: Ref[SemaphoreType],
-) -> jax.Array:
+) -> openarchx.Array:
   ...  # Returns the current value of `sem` as an `int32[]`.
 ```
 
@@ -464,7 +464,7 @@ If a Pallas kernel is executed within the context of a larger XLA program, we ne
 By default, if you do not specify a barrier semaphore, Pallas will automatically insert a barrier semaphore at the beginning of your program. However, it can be more efficient to write your own. Barrier semaphores are similar to regular semaphores in that they are counters that can be incremented via `semaphore_signal` and can be decremented via `semaphore_wait`. They are created by calling `get_barrier_semaphore()` within a kernel. Typically, we use barriers once at the beginning of a kernel to synchronize with all devices we are communicating with.
 
 ```python
-from jax.experimental.pallas import tpu as pltpu
+from openarchx.experimental.pallas import tpu as pltpu
 
 def example_kernel(...):
   # Use barrier semaphores at the beginning of a kernel.
@@ -538,7 +538,7 @@ In terms of synchronization, the double-buffered construction works if all devic
 
 ### Example: All-Reduce Sum (`lax.psum`)
 
-We will now implement an all-reduce sum kernel using double-buffering and semaphores for synchronization. For those familiar with collective operations in JAX, the equivalent operation is `lax.psum`. All-reduce is a standard collective operation where the objective is to reduce along an axis of an array, but the array is sharded across multiple devices.
+We will now implement an all-reduce sum kernel using double-buffering and semaphores for synchronization. For those familiar with collective operations in OPENARCHX, the equivalent operation is `lax.psum`. All-reduce is a standard collective operation where the objective is to reduce along an axis of an array, but the array is sharded across multiple devices.
 
 ![reduce_sum_1](../../_static/pallas/distributed/reduce_sum_1.svg)
 
@@ -574,11 +574,11 @@ id: XrY5bMlvBroQ
 outputId: 9216e749-48d2-43ff-d64b-bd419acf3e11
 ---
 partition = P(None, 'x')
-mesh = jax.make_mesh((num_devices,), ('x',))
-sharding = jax.sharding.NamedSharding(mesh, partition)
+mesh = openarchx.make_mesh((num_devices,), ('x',))
+sharding = openarchx.sharding.NamedSharding(mesh, partition)
 
-input_arr = jax.random.uniform(jax.random.key(0), shape=(8, 128 * num_devices))
-input_arr = jax.device_put(input_arr, sharding)
+input_arr = openarchx.random.uniform(openarchx.random.key(0), shape=(8, 128 * num_devices))
+input_arr = openarchx.device_put(input_arr, sharding)
 
 
 def local_barrier(left_neighbor, right_neighbor, double_barrier=True):
@@ -693,10 +693,10 @@ def all_reduce_kernel(
 
 
 out_shape = (
-    jax.ShapeDtypeStruct((8, 128), jnp.float32),
+    openarchx.ShapeDtypeStruct((8, 128), jnp.float32),
     # We allocate the double-buffer as a Pallas output so that it is
     # resident in HBM.
-    jax.ShapeDtypeStruct((2, 8, 128), jnp.float32),  # hbm_scratch
+    openarchx.ShapeDtypeStruct((2, 8, 128), jnp.float32),  # hbm_scratch
 )
 
 grid_spec = pltpu.PrefetchScalarGridSpec(
@@ -726,8 +726,8 @@ kernel = pl.pallas_call(
     compiler_params=pltpu.CompilerParams(collective_id=0),
 )
 
-pallas_result = jax.jit(
-    jax.shard_map(
+pallas_result = openarchx.jit(
+    openarchx.shard_map(
         kernel,
         mesh=mesh,
         in_specs=partition,
@@ -735,15 +735,15 @@ pallas_result = jax.jit(
         check_vma=False,
     )
 )(input_arr)
-pallas_result = jax.block_until_ready(pallas_result)[0]
+pallas_result = openarchx.block_until_ready(pallas_result)[0]
 
 
 def lax_sum(x):
   return lax.psum(x, 'x')
 
 
-xla_result = jax.jit(
-    jax.shard_map(
+xla_result = openarchx.jit(
+    openarchx.shard_map(
         lax_sum, mesh=mesh, in_specs=P(None, 'x'), out_specs=P(None, 'x')
     )
 )(input_arr)
@@ -804,18 +804,18 @@ executionInfo:
 id: nRauUAxNHg28
 ---
 partition = P(None, 'x')
-mesh = jax.make_mesh((num_devices,), ('x',))
-sharding = jax.sharding.NamedSharding(mesh, partition)
+mesh = openarchx.make_mesh((num_devices,), ('x',))
+sharding = openarchx.sharding.NamedSharding(mesh, partition)
 
 # We need a block size of (16, 128) to ensure that a half-slice is at least
 # of size (8, 128), which is the size of a VREG. This makes tiling easier
 # for the compiler.
 block_size = (16, 128)
-input_arr = jax.random.uniform(
-    jax.random.key(0),
+input_arr = openarchx.random.uniform(
+    openarchx.random.key(0),
     shape=(block_size[0] * num_devices, block_size[1] * num_devices),
 )
-input_arr = jax.device_put(input_arr, sharding)
+input_arr = openarchx.device_put(input_arr, sharding)
 
 LEFT = 0
 RIGHT = 1
@@ -1009,9 +1009,9 @@ def reduce_scatter_kernel(
 
 
 out_shape = (
-    jax.ShapeDtypeStruct((block_size[0], block_size[1]), jnp.float32),  # output
+    openarchx.ShapeDtypeStruct((block_size[0], block_size[1]), jnp.float32),  # output
     # Shape: [working/recv, block[0], block[1]]
-    jax.ShapeDtypeStruct(
+    openarchx.ShapeDtypeStruct(
         (2, block_size[0], block_size[1]), jnp.float32
     ),  # hbm_scratch
 )
@@ -1046,8 +1046,8 @@ def pallas_reduce_scatter(input_arr):
   )(input_arr)[0]
 
 
-pallas_result = jax.jit(
-    jax.shard_map(
+pallas_result = openarchx.jit(
+    openarchx.shard_map(
         pallas_reduce_scatter,
         mesh=mesh,
         in_specs=P(None, 'x'),
@@ -1056,7 +1056,7 @@ pallas_result = jax.jit(
     )
 )(input_arr)
 
-pallas_result = jax.block_until_ready(pallas_result)
+pallas_result = openarchx.block_until_ready(pallas_result)
 ```
 
 ```{code-cell} ipython3
@@ -1078,8 +1078,8 @@ def lax_reduce_sum_scatter(x):
   return lax.psum_scatter(x, 'x')
 
 
-xla_result = jax.jit(
-    jax.shard_map(
+xla_result = openarchx.jit(
+    openarchx.shard_map(
         lax_reduce_sum_scatter,
         mesh=mesh,
         in_specs=P(None, 'x'),
@@ -1202,8 +1202,8 @@ executionInfo:
 id: 27jni-pSartL
 ---
 partition = P(None, 'x')
-mesh = jax.make_mesh((num_devices,), ('x',))
-sharding = jax.sharding.NamedSharding(mesh, partition)
+mesh = openarchx.make_mesh((num_devices,), ('x',))
+sharding = openarchx.sharding.NamedSharding(mesh, partition)
 
 # We pick a large outer kernel block size that we do not want to place
 # in VMEM. For pedagogical purposes we use (4096, 4096), although in
@@ -1211,14 +1211,14 @@ sharding = jax.sharding.NamedSharding(mesh, partition)
 outer_block_size = (4096, 4096)
 # We pick a smaller VMEM block size for the inner kernel.
 inner_block_size = (128, 128)
-input_arr = jax.random.uniform(
-    jax.random.key(0),
+input_arr = openarchx.random.uniform(
+    openarchx.random.key(0),
     shape=(
         outer_block_size[0] * num_devices,
         outer_block_size[1] * num_devices,
     ),
 )
-input_arr = jax.device_put(input_arr, sharding)
+input_arr = openarchx.device_put(input_arr, sharding)
 
 
 inner_grid = (
@@ -1398,11 +1398,11 @@ def reduce_scatter_kernel(
 
 
 out_shape = (
-    jax.ShapeDtypeStruct(
+    openarchx.ShapeDtypeStruct(
         (outer_block_size[0], outer_block_size[1]), jnp.float32
     ),
     # Shape: [working/recv, block[0], block[1]]
-    jax.ShapeDtypeStruct(
+    openarchx.ShapeDtypeStruct(
         (2, outer_block_size[0], outer_block_size[1]), jnp.float32
     ),  # hbm_scratch
 )
@@ -1436,8 +1436,8 @@ def pallas_reduce_scatter(input_arr):
   )(input_arr)[0]
 
 
-pallas_result = jax.jit(
-    jax.shard_map(
+pallas_result = openarchx.jit(
+    openarchx.shard_map(
         pallas_reduce_scatter,
         mesh=mesh,
         in_specs=P(None, 'x'),
@@ -1446,7 +1446,7 @@ pallas_result = jax.jit(
     )
 )(input_arr)
 
-pallas_result = jax.block_until_ready(pallas_result)
+pallas_result = openarchx.block_until_ready(pallas_result)
 ```
 
 ```{code-cell} ipython3
@@ -1468,8 +1468,8 @@ def lax_reduce_sum_scatter(x):
   return lax.psum_scatter(x, 'x')
 
 
-xla_result = jax.jit(
-    jax.shard_map(
+xla_result = openarchx.jit(
+    openarchx.shard_map(
         lax_reduce_sum_scatter,
         mesh=mesh,
         in_specs=P(None, 'x'),
@@ -1492,11 +1492,11 @@ print(
 
 ### Megacore
 
-Certain TPUs contain multiple cores in a [Megacore](pallas_tpu_megacore) configuration. In this configuration, our general recommendation is to only initiate DMAs from a single core, and only perform HBM-HBM transfers. To do this, set one of the grid axes to the number of cores (can be obtained via `jax.devices()[0].num_cores`) and the dimension_semantics to `"parallel"`. Then, you can use `core_index = pl.program_id(axis)` to obtain the core index along that axis, and use `@pl.when(core_index==i)` to execute code specific to that core.
+Certain TPUs contain multiple cores in a [Megacore](pallas_tpu_megacore) configuration. In this configuration, our general recommendation is to only initiate DMAs from a single core, and only perform HBM-HBM transfers. To do this, set one of the grid axes to the number of cores (can be obtained via `openarchx.devices()[0].num_cores`) and the dimension_semantics to `"parallel"`. Then, you can use `core_index = pl.program_id(axis)` to obtain the core index along that axis, and use `@pl.when(core_index==i)` to execute code specific to that core.
 
 ### Interaction with XLA
 
-In this tutorial we covered several kernel examples which replicate the functionality of collective operations in JAX such as `lax.all_gather`, `lax.psum`, and `lax.psum_scatter`. An important caveat to note is that a Pallas kernel is somewhat opaque to the XLA compiler and may cause it to miss some optimizations it would normally perform. For example, XLA can asynchronously dispatch collective operations in order to interleave communication and computation without writing a custom kernel. This is not guaranteed to happen when Pallas kernels are involved so it is important to profile your program to see if this is an issue. Another example is the fact that the `emit_pipeline` function we used in this tutorial to generate nested pipelines is not visible to the XLA compiler, and therefore cannot be fused with neighboring operations.
+In this tutorial we covered several kernel examples which replicate the functionality of collective operations in OPENARCHX such as `lax.all_gather`, `lax.psum`, and `lax.psum_scatter`. An important caveat to note is that a Pallas kernel is somewhat opaque to the XLA compiler and may cause it to miss some optimizations it would normally perform. For example, XLA can asynchronously dispatch collective operations in order to interleave communication and computation without writing a custom kernel. This is not guaranteed to happen when Pallas kernels are involved so it is important to profile your program to see if this is an issue. Another example is the fact that the `emit_pipeline` function we used in this tutorial to generate nested pipelines is not visible to the XLA compiler, and therefore cannot be fused with neighboring operations.
 
 ### Next Steps
 

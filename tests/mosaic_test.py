@@ -1,4 +1,4 @@
-# Copyright 2023 The JAX Authors.
+# Copyright 2023 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -12,23 +12,23 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 from absl.testing import absltest
-from jax._src import test_util as jtu
+from openarchx._src import test_util as jtu
 
-import jax
+import openarchx
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 
 class ImportTest(jtu.JaxTestCase):
 
   def test_import_mosaic_tpu(self):
     self.skipTest("Doesn't work externally yet!")
-    from jax.experimental.mosaic import tpu
+    from openarchx.experimental.mosaic import tpu
     del tpu
 
   def test_import_mosaic_tpu_custom_call(self):
     self.skipTest("Doesn't work externally yet!")
-    from jax.experimental.mosaic import tpu_custom_call
+    from openarchx.experimental.mosaic import tpu_custom_call
     del tpu_custom_call
 
 

@@ -54,7 +54,7 @@ jobs:
             libffi-dev liblzma-dev file zip
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
         with:
-          path: jax
+          path: openarchx
           persist-credentials: false
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
         with:
@@ -170,7 +170,7 @@ jobs:
             ./wheelhouse
           key: ${{ runner.os }}-numpy-tsan-${{ matrix.python-version }}-${{ hashFiles('numpy/pyproject.toml') }}-${{ steps.get-date.outputs.date }}
 
-      - name: Build Jax and run tests
+      - name: Build OpenArchX and run tests
         timeout-minutes: 180
         env:
           JAX_NUM_GENERATED_CASES: 1
@@ -180,7 +180,7 @@ jobs:
           DEBIAN_FRONTEND: noninteractive
         run: |
           set -x
-          cd jax
+          cd openarchx
 
           export PYTHON_SHA256=($(sha256sum ${GITHUB_WORKSPACE}/python-tsan.tgz))
           echo "Python sha256: ${PYTHON_SHA256}"
@@ -220,7 +220,7 @@ jobs:
           # Check numpy version
           ./bazel cquery @pypi_numpy//:* | grep whl
 
-          # Build JAX and run tests
+          # Build OPENARCHX and run tests
           ./bazel test \
               --test_env=JAX_NUM_GENERATED_CASES=$JAX_NUM_GENERATED_CASES \
               --test_env=JAX_ENABLE_X64=$JAX_ENABLE_X64 \

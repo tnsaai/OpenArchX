@@ -1,4 +1,4 @@
-# Copyright 2024 The JAX Authors.
+# Copyright 2024 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -17,13 +17,13 @@
 import threading
 
 from absl.testing import absltest
-import jax
-from jax._src import test_util as jtu
-from jax._src.pallas.mosaic.interpret.thread_map import thread_map
+import openarchx
+from openarchx._src import test_util as jtu
+from openarchx._src.pallas.mosaic.interpret.thread_map import thread_map
 
 
-jax.config.parse_flags_with_absl()
-jax.config.update('jax_threefry_partitionable', True)
+openarchx.config.parse_flags_with_absl()
+openarchx.config.update('jax_threefry_partitionable', True)
 
 
 # TODO(jburnim): Figure out how to safely run different instance of TPU
@@ -37,9 +37,9 @@ class InterpretThreadMapTest(jtu.JaxTestCase):
     if not jtu.test_device_matches(['cpu']):
       self.skipTest('CPU-only test')
 
-    self.num_devices = jax.device_count()
+    self.num_devices = openarchx.device_count()
     if self.num_devices > 1:
-      # Workaround for https://github.com/jax-ml/jax/issues/25671
+      # Workaround for https://github.com/openarchx-ml/openarchx/issues/25671
       self.skipTest(f'requires 1 device, found {self.num_devices}')
 
   def test_thread_map(self):
@@ -59,7 +59,7 @@ class InterpretThreadMapTest(jtu.JaxTestCase):
 
     def f(core_index):
       del core_index
-      jax.experimental.io_callback(_barrier, (), ordered=True)
+      openarchx.experimental.io_callback(_barrier, (), ordered=True)
 
     thread_map(f, 8)
     self.assertEqual(max_concurrent_calls[0], 8)

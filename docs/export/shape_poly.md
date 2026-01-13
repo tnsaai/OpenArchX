@@ -2,10 +2,10 @@
 
 # Shape polymorphism
 
-When JAX is used in JIT mode, a function will be traced, lowered to StableHLO, and compiled for each
+When OPENARCHX is used in JIT mode, a function will be traced, lowered to StableHLO, and compiled for each
 combination of input types and shapes. After exporting a function and
 deserializing it on another system we don't have the Python sources available anymore,
-so we cannot re-trace and re-lower it. **Shape polymorphism** is a feature of JAX export
+so we cannot re-trace and re-lower it. **Shape polymorphism** is a feature of OPENARCHX export
 to allow some exported functions to be used for a whole family of input shapes.
 These functions are traced and lowered once, during exporting, and `Exported`
 object contains the information needed to be able to compile and execute the function
@@ -14,9 +14,9 @@ dimension variables (symbolic shapes) when exporting, as in the
 following example:
 
 ```python
->>> import jax
->>> from jax import export
->>> from jax import numpy as jnp
+>>> import openarchx
+>>> from openarchx import export
+>>> from openarchx import numpy as jnp
 >>> def f(x):  # f: f32[a, b]
 ...   return jnp.concatenate([x, x], axis=1)
 
@@ -29,8 +29,8 @@ following example:
 (a, b)
 
 >>> # Then we export with symbolic shapes:
->>> exp: export.Exported = export.export(jax.jit(f))(
-...     jax.ShapeDtypeStruct(x_shape, jnp.int32))
+>>> exp: export.Exported = export.export(openarchx.jit(f))(
+...     openarchx.ShapeDtypeStruct(x_shape, jnp.int32))
 >>> exp.in_avals
 (ShapedArray(int32[a,b]),)
 >>> exp.out_avals
@@ -47,7 +47,7 @@ Note that such functions are still re-compiled on demand for
 each concrete input shape they are invoked on. Only the
 tracing and the lowering are saved.
 
-The {func}`jax.export.symbolic_shape` is used in the above
+The {func}`openarchx.export.symbolic_shape` is used in the above
 example to parse a string representation of a symbolic shape
 into dimension expressions objects (of type `_DimExpr`) that are usable in place of integer
 constants to construct shapes. The dimension expression objects
@@ -55,8 +55,8 @@ overload most integer operators, so you can use them as
 you'd use integer constants in most cases.
 See {ref}`computing-with-dimension-variables` for more details.
 
-Additionally, we provide the {func}`jax.export.symbolic_args_specs` that
-can be used to construct pytrees of `jax.ShapeDtypeStruct` objects based
+Additionally, we provide the {func}`openarchx.export.symbolic_args_specs` that
+can be used to construct pytrees of `openarchx.ShapeDtypeStruct` objects based
 on a polymorphic shape specification:
 
 ```python
@@ -67,7 +67,7 @@ on a polymorphic shape specification:
 >>> x = np.ones((3, 1), dtype=np.int32)
 >>> y = np.ones((3, 4), dtype=np.int32)
 >>> args_specs = export.symbolic_args_specs((x, y), "a, ...")
->>> exp = export.export(jax.jit(f1))(* args_specs)
+>>> exp = export.export(openarchx.jit(f1))(* args_specs)
 >>> exp.in_avals
 (ShapedArray(int32[a,1]), ShapedArray(int32[a,4]))
 
@@ -78,15 +78,15 @@ the placeholder `...` to be filled from the concrete shapes of
 the concrete shapes of the arguments `(x, y)`.
 The placeholder `...` stands for 0 or more dimensions, while the
 placeholder `_` stands for one dimension.
-The {func}`jax.export.symbolic_args_specs` supports pytrees of arguments,
+The {func}`openarchx.export.symbolic_args_specs` supports pytrees of arguments,
 which are used to fill-in the dtypes and any placeholders.
 The function will construct a pytree of
-argument specifications ({class}`jax.ShapeDtypeStruct`)
+argument specifications ({class}`openarchx.ShapeDtypeStruct`)
 matching the structure of the arguments passed to it.
 The polymorphic shapes specification can be a
 pytree prefix in cases where one specification should apply
 to multiple arguments, as in the above example.
-See [how optional parameters are matched to arguments](https://docs.jax.dev/en/latest/pytrees.html#applying-optional-parameters-to-pytrees).
+See [how optional parameters are matched to arguments](https://docs.openarchx.dev/en/latest/pytrees.html#applying-optional-parameters-to-pytrees).
 
 
 A few examples of shape specifications:
@@ -108,20 +108,20 @@ A few examples of shape specifications:
 ## Correctness of shape polymorphism
 
 We want to trust that the exported program produces the same results as the
-original JAX program when compiled and executed for any applicable concrete shapes.
+original OPENARCHX program when compiled and executed for any applicable concrete shapes.
 More precisely:
 
-For any JAX function `f` and any argument specification `arg_spec` containing a
+For any OPENARCHX function `f` and any argument specification `arg_spec` containing a
 symbolic shape, and any concrete argument `arg` whose shape matches `arg_spec`:
 
- * If the JAX native execution succeeds on the concrete argument: `res = f(arg)`,
+ * If the OPENARCHX native execution succeeds on the concrete argument: `res = f(arg)`,
  * and if the exporting succeeds with symbolic shapes: `exp = export.export(f)(arg_spec)`,
  * then compiling and running the export will succeed with the same result: `res == exp.call(arg)`
 
 It is crucial to understand that `f(arg)` has the freedom to re-invoke
-the JAX tracing machinery,
+the OPENARCHX tracing machinery,
 and in fact it does so for each distinct concrete `arg` shape,
-while the execution of `exp.call(arg)` cannot use JAX tracing anymore
+while the execution of `exp.call(arg)` cannot use OPENARCHX tracing anymore
 (this execution may happen in an environment where the source code
 of `f` is not available).
 
@@ -132,15 +132,15 @@ exporting fails. The rest of this chapter describes how to handle these failures
 
 ## Computing with dimension variables
 
-JAX keeps track of the shapes of all intermediate results. When those shapes depend
-on dimension variables JAX computes them as symbolic dimension expressions
+OPENARCHX keeps track of the shapes of all intermediate results. When those shapes depend
+on dimension variables OPENARCHX computes them as symbolic dimension expressions
 involving dimension variables.
 Dimension variables stand for integer values greater or equal to 1.
 The symbolic expressions can represent the result
 of applying arithmetic operators (add, sub, mul, floordiv, mod,
 including the NumPy variants `np.sum`, `np.prod`, etc.) **on dimension
 expressions and integers** (`int`, `np.int`, or anything convertible by `operator.index`).
-These symbolic dimensions can then be used in shape-parameters of JAX primitives
+These symbolic dimensions can then be used in shape-parameters of OPENARCHX primitives
 and APIs, e.g., in `jnp.reshape`, `jnp.arange`, slicing indices, etc.
 
 For example, in the following code to flatten a 2D array, the computation
@@ -149,45 +149,45 @@ new shape:
 
 ```python
 >>> f = lambda x: jnp.reshape(x, (x.shape[0] * x.shape[1],))
->>> arg_spec = jax.ShapeDtypeStruct(export.symbolic_shape("b, 4"), jnp.int32)
->>> exp = export.export(jax.jit(f))(arg_spec)
+>>> arg_spec = openarchx.ShapeDtypeStruct(export.symbolic_shape("b, 4"), jnp.int32)
+>>> exp = export.export(openarchx.jit(f))(arg_spec)
 >>> exp.out_avals
 (ShapedArray(int32[4*b]),)
 
 ```
 
 It is possible to convert dimension expressions explicitly
-to JAX arrays, with `jnp.array(x.shape[0])` or even `jnp.array(x.shape)`.
-The result of these operations can be used as regular JAX arrays,
+to OPENARCHX arrays, with `jnp.array(x.shape[0])` or even `jnp.array(x.shape)`.
+The result of these operations can be used as regular OPENARCHX arrays,
 but cannot be used anymore as dimensions in shapes, e.g., in `reshape`:
 
 ```python
->>> exp = export.export(jax.jit(lambda x: jnp.array(x.shape[0]) + x))(
-...     jax.ShapeDtypeStruct(export.symbolic_shape("b"), np.int32))
+>>> exp = export.export(openarchx.jit(lambda x: jnp.array(x.shape[0]) + x))(
+...     openarchx.ShapeDtypeStruct(export.symbolic_shape("b"), np.int32))
 >>> exp.call(jnp.arange(3, dtype=np.int32))
 Array([3, 4, 5], dtype=int32)
 
->>> exp = export.export(jax.jit(lambda x: x.reshape(jnp.array(x.shape[0]) + 2)))(
-...     jax.ShapeDtypeStruct(export.symbolic_shape("b"), np.int32))  # doctest: +IGNORE_EXCEPTION_DETAIL
+>>> exp = export.export(openarchx.jit(lambda x: x.reshape(jnp.array(x.shape[0]) + 2)))(
+...     openarchx.ShapeDtypeStruct(export.symbolic_shape("b"), np.int32))  # doctest: +IGNORE_EXCEPTION_DETAIL
 Traceback (most recent call last):
 TypeError: Shapes must be 1D sequences of concrete values of integer type, got [Traced<ShapedArray(int32[], weak_type=True)>with<DynamicJaxprTrace(level=1/0)>].
 
 ```
 
 When a symbolic dimension is used in arithmetic operations with **non-integers**,
-e.g., `float`, `np.float`, `np.ndarray`, or JAX arrays, it is automatically
-converted to a JAX array using `jnp.array`.
+e.g., `float`, `np.float`, `np.ndarray`, or OPENARCHX arrays, it is automatically
+converted to a OPENARCHX array using `jnp.array`.
 For example, in the function below all occurrences of `x.shape[0]`
 are converted implicitly to `jnp.array(x.shape[0])` because
 they are involved in operations with non-integer scalars or with
-JAX arrays:
+OPENARCHX arrays:
 
 ```python
->>> exp = export.export(jax.jit(
+>>> exp = export.export(openarchx.jit(
 ...     lambda x: (5. + x.shape[0],
 ...                x.shape[0] - np.arange(5, dtype=jnp.int32),
 ...                x + x.shape[0] + jnp.sin(x.shape[0]))))(
-...     jax.ShapeDtypeStruct(export.symbolic_shape("b"), jnp.int32))
+...     openarchx.ShapeDtypeStruct(export.symbolic_shape("b"), jnp.int32))
 >>> exp.out_avals
 (ShapedArray(float32[], weak_type=True),
  ShapedArray(int32[5]),
@@ -201,12 +201,12 @@ JAX arrays:
 ```
 
 Another typical example is when computing averages
-(observe how `x.shape[0]` is automatically turned into a JAX array):
+(observe how `x.shape[0]` is automatically turned into a OPENARCHX array):
 
 ```python
->>> exp = export.export(jax.jit(
+>>> exp = export.export(openarchx.jit(
 ...     lambda x: jnp.sum(x, axis=0) / x.shape[0]))(
-...     jax.ShapeDtypeStruct(export.symbolic_shape("b, c"), jnp.int32))
+...     openarchx.ShapeDtypeStruct(export.symbolic_shape("b, c"), jnp.int32))
 >>> exp.call(jnp.arange(12, dtype=jnp.int32).reshape((3, 4)))
 Array([4., 5., 6., 7.], dtype=float32)
 
@@ -214,21 +214,21 @@ Array([4., 5., 6., 7.], dtype=float32)
 
 ### Errors in presence of shape polymorphism
 
-Most JAX code assumes that the shapes of JAX arrays are tuples of integers,
+Most OPENARCHX code assumes that the shapes of OPENARCHX arrays are tuples of integers,
 but with shape polymorphism some dimensions may be symbolic expressions.
 This can lead to a number of errors. For example, we can have the usual
-JAX shape check errors:
+OPENARCHX shape check errors:
 
 ```python
 >>> v, = export.symbolic_shape("v,")
->>> export.export(jax.jit(lambda x, y: x + y))(      # doctest: +IGNORE_EXCEPTION_DETAIL
-...     jax.ShapeDtypeStruct((v,), dtype=np.int32),  # doctest: +IGNORE_EXCEPTION_DETAIL
-...     jax.ShapeDtypeStruct((4,), dtype=np.int32))  # doctest: +IGNORE_EXCEPTION_DETAIL
+>>> export.export(openarchx.jit(lambda x, y: x + y))(      # doctest: +IGNORE_EXCEPTION_DETAIL
+...     openarchx.ShapeDtypeStruct((v,), dtype=np.int32),  # doctest: +IGNORE_EXCEPTION_DETAIL
+...     openarchx.ShapeDtypeStruct((4,), dtype=np.int32))  # doctest: +IGNORE_EXCEPTION_DETAIL
 Traceback (most recent call last):
 TypeError: add got incompatible shapes for broadcasting: (v,), (4,).
 
->>> export.export(jax.jit(lambda x: jnp.matmul(x, x)))(  # doctest: +IGNORE_EXCEPTION_DETAIL
-...     jax.ShapeDtypeStruct((v, 4), dtype=np.int32))    # doctest: +IGNORE_EXCEPTION_DETAIL
+>>> export.export(openarchx.jit(lambda x: jnp.matmul(x, x)))(  # doctest: +IGNORE_EXCEPTION_DETAIL
+...     openarchx.ShapeDtypeStruct((v, 4), dtype=np.int32))    # doctest: +IGNORE_EXCEPTION_DETAIL
 Traceback (most recent call last):
 TypeError: dot_general requires contracting dimensions to have the same shape, got (4,) and (v,).
 
@@ -239,7 +239,7 @@ argument has shape `(v, v)`.
 
 ### Comparison of symbolic dimensions is partially supported
 
-Inside JAX there are a number of equality and inequality comparisons
+Inside OPENARCHX there are a number of equality and inequality comparisons
 involving shapes, e.g., for doing shape checking or even for choosing
 the implementation for some primitives. Comparisons are supported
 as follows:
@@ -260,11 +260,11 @@ In cases where a comparison operation cannot be resolved to a boolean,
 we raise {class}`InconclusiveDimensionOperation`. E.g.,
 
 ```python
-import jax
->>> export.export(jax.jit(lambda x: 0 if x.shape[0] + 1 >= x.shape[1] else 1))(
-...     jax.ShapeDtypeStruct(export.symbolic_shape("a, b"), dtype=np.int32))  # doctest: +IGNORE_EXCEPTION_DETAIL
+import openarchx
+>>> export.export(openarchx.jit(lambda x: 0 if x.shape[0] + 1 >= x.shape[1] else 1))(
+...     openarchx.ShapeDtypeStruct(export.symbolic_shape("a, b"), dtype=np.int32))  # doctest: +IGNORE_EXCEPTION_DETAIL
 Traceback (most recent call last):
-jax._src.export.shape_poly.InconclusiveDimensionOperation: Symbolic dimension comparison 'a + 1' >= 'b' is inconclusive.
+openarchx._src.export.shape_poly.InconclusiveDimensionOperation: Symbolic dimension comparison 'a + 1' >= 'b' is inconclusive.
 This error arises for comparison operations with shapes that
 are non-constant, and the result of the operation cannot be represented as
 a boolean value for all values of the symbolic dimensions involved.
@@ -291,7 +291,7 @@ several strategies:
 
 #### User-specified symbolic constraints
 
-By default, JAX assumes that all dimension variables range
+By default, OPENARCHX assumes that all dimension variables range
 over values greater-or-equal to 1, and it tries to derive
 other simple inequalities from that, e.g.:
 
@@ -308,12 +308,12 @@ for dimension sizes. E.g.,
     to 2.
   * You can use `b + 15` for a dimension to constrain it to
     be at least 16. E.g., the following code would fail without
-    the `+ 15` part, because JAX will want to verify that slice sizes
+    the `+ 15` part, because OPENARCHX will want to verify that slice sizes
     are at most as large as the axis size.
 
 ```python
->>> _ = export.export(jax.jit(lambda x: x[0:16]))(
-...    jax.ShapeDtypeStruct(export.symbolic_shape("b + 15"), dtype=np.int32))
+>>> _ = export.export(openarchx.jit(lambda x: x[0:16]))(
+...    openarchx.ShapeDtypeStruct(export.symbolic_shape("b + 15"), dtype=np.int32))
 
 ```
 
@@ -326,14 +326,14 @@ You can also specify **explicit** symbolic constraints:
 >>> # Introduce dimension variable with constraints.
 >>> a, b = export.symbolic_shape("a, b",
 ...                              constraints=("a >= b", "b >= 16"))
->>> _ = export.export(jax.jit(lambda x: x[:x.shape[1], :16]))(
-...    jax.ShapeDtypeStruct((a, b), dtype=np.int32))
+>>> _ = export.export(openarchx.jit(lambda x: x[:x.shape[1], :16]))(
+...    openarchx.ShapeDtypeStruct((a, b), dtype=np.int32))
 
 ```
 
 The constraints form a conjunction together with the implicit
 constraints. You can specify `>=`, `<=`, and `==` constraints.
-At the moment, JAX has limited support for reasoning with
+At the moment, OPENARCHX has limited support for reasoning with
 symbolic constraints:
 
   * You get the most from constraints of the form
@@ -370,22 +370,22 @@ b*d + b*c
 ```
 
 The symbolic constraints can also help to work around the
-limitations in the JAX reasoning mechanisms.
-For example, in the code below JAX will attempt to prove that
+limitations in the OPENARCHX reasoning mechanisms.
+For example, in the code below OPENARCHX will attempt to prove that
 the slice size `x.shape[0] % 3`, which is the symbolic expression
 `mod(b, 3)`, is less or equal to the axis size, which is `b`.
 This happens to be true for all strictly positive values of
-`b`, but it is not something JAX's symbolic comparison rules
+`b`, but it is not something OPENARCHX's symbolic comparison rules
 can prove. Hence, the following code raises an error:
 
 ```python
-from jax import lax
+from openarchx import lax
 >>> b, = export.symbolic_shape("b")
 >>> f = lambda x: lax.slice_in_dim(x, 0, x.shape[0] % 3)
->>> export.export(jax.jit(f))(
-...     jax.ShapeDtypeStruct((b,), dtype=np.int32))  # doctest: +IGNORE_EXCEPTION_DETAIL
+>>> export.export(openarchx.jit(f))(
+...     openarchx.ShapeDtypeStruct((b,), dtype=np.int32))  # doctest: +IGNORE_EXCEPTION_DETAIL
 Traceback (most recent call last):
-jax._src.export.shape_poly.InconclusiveDimensionOperation: Symbolic dimension comparison 'b' >= 'mod(b, 3)' is inconclusive.
+openarchx._src.export.shape_poly.InconclusiveDimensionOperation: Symbolic dimension comparison 'b' >= 'mod(b, 3)' is inconclusive.
 This error arises for comparison operations with shapes that
 are non-constant, and the result of the operation cannot be represented as
 a boolean value for all values of the symbolic dimensions involved.
@@ -394,18 +394,18 @@ a boolean value for all values of the symbolic dimensions involved.
 
 One option here would be to restrict the code to work only on
 axis sizes that are multiple of `3` (by replacing
-`b` with `3*b` in the shape). Then, JAX would be able
+`b` with `3*b` in the shape). Then, OPENARCHX would be able
 to simplify the modulo operation `mod(3*b, 3)` to `0`.
 Another option is to add a symbolic constraint
-with the exact inconclusive inequality that JAX
+with the exact inconclusive inequality that OPENARCHX
 is attempting to prove:
 
 ```python
 >>> b, = export.symbolic_shape("b",
 ...                            constraints=["b >= mod(b, 3)"])
 >>> f = lambda x: lax.slice_in_dim(x, 0, x.shape[0] % 3)
->>> _ = export.export(jax.jit(f))(
-...     jax.ShapeDtypeStruct((b,), dtype=np.int32))
+>>> _ = export.export(openarchx.jit(f))(
+...     openarchx.ShapeDtypeStruct((b,), dtype=np.int32))
 
 ```
 
@@ -416,13 +416,13 @@ using the same mechanism as explained [below](#shape-assertion-errors).
 #### Symbolic dimension scopes
 
 The symbolic constraints are stored in αn
-{class}`jax.export.SymbolicScope` object, which is created implicitly
-for each call to {func}`jax.export.symbolic_shapes`. You must be careful
+{class}`openarchx.export.SymbolicScope` object, which is created implicitly
+for each call to {func}`openarchx.export.symbolic_shapes`. You must be careful
 to not mix symbolic expressions that use different scopes.
 For example,
 the following code will fail because `a1` and `a2`
 use different scopes (created by different invocations of
-{func}`jax.export.symbolic_shape`):
+{func}`openarchx.export.symbolic_shape`):
 
 ```python
 >>> a1, = export.symbolic_shape("a,")
@@ -437,7 +437,7 @@ and found for 'a' (unknown) scope 4776979920 created at <doctest shape_poly.md[3
 ```
 
 The symbolic expressions that originate from a single call
-to {func}`jax.export.symbolic_shape` share a scope and
+to {func}`openarchx.export.symbolic_shape` share a scope and
 can be mixed up in arithmetic operations. The result would
 also share the same scope.
 
@@ -463,7 +463,7 @@ d + c
 
 ```
 
-JAX tracing uses caches keyed partially by shapes, and
+OPENARCHX tracing uses caches keyed partially by shapes, and
 symbolic shapes that are printed identically will be considered
 distinct if they use different scopes.
 
@@ -512,7 +512,7 @@ variable `k` cannot be derived from the shape of the input `x: i32[4, 10]`:
 >>> x = np.arange(40, dtype=np.int32).reshape((4, 10))
 
 >>> # Export with static `k=3`. Since `k` appears in shapes it must be in `static_argnums`.
->>> exp_static_k = export.export(jax.jit(my_top_k, static_argnums=0))(3, x)
+>>> exp_static_k = export.export(openarchx.jit(my_top_k, static_argnums=0))(3, x)
 >>> exp_static_k.in_avals[0]
 ShapedArray(int32[4,10])
 
@@ -528,7 +528,7 @@ Array([[ 9,  8,  7],
 
 >>> # Now attempt to export with symbolic `k` so that we choose `k` after export.
 >>> k, = export.symbolic_shape("k", constraints=["k <= 10"])
->>> export.export(jax.jit(my_top_k, static_argnums=0))(k, x)  # doctest: +IGNORE_EXCEPTION_DETAIL
+>>> export.export(openarchx.jit(my_top_k, static_argnums=0))(k, x)  # doctest: +IGNORE_EXCEPTION_DETAIL
 Traceback (most recent call last):
 UnexpectedDimVar: "Encountered dimension variable 'k' that is not appearing in the shapes of the function arguments
 
@@ -545,8 +545,8 @@ and there is no performance penalty when we call the exported function.
 ```python
 >>> def my_top_k_with_dimensions(dimensions, x):  # dimensions: i32[0, k], x: i32[4, 10]
 ...   return my_top_k(dimensions.shape[1], x)
->>> exp = export.export(jax.jit(my_top_k_with_dimensions))(
-...     jax.ShapeDtypeStruct((0, k), dtype=np.int32),
+>>> exp = export.export(openarchx.jit(my_top_k_with_dimensions))(
+...     openarchx.ShapeDtypeStruct((0, k), dtype=np.int32),
 ...     x)
 >>> exp.in_avals
 (ShapedArray(int32[0,k]), ShapedArray(int32[4,10]))
@@ -565,12 +565,12 @@ Array([[ 9,  8,  7],
 
 Another situation when you may get an error is when some dimension
 variables do appear in the input shapes, but in a non-linear
-expression that JAX cannot currently solve:
+expression that OPENARCHX cannot currently solve:
 
 ```python
 >>> a, = export.symbolic_shape("a")
->>> export.export(jax.jit(lambda x: x.shape[0]))(
-...    jax.ShapeDtypeStruct((a * a,), dtype=np.int32))  # doctest: +IGNORE_EXCEPTION_DETAIL
+>>> export.export(openarchx.jit(lambda x: x.shape[0]))(
+...    openarchx.ShapeDtypeStruct((a * a,), dtype=np.int32))  # doctest: +IGNORE_EXCEPTION_DETAIL
 Traceback (most recent call last):
 ValueError: Cannot solve for values of dimension variables {'a'}.
 We can only solve linear uni-variate constraints.
@@ -581,12 +581,12 @@ Unprocessed specifications: 'a^2' for dimension size args[0].shape[0].
 
 ### Shape assertion errors
 
-JAX assumes that dimension variables range over strictly positive integers,
+OPENARCHX assumes that dimension variables range over strictly positive integers,
 and this assumption is checked when the code is compiled for concrete
 input shapes.
 
 For example, given the symbolic input shape `(b, b, 2*d)`,
-JAX will generate code to check the following assertions when
+OPENARCHX will generate code to check the following assertions when
 invoked with actual argument `arg`:
 
   * `arg.shape[0] >= 1`
@@ -600,8 +600,8 @@ on an argument of shape `(3, 3, 5)`:
 ```python
 >>> def f(x):  # x: f32[b, b, 2*d]
 ...   return x
->>> exp = export.export(jax.jit(f))(
-...     jax.ShapeDtypeStruct(export.symbolic_shape("b, b, 2*d"), dtype=np.int32))   
+>>> exp = export.export(openarchx.jit(f))(
+...     openarchx.ShapeDtypeStruct(export.symbolic_shape("b, b, 2*d"), dtype=np.int32))   
 >>> exp.call(np.ones((3, 3, 5), dtype=np.int32))  # doctest: +IGNORE_EXCEPTION_DETAIL
 Traceback (most recent call last):
 ValueError: Input shapes do not match the polymorphic shapes specification.
@@ -609,7 +609,7 @@ Division had remainder 1 when computing the value of 'd'.
 Using the following polymorphic shapes specifications:
   args[0].shape = (b, b, 2*d).
 Obtained dimension variables: 'b' = 3 from specification 'b' for dimension args[0].shape[0] (= 3), .
-Please see https://docs.jax.dev/en/latest/export/shape_poly.html#shape-assertion-errors for more details.
+Please see https://docs.openarchx.dev/en/latest/export/shape_poly.html#shape-assertion-errors for more details.
 
 ```
 

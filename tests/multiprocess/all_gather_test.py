@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors.
+# Copyright 2025 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -13,11 +13,11 @@
 # limitations under the License.
 
 from absl.testing import parameterized
-import jax
-from jax import lax
-from jax._src import test_multiprocess as jt_multiprocess
-from jax._src import test_util as jtu
-import jax.numpy as jnp
+import openarchx
+from openarchx import lax
+from openarchx._src import test_multiprocess as jt_multiprocess
+from openarchx._src import test_util as jtu
+import openarchx.numpy as jnp
 import numpy as np
 
 
@@ -27,12 +27,12 @@ class AllGatherTest(jt_multiprocess.MultiProcessTest):
       (np.int32,), (jnp.float32,), (jnp.float16,), (jnp.bfloat16,)
   )
   def test_all_gather_shard_map(self, dtype):
-    mesh_shape = (jax.process_count(), jax.local_device_count())
+    mesh_shape = (openarchx.process_count(), openarchx.local_device_count())
     mesh = jtu.create_mesh(mesh_shape, ("x", "y"))
-    spec = jax.P("x", "y")
+    spec = openarchx.P("x", "y")
 
-    @jax.shard_map(
-        mesh=mesh, in_specs=spec, out_specs=jax.P(None, None), check_vma=False
+    @openarchx.shard_map(
+        mesh=mesh, in_specs=spec, out_specs=openarchx.P(None, None), check_vma=False
     )
     def f(x):
       out = lax.all_gather(x, "x", axis=0, tiled=True)
@@ -40,8 +40,8 @@ class AllGatherTest(jt_multiprocess.MultiProcessTest):
 
     global_len = np.prod(mesh_shape)
     global_arr = jnp.arange(global_len, dtype=dtype).reshape(mesh_shape)
-    sharding = jax.NamedSharding(mesh, spec)
-    global_xs = jax.make_array_from_callback(
+    sharding = openarchx.NamedSharding(mesh, spec)
+    global_xs = openarchx.make_array_from_callback(
         mesh_shape, sharding, lambda index: global_arr[index]
     )
 

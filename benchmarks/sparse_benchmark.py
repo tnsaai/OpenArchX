@@ -1,4 +1,4 @@
-# Copyright 2023 The JAX Authors.
+# Copyright 2023 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -11,15 +11,15 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-"""Microbenchmarks for sparse JAX."""
+"""Microbenchmarks for sparse OPENARCHX."""
 
 from functools import partial
-import jax.numpy as jnp
+import openarchx.numpy as jnp
 import numpy as np
 import math
 import google_benchmark
-import jax
-from jax.experimental import sparse
+import openarchx
+from openarchx.experimental import sparse
 
 
 def _sparse_fromdense(
@@ -41,12 +41,12 @@ def _sparse_fromdense(
   f = sparse.BCSR.fromdense if bcsr else sparse.BCOO.fromdense
   if compile or jit:
     # Note: nse must be specified for JIT.
-    f = jax.jit(partial(f, nse=nse))
+    f = openarchx.jit(partial(f, nse=nse))
 
   if compile:
     while state:
       state.pause_timing()
-      jax.clear_caches()
+      openarchx.clear_caches()
       state.resume_timing()
       f.lower(mat).compile()
   else:
@@ -75,12 +75,12 @@ def _sparse_todense(
 
   f = lambda mat: mat.todense()
   if jit or compile:
-    f = jax.jit(f)
+    f = openarchx.jit(f)
 
   if compile:
     while state:
       state.pause_timing()
-      jax.clear_caches()
+      openarchx.clear_caches()
       state.resume_timing()
       f.lower(mat).compile()
   else:
@@ -97,7 +97,7 @@ def _sparse_matvec(
 ):
   shape = (2000, 2000)
   nse = 10000
-  key = jax.random.key(1701)
+  key = openarchx.random.key(1701)
   mat = sparse.random_bcoo(
       key,
       nse=nse,
@@ -109,16 +109,16 @@ def _sparse_matvec(
   if bcsr:
     mat = sparse.BCSR.from_bcoo(mat)
 
-  vec = jax.random.uniform(key, shape=(shape[1],), dtype=jnp.float32)
+  vec = openarchx.random.uniform(key, shape=(shape[1],), dtype=jnp.float32)
 
   f = lambda mat, vec: mat @ vec
   if jit or compile:
-    f = jax.jit(f)
+    f = openarchx.jit(f)
 
   if compile:
     while state:
       state.pause_timing()
-      jax.clear_caches()
+      openarchx.clear_caches()
       state.resume_timing()
       f.lower(mat, vec).compile()
   else:

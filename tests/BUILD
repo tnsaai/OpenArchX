@@ -1,4 +1,4 @@
-# Copyright 2018 The JAX Authors.
+# Copyright 2018 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -13,7 +13,7 @@
 # limitations under the License.
 
 load(
-    "//jaxlib:jax.bzl",
+    "//openarchxlib:openarchx.bzl",
     "jax_generate_backend_suites",
     "jax_multiplatform_test",
     "jax_py_test",
@@ -46,8 +46,8 @@ jax_multiplatform_test(
     name = "custom_api_test",
     srcs = ["custom_api_test.py"],
     deps = [
-        "//jax/_src:custom_derivatives",
-        "//jax/experimental:custom_dce",
+        "//openarchx/_src:custom_derivatives",
+        "//openarchx/experimental:custom_dce",
     ] + py_deps([
         "absl/testing",
         "numpy",
@@ -59,15 +59,15 @@ jax_multiplatform_test(
     srcs = ["debug_info_test.py"],
     enable_configs = ["tpu_v3_x4"],
     deps = [
-        "//jax/_src:custom_transpose",
-        "//jax/_src:shard_map",
-        "//jax/experimental:checkify",
-        "//jax/experimental:custom_dce",
-        "//jax/experimental:pallas",
-        "//jax/experimental:pallas_gpu",
-        "//jax/experimental:pallas_gpu_ops",
-        "//jax/experimental:pallas_tpu",
-        "//jax/experimental:pallas_tpu_ops",
+        "//openarchx/_src:custom_transpose",
+        "//openarchx/_src:shard_map",
+        "//openarchx/experimental:checkify",
+        "//openarchx/experimental:custom_dce",
+        "//openarchx/experimental:pallas",
+        "//openarchx/experimental:pallas_gpu",
+        "//openarchx/experimental:pallas_gpu_ops",
+        "//openarchx/experimental:pallas_tpu",
+        "//openarchx/experimental:pallas_tpu_ops",
     ] + py_deps([
         "numpy",
         "absl/testing",
@@ -90,8 +90,8 @@ jax_py_test(
     name = "array_api_test",
     srcs = ["array_api_test.py"],
     deps = [
-        "//jax",
-        "//jax/_src:test_util",
+        "//openarchx",
+        "//openarchx/_src:test_util",
     ] + py_deps("absl/testing"),
 )
 
@@ -103,8 +103,8 @@ jax_py_test(
         "notsan",  # Times out
     ],
     deps = [
-        "//jax",
-        "//jax/_src:test_util",
+        "//openarchx",
+        "//openarchx/_src:test_util",
     ] + py_deps([
         "absl/testing",
         "numpy",
@@ -160,7 +160,7 @@ jax_multiplatform_test(
         "gpu",
     ],
     deps = [
-        "//jax/experimental:buffer_callback",
+        "//openarchx/experimental:buffer_callback",
     ] + py_deps([
         "absl/testing",
         "numpy",
@@ -171,8 +171,8 @@ jax_py_test(
     name = "config_test",
     srcs = ["config_test.py"],
     deps = [
-        "//jax",
-        "//jax/_src:test_util",
+        "//openarchx",
+        "//openarchx/_src:test_util",
     ] + py_deps("absl/testing"),
 )
 
@@ -202,8 +202,8 @@ jax_py_test(
     name = "distributed_initialize_test",
     srcs = ["distributed_initialize_test.py"],
     deps = [
-        "//jax",
-        "//jax/_src:test_util",
+        "//openarchx",
+        "//openarchx/_src:test_util",
     ] + py_deps([
         "portpicker",
         "absl/testing",
@@ -228,8 +228,8 @@ jax_py_test(
     ],
     tags = ["manual"],
     deps = [
-        "//jax",
-        "//jax/_src:test_util",
+        "//openarchx",
+        "//openarchx/_src:test_util",
     ] + py_deps([
         "portpicker",
         "absl/testing",
@@ -258,7 +258,7 @@ jax_multiplatform_test(
 jax_multiplatform_test(
     name = "extend_test",
     srcs = ["extend_test.py"],
-    deps = ["//jax/extend"] + py_deps("absl/testing"),
+    deps = ["//openarchx/extend"] + py_deps("absl/testing"),
 )
 
 jax_multiplatform_test(
@@ -269,7 +269,7 @@ jax_multiplatform_test(
     ],
     # TODO(dfm): Remove after removal of jex.ffi imports.
     deps = [
-        "//jax/_src:ffi",
+        "//openarchx/_src:ffi",
     ] + py_deps([
         "absl/testing",
         "numpy",
@@ -334,7 +334,7 @@ jax_multiplatform_test(
     # using matplotlib plots
     # env = {"LOBPCG_EMIT_DEBUG_PLOTS": "1"},
     deps = [
-        "//jax/experimental:sparse",
+        "//openarchx/experimental:sparse",
     ] + py_deps([
         "matplotlib",
         "absl/testing",
@@ -362,8 +362,8 @@ jax_py_test(
     name = "xla_interpreter_test",
     srcs = ["xla_interpreter_test.py"],
     deps = [
-        "//jax",
-        "//jax/_src:test_util",
+        "//openarchx",
+        "//openarchx/_src:test_util",
     ] + py_deps("absl/testing"),
 )
 
@@ -372,7 +372,7 @@ jax_multiplatform_test(
     srcs = ["memories_test.py"],
     tags = ["multiaccelerator"],
     deps = [
-        "//jax/experimental:compute_on",
+        "//openarchx/experimental:compute_on",
     ] + py_deps([
         "absl/testing",
         "numpy",
@@ -392,7 +392,7 @@ jax_multiplatform_test(
     ],
     tags = ["multiaccelerator"],
     deps = [
-        "//jax/experimental:custom_partitioning",
+        "//openarchx/experimental:custom_partitioning",
     ] + py_deps([
         "absl/testing",
         "numpy",
@@ -420,8 +420,8 @@ jax_multiplatform_test(
     },
     tags = ["multiaccelerator"],
     deps = [
-        "//jax/experimental",
-        "//jax/experimental:multihost_utils",
+        "//openarchx/experimental",
+        "//openarchx/experimental:multihost_utils",
     ] + py_deps([
         "absl/testing",
         "numpy",
@@ -439,7 +439,7 @@ jax_multiplatform_test(
     ],
     tags = ["multiaccelerator"],
     deps = [
-        "//jax/experimental:layout",
+        "//openarchx/experimental:layout",
     ] + py_deps([
         "absl/testing",
         "numpy",
@@ -451,7 +451,7 @@ jax_multiplatform_test(
     srcs = ["shard_alike_test.py"],
     tags = ["multiaccelerator"],
     deps = [
-        "//jax/experimental:shard_alike",
+        "//openarchx/experimental:shard_alike",
     ] + py_deps([
         "absl/testing",
         "numpy",
@@ -473,8 +473,8 @@ jax_multiplatform_test(
         "multiaccelerator",
     ],
     deps = [
-        "//jax/experimental:profiler",
-        "//jax/experimental:serialize_executable",
+        "//openarchx/experimental:profiler",
+        "//openarchx/experimental:serialize_executable",
     ] + py_deps([
         "absl/testing",
         "numpy",
@@ -518,8 +518,8 @@ jax_multiplatform_test(
     ],
     tags = ["multiaccelerator"],
     deps = [
-        "//jax/_src:internal_test_util",
-        "//jax/experimental:multihost_utils",
+        "//openarchx/_src:internal_test_util",
+        "//openarchx/experimental:multihost_utils",
     ] + py_deps([
         "numpy",
         "absl/testing",
@@ -531,9 +531,9 @@ jax_multiplatform_test(
     srcs = ["aot_test.py"],
     tags = ["multiaccelerator"],
     deps = [
-        "//jax/experimental:pjit",
-        "//jax/experimental:serialize_executable",
-        "//jax/experimental:topologies",
+        "//openarchx/experimental:pjit",
+        "//openarchx/experimental:serialize_executable",
+        "//openarchx/experimental:topologies",
     ] + py_deps([
         "numpy",
         "absl/testing",
@@ -572,9 +572,9 @@ jax_py_test(
     name = "jax_to_ir_test",
     srcs = ["jax_to_ir_test.py"],
     deps = [
-        "//jax/_src:test_util",
-        "//jax/experimental/jax2tf",
-        "//jax/tools:jax_to_ir",
+        "//openarchx/_src:test_util",
+        "//openarchx/experimental/jax2tf",
+        "//openarchx/tools:jax_to_ir",
     ] + py_deps([
         "tensorflow_core",
         "absl/testing",
@@ -585,9 +585,9 @@ jax_py_test(
     name = "jaxpr_util_test",
     srcs = ["jaxpr_util_test.py"],
     deps = [
-        "//jax",
-        "//jax/_src:jaxpr_util",
-        "//jax/_src:test_util",
+        "//openarchx",
+        "//openarchx/_src:jaxpr_util",
+        "//openarchx/_src:test_util",
     ] + py_deps("absl/testing"),
 )
 
@@ -598,9 +598,9 @@ jax_multiplatform_test(
         "gpu": 2,
     },
     deps = [
-        "//jax/example_libraries:stax",
-        "//jax/experimental:jet",
-        "//jax/extend:core",
+        "//openarchx/example_libraries:stax",
+        "//openarchx/experimental:jet",
+        "//openarchx/extend:core",
     ] + py_deps([
         "absl/testing",
         "numpy",
@@ -834,7 +834,7 @@ jax_multiplatform_test(
         "tpu": 3,
     },
     deps = [
-        "//jax/_src:internal_test_util",
+        "//openarchx/_src:internal_test_util",
     ] + py_deps([
         "numpy",
         "absl/testing",
@@ -845,7 +845,7 @@ jax_multiplatform_test(
     name = "lax_test",
     srcs = ["lax_test.py"],
     backend_tags = {
-        "cpu": ["not_run:arm"],  # Numerical issues, including https://github.com/jax-ml/jax/issues/24787
+        "cpu": ["not_run:arm"],  # Numerical issues, including https://github.com/openarchx-ml/openarchx/issues/24787
         "tpu": ["noasan"],  # Times out.
     },
     shard_count = {
@@ -854,8 +854,8 @@ jax_multiplatform_test(
         "tpu": 20,
     },
     deps = [
-        "//jax/_src:internal_test_util",
-        "//jax/_src:lax_reference",
+        "//openarchx/_src:internal_test_util",
+        "//openarchx/_src:lax_reference",
     ] + py_deps([
         "numpy",
         "absl/testing",
@@ -885,7 +885,7 @@ jax_multiplatform_test(
         "gpu": 20,
         "tpu": 20,
     },
-    deps = ["//jax/_src:internal_test_util"] + py_deps([
+    deps = ["//openarchx/_src:internal_test_util"] + py_deps([
         "numpy",
         "absl/testing",
     ]),
@@ -899,7 +899,7 @@ jax_multiplatform_test(
         "gpu": 20,
         "tpu": 20,
     },
-    deps = ["//jax/_src:internal_test_util"] + py_deps([
+    deps = ["//openarchx/_src:internal_test_util"] + py_deps([
         "numpy",
         "absl/testing",
     ]),
@@ -911,8 +911,8 @@ jax_py_test(
         "lazy_loader_test.py",
     ],
     deps = [
-        "//jax/_src:internal_test_util",
-        "//jax/_src:test_util",
+        "//openarchx/_src:internal_test_util",
+        "//openarchx/_src:test_util",
     ] + py_deps("absl/testing"),
 )
 
@@ -922,8 +922,8 @@ jax_py_test(
         "deprecation_test.py",
     ],
     deps = [
-        "//jax/_src:internal_test_util",
-        "//jax/_src:test_util",
+        "//openarchx/_src:internal_test_util",
+        "//openarchx/_src:test_util",
     ] + py_deps("absl/testing"),
 )
 
@@ -933,11 +933,11 @@ jax_py_test(
         "documentation_coverage_test.py",
     ],
     deps = [
-        "//jax",
-        "//jax/_src:config",
-        "//jax/_src:internal_test_util",
-        "//jax/_src:test_util",
-        # "//jax/docs",
+        "//openarchx",
+        "//openarchx/_src:config",
+        "//openarchx/_src:internal_test_util",
+        "//openarchx/_src:test_util",
+        # "//openarchx/docs",
     ] + py_deps("absl/testing"),
 )
 
@@ -1019,8 +1019,8 @@ jax_py_test(
     name = "monitoring_test",
     srcs = ["monitoring_test.py"],
     deps = [
-        "//jax",
-        "//jax/_src:test_util",
+        "//openarchx",
+        "//openarchx/_src:test_util",
     ] + py_deps("absl/testing"),
 )
 
@@ -1070,7 +1070,7 @@ jax_multiplatform_test(
 jax_multiplatform_test(
     name = "optimizers_test",
     srcs = ["optimizers_test.py"],
-    deps = ["//jax/example_libraries:optimizers"] + py_deps([
+    deps = ["//openarchx/example_libraries:optimizers"] + py_deps([
         "absl/testing",
         "numpy",
     ]),
@@ -1117,7 +1117,7 @@ jax_multiplatform_test(
     },
     tags = ["multiaccelerator"],
     deps = [
-        "//jax/_src:internal_test_util",
+        "//openarchx/_src:internal_test_util",
     ] + py_deps([
         "absl/testing",
         "disable_pmap_shmap_merge",
@@ -1151,7 +1151,7 @@ jax_multiplatform_test(
     },
     tags = ["multiaccelerator"],
     deps = [
-        "//jax/_src:internal_test_util",
+        "//openarchx/_src:internal_test_util",
     ] + py_deps([
         "absl/testing",
         "numpy",
@@ -1204,7 +1204,7 @@ jax_multiplatform_test(
     ],
     tags = ["multiaccelerator"],
     deps = [
-        "//jax/_src:profiler",
+        "//openarchx/_src:profiler",
     ] + py_deps([
         "absl/testing",
         "portpicker",
@@ -1215,9 +1215,9 @@ jax_py_test(
     name = "profiler_session_test",
     srcs = ["profiler_session_test.py"],
     deps = [
-        "//jax",
-        "//jax/_src:profiler",
-        "//jax/_src:test_util",
+        "//openarchx",
+        "//openarchx/_src:profiler",
+        "//openarchx/_src:test_util",
     ] + py_deps("absl/testing"),
 )
 
@@ -1447,8 +1447,8 @@ jax_multiplatform_test(
         "notsan",
     ],  # Test times out under asan/msan/tsan.
     deps = [
-        "//jax/experimental:sparse",
-        "//jax/experimental:sparse_test_util",
+        "//openarchx/experimental:sparse",
+        "//openarchx/experimental:sparse_test_util",
     ] + py_deps([
         "scipy",
         "absl/testing",
@@ -1495,8 +1495,8 @@ jax_multiplatform_test(
         "notsan",
     ],  # Test times out under asan/msan/tsan.
     deps = [
-        "//jax/experimental:sparse",
-        "//jax/experimental:sparse_test_util",
+        "//openarchx/experimental:sparse",
+        "//openarchx/experimental:sparse_test_util",
     ] + py_deps([
         "absl/testing",
         "numpy",
@@ -1523,8 +1523,8 @@ jax_multiplatform_test(
         "tpu": 10,
     },
     deps = [
-        "//jax/experimental:sparse",
-        "//jax/experimental:sparse_test_util",
+        "//openarchx/experimental:sparse",
+        "//openarchx/experimental:sparse_test_util",
     ] + py_deps([
         "absl/testing",
         "numpy",
@@ -1573,7 +1573,7 @@ jax_multiplatform_test(
     name = "fused_test",
     srcs = ["fused_test.py"],
     deps = [
-        "//jax/experimental:fused",
+        "//openarchx/experimental:fused",
     ] + py_deps([
         "absl/testing",
     ]),
@@ -1582,7 +1582,7 @@ jax_multiplatform_test(
 jax_multiplatform_test(
     name = "stax_test",
     srcs = ["stax_test.py"],
-    deps = ["//jax/example_libraries:stax"] + py_deps([
+    deps = ["//openarchx/example_libraries:stax"] + py_deps([
         "absl/testing",
         "numpy",
     ]),
@@ -1611,8 +1611,8 @@ jax_py_test(
     name = "tree_util_test",
     srcs = ["tree_util_test.py"],
     deps = [
-        "//jax",
-        "//jax/_src:test_util",
+        "//openarchx",
+        "//openarchx/_src:test_util",
     ] + py_deps([
         "absl/testing",
         "numpy",
@@ -1624,9 +1624,9 @@ pytype_test(
     name = "typing_test",
     srcs = ["typing_test.py"],
     deps = [
-        "//jax",
-        "//jax/_src:test_util",
-        "//jax/_src:typing",
+        "//openarchx",
+        "//openarchx/_src:test_util",
+        "//openarchx/_src:typing",
     ] + py_deps([
         "absl/testing",
         "numpy",
@@ -1637,8 +1637,8 @@ jax_py_test(
     name = "util_test",
     srcs = ["util_test.py"],
     deps = [
-        "//jax",
-        "//jax/_src:test_util",
+        "//openarchx",
+        "//openarchx/_src:test_util",
     ] + py_deps("absl/testing"),
 )
 
@@ -1646,8 +1646,8 @@ jax_py_test(
     name = "version_test",
     srcs = ["version_test.py"],
     deps = [
-        "//jax",
-        "//jax/_src:test_util",
+        "//openarchx",
+        "//openarchx/_src:test_util",
     ] + py_deps("absl/testing"),
 )
 
@@ -1655,7 +1655,7 @@ jax_py_test(
     name = "warnings_util_test",
     srcs = ["warnings_util_test.py"],
     deps = [
-        "//jax/_src:test_util",
+        "//openarchx/_src:test_util",
     ] + py_deps("absl/testing"),
 )
 
@@ -1664,9 +1664,9 @@ jax_py_test(
     srcs = ["xla_bridge_test.py"],
     data = ["testdata/example_pjrt_plugin_config.json"],
     deps = [
-        "//jax",
-        "//jax/_src:compiler",
-        "//jax/_src:test_util",
+        "//openarchx",
+        "//openarchx/_src:compiler",
+        "//openarchx/_src:test_util",
     ] + py_deps([
         "absl/logging",
     ]),
@@ -1676,9 +1676,9 @@ jax_py_test(
     name = "lru_cache_test",
     srcs = ["lru_cache_test.py"],
     deps = [
-        "//jax",
-        "//jax/_src:lru_cache",
-        "//jax/_src:test_util",
+        "//openarchx",
+        "//openarchx/_src:lru_cache",
+        "//openarchx/_src:test_util",
     ] + py_deps([
         "filelock",
         "absl/logging",
@@ -1689,8 +1689,8 @@ jax_multiplatform_test(
     name = "compilation_cache_test",
     srcs = ["compilation_cache_test.py"],
     deps = [
-        "//jax/_src:compilation_cache_internal",
-        "//jax/_src:compiler",
+        "//openarchx/_src:compilation_cache_internal",
+        "//openarchx/_src:compiler",
     ] + py_deps([
         "absl/testing",
         "numpy",
@@ -1701,16 +1701,16 @@ jax_multiplatform_test(
     name = "cache_key_test",
     srcs = ["cache_key_test.py"],
     deps = [
-        "//jax/_src:cache_key",
-        "//jax/_src:compiler",
-        "//jax/_src:custom_partitioning",
+        "//openarchx/_src:cache_key",
+        "//openarchx/_src:compiler",
+        "//openarchx/_src:custom_partitioning",
     ] + py_deps("absl/testing"),
 )
 
 jax_multiplatform_test(
     name = "ode_test",
     srcs = ["ode_test.py"],
-    deps = ["//jax/experimental:ode"] + py_deps([
+    deps = ["//openarchx/experimental:ode"] + py_deps([
         "absl/testing",
         "numpy",
         "scipy",
@@ -1738,7 +1738,7 @@ jax_multiplatform_test(
     srcs = ["x64_context_test.py"],
     enable_backends = ["cpu"],
     deps = [
-        "//jax/experimental",
+        "//openarchx/experimental",
     ] + py_deps([
         "absl/testing",
         "numpy",
@@ -1764,9 +1764,9 @@ jax_py_test(
     name = "mesh_utils_test",
     srcs = ["mesh_utils_test.py"],
     deps = [
-        "//jax",
-        "//jax/_src:test_util",
-        "//jax/experimental:mesh_utils",
+        "//openarchx",
+        "//openarchx/_src:test_util",
+        "//openarchx/experimental:mesh_utils",
     ] + py_deps([
         "absl/testing",
         "numpy",
@@ -1793,8 +1793,8 @@ jax_py_test(
     name = "name_stack_test",
     srcs = ["name_stack_test.py"],
     deps = [
-        "//jax",
-        "//jax/_src:test_util",
+        "//openarchx",
+        "//openarchx/_src:test_util",
     ] + py_deps("absl/testing"),
 )
 
@@ -1826,7 +1826,7 @@ jax_multiplatform_test(
     },
     tags = ["multiaccelerator"],
     deps = [
-        "//jax/experimental",
+        "//openarchx/experimental",
     ] + py_deps([
         "absl/testing",
         "numpy",
@@ -1877,7 +1877,7 @@ jax_multiplatform_test(
     name = "stateful_rng_test",
     srcs = ["stateful_rng_test.py"],
     deps = [
-        "//jax/experimental:random",
+        "//openarchx/experimental:random",
     ] + py_deps([
         "absl/testing",
         "numpy",
@@ -1918,8 +1918,8 @@ jax_multiplatform_test(
         "notsan",
     ],  # Times out under *SAN.
     deps = [
-        "//jax/_src:tree_util",
-        "//jax/experimental:custom_partitioning",
+        "//openarchx/_src:tree_util",
+        "//openarchx/experimental:custom_partitioning",
     ] + py_deps([
         "absl/testing",
         "numpy",
@@ -1936,7 +1936,7 @@ jax_multiplatform_test(
     name = "hijax_test",
     srcs = ["hijax_test.py"],
     deps = [
-        "//jax/experimental:hijax",
+        "//openarchx/experimental:hijax",
     ] + py_deps([
         "numpy",
         "absl/testing",
@@ -1947,8 +1947,8 @@ jax_multiplatform_test(
     name = "colocated_python_test",
     srcs = ["colocated_python_test.py"],
     deps = [
-        "//jax/experimental:colocated_python",
-        "//jax/extend:ifrt_programs",
+        "//openarchx/experimental:colocated_python",
+        "//openarchx/extend:ifrt_programs",
     ] + py_deps([
         "absl/testing",
         "numpy",
@@ -1967,7 +1967,7 @@ jax_multiplatform_test(
     enable_backends = ["gpu"],
     shard_count = 15,
     deps = [
-        "//jax/experimental:rnn",
+        "//openarchx/experimental:rnn",
     ] + py_deps([
         "absl/testing",
         "numpy",
@@ -1978,9 +1978,9 @@ jax_py_test(
     name = "mosaic_test",
     srcs = ["mosaic_test.py"],
     deps = [
-        "//jax",
-        "//jax/_src:test_util",
-        "//jax/experimental:mosaic",
+        "//openarchx",
+        "//openarchx/_src:test_util",
+        "//openarchx/experimental:mosaic",
     ] + py_deps("absl/testing"),
 )
 
@@ -1988,8 +1988,8 @@ jax_py_test(
     name = "source_info_test",
     srcs = ["source_info_test.py"],
     deps = [
-        "//jax",
-        "//jax/_src:test_util",
+        "//openarchx",
+        "//openarchx/_src:test_util",
     ] + py_deps("absl/testing"),
 )
 
@@ -1997,8 +1997,8 @@ jax_py_test(
     name = "package_structure_test",
     srcs = ["package_structure_test.py"],
     deps = [
-        "//jax",
-        "//jax/_src:test_util",
+        "//openarchx",
+        "//openarchx/_src:test_util",
     ] + py_deps("absl/testing"),
 )
 
@@ -2012,8 +2012,8 @@ jax_py_test(
     name = "absl_cpp_logging_test",
     srcs = ["absl_cpp_logging_test.py"],
     deps = [
-        "//jax",
-        "//jax/_src:test_util",
+        "//openarchx",
+        "//openarchx/_src:test_util",
     ] + py_deps("absl/testing"),
 )
 
@@ -2041,7 +2041,7 @@ jax_multiplatform_test(
         "notsan",  # Times out
     ],
     deps = [
-        "//jax/_src:internal_test_harnesses",
+        "//openarchx/_src:internal_test_harnesses",
     ] + py_deps([
         "absl/testing",
         "numpy",
@@ -2067,7 +2067,7 @@ jax_multiplatform_test(
         "nodebug",  # Times out.
     ],
     deps = [
-        "//jax/_src:internal_test_harnesses",
+        "//openarchx/_src:internal_test_harnesses",
     ] + py_deps([
         "absl/testing",
         "numpy",
@@ -2079,8 +2079,8 @@ jax_multiplatform_test(
     srcs = ["export_back_compat_test.py"],
     tags = [],
     deps = [
-        "//jax/_src:internal_export_back_compat_test_data",
-        "//jax/_src:internal_export_back_compat_test_util",
+        "//openarchx/_src:internal_export_back_compat_test_data",
+        "//openarchx/_src:internal_export_back_compat_test_util",
     ] + py_deps([
         "absl/testing",
         "numpy",
@@ -2101,7 +2101,7 @@ jax_multiplatform_test(
     ],
     tags = [],
     deps = [
-        "//jax/_src:internal_export_back_compat_test_data",
+        "//openarchx/_src:internal_export_back_compat_test_data",
     ] + py_deps([
         "absl/testing",
         "numpy",
@@ -2123,7 +2123,7 @@ jax_multiplatform_test(
 jax_multiplatform_test(
     name = "xla_metadata_test",
     srcs = ["xla_metadata_test.py"],
-    deps = ["//jax/experimental:xla_metadata"] + py_deps("absl/testing"),
+    deps = ["//openarchx/experimental:xla_metadata"] + py_deps("absl/testing"),
 )
 
 jax_multiplatform_test(
@@ -2142,8 +2142,8 @@ jax_py_test(
     name = "pretty_printer_test",
     srcs = ["pretty_printer_test.py"],
     deps = [
-        "//jax",
-        "//jax/_src:test_util",
+        "//openarchx",
+        "//openarchx/_src:test_util",
     ] + py_deps("absl/testing"),
 )
 
@@ -2151,9 +2151,9 @@ jax_py_test(
     name = "source_mapper_test",
     srcs = ["source_mapper_test.py"],
     deps = [
-        "//jax",
-        "//jax/_src:test_util",
-        "//jax/experimental:source_mapper",
+        "//openarchx",
+        "//openarchx/_src:test_util",
+        "//openarchx/experimental:source_mapper",
     ] + py_deps("absl/testing"),
 )
 
@@ -2161,9 +2161,9 @@ jax_py_test(
     name = "sourcemap_test",
     srcs = ["sourcemap_test.py"],
     deps = [
-        "//jax",
-        "//jax/_src:sourcemap",
-        "//jax/_src:test_util",
+        "//openarchx",
+        "//openarchx/_src:sourcemap",
+        "//openarchx/_src:test_util",
     ] + py_deps([
         "absl/testing",
         "numpy",
@@ -2211,9 +2211,9 @@ jax_py_test(
     name = "custom_partitioning_sharding_rule_test",
     srcs = ["custom_partitioning_sharding_rule_test.py"],
     deps = [
-        "//jax",
-        "//jax/_src:custom_partitioning_sharding_rule",
-        "//jax/_src:test_util",
+        "//openarchx",
+        "//openarchx/_src:custom_partitioning_sharding_rule",
+        "//openarchx/_src:test_util",
     ] + py_deps("absl/testing"),
 )
 
@@ -2221,8 +2221,8 @@ jax_py_test(
     name = "traceback_test",
     srcs = ["traceback_test.py"],
     deps = [
-        "//jax",
-        "//jax/_src:test_util",
+        "//openarchx",
+        "//openarchx/_src:test_util",
     ] + py_deps([
         "absl/testing",
         "numpy",
@@ -2262,6 +2262,6 @@ filegroup(
         exclude = [],
     ) + ["BUILD"],
     visibility = [
-        "//jax:internal",
+        "//openarchx:internal",
     ],
 )

@@ -1,4 +1,4 @@
-# Copyright 2018 The JAX Authors.
+# Copyright 2018 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -23,18 +23,18 @@ import numpy as np
 import scipy.linalg
 import scipy.stats
 
-import jax
-from jax import grad
-from jax import lax
-from jax import numpy as jnp
-from jax import random
-from jax._src import config
-from jax._src import core
-from jax._src import dtypes
-from jax._src import test_util as jtu
-from jax import vmap
+import openarchx
+from openarchx import grad
+from openarchx import lax
+from openarchx import numpy as jnp
+from openarchx import random
+from openarchx._src import config
+from openarchx._src import core
+from openarchx._src import dtypes
+from openarchx._src import test_util as jtu
+from openarchx import vmap
 
-from jax._src import prng as prng_internal
+from openarchx._src import prng as prng_internal
 
 config.parse_flags_with_absl()
 
@@ -119,9 +119,9 @@ class CommonRandomTest(RandomTestBase):
   def test_split_size_shape(self, num):
     key = self.make_key(0)
     if num is None:
-      key_split = jax.random.split(key)
+      key_split = openarchx.random.split(key)
     else:
-      key_split = jax.random.split(key, num)
+      key_split = openarchx.random.split(key, num)
 
     if num is None:
       self.assertEqual(key_split.shape, (2, *key.shape))
@@ -134,7 +134,7 @@ class CommonRandomTest(RandomTestBase):
   def testNumpyAndXLAAgreeOnFloatEndianness(self, dtype):
     bits_dtype = np.uint32 if jnp.finfo(dtype).bits == 32 else np.uint64
     numpy_bits = np.array(1., dtype).view(bits_dtype)
-    xla_bits = jax.jit(
+    xla_bits = openarchx.jit(
         lambda: lax.bitcast_convert_type(np.array(1., dtype), bits_dtype))()
     self.assertEqual(numpy_bits, xla_bits)
 
@@ -142,7 +142,7 @@ class CommonRandomTest(RandomTestBase):
   def testRngUniform(self, dtype):
     key = lambda: self.make_key(0)
     rand = lambda key: random.uniform(key, (10000,), dtype)
-    crand = jax.jit(rand)
+    crand = openarchx.jit(rand)
 
     uncompiled_samples = rand(key())
     compiled_samples = crand(key())
@@ -158,7 +158,7 @@ class CommonRandomTest(RandomTestBase):
 
     key = lambda: self.make_key(0)
     rand = lambda key: random.randint(key, (10000,), lo, hi, dtype)
-    crand = jax.jit(rand)
+    crand = openarchx.jit(rand)
 
     uncompiled_samples = rand(key())
     compiled_samples = crand(key())
@@ -170,8 +170,8 @@ class CommonRandomTest(RandomTestBase):
   def test_eval_shape_big_random_array(self):
     def f(x):
       return random.normal(self.make_key(x), (int(1e12),))
-    with jax.enable_checks(False):  # check_jaxpr will materialize array
-      jax.eval_shape(f, 0)  # doesn't error
+    with openarchx.enable_checks(False):  # check_jaxpr will materialize array
+      openarchx.eval_shape(f, 0)  # doesn't error
 
   @jtu.sample_product(
     type_=["int", "np.array", "jnp.array"],
@@ -192,25 +192,25 @@ class CommonRandomTest(RandomTestBase):
     with self.assertRaises(OverflowError):
       self.make_key(seed)
     with self.assertRaises(OverflowError):
-      jax.jit(self.make_key)(seed)
+      openarchx.jit(self.make_key)(seed)
 
   def test_random_split_doesnt_device_put_during_tracing(self):
     key = self.make_key(1).block_until_ready()
     with jtu.count_device_put() as count:
-      jax.jit(random.split)(key)
+      openarchx.jit(random.split)(key)
     self.assertLessEqual(count(), 1)  # 1 for the argument device_put
 
   def test_large_prng(self):
-    # https://github.com/jax-ml/jax/issues/11010
+    # https://github.com/openarchx-ml/openarchx/issues/11010
     def f():
       return random.uniform(
           self.make_key(3), (308000000, 128), dtype=jnp.bfloat16)
 
     # TODO(jakevdp): key reuse checks for this OOM because of slice masking.
     # Can we fix this?
-    with jax.debug_key_reuse(False):
+    with openarchx.debug_key_reuse(False):
       # just lower, don't run, takes too long
-      jax.jit(f).lower()
+      openarchx.jit(f).lower()
 
 
 class DistributionsTest(RandomTestBase):
@@ -225,7 +225,7 @@ class DistributionsTest(RandomTestBase):
   def testNormal(self, dtype):
     key = lambda: self.make_key(0)
     rand = lambda key: random.normal(key, (10000,), dtype)
-    crand = jax.jit(rand)
+    crand = openarchx.jit(rand)
 
     uncompiled_samples = rand(key())
     compiled_samples = crand(key())
@@ -235,7 +235,7 @@ class DistributionsTest(RandomTestBase):
 
   def testNormalBfloat16(self):
     # Passing bfloat16 as dtype string.
-    # https://github.com/jax-ml/jax/issues/6813
+    # https://github.com/openarchx-ml/openarchx/issues/6813
     res_bfloat16_str = random.normal(self.make_key(0), dtype='bfloat16')
     res_bfloat16 = random.normal(self.make_key(0), dtype=jnp.bfloat16)
     self.assertAllClose(res_bfloat16, res_bfloat16_str)
@@ -244,7 +244,7 @@ class DistributionsTest(RandomTestBase):
   def testNormalComplex(self, dtype):
     key = lambda: self.make_key(0)
     rand = lambda key: random.normal(key, (10000,), dtype)
-    crand = jax.jit(rand)
+    crand = openarchx.jit(rand)
 
     uncompiled_samples = rand(key())
     compiled_samples = crand(key())
@@ -258,7 +258,7 @@ class DistributionsTest(RandomTestBase):
   def testTruncatedNormal(self, dtype):
     key = lambda: self.make_key(0)
     rand = lambda key: random.truncated_normal(key, -0.3, 0.3, (10000,), dtype)
-    crand = jax.jit(rand)
+    crand = openarchx.jit(rand)
 
     uncompiled_samples = rand(key())
     compiled_samples = crand(key())
@@ -317,7 +317,7 @@ class DistributionsTest(RandomTestBase):
         return jnp.take(x, ind, axis)
       self.assertArraysEqual(lsort(sample), lsort(np.unique(sample, axis=axis)))
     self.assertArraysEqual(sample, rand(key(), np.array(x)))
-    self.assertArraysEqual(sample, jax.jit(rand, static_argnames=
+    self.assertArraysEqual(sample, openarchx.jit(rand, static_argnames=
       'x' if is_range else None)(key(), x))
 
   @jtu.sample_product(
@@ -356,7 +356,7 @@ class DistributionsTest(RandomTestBase):
         self.assertArraysEqual(lsort(arr), lsort(perm), check_dtypes=not is_range)
     self.assertArraysEqual(x_, x)
     self.assertArraysEqual(perm, rand(key(), np.array(x)))
-    self.assertArraysEqual(perm, jax.jit(rand, static_argnames=
+    self.assertArraysEqual(perm, openarchx.jit(rand, static_argnames=
       'x' if is_range else None)(key(), x))
 
   def testPermutationErrors(self):
@@ -366,7 +366,7 @@ class DistributionsTest(RandomTestBase):
     with self.assertRaises(TypeError):
       random.permutation(key, 10.)
     with self.assertRaises(core.ConcretizationTypeError):
-      jax.jit(random.permutation)(key, 10)
+      openarchx.jit(random.permutation)(key, 10)
 
   @jtu.sample_product(
     p=[0.1, 0.5, 0.9],
@@ -378,7 +378,7 @@ class DistributionsTest(RandomTestBase):
     p = np.array(p, dtype=dtype)
     kwds = {} if mode is None else {'mode': mode}
     rand = lambda key, p: random.bernoulli(key, p, (10000,), **kwds)
-    crand = jax.jit(rand)
+    crand = openarchx.jit(rand)
 
     uncompiled_samples = rand(key(), p)
     compiled_samples = crand(key(), p)
@@ -406,7 +406,7 @@ class DistributionsTest(RandomTestBase):
     out_shape = tuple(np.delete(logits.shape, axis))
     shape = sample_shape + out_shape
     rand = partial(random.categorical, shape=shape, axis=axis, mode=mode)
-    crand = jax.jit(rand)
+    crand = openarchx.jit(rand)
 
     uncompiled_samples = rand(key(), logits)
     compiled_samples = crand(key(), logits)
@@ -454,29 +454,29 @@ class DistributionsTest(RandomTestBase):
       assert (0 <= output).all()
       assert (output < n_categories).all()
       flat = output.reshape((prefix_size, math.prod(dists_shape)))
-      counts = jax.vmap(partial(jnp.bincount, length=n_categories), 1)(flat)
+      counts = openarchx.vmap(partial(jnp.bincount, length=n_categories), 1)(flat)
       assert (counts <= 1).all()
 
   def testBernoulliShape(self):
     key = self.make_key(0)
-    with jax.numpy_rank_promotion('allow'):
+    with openarchx.numpy_rank_promotion('allow'):
       x = random.bernoulli(key, np.array([0.2, 0.3]), shape=(3, 2))
     assert x.shape == (3, 2)
 
   def testBernoulliSmallProbabilty(self):
-    # Regression test for https://github.com/jax-ml/jax/issues/28017
-    key = jax.random.key(0)
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/28017
+    key = openarchx.random.key(0)
 
     # Choose such that N * p is much less than 1.
     p = jnp.float32(1E-10)
     N = int(1E8)
 
     # mode='low' fails for p<~1E-7 in float32
-    samples = jax.random.bernoulli(key, p=p, shape=N, mode='low')
+    samples = openarchx.random.bernoulli(key, p=p, shape=N, mode='low')
     self.assertNotEqual(samples.sum(), 0)
 
     # mode='high' is good up to p<~1E-14 in float32
-    samples = jax.random.bernoulli(key, p=p, shape=N, mode='high')
+    samples = openarchx.random.bernoulli(key, p=p, shape=N, mode='high')
     self.assertEqual(samples.sum(), 0)
 
 
@@ -490,7 +490,7 @@ class DistributionsTest(RandomTestBase):
       raise SkipTest("skip test except on X64")
     key = lambda: self.make_key(0)
     rand = lambda key, a, b: random.beta(key, a, b, (10000,), dtype)
-    crand = jax.jit(rand)
+    crand = openarchx.jit(rand)
 
     uncompiled_samples = rand(key(), a, b)
     compiled_samples = crand(key(), a, b)
@@ -500,7 +500,7 @@ class DistributionsTest(RandomTestBase):
 
   @jtu.skip_on_devices("tpu")  # TPU precision causes issues.
   def testBetaSmallParameters(self, dtype=np.float32):
-    # Regression test for beta version of https://github.com/jax-ml/jax/issues/9896
+    # Regression test for beta version of https://github.com/openarchx-ml/openarchx/issues/9896
     key = self.make_key(0)
     a, b = 0.0001, 0.0002
     samples = random.beta(key, a, b, shape=(100,), dtype=dtype)
@@ -518,7 +518,7 @@ class DistributionsTest(RandomTestBase):
   def testCauchy(self, dtype):
     key = lambda: self.make_key(0)
     rand = lambda key: random.cauchy(key, (10000,), dtype)
-    crand = jax.jit(rand)
+    crand = openarchx.jit(rand)
 
     uncompiled_samples = rand(key())
     compiled_samples = crand(key())
@@ -535,7 +535,7 @@ class DistributionsTest(RandomTestBase):
     key = lambda: self.make_key(0)
     num_samples = 10000
     rand = lambda key, alpha: random.dirichlet(key, alpha, (num_samples,), dtype)
-    crand = jax.jit(rand)
+    crand = openarchx.jit(rand)
 
     uncompiled_samples = rand(key(), alpha)
     compiled_samples = crand(key(), alpha)
@@ -550,7 +550,7 @@ class DistributionsTest(RandomTestBase):
 
   @jtu.skip_on_devices("tpu")  # lower accuracy leads to failures.
   def testDirichletSmallAlpha(self, dtype=np.float32):
-    # Regression test for https://github.com/jax-ml/jax/issues/9896
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/9896
     key = self.make_key(0)
     alpha = 0.00001 * jnp.ones(3)
     samples = random.dirichlet(key, alpha, shape=(100,), dtype=dtype)
@@ -568,7 +568,7 @@ class DistributionsTest(RandomTestBase):
   def testExponential(self, dtype):
     key = lambda: self.make_key(0)
     rand = lambda key: random.exponential(key, (10000,), dtype)
-    crand = jax.jit(rand)
+    crand = openarchx.jit(rand)
 
     uncompiled_samples = rand(key())
     compiled_samples = crand(key())
@@ -585,7 +585,7 @@ class DistributionsTest(RandomTestBase):
     # Test that gamma() and loggamma() produce equivalent samples.
     rand_gamma = lambda key, a: random.gamma(key, a, (100,), dtype)
     rand_loggamma = lambda key, a: random.loggamma(key, a, (100,), dtype)
-    crand_loggamma = jax.jit(rand_loggamma)
+    crand_loggamma = openarchx.jit(rand_loggamma)
     tol = {np.float32: 1E-6, np.float64: 1E-12}
 
     key = lambda: self.make_key(0)
@@ -601,7 +601,7 @@ class DistributionsTest(RandomTestBase):
   def testGamma(self, a, dtype):
     key = lambda: self.make_key(1)
     rand = lambda key, a: random.gamma(key, a, (10000,), dtype)
-    crand = jax.jit(rand)
+    crand = openarchx.jit(rand)
 
     uncompiled_samples = rand(key(), a)
     compiled_samples = crand(key(), a)
@@ -623,9 +623,9 @@ class DistributionsTest(RandomTestBase):
     alphas = np.full((100,), alpha)
     z = random.gamma(rng(), alphas)
     if log_space:
-      actual_grad = jax.grad(lambda x: lax.exp(random.loggamma(rng(), x)).sum())(alphas)
+      actual_grad = openarchx.grad(lambda x: lax.exp(random.loggamma(rng(), x)).sum())(alphas)
     else:
-      actual_grad = jax.grad(lambda x: random.gamma(rng(), x).sum())(alphas)
+      actual_grad = openarchx.grad(lambda x: random.gamma(rng(), x).sum())(alphas)
 
     eps = 0.01 * alpha / (1.0 + np.sqrt(alpha))
     cdf_dot = (scipy.stats.gamma.cdf(z, alpha + eps)
@@ -639,13 +639,13 @@ class DistributionsTest(RandomTestBase):
                         rtol=rtol)
 
   def testGammaGradType(self):
-    # Regression test for https://github.com/jax-ml/jax/issues/2130
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/2130
     key = self.make_key(0)
     a = jnp.array(1., dtype=jnp.float32)
     b = jnp.array(3., dtype=jnp.float32)
     f = lambda x, y: random.gamma(key=key, a=x, dtype=jnp.float32) / y
     # Should not crash with a type error.
-    jax.vjp(f, a, b)
+    openarchx.vjp(f, a, b)
 
   @jtu.sample_product(
     lam=[0.5, 3, 9, 11, 50, 500],
@@ -654,7 +654,7 @@ class DistributionsTest(RandomTestBase):
   def testPoisson(self, lam, dtype):
     key = lambda: self.make_key(0)
     rand = lambda key, lam: random.poisson(key, lam, (10000,), dtype)
-    crand = jax.jit(rand)
+    crand = openarchx.jit(rand)
 
     uncompiled_samples = rand(key(), lam)
     compiled_samples = crand(key(), lam)
@@ -700,7 +700,7 @@ class DistributionsTest(RandomTestBase):
   def testGumbel(self, dtype):
     key = lambda: self.make_key(0)
     rand = lambda key: random.gumbel(key, (10000,), dtype)
-    crand = jax.jit(rand)
+    crand = openarchx.jit(rand)
 
     uncompiled_samples = rand(key())
     compiled_samples = crand(key())
@@ -715,15 +715,15 @@ class DistributionsTest(RandomTestBase):
     probs = [x * 2 ** -nmant for x in [0.125, 0.75, 1.25, 2.125]]
     num_samples = 1024 * 128
     num_groups = 128
-    key = jax.random.key(0)
+    key = openarchx.random.key(0)
 
     def compute_counts(key):
-      v = jax.random.gumbel(key, (num_samples, 1), dtype=dtype, mode="high")
+      v = openarchx.random.gumbel(key, (num_samples, 1), dtype=dtype, mode="high")
       thresholds = np.array([[-np.log(-np.log(1 - x)) for x in probs]],
                             dtype=dtype)
       return (v > thresholds).sum(axis=0)
-    pts = [float(x) for x in jax.lax.map(
-        compute_counts, jax.random.split(key, num_groups)).sum(axis=0)]
+    pts = [float(x) for x in openarchx.lax.map(
+        compute_counts, openarchx.random.split(key, num_groups)).sum(axis=0)]
     cdf_probs = [x / (num_samples * num_groups) for x in pts]
     np.testing.assert_allclose(cdf_probs, probs, rtol=0.25, atol=0)
 
@@ -731,7 +731,7 @@ class DistributionsTest(RandomTestBase):
   def testLaplace(self, dtype):
     key = lambda: self.make_key(0)
     rand = lambda key: random.laplace(key, (10000,), dtype)
-    crand = jax.jit(rand)
+    crand = openarchx.jit(rand)
 
     uncompiled_samples = rand(key())
     compiled_samples = crand(key())
@@ -743,7 +743,7 @@ class DistributionsTest(RandomTestBase):
   def testLogistic(self, dtype):
     key = lambda: self.make_key(0)
     rand = lambda key: random.logistic(key, (10000,), dtype)
-    crand = jax.jit(rand)
+    crand = openarchx.jit(rand)
 
     uncompiled_samples = rand(key())
     compiled_samples = crand(key())
@@ -757,7 +757,7 @@ class DistributionsTest(RandomTestBase):
     dtype=jtu.dtypes.floating + jtu.dtypes.complex,
     m=list(range(5)) + [None],
   )
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def testOrthogonal(self, n, shape, dtype, m):
     if m is None:
       m = n
@@ -786,7 +786,7 @@ class DistributionsTest(RandomTestBase):
   def testGeneralizedNormal(self, p, shape, dtype):
     key = lambda: self.make_key(2)
     rand = lambda key, p: random.generalized_normal(key, p, shape, dtype)
-    crand = jax.jit(rand)
+    crand = openarchx.jit(rand)
 
     uncompiled_samples = rand(key(), p)
     compiled_samples = crand(key(), p)
@@ -801,10 +801,10 @@ class DistributionsTest(RandomTestBase):
   )
   def testGeneralizedNormalKS(self, p, shape, dtype):
     self.skipTest(  # test is also sometimes slow, with (300, ...)-shape draws
-        "sensitive to random key - https://github.com/jax-ml/jax/issues/18941")
+        "sensitive to random key - https://github.com/openarchx-ml/openarchx/issues/18941")
     key = lambda: self.make_key(2)
     rand = lambda key, p: random.generalized_normal(key, p, (300, *shape), dtype)
-    crand = jax.jit(rand)
+    crand = openarchx.jit(rand)
 
     uncompiled_samples = rand(key(), p)
     compiled_samples = crand(key(), p)
@@ -821,7 +821,7 @@ class DistributionsTest(RandomTestBase):
   def testBall(self, d, p, shape, dtype):
     key = lambda: self.make_key(123)
     rand = lambda key, p: random.ball(key, d, p, shape, dtype)
-    crand = jax.jit(rand)
+    crand = openarchx.jit(rand)
     uncompiled_samples = rand(key(), p)
     compiled_samples = crand(key(), p)
     for samples in [uncompiled_samples, compiled_samples]:
@@ -838,10 +838,10 @@ class DistributionsTest(RandomTestBase):
   @jtu.skip_on_devices("tpu")  # TPU precision causes issues.
   def testBallKS(self, d, p, shape, dtype):
     self.skipTest(
-        "sensitive to random key - https://github.com/jax-ml/jax/issues/18932")
+        "sensitive to random key - https://github.com/openarchx-ml/openarchx/issues/18932")
     key = lambda: self.make_key(123)
     rand = lambda key, p: random.ball(key, d, p, (100, *shape), dtype)
-    crand = jax.jit(rand)
+    crand = openarchx.jit(rand)
     uncompiled_samples = rand(key(), p)
     compiled_samples = crand(key(), p)
     for samples in [uncompiled_samples, compiled_samples]:
@@ -855,7 +855,7 @@ class DistributionsTest(RandomTestBase):
   def testPareto(self, b, dtype):
     key = lambda: self.make_key(0)
     rand = lambda key, b: random.pareto(key, b, (10000,), dtype)
-    crand = jax.jit(rand)
+    crand = openarchx.jit(rand)
 
     uncompiled_samples = rand(key(), b)
     compiled_samples = crand(key(), b)
@@ -865,7 +865,7 @@ class DistributionsTest(RandomTestBase):
 
   def testParetoShape(self):
     key = self.make_key(0)
-    with jax.numpy_rank_promotion('allow'):
+    with openarchx.numpy_rank_promotion('allow'):
       x = random.pareto(key, np.array([0.2, 0.3]), shape=(3, 2))
     assert x.shape == (3, 2)
 
@@ -877,7 +877,7 @@ class DistributionsTest(RandomTestBase):
   def testT(self, df, dtype):
     key = lambda: self.make_key(1)
     rand = lambda key, df: random.t(key, df, (10000,), dtype)
-    crand = jax.jit(rand)
+    crand = openarchx.jit(rand)
 
     uncompiled_samples = rand(key(), df)
     compiled_samples = crand(key(), df)
@@ -899,9 +899,9 @@ class DistributionsTest(RandomTestBase):
     key = lambda: self.make_key(0)
     rand = partial(random.multivariate_normal, mean=mean, cov=cov,
                    shape=(10000,), method=method)
-    crand = jax.jit(rand)
+    crand = openarchx.jit(rand)
 
-    with jax.numpy_rank_promotion('allow'):
+    with openarchx.numpy_rank_promotion('allow'):
       uncompiled_samples = np.asarray(rand(key()), np.float64)
       compiled_samples = np.asarray(crand(key()), np.float64)
 
@@ -933,12 +933,12 @@ class DistributionsTest(RandomTestBase):
     cov = np.einsum('...ij,...kj->...ik', cov_factor, cov_factor)
     cov += 1e-3 * np.eye(dim)
     shape = shape + eff_batch_size
-    with jax.numpy_rank_promotion('allow'):
+    with openarchx.numpy_rank_promotion('allow'):
       samples = random.multivariate_normal(key, mean, cov, shape=shape, method=method)
     assert samples.shape == shape + (dim,)
 
   def testMultivariateNormalCovariance(self):
-    # test code based on https://github.com/jax-ml/jax/issues/1869
+    # test code based on https://github.com/openarchx-ml/openarchx/issues/1869
     N = 100000
     mean = jnp.zeros(4)
     cov = jnp.array([[  0.19,  0.00, -0.13,  0.00],
@@ -949,7 +949,7 @@ class DistributionsTest(RandomTestBase):
     out_np = self.rng().multivariate_normal(mean, cov, N)
 
     key = self.make_key(0)
-    with jax.numpy_rank_promotion('allow'):
+    with openarchx.numpy_rank_promotion('allow'):
       out_jnp = random.multivariate_normal(key, mean=mean, cov=cov, shape=(N,))
 
     var_np = out_np.var(axis=0)
@@ -965,7 +965,7 @@ class DistributionsTest(RandomTestBase):
   @jtu.sample_product(method=['cholesky', 'eigh', 'svd'])
   @jtu.skip_on_devices('gpu', 'tpu')  # Some NaNs on accelerators.
   def testMultivariateNormalSingularCovariance(self, method):
-    # Singular covariance matrix https://github.com/jax-ml/jax/discussions/13293
+    # Singular covariance matrix https://github.com/openarchx-ml/openarchx/discussions/13293
     mu = jnp.zeros((2,))
     sigma = jnp.ones((2, 2))
     key = self.make_key(0)
@@ -997,7 +997,7 @@ class DistributionsTest(RandomTestBase):
     if config.disable_jit.value:
       raise SkipTest("test only relevant when jit enabled")
 
-    @jax.jit
+    @openarchx.jit
     def feature_map(n, d, sigma=1.0, seed=123):
       key = self.make_key(seed)
       W = random.normal(key, (d, n)) / sigma
@@ -1027,10 +1027,10 @@ class DistributionsTest(RandomTestBase):
 
   def testRandomBroadcast(self):
     """Issue 4033"""
-    # test for broadcast issue in https://github.com/jax-ml/jax/issues/4033
+    # test for broadcast issue in https://github.com/openarchx-ml/openarchx/issues/4033
     key = lambda: self.make_key(0)
     shape = (10, 2)
-    with jax.numpy_rank_promotion('allow'):
+    with openarchx.numpy_rank_promotion('allow'):
       x1 = random.uniform(key(), shape, minval=jnp.zeros(2), maxval=jnp.ones(2))
       x2 = random.randint(key(), shape, jnp.array([0, 1]), jnp.array([1, 2]))
     assert x1.shape == shape
@@ -1041,7 +1041,7 @@ class DistributionsTest(RandomTestBase):
     rng = lambda: self.make_key(0)
 
     rand = lambda x: random.maxwell(x, (num_samples, ))
-    crand = jax.jit(rand)
+    crand = openarchx.jit(rand)
 
     loc = jtu.to_default_dtype(scipy.stats.maxwell.mean())
     std = jtu.to_default_dtype(scipy.stats.maxwell.std())
@@ -1064,7 +1064,7 @@ class DistributionsTest(RandomTestBase):
     rng = lambda: self.make_key(0)
 
     rand = lambda x: random.weibull_min(x, scale, concentration, (num_samples,))
-    crand = jax.jit(rand)
+    crand = openarchx.jit(rand)
 
     loc = jtu.to_default_dtype(scipy.stats.weibull_min.mean(c=concentration, scale=scale))
     std = jtu.to_default_dtype(scipy.stats.weibull_min.std(c=concentration, scale=scale))
@@ -1089,7 +1089,7 @@ class DistributionsTest(RandomTestBase):
 
     rand = lambda key: random.double_sided_maxwell(
         rng(), loc, scale, (num_samples,))
-    crand = jax.jit(rand)
+    crand = openarchx.jit(rand)
 
     mean = loc
     std = np.sqrt(3.) * scale
@@ -1126,7 +1126,7 @@ class DistributionsTest(RandomTestBase):
     num_samples = 10**5
 
     rand = lambda x: random.rademacher(x, (num_samples,))
-    crand = jax.jit(rand)
+    crand = openarchx.jit(rand)
 
     uncompiled_samples = rand(rng())
     compiled_samples = crand(rng())
@@ -1179,7 +1179,7 @@ class DistributionsTest(RandomTestBase):
                       logits_shape_base=[(3, 4), (3, 1), (1, 4)],
                       axis=[-3, -2, -1, 0, 1, 2])
   def test_categorical_shape_argument(self, shape, logits_shape_base, axis):
-    # https://github.com/jax-ml/jax/issues/13124
+    # https://github.com/openarchx-ml/openarchx/issues/13124
     logits_shape = list(logits_shape_base)
     logits_shape.insert(axis % (len(logits_shape_base) + 1), 10)
     assert logits_shape[axis] == 10
@@ -1196,7 +1196,7 @@ class DistributionsTest(RandomTestBase):
 
     def rand(key, df):
       return random.chisquare(key, df, shape=(10000,), dtype=dtype)
-    crand = jax.jit(rand)
+    crand = openarchx.jit(rand)
 
     uncompiled_samples = rand(key(), df)
     compiled_samples = crand(key(), df)
@@ -1211,7 +1211,7 @@ class DistributionsTest(RandomTestBase):
   def testF(self, dfnum, dfden, dtype):
     key = lambda: self.make_key(9)
     rand = lambda key: random.f(key, dfnum, dfden, shape = (10000, ), dtype = dtype)
-    crand = jax.jit(rand)
+    crand = openarchx.jit(rand)
 
     uncompiled_samples = rand(key())
     compiled_samples = crand(key())
@@ -1225,7 +1225,7 @@ class DistributionsTest(RandomTestBase):
   def testRayleigh(self, scale, dtype):
     key = lambda: self.make_key(0)
     rand = lambda key: random.rayleigh(key, scale, shape = (10000, ), dtype = dtype)
-    crand = jax.jit(rand)
+    crand = openarchx.jit(rand)
 
     uncompiled_samples = rand(key())
     compiled_samples = crand(key())
@@ -1239,7 +1239,7 @@ class DistributionsTest(RandomTestBase):
   def testWald(self, mean, dtype):
     key = lambda: self.make_key(0)
     rand = lambda key: random.wald(key, mean, shape=(10000, ), dtype=dtype)
-    crand = jax.jit(rand)
+    crand = openarchx.jit(rand)
 
     uncompiled_samples = rand(key())
     compiled_samples = crand(key())
@@ -1253,7 +1253,7 @@ class DistributionsTest(RandomTestBase):
   def testGeometric(self, p, dtype):
     key = lambda: self.make_key(1)
     rand = lambda key: random.geometric(key, p, shape=(10000, ), dtype=dtype)
-    crand = jax.jit(rand)
+    crand = openarchx.jit(rand)
 
     uncompiled_samples = rand(key())
     compiled_samples = crand(key())
@@ -1273,7 +1273,7 @@ class DistributionsTest(RandomTestBase):
     key = lambda: self.make_key(1)
     rand = lambda key: random.triangular(key, left, mode, right, shape=(10000,),
                                          dtype=dtype)
-    crand = jax.jit(rand)
+    crand = openarchx.jit(rand)
 
     uncompiled_samples = rand(key())
     compiled_samples = crand(key())
@@ -1288,7 +1288,7 @@ class DistributionsTest(RandomTestBase):
   def testLogNormal(self, sigma, dtype):
     key = lambda: self.make_key(0)
     rand = lambda key: random.lognormal(key, sigma, shape=(10000,), dtype=dtype)
-    crand = jax.jit(rand)
+    crand = openarchx.jit(rand)
 
     uncompiled_samples = rand(key())
     compiled_samples = crand(key())
@@ -1303,7 +1303,7 @@ class DistributionsTest(RandomTestBase):
   def testBinomialSample(self, n, p, dtype):
     key = lambda: self.make_key(12)
     rand = lambda key: random.binomial(key, n, p, shape=(12000,), dtype=dtype)
-    crand = jax.jit(rand)
+    crand = openarchx.jit(rand)
     uncompiled_samples = rand(key())
     compiled_samples = crand(key())
 
@@ -1337,11 +1337,11 @@ class DistributionsTest(RandomTestBase):
     self.assertArraysAllClose(samples3, jnp.array([jnp.nan, jnp.nan, jnp.nan]), check_dtypes=False)
 
   def test_binomial_dtypes(self):
-    # Regression test for https://github.com/jax-ml/jax/pull/25688#discussion_r1938010569
-    key = jax.random.key(0)
-    n = jax.numpy.float16(100)
-    p = jax.numpy.float16(0.5)
-    jax.random.binomial(key, n, p)  # doesn't error
+    # Regression test for https://github.com/openarchx-ml/openarchx/pull/25688#discussion_r1938010569
+    key = openarchx.random.key(0)
+    n = openarchx.numpy.float16(100)
+    p = openarchx.numpy.float16(0.5)
+    openarchx.random.binomial(key, n, p)  # doesn't error
 
   def testMultinomialExample(self):
     key = random.key(0)
@@ -1408,7 +1408,7 @@ class DistributionsTest(RandomTestBase):
       for p_dtype in jtu.dtypes.all_floating
       for dtype in jtu.dtypes.all_floating
   ])
-  @jax.numpy_dtype_promotion('standard')
+  @openarchx.numpy_dtype_promotion('standard')
   def testMultinomialDtype(self, n_dtype, p_dtype, dtype):
     key = random.key(0)
     n = jnp.astype(10, n_dtype)
@@ -1416,39 +1416,39 @@ class DistributionsTest(RandomTestBase):
     random.multinomial(key, n, p)
 
   def test_batched_key_errors(self):
-    keys = lambda: jax.random.split(self.make_key(0))
+    keys = lambda: openarchx.random.split(self.make_key(0))
     msg = "{} accepts a single key, but was given a key array of shape.*"
 
     # Check a handful of functions that are expected to error.
     with self.assertRaisesRegex(ValueError, msg.format('bits')):
-      jax.random.bits(keys(), shape=(2,))
+      openarchx.random.bits(keys(), shape=(2,))
     with self.assertRaisesRegex(ValueError, msg.format('chisquare')):
-      jax.random.chisquare(keys(), 1.0, shape=(2,))
+      openarchx.random.chisquare(keys(), 1.0, shape=(2,))
     with self.assertRaisesRegex(ValueError, msg.format('dirichlet')):
-      jax.random.dirichlet(keys(), jnp.arange(2.0), shape=(2,))
+      openarchx.random.dirichlet(keys(), jnp.arange(2.0), shape=(2,))
     with self.assertRaisesRegex(ValueError, msg.format('gamma')):
-      jax.random.gamma(keys(), 1.0, shape=(2,))
+      openarchx.random.gamma(keys(), 1.0, shape=(2,))
     with self.assertRaisesRegex(ValueError, msg.format('loggamma')):
-      jax.random.loggamma(keys(), 1.0, shape=(2,))
+      openarchx.random.loggamma(keys(), 1.0, shape=(2,))
     with self.assertRaisesRegex(ValueError, msg.format('fold_in')):
-      jax.random.fold_in(keys(), 0)
+      openarchx.random.fold_in(keys(), 0)
     with self.assertRaisesRegex(ValueError, msg.format('split')):
-      jax.random.split(keys())
+      openarchx.random.split(keys())
 
     # Shouldn't error or warn:
     with self.assertNoWarnings():
-      jax.random.key_data(keys())
-      jax.random.key_impl(keys())
+      openarchx.random.key_data(keys())
+      openarchx.random.key_impl(keys())
 
   @jtu.sample_product(
     dtype=['int8', 'uint8', 'int16', 'uint16']
   )
   def test_randint_narrow_int_bias(self, dtype):
-    # Regression test for https://github.com/jax-ml/jax/issues/27702
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/27702
     key = self.make_key(7534892)
     n_samples = 100_000
     n_bins = 100
-    data = jax.random.randint(key, (n_samples,), 0, n_bins, dtype=dtype)
+    data = openarchx.random.randint(key, (n_samples,), 0, n_bins, dtype=dtype)
 
     # Check that counts within each bin are consistent with a uniform distribution:
     # i.e. counts are poisson-distributed about the average count per bin.
@@ -1543,7 +1543,7 @@ class CustomPRNGTest(CommonRandomTest):
     out = vmap(vmap(random.fold_in), in_axes=(1, 0))(keys(), msgs.T)
     self.assertEqual(out.shape, (3, 2))
 
-  @jax.debug_key_reuse(False)
+  @openarchx.debug_key_reuse(False)
   def test_vmap_split_mapped_key(self):
     key = self.make_key(73)
     mapped_keys = random.split(key, num=3)
@@ -1563,9 +1563,9 @@ class CustomPRNGTest(CommonRandomTest):
   def test_grad_of_prng_key(self):
     key = self.make_key(73)
     with self.assertRaisesRegex(TypeError, 'grad requires real- or complex-valued inputs'):
-      jax.grad(lambda x: 1.)(key)
-    out = jax.grad(lambda x: 1., allow_int=True)(key)
-    self.assertArraysEqual(out, np.zeros(key.shape, jax.dtypes.float0))
+      openarchx.grad(lambda x: 1.)(key)
+    out = openarchx.grad(lambda x: 1., allow_int=True)(key)
+    self.assertArraysEqual(out, np.zeros(key.shape, openarchx.dtypes.float0))
 
 
 @jtu.with_config(jax_default_prng_impl='rbg')
@@ -1578,7 +1578,7 @@ class RBGPRNGTest(CommonRandomTest):
     keys = random.split(key, 10)
     self.assertEqual(keys.shape, (10, *key.shape))
 
-  @jax.debug_key_reuse(False)
+  @openarchx.debug_key_reuse(False)
   def test_vmap_fold_in_shape(self):
     # broadcast with scalar
     keys = random.split(self.make_key(73), 2)
@@ -1594,7 +1594,7 @@ class RBGPRNGTest(CommonRandomTest):
     out = vmap(random.fold_in, in_axes=(0, None))(keys, msgs[0])
     self.assertEqual(out.shape, keys.shape)
 
-  @jax.debug_key_reuse(False)
+  @openarchx.debug_key_reuse(False)
   def test_vmap_split_not_mapped_key(self):
     key = self.make_key(73)
     single_split_key = random.split(key)
@@ -1604,14 +1604,14 @@ class RBGPRNGTest(CommonRandomTest):
       self.assertArraysEqual(random.key_data(vk),
                              random.key_data(single_split_key))
 
-  @jax.debug_key_reuse(False)
+  @openarchx.debug_key_reuse(False)
   def test_vmap_split_mapped_key_shape(self):
     key = self.make_key(73)
     mapped_keys = random.split(key, num=3)
     vmapped_keys = vmap(random.split)(mapped_keys)
     self.assertEqual(vmapped_keys.shape, (3, 2, *key.shape))
 
-  @jax.debug_key_reuse(False)
+  @openarchx.debug_key_reuse(False)
   def test_vmap_split_mapped_key_values(self):
     key = self.make_key(73)
     mapped_keys = random.split(key, num=3)
@@ -1621,7 +1621,7 @@ class RBGPRNGTest(CommonRandomTest):
       self.assertArraysEqual(random.key_data(rk),
                              random.key_data(vk))
 
-  @jax.debug_key_reuse(False)
+  @openarchx.debug_key_reuse(False)
   def test_vmap_random_bits_shape(self):
     rand_fun = lambda key, shape=(): random.randint(key, shape, 0, 100)
     key = self.make_key(73)
@@ -1630,7 +1630,7 @@ class RBGPRNGTest(CommonRandomTest):
     self.assertEqual(rand_nums.shape, (3,))
 
   @jtu.skip_on_devices("tpu")
-  @jax.debug_key_reuse(False)
+  @openarchx.debug_key_reuse(False)
   def test_vmap_random_bits_value(self):
     rand_fun = lambda key, shape=(): random.randint(key, shape, 0, 100)
     key = self.make_key(73)
@@ -1641,13 +1641,13 @@ class RBGPRNGTest(CommonRandomTest):
 
   def test_vmap_random_bits_distribution(self):
     dtype = jnp.float32
-    keys = lambda: jax.random.split(self.make_key(0), 10)
+    keys = lambda: openarchx.random.split(self.make_key(0), 10)
 
     def rand(key):
-      nums = jax.vmap(lambda key: random.uniform(key, (1000,), dtype))(key)
+      nums = openarchx.vmap(lambda key: random.uniform(key, (1000,), dtype))(key)
       return nums.flatten()
 
-    crand = jax.jit(rand)
+    crand = openarchx.jit(rand)
 
     uncompiled_samples = rand(keys())
     compiled_samples = crand(keys())
@@ -1668,9 +1668,9 @@ class RBGPRNGTest(CommonRandomTest):
   def test_grad_of_prng_key(self):
     key = self.make_key(73)
     with self.assertRaisesRegex(TypeError, 'grad requires real- or complex-valued inputs'):
-      jax.grad(lambda x: 1.)(key)
-    out = jax.grad(lambda x: 1., allow_int=True)(key)
-    self.assertArraysEqual(out, np.zeros(key.shape, jax.dtypes.float0))
+      openarchx.grad(lambda x: 1.)(key)
+    out = openarchx.grad(lambda x: 1., allow_int=True)(key)
+    self.assertArraysEqual(out, np.zeros(key.shape, openarchx.dtypes.float0))
 
   def test_random_split_doesnt_device_put_during_tracing(self):
     return  # this test doesn't apply to the RBG PRNG
@@ -1686,7 +1686,7 @@ class UnsafeRBGPRNGTest(RBGPRNGTest):
     return random.PRNGKey(seed, impl="unsafe_rbg")
 
   @jtu.skip_on_devices("tpu")
-  @jax.debug_key_reuse(False)
+  @openarchx.debug_key_reuse(False)
   def test_vmap_split_mapped_key_values(self):
     key = self.make_key(73)
     mapped_keys = random.split(key, num=3)

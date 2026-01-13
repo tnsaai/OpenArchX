@@ -1,4 +1,4 @@
-# Copyright 2024 The JAX Authors.
+# Copyright 2024 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -22,19 +22,19 @@ import math
 import unittest
 
 from absl.testing import absltest
-import jax
-from jax._src import config
-from jax._src import test_util as jtu
-from jax._src.internal_test_util import export_back_compat_test_util as bctu
-from jax._src.internal_test_util.export_back_compat_test_data.pallas import mosaic_gpu_add_one
-from jax._src.internal_test_util.export_back_compat_test_data.pallas import mosaic_matmul
-from jax._src.internal_test_util.export_back_compat_test_data.pallas import mosaic_semaphore_dma
-from jax._src.internal_test_util.export_back_compat_test_data.pallas import triton_add_one
-from jax.experimental import pallas as pl
-from jax.experimental.pallas import tpu as pltpu
-from jax.experimental.pallas import mosaic_gpu as plgpu
-from jax.experimental.pallas.ops.tpu import matmul
-import jax.numpy as jnp
+import openarchx
+from openarchx._src import config
+from openarchx._src import test_util as jtu
+from openarchx._src.internal_test_util import export_back_compat_test_util as bctu
+from openarchx._src.internal_test_util.export_back_compat_test_data.pallas import mosaic_gpu_add_one
+from openarchx._src.internal_test_util.export_back_compat_test_data.pallas import mosaic_matmul
+from openarchx._src.internal_test_util.export_back_compat_test_data.pallas import mosaic_semaphore_dma
+from openarchx._src.internal_test_util.export_back_compat_test_data.pallas import triton_add_one
+from openarchx.experimental import pallas as pl
+from openarchx.experimental.pallas import tpu as pltpu
+from openarchx.experimental.pallas import mosaic_gpu as plgpu
+from openarchx.experimental.pallas.ops.tpu import matmul
+import openarchx.numpy as jnp
 
 
 config.parse_flags_with_absl()
@@ -44,7 +44,7 @@ config.parse_flags_with_absl()
 class CompatTest(bctu.CompatTestBase):
 
   def setUp(self):
-    if jax.config.x64_enabled:
+    if openarchx.config.x64_enabled:
       self.skipTest("Only works in 32-bit")
     super().setUp()
 
@@ -60,7 +60,7 @@ class CompatTest(bctu.CompatTestBase):
       def add_one(x_ref, o_ref):
         o_ref[0] = x_ref[0] + 1
       return pl.pallas_call(add_one,
-                            out_shape=jax.ShapeDtypeStruct((8,), jnp.float32),
+                            out_shape=openarchx.ShapeDtypeStruct((8,), jnp.float32),
                             in_specs=[pl.BlockSpec((1,), lambda i: i)],
                             out_specs=pl.BlockSpec((1,), lambda i: i),
                             grid=8)(x)
@@ -74,7 +74,7 @@ class CompatTest(bctu.CompatTestBase):
 
     @functools.partial(
         pl.pallas_call,
-        out_shape=jax.ShapeDtypeStruct((128 * 2,), jnp.float32),
+        out_shape=openarchx.ShapeDtypeStruct((128 * 2,), jnp.float32),
         grid=2,
         backend="mosaic_gpu",
     )
@@ -90,7 +90,7 @@ class CompatTest(bctu.CompatTestBase):
 
     @functools.partial(
         plgpu.kernel,
-        out_shape=jax.ShapeDtypeStruct((128,), jnp.float32),
+        out_shape=openarchx.ShapeDtypeStruct((128,), jnp.float32),
         grid=(2,),
         grid_names=("x",),
     )
@@ -100,7 +100,7 @@ class CompatTest(bctu.CompatTestBase):
     data = self.load_testdata(mosaic_gpu_add_one.kernel_data_2025_09_07)
     self.run_one_test(add_one, data)
 
-  @jax.default_matmul_precision("bfloat16")
+  @openarchx.default_matmul_precision("bfloat16")
   def test_mosaic_matmul(self):
     dtype = jnp.float32
     def func():

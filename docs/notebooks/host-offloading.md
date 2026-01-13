@@ -14,21 +14,21 @@ kernelspec:
 +++ {"id": "bQbS50fIdHw1"}
 
 (host-offloading)=
-# JAX Memories and Host Offloading
+# OPENARCHX Memories and Host Offloading
 
 <!--* freshness: { reviewed: '2025-04-10' } *-->
 
-This tutorial provides a practical introduction to host offloading techniques in JAX, focusing on:
+This tutorial provides a practical introduction to host offloading techniques in OPENARCHX, focusing on:
 
 - Activation offloading
 - Parameter offloading
 - Optimizer state offloading
 
-By applying offloading strategies, developers can better manage memory resources and reduce memory pressure on devices. To implement these strategies effectively, understanding JAX's core mechanisms for data placement and movement is essential.
+By applying offloading strategies, developers can better manage memory resources and reduce memory pressure on devices. To implement these strategies effectively, understanding OPENARCHX's core mechanisms for data placement and movement is essential.
 
 ## Building Blocks for Offloading
 
-JAX provides several key components for controlling where and how data are stored and moved between the host and the device memory. The following sections explore:
+OPENARCHX provides several key components for controlling where and how data are stored and moved between the host and the device memory. The following sections explore:
 
 - How to specify data distribution with sharding
 - How to control memory placement between host and device
@@ -36,7 +36,7 @@ JAX provides several key components for controlling where and how data are store
 
 ### NamedSharding and Memory Kinds
 
-{class}`~jax.sharding.NamedSharding` defines how data are distributed across devices. It includes:
+{class}`~openarchx.sharding.NamedSharding` defines how data are distributed across devices. It includes:
 
 - Basic data distribution configuration
 - `memory_kind` parameter for specifying memory type (`device` or `pinned_host`)
@@ -50,14 +50,14 @@ colab:
 id: f-6sxUlqrlBn
 outputId: 691a3df2-8341-44a9-a4a0-5521c2d891e3
 ---
-import jax
-import jax.numpy as jnp
-from jax.sharding import Mesh, NamedSharding, PartitionSpec as P
+import openarchx
+import openarchx.numpy as jnp
+from openarchx.sharding import Mesh, NamedSharding, PartitionSpec as P
 import numpy as np
 
 # Create mesh
 # 1x1 mesh represents a single device with two named dimensions (x and y)
-mesh = Mesh(np.array(jax.devices()[0]).reshape(1, 1), ('x', 'y'))
+mesh = Mesh(np.array(openarchx.devices()[0]).reshape(1, 1), ('x', 'y'))
 
 # Device sharding - partitions data along x and y dimensions
 s_dev = NamedSharding(mesh, P('x', 'y'), memory_kind="device")
@@ -73,7 +73,7 @@ print(s_host)  # Shows pinned host memory sharding
 
 ### Data Placement with device_put
 
-{func}`jax.device_put` is a function that explicitly transfers arrays to a specified memory location according to a sharding specification.
+{func}`openarchx.device_put` is a function that explicitly transfers arrays to a specified memory location according to a sharding specification.
 
 ```{code-cell} ipython3
 ---
@@ -86,8 +86,8 @@ outputId: c762e1df-2453-4ed9-9d53-0defb6a05ce2
 arr = jnp.arange(8.0).reshape(2, 4)
 
 # Move arrays to different memory locations based on sharding objects
-arr_host = jax.device_put(arr, s_host)  # Places in pinned host memory
-arr_dev = jax.device_put(arr, s_dev)    # Places in device memory
+arr_host = openarchx.device_put(arr, s_host)  # Places in pinned host memory
+arr_dev = openarchx.device_put(arr, s_dev)    # Places in device memory
 
 # Verify memory locations
 print(arr_host.sharding.memory_kind)  # Output: pinned_host
@@ -98,7 +98,7 @@ print(arr_dev.sharding.memory_kind)   # Output: device
 
 ### Output Sharding Controls
 
-Shardings determine how data is split across devices. JAX provides `out_shardings` to control how output arrays are partitioned when leaving a jitted function.
+Shardings determine how data is split across devices. OPENARCHX provides `out_shardings` to control how output arrays are partitioned when leaving a jitted function.
 
 Key Features:
   - Can differ from input sharding
@@ -115,14 +115,14 @@ colab:
 id: ZXNj9NUeaIdX
 outputId: 399321ef-082a-4a77-c33a-9de3421f429b
 ---
-f = jax.jit(lambda x:x, out_shardings=s_dev)
+f = openarchx.jit(lambda x:x, out_shardings=s_dev)
 out_dev = f(arr_host)
 print("Result value of H2D: \n", out_dev)
 ```
 
 +++ {"id": "iYXC5ix384XP"}
 
-Moving data from host to device memory when needed for computation is the essence of host offloading. Use {func}`jax.device_put` to perform this transfer in this example to optimize performance.
+Moving data from host to device memory when needed for computation is the essence of host offloading. Use {func}`openarchx.device_put` to perform this transfer in this example to optimize performance.
 
 ```{code-cell} ipython3
 ---
@@ -134,10 +134,10 @@ outputId: 40c353a1-fb55-44bc-bac9-dffc09852f49
 # Instead of the lambda function, add_func can be defined explicitly
 # move data to device before computation
 def add_func(x):  # Move data to device and add one
-  x = jax.device_put(x, s_dev)
+  x = openarchx.device_put(x, s_dev)
   return x + 1
 
-f = jax.jit(add_func, out_shardings=s_dev)
+f = openarchx.jit(add_func, out_shardings=s_dev)
 out_dev = f(arr_host)
 print("Result value of H2D and add 1 in device memory: \n", out_dev)
 ```
@@ -153,7 +153,7 @@ colab:
 id: FjZzkxI8ky4r
 outputId: 2a1b6e7a-1c29-4347-c020-7b47c27a5cc3
 ---
-f = jax.jit(lambda x: x, out_shardings=s_host)
+f = openarchx.jit(lambda x: x, out_shardings=s_host)
 out_host = f(arr_dev)      # Input arrays in the device memory while output arrays in the host memory
 print("Result value of D2H: \n", out_host)
 ```
@@ -170,11 +170,11 @@ Key components:
 - Each layer consists of two sequential linear operations:
   1. First multiplication: `x @ w1`
   2. Second multiplication: `y @ w2`
-- 10-layer network using JAX's scan operation
+- 10-layer network using OPENARCHX's scan operation
 - Memory usage analysis
 - Gradient computation with JIT compilation
 
-To analyze memory usage in JAX, the {func}`jax.stages.Compiled.memory_analysis` method can be used on a compiled function. This provides detailed statistics about memory consumption during computation. The key metrics include temporary memory size, argument size, output size, and alias size. To calculate the total memory usage, sum the temporary, argument, and output sizes, then subtract the alias size to avoid double-counting the same memory multiple times. This provides a summarized view of how the device memory is utilized across different aspects of the computation.
+To analyze memory usage in OPENARCHX, the {func}`openarchx.stages.Compiled.memory_analysis` method can be used on a compiled function. This provides detailed statistics about memory consumption during computation. The key metrics include temporary memory size, argument size, output size, and alias size. To calculate the total memory usage, sum the temporary, argument, and output sizes, then subtract the alias size to avoid double-counting the same memory multiple times. This provides a summarized view of how the device memory is utilized across different aspects of the computation.
 
 ```{code-cell} ipython3
 ---
@@ -195,14 +195,14 @@ def two_layers(x, w):
   return y @ w2, None
 
 def scanned(w, x):
-  # Applies the layer function 10 times using JAX's scan operation
+  # Applies the layer function 10 times using OPENARCHX's scan operation
   # Input: w (tuple of weight matrices), x (input matrix)
   # Output: sum of the final layer's output
-  result = jax.lax.scan(two_layers, x, w)[0]
+  result = openarchx.lax.scan(two_layers, x, w)[0]
   return jnp.sum(result)
 
 # Compile and compute gradients of the scanned function
-f = jax.jit(jax.grad(scanned))  # Apply JIT compilation to gradient computation
+f = openarchx.jit(openarchx.grad(scanned))  # Apply JIT compilation to gradient computation
 
 # Analyze memory usage
 compiled_step = f.lower((w1, w2), input).compile()
@@ -235,7 +235,7 @@ The {func}`checkpoint_name` function allows labeling activations for memory mana
 ```{code-cell} ipython3
 :id: sLO9ceS6p6Lj
 
-from jax.ad_checkpoint import checkpoint_name
+from openarchx.ad_checkpoint import checkpoint_name
 
 def layer_name(x, w):
   w1, w2 = w
@@ -262,7 +262,7 @@ This checkpoint policy implements a memory management strategy that optimizes me
 ```{code-cell} ipython3
 :id: W8Usw_wOp6Lk
 
-from jax import checkpoint_policies as cp
+from openarchx import checkpoint_policies as cp
 
 policy = cp.save_and_offload_only_these_names(
     names_which_can_be_saved=[],          # No values stored on device
@@ -274,12 +274,12 @@ policy = cp.save_and_offload_only_these_names(
 
 +++ {"id": "iuDRCXu7ky4r"}
 
-{func}`jax.lax.scan` is commonly used in JAX for handling sequential operations (like RNNs or transformers). It can be integrated with JAX's rematerialization to process sequential data.
+{func}`openarchx.lax.scan` is commonly used in OPENARCHX for handling sequential operations (like RNNs or transformers). It can be integrated with OPENARCHX's rematerialization to process sequential data.
 
 Key components:
-* {func}`jax.remat` creates a rematerialized version of the layer function using {func}`jax.remat` and applies the checkpoint policy to the layer function
+* {func}`openarchx.remat` creates a rematerialized version of the layer function using {func}`openarchx.remat` and applies the checkpoint policy to the layer function
 * `prevent_cse=False` enables XLA's common subexpression elimination for better performance
-* {func}`jax.lax.scan` iterates the rematerialized layer along an axis
+* {func}`openarchx.lax.scan` iterates the rematerialized layer along an axis
 
 ```{code-cell} ipython3
 ---
@@ -289,10 +289,10 @@ id: xCrxjTx_p6Lk
 outputId: 13d46584-9b25-4622-b3c3-f50c1dac02c2
 ---
 def scanned(w, x):
-  remat_layer = jax.remat(layer_name,
+  remat_layer = openarchx.remat(layer_name,
                           policy=policy,     # Use our offloading policy
                           prevent_cse=False) # Allow CSE optimizations
-  result = jax.lax.scan(remat_layer, x, w)[0]
+  result = openarchx.lax.scan(remat_layer, x, w)[0]
   return jnp.sum(result)
 
 # Initialize input and weights with small values (0.0001)
@@ -301,7 +301,7 @@ w1 = jnp.ones((10, 256, 1024), dtype=jnp.float32) * 0.001 # 10 layers of 256 x 1
 w2 = jnp.ones((10, 1024, 256), dtype=jnp.float32) * 0.001 # 10 layers of 1024 x 256 matrices
 
 # Compile and compute gradients of the scanned function
-f = jax.jit(jax.grad(scanned))  # Apply JIT compilation to gradient computation
+f = openarchx.jit(openarchx.grad(scanned))  # Apply JIT compilation to gradient computation
 
 # Analyze memory usage
 compiled_step = f.lower((w1, w2), input).compile()
@@ -336,29 +336,29 @@ Activation offloading provides a powerful way to manage memory in large computat
 
 * Using checkpoint names to mark specific activations
 * Applying policies to control where and how activations are stored
-* Supporting common JAX patterns like scan operations
+* Supporting common OPENARCHX patterns like scan operations
 * Moving selected activations to host memory when device memory is under budget
 
 This approach is particularly useful when working with large models that would otherwise exceed device memory capacity.
 
 ## Parameter Offloading
 
-Model parameters (also known as weights) can be offloaded to the host memory to optimize device memory usage during initialization. This is achieved by using {func}`jax.jit` with a sharding strategy that specifies host memory kind.
+Model parameters (also known as weights) can be offloaded to the host memory to optimize device memory usage during initialization. This is achieved by using {func}`openarchx.jit` with a sharding strategy that specifies host memory kind.
 
 While parameter offloading and activation offloading are distinct memory optimization techniques, the following example demonstrates parameter offloading built upon the activation offloading implementation shown earlier.
 
 ### Parameter Placement for Computation
 
-Different from the earlier `layer` function, {func}`jax.device_put` is applied to move parameter `w1` and `w2` to the device before the  matrix multiplications. This ensures the parameters are available on the device for both forward and backward passes.
+Different from the earlier `layer` function, {func}`openarchx.device_put` is applied to move parameter `w1` and `w2` to the device before the  matrix multiplications. This ensures the parameters are available on the device for both forward and backward passes.
 
 Note that the activation offloading implementation remains unchanged, using the same:
 * Checkpoint name `"x"`
 * Checkpoint policy
-* `scanned` function combining {func}`jax.remat` and {func}`jax.lax.scan`
+* `scanned` function combining {func}`openarchx.remat` and {func}`openarchx.lax.scan`
 
 ### Parameter Initialization with Host Offloading
 
-During the initialization, parameter `w1` and `w2` are placed on host memory before being passed to the {func}`jax.jit` function `f`, while keeping the `input` variable on the device.
+During the initialization, parameter `w1` and `w2` are placed on host memory before being passed to the {func}`openarchx.jit` function `f`, while keeping the `input` variable on the device.
 
 ```{code-cell} ipython3
 ---
@@ -370,25 +370,25 @@ outputId: 48c09658-f8b6-4be3-ef0e-02e0e2566e10
 # Hybrid version: Both activation and parameter offloading
 def hybrid_layer(x, w):
   # Move model parameters w1 and w2 to device memory via device_put
-  w1, w2 = jax.tree.map(lambda x: jax.device_put(x, s_dev), w)
+  w1, w2 = openarchx.tree.map(lambda x: openarchx.device_put(x, s_dev), w)
   x = checkpoint_name(x, "x")  # Offload activation x to host memory
   y = x @ w1
   return y @ w2, None
 
 def hybrid_scanned(w, x):
-  remat_layer = jax.remat(hybrid_layer,     # Use hybrid_layer instead of layer
+  remat_layer = openarchx.remat(hybrid_layer,     # Use hybrid_layer instead of layer
                           policy=policy,     # Use offloading policy
                           prevent_cse=False) # Allow CSE optimizations
-  result = jax.lax.scan(remat_layer, x, w)[0]
+  result = openarchx.lax.scan(remat_layer, x, w)[0]
   return jnp.sum(result)
 
 # Move model parameters w1 and w2 to the host via device_put
 # Initialize input and weights with small values (0.0001)
-wh1 = jax.device_put(w1, s_host)
-wh2 = jax.device_put(w2, s_host)
+wh1 = openarchx.device_put(w1, s_host)
+wh2 = openarchx.device_put(w2, s_host)
 
 # Compile and compute gradients of the scanned function
-f = jax.jit(jax.grad(hybrid_scanned))  # Apply JIT compilation to gradient computation
+f = openarchx.jit(openarchx.grad(hybrid_scanned))  # Apply JIT compilation to gradient computation
 
 # Analyze memory usage
 compiled_step = f.lower((wh1, wh2), input).compile()
@@ -436,7 +436,7 @@ This implementation demonstrates how offloading model parameters together with a
 
 2. **Activation Offloading**: Moving activations to host memory reduces temporary memory usage by 10.75 MB (from 17.25 to 6.50 MB).
 
-3. **Hybrid Strategy**: The rematerialization of activation offloading helps avoid keeping weights on the device and reduce temporary memory usage by 1.75 MB (from 6.50 MB to 4.75 MB). Without it, JAX would be eager to keep the on-device copies of the weights alive for the backward pass.
+3. **Hybrid Strategy**: The rematerialization of activation offloading helps avoid keeping weights on the device and reduce temporary memory usage by 1.75 MB (from 6.50 MB to 4.75 MB). Without it, OPENARCHX would be eager to keep the on-device copies of the weights alive for the backward pass.
 
 #### Results
 
@@ -446,7 +446,7 @@ This hybrid approach demonstrates that parameter and activation offloading work 
 
 ### Limitations of Parameter Offloading
 
-{func}`jax.lax.scan` is crucial for effective parameter management. Using an explicit for loop would cause parameters to continuously occupy device memory, resulting in the same memory usage as without parameter offloading. While {func}`jax.lax.scan` allows specifying the scan axis, parameter offloading currently works only when scanning over axis 0. Scanning over other axes generates a `transpose` operation during compilation before returning parameters to the device, which is expensive and not supported on all platforms.
+{func}`openarchx.lax.scan` is crucial for effective parameter management. Using an explicit for loop would cause parameters to continuously occupy device memory, resulting in the same memory usage as without parameter offloading. While {func}`openarchx.lax.scan` allows specifying the scan axis, parameter offloading currently works only when scanning over axis 0. Scanning over other axes generates a `transpose` operation during compilation before returning parameters to the device, which is expensive and not supported on all platforms.
 
 The offloading performance can vary for different device types. It may degrade performance due to memory transfers between host and device, so it's important to consider this trade-off when designing your optimization strategy.
 
@@ -454,13 +454,13 @@ The offloading performance can vary for different device types. It may degrade p
 
 Optimizer state offloading is a memory management technique that stores optimizer states in host memory instead of device memory. This approach is particularly useful when optimizer states are large, as it reduces device memory usage.
 
-A basic JAX implementation using the Adam optimizer can serve as a starting point, where all tensors are stored on the device. This will serve as a reference implementation before introducing optimizer state offloading.
+A basic OPENARCHX implementation using the Adam optimizer can serve as a starting point, where all tensors are stored on the device. This will serve as a reference implementation before introducing optimizer state offloading.
 
 ### Basic Implementation
 
 This section, let's implement a simple model with the Adam optimizer. This implementation helps establish the baseline behavior before exploring optimizer state offloading. It is particularly useful for understanding memory patterns in large-scale neural network training.
 
-In the code example below, a neural network training loop is included to use JAX and Optax's Adam optimizer. The network consists of four linear layers with GELU activation functions, processing large matrices of size 7168x7168. The training process involves:
+In the code example below, a neural network training loop is included to use OPENARCHX and Optax's Adam optimizer. The network consists of four linear layers with GELU activation functions, processing large matrices of size 7168x7168. The training process involves:
 - Forward pass: The input flows through four layers, each applying a linear transformation followed by GELU activation
 - Loss computation: Calculates mean squared error between output and input, plus L2 regularization
 - Backward pass: Computes gradients using automatic differentiation
@@ -504,16 +504,16 @@ def forward(params, x):
 def compute_loss(params, inputs):
   outputs = forward(params, inputs)
   loss = jnp.mean((outputs - inputs) ** 2)
-  l2_reg = 0.001 * sum(jnp.sum(w ** 2) for w in jax.tree_util.tree_leaves(params))
+  l2_reg = 0.001 * sum(jnp.sum(w ** 2) for w in openarchx.tree_util.tree_leaves(params))
   return loss + l2_reg
 
 def step(params, opt_state, inputs):
-  grads = jax.grad(lambda p: compute_loss(p, inputs))(params)
+  grads = openarchx.grad(lambda p: compute_loss(p, inputs))(params)
   updates, new_opt_state = optimizer.update(grads, opt_state, params)
   return optax.apply_updates(params, updates), new_opt_state
 
 # JIT compile the step function with proper sharding
-step = jax.jit(step, donate_argnums=(0, 1))
+step = openarchx.jit(step, donate_argnums=(0, 1))
 
 # Run a optimization step
 new_params, new_opt_state = step(params, opt_state, input)
@@ -536,7 +536,7 @@ Optimizer state offloading can be implemented as follows.
 
 ### Setting Up Sharding and Memory Kinds
 
-{func}`jax.sharding.SingleDeivceSharding` is adopted to simplify the shardings for both device and host memory kinds. During the model state initialization, move the optimizer state to the host using {func}`device_put`.
+{func}`openarchx.sharding.SingleDeivceSharding` is adopted to simplify the shardings for both device and host memory kinds. During the model state initialization, move the optimizer state to the host using {func}`device_put`.
 
 ### Model and Training Step Implementation
 
@@ -544,10 +544,10 @@ Next, define the model architecture, loss function, and training step. The key a
 
 ### Running and Comparing Results
 
-After setting up the sharding, the optimizer state is moved to host memory and the step function is run with {func}`jax.jit`.
+After setting up the sharding, the optimizer state is moved to host memory and the step function is run with {func}`openarchx.jit`.
 
 The JIT compilation of the step function uses several important parameters:
-- `donate_argnums=(0,)`: Indicates that the first argument (parameters) can be modified in-place, allowing JAX to reuse its memory
+- `donate_argnums=(0,)`: Indicates that the first argument (parameters) can be modified in-place, allowing OPENARCHX to reuse its memory
 - `out_shardings`: Specifies how output tensors should be sharded across the mesh (devices and hosts)
 
 ```{code-cell} ipython3
@@ -558,12 +558,12 @@ id: fEDTasJZVOyW
 outputId: b36cedd6-cf30-4d36-f4fd-32b2fdfd7564
 ---
 # Create sharding specifications for device and host memory
-s_dev = jax.sharding.SingleDeviceSharding(jax.devices()[0], memory_kind="device")
-s_host = jax.sharding.SingleDeviceSharding(jax.devices()[0], memory_kind="pinned_host")
+s_dev = openarchx.sharding.SingleDeviceSharding(openarchx.devices()[0], memory_kind="device")
+s_host = openarchx.sharding.SingleDeviceSharding(openarchx.devices()[0], memory_kind="pinned_host")
 
 def step(params, opt_state, inputs):
-  grads = jax.grad(lambda p: compute_loss(p, inputs))(params)
-  opt_state = jax.device_put(opt_state, s_dev)
+  grads = openarchx.grad(lambda p: compute_loss(p, inputs))(params)
+  opt_state = openarchx.device_put(opt_state, s_dev)
   updates, new_opt_state = optimizer.update(grads, opt_state, params)
   new_params = optax.apply_updates(params, updates)
   return new_params, new_opt_state
@@ -578,10 +578,10 @@ optimizer = optax.chain(
 )
 
 # Optimizer state is placed on the host during initialization
-opt_state = jax.device_put(opt_state, s_host)
+opt_state = openarchx.device_put(opt_state, s_host)
 
 # JIT compile the step function with proper sharding and memory optimization
-step = jax.jit(
+step = openarchx.jit(
   step,
   donate_argnums=(0,),
   out_shardings=(s_dev, s_host)
@@ -605,7 +605,7 @@ if compiled_stats is not None:
 
 This implementation demonstrates how to:
 1. Set up sharding specifications for `device` and `pinned_host`
-2. Move optimizer states between host and device memory via {func}`jax.device_put`
+2. Move optimizer states between host and device memory via {func}`openarchx.device_put`
 3. Use `out_shardings` to ensure proper memory placement
 4. Show the memory usage
 
@@ -613,7 +613,7 @@ This implementation demonstrates how offloading optimizer state to host memory c
 
 Memory Analysis:
 1. Argument Size Reduction:
-   - The optimizer states are arguments of the {func}`jax.jit` function
+   - The optimizer states are arguments of the {func}`openarchx.jit` function
    - By offloading these states to host memory, the argument size on device is reduced
 
 2. Temporary Memory Impact:
@@ -622,7 +622,7 @@ Memory Analysis:
    - The memory live ranges for these temporary buffers are extended due to the host-device transfers
 
 3. Latency Hiding Scheduling:
-   - JAX uses XLA's latency hiding scheduling to overlap computation with host-device transfers
+   - OPENARCHX uses XLA's latency hiding scheduling to overlap computation with host-device transfers
    - The overlapping can cause tensors to have larger live ranges, which increases memory pressure on the device
    - This adaptive behavior helps maintain stable memory usage while still providing some performance benefits
 
@@ -633,8 +633,8 @@ Memory Analysis:
 
 while offloading increases temporary memory usage, the reduction in argument size more than compensates for this increase, resulting in an overall reduction in device memory usage.
 
-Note: The optimizer states can be compared for numerical equivalence using `jax.tree_util.tree_map` and `jnp.allclose`, but this verification step is omitted here for brevity.
+Note: The optimizer states can be compared for numerical equivalence using `openarchx.tree_util.tree_map` and `jnp.allclose`, but this verification step is omitted here for brevity.
 
 ## Tools for Host Offloading
 
-{func}`jax.stages.Compiled.memory_analysis` API is utilized above to get memory usage information. For device memory analysis, refer to {doc}`../device_memory_profiling`. The profiling tools described in {doc}`../profiling` can help measure memory savings and performance impact from host offloading.
+{func}`openarchx.stages.Compiled.memory_analysis` API is utilized above to get memory usage information. For device memory analysis, refer to {doc}`../device_memory_profiling`. The profiling tools described in {doc}`../profiling` can help measure memory savings and performance impact from host offloading.

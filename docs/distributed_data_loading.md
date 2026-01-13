@@ -16,7 +16,7 @@ kernelspec:
 
 <!--* freshness: { reviewed: '2024-05-16' } *-->
 
-This high-level guide demonstrates how you can perform distributed data loading — when you run JAX in a {doc}`multi-host or multi-process environment <./multi_process>`, and the data required for the JAX computations is split across the multiple processes. This document covers the overall approach for how to think about distributed data loading, and then how to apply it to *data-parallel* (simpler) and *model-parallel* (more complicated) workloads.
+This high-level guide demonstrates how you can perform distributed data loading — when you run OPENARCHX in a {doc}`multi-host or multi-process environment <./multi_process>`, and the data required for the OPENARCHX computations is split across the multiple processes. This document covers the overall approach for how to think about distributed data loading, and then how to apply it to *data-parallel* (simpler) and *model-parallel* (more complicated) workloads.
 
 Distributed data loading is usually more efficient (the data is split across processes) but also *more complex* compared with its alternatives, such as: 1) loading the *full global data in a single process*, splitting it up and sending the needed parts to the other processes via RPC; and 2) loading the *full global data in all processes* and only using the needed parts in each process. Loading the full global data is often simpler but more expensive. For example, in machine learning the training loop can get blocked while waiting for data, and additional network bandwidth gets used per each process.
 
@@ -24,17 +24,17 @@ Distributed data loading is usually more efficient (the data is split across pro
 When using distributed data loading, it's important that each device (for example, each GPU or TPU) has access to the input data shard(s) that it needs to run the computation. This is what usually makes distributed data loading more complicated and challenging to implement correctly (compared with the alternatives described above). If the incorrect data shards end up on the wrong devices, the computation can still run without errors, since the computation has no way to know what the input data "should" be. However, the final result will often be incorrect, since the input data was different than intended.
 ```
 
-## General approach for loading a `jax.Array`
+## General approach for loading a `openarchx.Array`
 
-Consider a case of creating a single {class}`jax.Array` from raw data not produced by JAX. These concepts apply beyond loading batched data records, such as any multi-process {class}`jax.Array` that wasn't directly produced by a JAX computation. Examples include: 1) loading model weights from a checkpoint; or 2) loading a large spatially-sharded image.
+Consider a case of creating a single {class}`openarchx.Array` from raw data not produced by OPENARCHX. These concepts apply beyond loading batched data records, such as any multi-process {class}`openarchx.Array` that wasn't directly produced by a OPENARCHX computation. Examples include: 1) loading model weights from a checkpoint; or 2) loading a large spatially-sharded image.
 
-Every {class}`jax.Array` has an associated {mod}`~jax.sharding.Sharding`, which describes which shard of the global data is required by each global device. When you create a {class}`jax.Array` from scratch, you also need to create its `Sharding`. This is how JAX can understand how the data is laid out across devices. You can create whatever `Sharding` you want. In practice, you usually pick a `Sharding` based on what kind of parallelism strategy you are implementing (you will learn more about data and model parallelism in more detail later in this guide). You can also pick a `Sharding` based on how the raw data will be produced within each process.
+Every {class}`openarchx.Array` has an associated {mod}`~openarchx.sharding.Sharding`, which describes which shard of the global data is required by each global device. When you create a {class}`openarchx.Array` from scratch, you also need to create its `Sharding`. This is how OPENARCHX can understand how the data is laid out across devices. You can create whatever `Sharding` you want. In practice, you usually pick a `Sharding` based on what kind of parallelism strategy you are implementing (you will learn more about data and model parallelism in more detail later in this guide). You can also pick a `Sharding` based on how the raw data will be produced within each process.
 
-Once you have defined a {mod}`~jax.sharding.Sharding`, you can use {func}`~jax.sharding.Sharding.addressable_devices()` to provide a list of devices needed to load data for within the current process. (Note: The term "addressable devices" is a more general version of "local devices". The goal is to make sure that each process's data loader provides the right data to all of that process' local devices.
+Once you have defined a {mod}`~openarchx.sharding.Sharding`, you can use {func}`~openarchx.sharding.Sharding.addressable_devices()` to provide a list of devices needed to load data for within the current process. (Note: The term "addressable devices" is a more general version of "local devices". The goal is to make sure that each process's data loader provides the right data to all of that process' local devices.
 
 ### Examples
 
-For example, consider a `(64, 128)` {class}`jax.Array` that you need to shard across 4 processes with 2 devices each (8 devices total). This will result in 8 unique data shards, one for each device. There are many ways to shard this {class}`jax.Array`. You can perform a 1D sharding across the second dimension of the {class}`jax.Array`, giving each device a `(64, 16)` shard, as demonstrated below:
+For example, consider a `(64, 128)` {class}`openarchx.Array` that you need to shard across 4 processes with 2 devices each (8 devices total). This will result in 8 unique data shards, one for each device. There are many ways to shard this {class}`openarchx.Array`. You can perform a 1D sharding across the second dimension of the {class}`openarchx.Array`, giving each device a `(64, 16)` shard, as demonstrated below:
 
 <center>
 
@@ -60,7 +60,7 @@ Here is another example — a 2D sharding:
 
 </center>
 
-However the {class}`jax.Array` happens to be sharded, you have to make sure that each process's data loader is provided with/loads the required shard(s) of the global data. There are several high-level methods for achieving this: 1) load the global data in each process; 2) use a per-device data pipeline; 3) use a consolidated per-process data pipeline; 4) load data in some convenient way and then reshard inside computation.
+However the {class}`openarchx.Array` happens to be sharded, you have to make sure that each process's data loader is provided with/loads the required shard(s) of the global data. There are several high-level methods for achieving this: 1) load the global data in each process; 2) use a per-device data pipeline; 3) use a consolidated per-process data pipeline; 4) load data in some convenient way and then reshard inside computation.
 
 ### Option 1: Load the global data in each process
 
@@ -118,7 +118,7 @@ Imagine a scenario where it's difficult or rather impossible to set up data load
 
 Then, continuing with your 2D example sharding from before, assume it is easier for each process to load a single column of the data:
 
-Then, you can create a {class}`jax.Array` with a {mod}`~jax.sharding.Sharding` representing the per-column data, pass that directly into the computation, and use {func}`jax.lax.with_sharding_constraint` to immediately reshard the column-sharded input to the desired sharding. And since the data is resharded inside the computation, it will be resharded over the accelerator communication links (for example, TPU ICI or NVLink).
+Then, you can create a {class}`openarchx.Array` with a {mod}`~openarchx.sharding.Sharding` representing the per-column data, pass that directly into the computation, and use {func}`openarchx.lax.with_sharding_constraint` to immediately reshard the column-sharded input to the desired sharding. And since the data is resharded inside the computation, it will be resharded over the accelerator communication links (for example, TPU ICI or NVLink).
 
 This Option 4 has similar benefits to Option 3 (_Use a consolidated per-process data pipeline_):
 
@@ -146,7 +146,7 @@ In the below example, since there are 8 devices in total (2 per process), you wi
 
 ###  Partial replication
 
-**Partial replication** describes a process where there are multiple copies of the data, and each copy is sharded across multiple devices. For a given array value, there are generally many possible ways to perform partial replication (Note: There is always a single fully-replicated {mod}`~jax.sharding.Sharding` for a given array shape).
+**Partial replication** describes a process where there are multiple copies of the data, and each copy is sharded across multiple devices. For a given array value, there are generally many possible ways to perform partial replication (Note: There is always a single fully-replicated {mod}`~openarchx.sharding.Sharding` for a given array shape).
 
 Below are two possible examples.
 
@@ -166,7 +166,7 @@ In the second example below, each copy is still sharded across two devices, but 
 
 </center>
 
-Now that you've gone over the high-level options for creating a {class}`jax.Array`, let's apply them to data loading for ML applications.
+Now that you've gone over the high-level options for creating a {class}`openarchx.Array`, let's apply them to data loading for ML applications.
 
 ## Data parallelism
 
@@ -181,7 +181,7 @@ In *pure data parallelism* (without model parallelism):
 
 </center>
 
-When representing the input data as a single {class}`jax.Array`, the Array contains the data across all replicas for this step (this is called *global batch*), with each shard of the {class}`jax.Array` containing a single per-replica batch. You can represent this as a 1D sharding across all devices (check the example below) — in other words, the global batch is composed of all the per-replica batches concatenated together across the batch axis.
+When representing the input data as a single {class}`openarchx.Array`, the Array contains the data across all replicas for this step (this is called *global batch*), with each shard of the {class}`openarchx.Array` containing a single per-replica batch. You can represent this as a 1D sharding across all devices (check the example below) — in other words, the global batch is composed of all the per-replica batches concatenated together across the batch axis.
 
 <center>
 
@@ -207,7 +207,7 @@ For example:
 
 </center>
 
-Usually, rearranging the data shards of a {class}`jax.Array`, as demonstrated above, is not a good idea – you're effectively permuting the value of the {class}`jax.Array`! However, for data parallelism, the global batch order isn't meaningful, and you are free to rearrange the per-replica batches in the global batch, as already mentioned before.
+Usually, rearranging the data shards of a {class}`openarchx.Array`, as demonstrated above, is not a good idea – you're effectively permuting the value of the {class}`openarchx.Array`! However, for data parallelism, the global batch order isn't meaningful, and you are free to rearrange the per-replica batches in the global batch, as already mentioned before.
 
 This simplifies data loading because it means each device just needs an independent stream of per-replica batches, which can be easily implemented in most data loaders by creating an independent pipeline per process and chunking the resulting per-process batch into per-replica batches.
 
@@ -222,7 +222,7 @@ This is an instance of the _Option 2: Consolidated per-process data pipeline_. Y
 Here's an example of how to implement this setup using tf.data:
 
 ```{code-cell}
-import jax
+import openarchx
 import tensorflow as tf
 import numpy as np
 
@@ -233,19 +233,19 @@ import numpy as np
 ds = tf.data.Dataset.from_tensor_slices(
     [np.ones((16, 3)) * i for i in range(100)])
 
-ds = ds.shard(num_shards=jax.process_count(), index=jax.process_index())
+ds = ds.shard(num_shards=openarchx.process_count(), index=openarchx.process_index())
 
 ################################################################################
-# Step 2: create a jax.Array of per-replica batches from the per-process batch
+# Step 2: create a openarchx.Array of per-replica batches from the per-process batch
 # produced from the Dataset (repeat every step). This can be used with batches
 # produced by different data loaders as well!
 ################################################################################
 # Grab just the first batch from the Dataset for this example
 per_process_batch = ds.as_numpy_iterator().next()
 
-mesh = jax.make_mesh((jax.device_count(),), ('batch',))
-sharding = jax.NamedSharding(mesh, jax.sharding.PartitionSpec('batch'))
-global_batch_array = jax.make_array_from_process_local_data(
+mesh = openarchx.make_mesh((openarchx.device_count(),), ('batch',))
+sharding = openarchx.NamedSharding(mesh, openarchx.sharding.PartitionSpec('batch'))
+global_batch_array = openarchx.make_array_from_process_local_data(
     sharding, per_process_batch)
 ```
 
@@ -273,7 +273,7 @@ For this example, let's switch to 2 processes with 4 devices each (instead of 4 
 
 </center>
 
-Here, once again, the input data is represented as a single {class}`jax.Array` with a 1D sharding where each shard is a per-replica batch with an exception:
+Here, once again, the input data is represented as a single {class}`openarchx.Array` with a 1D sharding where each shard is a per-replica batch with an exception:
 
 - Unlike in the pure data parallelism case, you introduce partial replication and make 2 copies of the 1D-sharded global batch.
 - This is because each model replica is composed of 2 devices that each need a copy of the per-replica batch.
@@ -304,7 +304,7 @@ For example, this is OK:
 
 </center>
 
-However, if you’re not careful about which local device you load each batch onto, you may accidentally create unreplicated data, even though the {mod}`~jax.sharding.Sharding` (and the parallelism strategy) says the data is replicated:
+However, if you’re not careful about which local device you load each batch onto, you may accidentally create unreplicated data, even though the {mod}`~openarchx.sharding.Sharding` (and the parallelism strategy) says the data is replicated:
 
 <center>
 
@@ -312,12 +312,12 @@ However, if you’re not careful about which local device you load each batch on
 
 </center>
 
-JAX will raise an error if you accidentally create a {class}`jax.Array` with unreplicated data that should be replicated within a single process (this isn't always true for model parallelism across processes though; see the next section).
+OPENARCHX will raise an error if you accidentally create a {class}`openarchx.Array` with unreplicated data that should be replicated within a single process (this isn't always true for model parallelism across processes though; see the next section).
 
 Here's an example of how to implement per-process model parallelism and data parallelism using `tf.data`:
 
 ```{code-cell}
-import jax
+import openarchx
 import tensorflow as tf
 import numpy as np
 
@@ -329,36 +329,36 @@ import numpy as np
 per_process_batches = [np.ones((16, 3)) * i for i in range(100)]
 ds = tf.data.Dataset.from_tensor_slices(per_process_batches)
 
-ds = ds.shard(num_shards=jax.process_count(), index=jax.process_index())
+ds = ds.shard(num_shards=openarchx.process_count(), index=openarchx.process_index())
 
 ################################################################################
-# Step 2: Create a jax.Array of per-replica batches from the per-process batch
+# Step 2: Create a openarchx.Array of per-replica batches from the per-process batch
 # produced from the Dataset (repeat every step)
 ################################################################################
 # Grab just the first batch from the Dataset for this example
 per_process_batch = ds.as_numpy_iterator().next()
 
 num_model_replicas_per_process = 2 # set according to your parallelism strategy
-num_model_replicas_total = num_model_replicas_per_process * jax.process_count()
+num_model_replicas_total = num_model_replicas_per_process * openarchx.process_count()
 
 # Create an example `Mesh` for per-process data parallelism. Make sure all devices
 # are grouped by process, and then resize so each row is a model replica.
-mesh_devices = np.array([jax.local_devices(process_idx)
-                         for process_idx in range(jax.process_count())])
+mesh_devices = np.array([openarchx.local_devices(process_idx)
+                         for process_idx in range(openarchx.process_count())])
 mesh_devices = mesh_devices.reshape(num_model_replicas_total, -1)
 # Double check that each replica's devices are on a single process.
 for replica_devices in mesh_devices:
   num_processes = len(set(d.process_index for d in replica_devices))
   assert num_processes == 1
-mesh = jax.sharding.Mesh(mesh_devices, ["model_replicas", "data_parallelism"])
+mesh = openarchx.sharding.Mesh(mesh_devices, ["model_replicas", "data_parallelism"])
 
 # Shard the data across model replicas. You don't shard across the
 # data_parallelism mesh axis, meaning each per-replica shard will be replicated
 # across that axis.
-sharding = jax.sharding.NamedSharding(
-    mesh, jax.sharding.PartitionSpec("model_replicas"))
+sharding = openarchx.sharding.NamedSharding(
+    mesh, openarchx.sharding.PartitionSpec("model_replicas"))
 
-global_batch_array = jax.make_array_from_process_local_data(
+global_batch_array = openarchx.make_array_from_process_local_data(
     sharding, per_process_batch)
 ```
 
@@ -392,10 +392,10 @@ Furthermore, it's important that each process doesn't mix up its 2 per-replica b
 </center>
 
 ```{note}
-As of August 2023, JAX cannot detect if {class}`jax.Array` shards across processes are supposed to be replicated but aren't, and will produce wrong results when the computation is run. So be careful not to do this!
+As of August 2023, OPENARCHX cannot detect if {class}`openarchx.Array` shards across processes are supposed to be replicated but aren't, and will produce wrong results when the computation is run. So be careful not to do this!
 ```
 
-To get the correct per-replica batch on each device, you need to represent the global input data as the following {class}`jax.Array`:
+To get the correct per-replica batch on each device, you need to represent the global input data as the following {class}`openarchx.Array`:
 
 <center>
 

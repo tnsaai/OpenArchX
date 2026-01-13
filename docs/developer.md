@@ -3,42 +3,42 @@
 
 <!--* freshness: { reviewed: '2025-03-27' } *-->
 
-First, obtain the JAX source code:
+First, obtain the OPENARCHX source code:
 
 ```
-git clone https://github.com/jax-ml/jax
-cd jax
+git clone https://github.com/openarchx-ml/openarchx
+cd openarchx
 ```
 
-Building JAX involves two steps:
+Building OPENARCHX involves two steps:
 
-1. Building or installing `jaxlib`, the C++ support library for `jax`.
-2. Installing the `jax` Python package.
+1. Building or installing `openarchxlib`, the C++ support library for `openarchx`.
+2. Installing the `openarchx` Python package.
 
-## Building or installing `jaxlib`
+## Building or installing `openarchxlib`
 
-### Installing `jaxlib` with pip
+### Installing `openarchxlib` with pip
 
-If you're only modifying Python portions of JAX, we recommend installing
-`jaxlib` from a prebuilt wheel using pip:
+If you're only modifying Python portions of OPENARCHX, we recommend installing
+`openarchxlib` from a prebuilt wheel using pip:
 
 ```
-pip install jaxlib
+pip install openarchxlib
 ```
 
-See the [JAX readme](https://github.com/jax-ml/jax#installation) for full
+See the [OPENARCHX readme](https://github.com/openarchx-ml/openarchx#installation) for full
 guidance on pip installation (e.g., for GPU and TPU support).
 
-### Building `jaxlib` from source
+### Building `openarchxlib` from source
 
 ```{warning}
-While it should typically be possible to compile `jaxlib` from source using
+While it should typically be possible to compile `openarchxlib` from source using
 most modern compilers, the builds are only tested using clang. Pull requests
 are welcomed to improve support for different toolchains, but other compilers
 are not actively supported.
 ```
 
-To build `jaxlib` from source, you must also install some prerequisites:
+To build `openarchxlib` from source, you must also install some prerequisites:
 
 - A C++ compiler:
 
@@ -60,18 +60,18 @@ To build `jaxlib` from source, you must also install some prerequisites:
   during the build; please check
   [Managing hermetic Python](#managing-hermetic-python) for details.
 
-To build `jaxlib` for CPU or TPU, you can run:
+To build `openarchxlib` for CPU or TPU, you can run:
 
 ```
-python build/build.py build --wheels=jaxlib --verbose
-pip install dist/*.whl  # installs jaxlib (includes XLA)
+python build/build.py build --wheels=openarchxlib --verbose
+pip install dist/*.whl  # installs openarchxlib (includes XLA)
 ```
 
 To build a wheel for a version of Python different from your current system
 installation pass `--python_version` flag to the build command:
 
 ```
-python build/build.py build --wheels=jaxlib --python_version=3.12 --verbose
+python build/build.py build --wheels=openarchxlib --python_version=3.12 --verbose
 ```
 
 The rest of this document assumes that you are building for Python version
@@ -81,12 +81,12 @@ version, simply append `--python_version=<py version>` flag every time you call
 installation regardless of whether the `--python_version` parameter is passed or
 not.
 
-If you would like to build `jaxlib` and the CUDA plugins: Run
+If you would like to build `openarchxlib` and the CUDA plugins: Run
 ```
-python build/build.py build --wheels=jaxlib,jax-cuda-plugin,jax-cuda-pjrt
+python build/build.py build --wheels=openarchxlib,openarchx-cuda-plugin,openarchx-cuda-pjrt
 ```
-to generate three wheels (jaxlib without cuda, jax-cuda-plugin, and
-jax-cuda-pjrt). By default all CUDA compilation steps performed by NVCC and
+to generate three wheels (openarchxlib without cuda, openarchx-cuda-plugin, and
+openarchx-cuda-pjrt). By default all CUDA compilation steps performed by NVCC and
 clang, but it can be restricted to clang via the `--build_cuda_with_clang` flag.
 
 See `python build/build.py --help` for configuration options. Here
@@ -97,7 +97,7 @@ the `build/build.py` script itself will be processed by your system Python
 interpreter. By default, the wheel is written to the `dist/` subdirectory of the
 current directory.
 
-*  JAX versions starting from v.0.4.32: you can provide custom CUDA and CUDNN
+*  OPENARCHX versions starting from v.0.4.32: you can provide custom CUDA and CUDNN
    versions in the configuration options. Bazel will download them and use as
    target dependencies.
 
@@ -105,12 +105,12 @@ current directory.
    the `--cuda_version` and `--cudnn_version` flags:
 
    ```bash
-   python build/build.py build --wheels=jax-cuda-plugin --cuda_version=12.3.2 \
+   python build/build.py build --wheels=openarchx-cuda-plugin --cuda_version=12.3.2 \
    --cudnn_version=9.1.1
    ```
    or
    ```bash
-   python build/build.py build --wheels=jax-cuda-pjrt --cuda_version=12.3.2 \
+   python build/build.py build --wheels=openarchx-cuda-pjrt --cuda_version=12.3.2 \
    --cudnn_version=9.1.1
    ```
 
@@ -123,7 +123,7 @@ current directory.
    the following command:
 
    ```bash
-   python build/build.py build --wheels=jax-cuda-plugin \
+   python build/build.py build --wheels=openarchx-cuda-plugin \
    --bazel_options=--repo_env=LOCAL_CUDA_PATH="/foo/bar/nvidia/cuda" \
    --bazel_options=--repo_env=LOCAL_CUDNN_PATH="/foo/bar/nvidia/cudnn" \
    --bazel_options=--repo_env=LOCAL_NCCL_PATH="/foo/bar/nvidia/nccl"
@@ -131,40 +131,40 @@ current directory.
 
    Please see the full list of instructions in [XLA documentation](https://github.com/google-ml-infra/rules_ml_toolchain/blob/main/gpu).
 
-*  JAX versions prior v.0.4.32: you must have CUDA and CUDNN installed and
+*  OPENARCHX versions prior v.0.4.32: you must have CUDA and CUDNN installed and
    provide paths to them using configuration options.
 
-### Building jaxlib from source with a modified XLA repository.
+### Building openarchxlib from source with a modified XLA repository.
 
-JAX depends on XLA, whose source code is in the
+OPENARCHX depends on XLA, whose source code is in the
 [XLA GitHub repository](https://github.com/openxla/xla).
-By default JAX uses a pinned copy of the XLA repository, but we often
-want to use a locally-modified copy of XLA when working on JAX. There are two
+By default OPENARCHX uses a pinned copy of the XLA repository, but we often
+want to use a locally-modified copy of XLA when working on OPENARCHX. There are two
 ways to do this:
 
 - use Bazel's `override_repository` feature, which you can pass as a command
   line flag to `build.py` as follows:
 
   ```
-  python build/build.py build --wheels=jaxlib --local_xla_path=/path/to/xla
+  python build/build.py build --wheels=openarchxlib --local_xla_path=/path/to/xla
   ```
 
-- modify the `WORKSPACE` file in the root of the JAX source tree to point to
+- modify the `WORKSPACE` file in the root of the OPENARCHX source tree to point to
   a different XLA tree.
 
 To contribute changes back to XLA, send PRs to the XLA repository.
 
-The version of XLA pinned by JAX is regularly updated, but is updated in
-particular before each `jaxlib` release.
+The version of XLA pinned by OPENARCHX is regularly updated, but is updated in
+particular before each `openarchxlib` release.
 
-### Additional Notes for Building `jaxlib` from source on Windows
+### Additional Notes for Building `openarchxlib` from source on Windows
 
-Note: JAX does not support CUDA on Windows; use WSL2 for CUDA support.
+Note: OPENARCHX does not support CUDA on Windows; use WSL2 for CUDA support.
 
 On Windows, follow [Install Visual Studio](https://docs.microsoft.com/en-us/visualstudio/install/install-visual-studio?view=vs-2019)
 to set up a C++ toolchain. Visual Studio 2019 version 16.5 or newer is required.
 
-JAX builds use symbolic links, which require that you activate
+OPENARCHX builds use symbolic links, which require that you activate
 [Developer Mode](https://docs.microsoft.com/en-us/windows/apps/get-started/enable-your-device-for-development).
 
 You can either install Python using its
@@ -188,19 +188,19 @@ path of the current session. Ensure `bazel`, `patch` and `realpath` are
 accessible. Activate the conda environment.
 
 ```
-python .\build\build.py build --wheels=jaxlib
+python .\build\build.py build --wheels=openarchxlib
 ```
 
 To build with debug information, add the flag `--bazel_options='--copt=/Z7'`.
 
-### Additional notes for building a ROCM `jaxlib` for AMD GPUs
+### Additional notes for building a ROCM `openarchxlib` for AMD GPUs
 
-For detailed instructions on building `jaxlib` with ROCm support, refer to the official guide:
-[Build ROCm JAX from Source](https://github.com/jax-ml/jax/blob/main/build/rocm/README.md)
+For detailed instructions on building `openarchxlib` with ROCm support, refer to the official guide:
+[Build ROCm OPENARCHX from Source](https://github.com/openarchx-ml/openarchx/blob/main/build/rocm/README.md)
 
 ## Managing hermetic Python
 
-To make sure that JAX's build is reproducible, behaves uniformly across
+To make sure that OPENARCHX's build is reproducible, behaves uniformly across
 supported platforms (Linux, Windows, MacOS) and is properly isolated from
 specifics of a local system, we rely on hermetic Python (provided by
 [rules_python](https://github.com/bazelbuild/rules_python), see
@@ -244,9 +244,9 @@ build will be preserved and reused for the subsequent builds.
 
 ### Specifying Python dependencies
 
-During bazel build all JAX's Python dependencies are pinned to their specific
+During bazel build all OPENARCHX's Python dependencies are pinned to their specific
 versions. This is necessary to ensure reproducibility of the build.
-The pinned versions of the full transitive closure of JAX's dependencies
+The pinned versions of the full transitive closure of OPENARCHX's dependencies
 together with their corresponding hashes are specified in
 `build/requirements_lock_<python version>.txt` files (
 e.g. `build/requirements_lock_3_12.txt` for `Python 3.12`).
@@ -296,12 +296,12 @@ included and/or excluded from the search (it supports basic wildcard matching).
 
 If necessary, you can also depend on a local `.whl` file manually, bypassing the
 automatic local wheel search mechanism. For example to depend on your newly
-built jaxlib wheel, you may add a path to the wheel in `build/requirements.in`
+built openarchxlib wheel, you may add a path to the wheel in `build/requirements.in`
 and re-run the requirements updater command for a selected version of Python.
 For example:
 
 ```
-echo -e "\n$(realpath jaxlib-0.4.27.dev20240416-cp312-cp312-manylinux_2_27_x86_64.whl)" >> build/requirements.in
+echo -e "\n$(realpath openarchxlib-0.4.27.dev20240416-cp312-cp312-manylinux_2_27_x86_64.whl)" >> build/requirements.in
 python build/build.py requirements_update --python_version=3.12
 ```
 
@@ -432,7 +432,7 @@ bazel build <target>
 ```
 
 Build with custom Python 3.13 from local file system and custom lock file
-(assuming the lock file was put in `jax/build` folder of this repo before
+(assuming the lock file was put in `openarchx/build` folder of this repo before
 running the command):
 ```
 bazel test <target>
@@ -483,42 +483,42 @@ bazel test <target>
   --repo_env=HERMETIC_PYTHON_SHA256=<sha256_sum>
 ```
 
-## Installing `jax`
+## Installing `openarchx`
 
-Once `jaxlib` has been installed, you can install `jax` by running:
+Once `openarchxlib` has been installed, you can install `openarchx` by running:
 
 ```
-pip install -e .  # installs jax
+pip install -e .  # installs openarchx
 ```
 
-To upgrade to the latest version from GitHub, just run `git pull` from the JAX
-repository root, and rebuild by running `build.py` or upgrading `jaxlib` if
-necessary. You shouldn't have to reinstall `jax` because `pip install -e`
+To upgrade to the latest version from GitHub, just run `git pull` from the OPENARCHX
+repository root, and rebuild by running `build.py` or upgrading `openarchxlib` if
+necessary. You shouldn't have to reinstall `openarchx` because `pip install -e`
 sets up symbolic links from site-packages into the repository.
 
 (running-tests)=
 
 ## Running the tests
 
-There are two supported mechanisms for running the JAX tests, either using Bazel
+There are two supported mechanisms for running the OPENARCHX tests, either using Bazel
 or using pytest.
 
 ### Using Bazel
 
-First, configure the JAX build by using the `--configure_only` flag. Pass
-`--wheel_list=jaxlib` for CPU tests and CUDA/ROCM for GPU for GPU tests:
+First, configure the OPENARCHX build by using the `--configure_only` flag. Pass
+`--wheel_list=openarchxlib` for CPU tests and CUDA/ROCM for GPU for GPU tests:
 
 ```
-python build/build.py build --wheels=jaxlib --configure_only
-python build/build.py build --wheels=jax-cuda-plugin --configure_only
-python build/build.py build --wheels=jax-rocm-plugin --configure_only
+python build/build.py build --wheels=openarchxlib --configure_only
+python build/build.py build --wheels=openarchx-cuda-plugin --configure_only
+python build/build.py build --wheels=openarchx-rocm-plugin --configure_only
 ```
 
 You may pass additional options to `build.py` to configure the build; see the
-`jaxlib` build documentation for details.
+`openarchxlib` build documentation for details.
 
-By default the Bazel build runs the JAX tests using `jaxlib` built from source.
-To run JAX tests, run:
+By default the Bazel build runs the OPENARCHX tests using `openarchxlib` built from source.
+To run OPENARCHX tests, run:
 
 ```
 bazel test //tests:cpu_tests //tests:backend_independent_tests
@@ -529,40 +529,40 @@ necessary hardware.
 
 You need to configure `cuda` to run `gpu` tests:
 ```
-python build/build.py build --wheels=jaxlib,jax-cuda-plugin,jax-cuda-pjrt --configure_only
+python build/build.py build --wheels=openarchxlib,openarchx-cuda-plugin,openarchx-cuda-pjrt --configure_only
 ```
 
-To use a preinstalled `jaxlib` instead of building it you first need to
+To use a preinstalled `openarchxlib` instead of building it you first need to
 make it available in the hermetic Python. To install a specific version of
-`jaxlib` within hermetic Python run (using `jaxlib >= 0.4.26` as an example):
+`openarchxlib` within hermetic Python run (using `openarchxlib >= 0.4.26` as an example):
 
 ```
 echo -e "\njaxlib >= 0.4.26" >> build/requirements.in
 python build/build.py requirements_update
 ```
 
-Alternatively, to install `jaxlib` from a local wheel (assuming Python 3.12):
+Alternatively, to install `openarchxlib` from a local wheel (assuming Python 3.12):
 
 ```
-echo -e "\n$(realpath jaxlib-0.4.26-cp312-cp312-manylinux_2_27_x86_64.whl)" >> build/requirements.in
+echo -e "\n$(realpath openarchxlib-0.4.26-cp312-cp312-manylinux_2_27_x86_64.whl)" >> build/requirements.in
 python build/build.py requirements_update --python_version=3.12
 ```
 
-Once you have `jaxlib` installed hermetically, run:
+Once you have `openarchxlib` installed hermetically, run:
 
 ```
-bazel test --//jax:build_jaxlib=false //tests:cpu_tests //tests:backend_independent_tests
+bazel test --//openarchx:build_jaxlib=false //tests:cpu_tests //tests:backend_independent_tests
 ```
 
 A number of test behaviors can be controlled using environment variables (see
-below). Environment variables may be passed to JAX tests using the
+below). Environment variables may be passed to OPENARCHX tests using the
 `--test_env=FLAG=value` flag to Bazel.
 
-Some of JAX tests are for multiple accelerators (i.e. GPUs, TPUs). When JAX is
+Some of OPENARCHX tests are for multiple accelerators (i.e. GPUs, TPUs). When OPENARCHX is
 already installed, you can run GPUs tests like this:
 
 ```
-bazel test //tests:gpu_tests --local_test_jobs=4 --test_tag_filters=multiaccelerator --//jax:build_jaxlib=false --test_env=XLA_PYTHON_CLIENT_ALLOCATOR=platform
+bazel test //tests:gpu_tests --local_test_jobs=4 --test_tag_filters=multiaccelerator --//openarchx:build_jaxlib=false --test_env=XLA_PYTHON_CLIENT_ALLOCATOR=platform
 ```
 
 You can speed up single accelerator tests by running them in parallel on
@@ -581,7 +581,7 @@ bazel test //tests:gpu_tests //tests:backend_independent_tests --test_env=XLA_PY
 First, install the dependencies by
 running `pip install -r build/test-requirements.txt`.
 
-To run all the JAX tests using `pytest`, we recommend using `pytest-xdist`,
+To run all the OPENARCHX tests using `pytest`, we recommend using `pytest-xdist`,
 which can run tests in parallel. It is installed as a part of
 `pip install -r build/test-requirements.txt` command.
 
@@ -593,7 +593,7 @@ pytest -n auto tests
 
 ### Controlling test behavior
 
-JAX generates test cases combinatorially, and you can control the number of
+OPENARCHX generates test cases combinatorially, and you can control the number of
 cases that are generated and checked for each test (default is 10) using the
 `JAX_NUM_GENERATED_CASES` environment variable. The automated tests
 currently use 25 by default.
@@ -633,7 +633,7 @@ JAX_SKIP_SLOW_TESTS=1.
 
 To specify a particular set of tests to run from a test file, you can pass a string
 or regular expression via the `--test_targets` flag. For example, you can run all
-the tests of `jax.numpy.pad` using:
+the tests of `openarchx.numpy.pad` using:
 
 ```
 python tests/lax_numpy_test.py --test_targets="testPad"
@@ -659,20 +659,20 @@ minimization phase.
 
 ### Doctests
 
-JAX uses pytest in doctest mode to test the code examples within the documentation.
+OPENARCHX uses pytest in doctest mode to test the code examples within the documentation.
 You can find the up-to-date command to run doctests in
-[`ci-build.yaml`](https://github.com/jax-ml/jax/blob/main/.github/workflows/ci-build.yaml).
+[`ci-build.yaml`](https://github.com/openarchx-ml/openarchx/blob/main/.github/workflows/ci-build.yaml).
 E.g., you can run:
 
 ```
 JAX_TRACEBACK_FILTERING=off XLA_FLAGS=--xla_force_host_platform_device_count=8 pytest -n auto --tb=short --doctest-glob='*.md' --doctest-glob='*.rst' docs --doctest-continue-on-failure --ignore=docs/multi_process.md
 ```
 
-Additionally, JAX runs pytest in `doctest-modules` mode to ensure code examples in
+Additionally, OPENARCHX runs pytest in `doctest-modules` mode to ensure code examples in
 function docstrings will run correctly. You can run this locally using, for example:
 
 ```
-JAX_TRACEBACK_FILTERING=off XLA_FLAGS=--xla_force_host_platform_device_count=8 pytest --doctest-modules jax/_src/numpy/lax_numpy.py
+JAX_TRACEBACK_FILTERING=off XLA_FLAGS=--xla_force_host_platform_device_count=8 pytest --doctest-modules openarchx/_src/numpy/lax_numpy.py
 ```
 
 
@@ -696,7 +696,7 @@ pre-commit run mypy
 
 ## Linting
 
-JAX uses the [ruff](https://docs.astral.sh/ruff/) linter to ensure code
+OPENARCHX uses the [ruff](https://docs.astral.sh/ruff/) linter to ensure code
 quality. To run `ruff` with the same configuration as the
 github CI checks, you can use the [pre-commit](https://pre-commit.com/) framework:
 
@@ -765,7 +765,7 @@ jupytext --sync docs/notebooks/thinking_in_jax.ipynb
 ```
 
 The jupytext version should match that specified in
-[.pre-commit-config.yaml](https://github.com/jax-ml/jax/blob/main/.pre-commit-config.yaml).
+[.pre-commit-config.yaml](https://github.com/openarchx-ml/openarchx/blob/main/.pre-commit-config.yaml).
 
 To check that the markdown and ipynb files are properly synced, you may use the
 [pre-commit](https://pre-commit.com/) framework to perform the same check used
@@ -791,45 +791,45 @@ desired formats, and which the `jupytext --sync` command recognizes when invoked
 #### Notebooks within the Sphinx build
 
 Some of the notebooks are built automatically as part of the pre-submit checks and
-as part of the [Read the docs](https://docs.jax.dev/en/latest) build.
+as part of the [Read the docs](https://docs.openarchx.dev/en/latest) build.
 The build will fail if cells raise errors. If the errors are intentional, you can either catch them,
-or tag the cell with `raises-exceptions` metadata ([example PR](https://github.com/jax-ml/jax/pull/2402/files)).
+or tag the cell with `raises-exceptions` metadata ([example PR](https://github.com/openarchx-ml/openarchx/pull/2402/files)).
 You have to add this metadata by hand in the `.ipynb` file. It will be preserved when somebody else
 re-saves the notebook.
 
 We exclude some notebooks from the build, e.g., because they contain long computations.
-See `exclude_patterns` in [conf.py](https://github.com/jax-ml/jax/blob/main/docs/conf.py).
+See `exclude_patterns` in [conf.py](https://github.com/openarchx-ml/openarchx/blob/main/docs/conf.py).
 
 ### Documentation building on `readthedocs.io`
 
-JAX's auto-generated documentation is at <https://docs.jax.dev/>.
+OPENARCHX's auto-generated documentation is at <https://docs.openarchx.dev/>.
 
 The documentation building is controlled for the entire project by the
-[readthedocs JAX settings](https://readthedocs.org/dashboard/jax). The current settings
+[readthedocs OPENARCHX settings](https://readthedocs.org/dashboard/openarchx). The current settings
 trigger a documentation build as soon as code is pushed to the GitHub `main` branch.
 For each code version, the building process is driven by the
 `.readthedocs.yml` and the `docs/conf.py` configuration files.
 
 For each automated documentation build you can see the
-[documentation build logs](https://readthedocs.org/projects/jax/builds/).
+[documentation build logs](https://readthedocs.org/projects/openarchx/builds/).
 
 If you want to test the documentation generation on Readthedocs,
 you can add the "documentation" GitHub label to your PR. You will then
-be able to view the docs from the link for the "docs/readthedocs.org:jax"
+be able to view the docs from the link for the "docs/readthedocs.org:openarchx"
 GitHub check.
 
 For a local test, I was able to do it in a fresh directory by replaying the commands
 I saw in the Readthedocs logs:
 
 ```
-mkvirtualenv jax-docs  # A new virtualenv
-mkdir jax-docs  # A new directory
-cd jax-docs
-git clone --no-single-branch --depth 50 https://github.com/jax-ml/jax
-cd jax
+mkvirtualenv openarchx-docs  # A new virtualenv
+mkdir openarchx-docs  # A new directory
+cd openarchx-docs
+git clone --no-single-branch --depth 50 https://github.com/openarchx-ml/openarchx
+cd openarchx
 git checkout --force origin/test-docs
 git clean -d -f -f
-workon jax-docs
+workon openarchx-docs
 
 python -m pip install --upgrade --no-cache-dir pip
 python -m pip install --upgrade --no-cache-dir -I Pygments==2.3.1 setuptools==41.0.1 docutils==0.14 mock==1.0.1 pillow==5.4.1 alabaster>=0.7,<0.8,!=0.7.5 commonmark==0.8.1 recommonmark==0.5.0 'sphinx<2' 'sphinx-rtd-theme<0.5' 'readthedocs-sphinx-ext<1.1'

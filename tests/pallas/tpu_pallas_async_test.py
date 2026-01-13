@@ -1,4 +1,4 @@
-# Copyright 2024 The JAX Authors.
+# Copyright 2024 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -18,18 +18,18 @@ import functools
 from typing import Any
 from absl.testing import absltest
 from absl.testing import parameterized
-import jax
-from jax._src import test_util as jtu
-from jax._src.state import discharge as state_discharge
-from jax.experimental import pallas as pl
-from jax._src import shard_map
-from jax.experimental.pallas import tpu as pltpu
-import jax.numpy as jnp
+import openarchx
+from openarchx._src import test_util as jtu
+from openarchx._src.state import discharge as state_discharge
+from openarchx.experimental import pallas as pl
+from openarchx._src import shard_map
+from openarchx.experimental.pallas import tpu as pltpu
+import openarchx.numpy as jnp
 import numpy as np
 
 
-jax.config.parse_flags_with_absl()
-P = jax.sharding.PartitionSpec
+openarchx.config.parse_flags_with_absl()
+P = openarchx.sharding.PartitionSpec
 partial = functools.partial
 
 Future = Any
@@ -38,8 +38,8 @@ Future = Any
 def make_async_copy(target_memory_space=None):
   if target_memory_space is None:
     target_memory_space = pl.ANY
-  @jax.named_call
-  def copy_start(x: jax.Array) -> tuple[jax.Array, Future]:
+  @openarchx.named_call
+  def copy_start(x: openarchx.Array) -> tuple[openarchx.Array, Future]:
 
     def copy_start_kernel(x_ref, aliased_x_ref, o_ref, sem):
       del aliased_x_ref
@@ -48,7 +48,7 @@ def make_async_copy(target_memory_space=None):
     x, out, sem = pl.pallas_call(
         copy_start_kernel,
         out_shape=(
-            jax.ShapeDtypeStruct(x.shape, x.dtype),  # aliased x
+            openarchx.ShapeDtypeStruct(x.shape, x.dtype),  # aliased x
             target_memory_space(x.shape, x.dtype),  # out
             pltpu.SemaphoreType.DMA(()),
         ),
@@ -64,8 +64,8 @@ def make_async_copy(target_memory_space=None):
     )(x)
     return x, (out, sem)
 
-  @jax.named_call
-  def copy_done(x: jax.Array, future: Future) -> jax.Array:
+  @openarchx.named_call
+  def copy_done(x: openarchx.Array, future: Future) -> openarchx.Array:
     out, sem = future
 
     def copy_done_kernel(x_ref, o_ref, sem, aliased_o_ref):
@@ -98,14 +98,14 @@ def make_async_slice(index: int):
     del aliased_o_ref
     pltpu.make_async_copy(x_ref.at[index], o_ref, sem).wait()
 
-  @jax.named_call
-  def async_slice_start(x: jax.Array) -> tuple[jax.Array, Future]:
+  @openarchx.named_call
+  def async_slice_start(x: openarchx.Array) -> tuple[openarchx.Array, Future]:
 
     x, out, sem = pl.pallas_call(
         async_slice_start_kernel,
         out_shape=(
-            jax.ShapeDtypeStruct(x.shape, x.dtype),  # aliased x
-            jax.ShapeDtypeStruct(x.shape[1:], x.dtype),  # out
+            openarchx.ShapeDtypeStruct(x.shape, x.dtype),  # aliased x
+            openarchx.ShapeDtypeStruct(x.shape[1:], x.dtype),  # out
             pltpu.SemaphoreType.DMA(()),
         ),
         in_specs=[
@@ -120,14 +120,14 @@ def make_async_slice(index: int):
     )(x)
     return x, (out, sem)
 
-  @jax.named_call
+  @openarchx.named_call
   def async_slice_done(
-      x: jax.Array, future: Future
-  ) -> tuple[jax.Array, Future]:
+      x: openarchx.Array, future: Future
+  ) -> tuple[openarchx.Array, Future]:
     out, sem = future
     out = pl.pallas_call(
         async_slice_done_kernel,
-        out_shape=(jax.ShapeDtypeStruct(x.shape[1:], x.dtype)),  # out
+        out_shape=(openarchx.ShapeDtypeStruct(x.shape[1:], x.dtype)),  # out
         in_specs=[
             pl.BlockSpec(memory_space=pl.ANY),
             pl.BlockSpec(memory_space=pl.ANY),
@@ -141,7 +141,7 @@ def make_async_slice(index: int):
   return async_slice_start, async_slice_done
 
 
-def make_async_dynamic_slice(index: jax.Array):
+def make_async_dynamic_slice(index: openarchx.Array):
 
   def async_dslice_start_kernel(index_ref, x_ref, aliased_x_ref, o_ref, sem):
     del aliased_x_ref
@@ -151,14 +151,14 @@ def make_async_dynamic_slice(index: jax.Array):
     del aliased_o_ref
     pltpu.make_async_copy(x_ref.at[0], o_ref, sem).wait()
 
-  @jax.named_call
-  def async_dslice_start(x: jax.Array) -> tuple[jax.Array, Future]:
+  @openarchx.named_call
+  def async_dslice_start(x: openarchx.Array) -> tuple[openarchx.Array, Future]:
 
     x, out, sem = pl.pallas_call(
         async_dslice_start_kernel,
         out_shape=(
-            jax.ShapeDtypeStruct(x.shape, x.dtype),  # aliased x
-            jax.ShapeDtypeStruct(x.shape[1:], x.dtype),  # out
+            openarchx.ShapeDtypeStruct(x.shape, x.dtype),  # aliased x
+            openarchx.ShapeDtypeStruct(x.shape[1:], x.dtype),  # out
             pltpu.SemaphoreType.DMA(()),
         ),
         grid_spec=pltpu.PrefetchScalarGridSpec(
@@ -176,14 +176,14 @@ def make_async_dynamic_slice(index: jax.Array):
     )(index[None], x)
     return x, (out, sem)
 
-  @jax.named_call
+  @openarchx.named_call
   def async_dslice_done(
-      x: jax.Array, future: Future
-  ) -> tuple[jax.Array, Future]:
+      x: openarchx.Array, future: Future
+  ) -> tuple[openarchx.Array, Future]:
     out, sem = future
     out = pl.pallas_call(
         async_dslice_done_kernel,
-        out_shape=(jax.ShapeDtypeStruct(x.shape[1:], x.dtype)),  # out
+        out_shape=(openarchx.ShapeDtypeStruct(x.shape[1:], x.dtype)),  # out
         in_specs=[
             pl.BlockSpec(memory_space=pl.ANY),
             pl.BlockSpec(memory_space=pl.ANY),
@@ -206,19 +206,19 @@ class PallasCallAsyncCopyTest(parameterized.TestCase):
       self.skipTest('DMAs only guaranteed to work ou TPU v4+')
 
   def test_basic_async_copy(self):
-    @jax.jit
+    @openarchx.jit
     def f(x):
       copy_start, copy_done = make_async_copy()
       x, fut = copy_start(x)
       y = copy_done(x, fut)
       return y
 
-    x = jax.random.normal(jax.random.key(0), (8, 128), dtype=jnp.float32)
+    x = openarchx.random.normal(openarchx.random.key(0), (8, 128), dtype=jnp.float32)
     y = f(x)
     np.testing.assert_array_equal(y, x)
 
   def test_multiple_async_copy(self):
-    @jax.jit
+    @openarchx.jit
     def f(x):
       copy_start, copy_done = make_async_copy()
       x, fut = copy_start(x)
@@ -227,37 +227,37 @@ class PallasCallAsyncCopyTest(parameterized.TestCase):
       y2 = copy_done(x2, fut2)
       return y, y2
 
-    x = jax.random.normal(jax.random.key(0), (8, 128), dtype=jnp.float32)
+    x = openarchx.random.normal(openarchx.random.key(0), (8, 128), dtype=jnp.float32)
     y, y2 = f(x)
     np.testing.assert_array_equal(y, x)
     np.testing.assert_array_equal(y2, x)
 
   def test_async_slice(self):
-    @jax.jit
+    @openarchx.jit
     def f(x):
       async_slice_start, async_slice_done = make_async_slice(2)
       x, fut = async_slice_start(x)
       y = async_slice_done(x, fut)
       return y
 
-    x = jax.random.normal(jax.random.key(0), (4, 8, 128), dtype=jnp.float32)
+    x = openarchx.random.normal(openarchx.random.key(0), (4, 8, 128), dtype=jnp.float32)
     y = f(x)
     np.testing.assert_array_equal(y, x[2])
 
   def test_async_dynamic_slice(self):
-    @jax.jit
+    @openarchx.jit
     def f(x, i):
       async_slice_start, async_slice_done = make_async_dynamic_slice(i)
       x, fut = async_slice_start(x)
       y = async_slice_done(x, fut)
       return y
 
-    x = jax.random.normal(jax.random.key(0), (4, 8, 128), dtype=jnp.float32)
+    x = openarchx.random.normal(openarchx.random.key(0), (4, 8, 128), dtype=jnp.float32)
     y = f(x, 2)
     np.testing.assert_array_equal(y, x[2])
 
   def test_multi_async_dynamic_slice(self):
-    @jax.jit
+    @openarchx.jit
     def f(x, i, j):
       async_slice_start, async_slice_done = make_async_dynamic_slice(i)
       async_slice_start2, async_slice_done2 = make_async_dynamic_slice(j)
@@ -267,13 +267,13 @@ class PallasCallAsyncCopyTest(parameterized.TestCase):
       y2 = async_slice_done2(x2, fut2)
       return y, y2
 
-    x = jax.random.normal(jax.random.key(0), (4, 8, 128), dtype=jnp.float32)
+    x = openarchx.random.normal(openarchx.random.key(0), (4, 8, 128), dtype=jnp.float32)
     y, y2 = f(x, 2, 3)
     np.testing.assert_array_equal(y, x[2])
     np.testing.assert_array_equal(y2, x[3])
 
   def test_basic_async_copy_into_vmem(self):
-    @jax.jit
+    @openarchx.jit
     def f(x):
       copy_start, copy_done = make_async_copy(pltpu.VMEM)
       x, fut = copy_start(x)
@@ -282,12 +282,12 @@ class PallasCallAsyncCopyTest(parameterized.TestCase):
 
     if not jtu.is_device_tpu_at_least(5):
       self.skipTest('TPU v5+ required for async copy into VMEM')
-    x = jax.random.normal(jax.random.key(0), (8, 128), dtype=jnp.float32)
+    x = openarchx.random.normal(openarchx.random.key(0), (8, 128), dtype=jnp.float32)
     y = f(x)
     np.testing.assert_array_equal(y, x)
 
   def test_multiple_async_copy_into_vmem(self):
-    @jax.jit
+    @openarchx.jit
     def f(x):
       copy_start, copy_done = make_async_copy(pltpu.VMEM)
       x1, fut = copy_start(x)
@@ -298,14 +298,14 @@ class PallasCallAsyncCopyTest(parameterized.TestCase):
 
     if not jtu.is_device_tpu_at_least(5):
       self.skipTest('TPU v5+ required for async copy into VMEM')
-    x = jax.random.normal(jax.random.key(0), (8, 128), dtype=jnp.float32)
+    x = openarchx.random.normal(openarchx.random.key(0), (8, 128), dtype=jnp.float32)
     y, y2 = f(x)
     np.testing.assert_array_equal(y, x)
     np.testing.assert_array_equal(y2, x)
 
   def test_copy_in_a_loop(self):
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       def body(_, carry):
         x = carry
@@ -313,16 +313,16 @@ class PallasCallAsyncCopyTest(parameterized.TestCase):
         x, fut = copy_start(x)
         y = copy_done(x, fut)
         return y
-      x = jax.lax.fori_loop(0, x.shape[0], body, x)
+      x = openarchx.lax.fori_loop(0, x.shape[0], body, x)
       return x
 
-    x = jax.random.normal(jax.random.key(0), (16, 8, 128), dtype=jnp.float32)
+    x = openarchx.random.normal(openarchx.random.key(0), (16, 8, 128), dtype=jnp.float32)
     y = f(x)
     np.testing.assert_array_equal(y, x)
 
   def test_staggered_copy_in_a_loop(self):
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       copy_start, copy_done = make_async_copy()
       x, fut = copy_start(x)
@@ -333,17 +333,17 @@ class PallasCallAsyncCopyTest(parameterized.TestCase):
         return y, fut
       # We *must* use unroll > 2 here because of aliasing constraints. XLA will
       # introduce copies of the active buffer with unroll=1.
-      y, fut = jax.lax.fori_loop(0, x.shape[0] - 1, body, (x, fut), unroll=2)
+      y, fut = openarchx.lax.fori_loop(0, x.shape[0] - 1, body, (x, fut), unroll=2)
       x = copy_done(y, fut)
       return x
 
-    x = jax.random.normal(jax.random.key(0), (16, 8, 128), dtype=jnp.float32)
+    x = openarchx.random.normal(openarchx.random.key(0), (16, 8, 128), dtype=jnp.float32)
     y = f(x)
     np.testing.assert_array_equal(y, x)
 
   def test_full_copy_in_a_loop(self):
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       y = jnp.zeros_like(x)
       def body(i, carry):
@@ -353,16 +353,16 @@ class PallasCallAsyncCopyTest(parameterized.TestCase):
         y = copy_done(x, fut)
         ys = ys.at[i].set(y)
         return x, ys
-      _, y = jax.lax.fori_loop(0, x.shape[0], body, (x, y))
+      _, y = openarchx.lax.fori_loop(0, x.shape[0], body, (x, y))
       return y
 
-    x = jax.random.normal(jax.random.key(0), (16, 8, 128), dtype=jnp.float32)
+    x = openarchx.random.normal(openarchx.random.key(0), (16, 8, 128), dtype=jnp.float32)
     y = f(x)
     np.testing.assert_array_equal(y, x)
 
   def test_staggered_full_copy_in_a_loop(self):
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       y = jnp.zeros_like(x)
       copy_start, _ = make_async_dynamic_slice(jnp.array(0))
@@ -377,46 +377,46 @@ class PallasCallAsyncCopyTest(parameterized.TestCase):
         return x, fut, ys
       # We can use unroll=1 here because we have the ys.at[i].set(y) in the
       # middle
-      x, fut, ys = jax.lax.fori_loop(0, x.shape[0] - 1, body, (x, fut, y),
+      x, fut, ys = openarchx.lax.fori_loop(0, x.shape[0] - 1, body, (x, fut, y),
                                      unroll=1)
       _, copy_done = make_async_dynamic_slice(x.shape[0] - 1)
       y = copy_done(x, fut)
       ys = ys.at[x.shape[0] - 1].set(y)
       return ys
 
-    x = jax.random.normal(jax.random.key(0), (16, 8, 128), dtype=jnp.float32)
+    x = openarchx.random.normal(openarchx.random.key(0), (16, 8, 128), dtype=jnp.float32)
     y = f(x)
     np.testing.assert_array_equal(y, x)
 
   @parameterized.product(joint_axis=[True, False])
   def test_device_id_as_axis_dict(self, joint_axis):
-    if jax.device_count() < 2:
+    if openarchx.device_count() < 2:
       self.skipTest('Requires at least 2 devices for a 2d mesh.')
-    xdim, ydim = 2, jax.device_count() // 2
-    mesh = jax.make_mesh(
+    xdim, ydim = 2, openarchx.device_count() // 2
+    mesh = openarchx.make_mesh(
         (xdim, ydim),
         ('x', 'y'),
-        axis_types=(jax.sharding.AxisType.Auto,) * 2,
+        axis_types=(openarchx.sharding.AxisType.Auto,) * 2,
     )
 
     xlocal, ylocal = 8, 128
     if joint_axis:
       axis_name = ('x', 'y')
       pspec = P(('x', 'y'), None)
-      input_arr = jax.device_put(
-          jax.random.uniform(jax.random.key(0), (xlocal * xdim * ydim, ylocal)),
-          jax.sharding.NamedSharding(mesh, pspec),
+      input_arr = openarchx.device_put(
+          openarchx.random.uniform(openarchx.random.key(0), (xlocal * xdim * ydim, ylocal)),
+          openarchx.sharding.NamedSharding(mesh, pspec),
       )
     else:
       axis_name = 'x'
       pspec = P('x', 'y')
-      input_arr = jax.device_put(
-          jax.random.uniform(jax.random.key(0), (xlocal * xdim, ylocal * ydim)),
-          jax.sharding.NamedSharding(mesh, pspec),
+      input_arr = openarchx.device_put(
+          openarchx.random.uniform(openarchx.random.key(0), (xlocal * xdim, ylocal * ydim)),
+          openarchx.sharding.NamedSharding(mesh, pspec),
       )
 
     def copy_kernel(input_ref, output_ref, send_sem, recv_sem, local_copy_sem):
-      xid = jax.lax.axis_index(axis_name)
+      xid = openarchx.lax.axis_index(axis_name)
       x0_local_copy = pltpu.make_async_copy(
           src_ref=input_ref, dst_ref=output_ref, sem=local_copy_sem
       )
@@ -440,15 +440,15 @@ class PallasCallAsyncCopyTest(parameterized.TestCase):
 
     copy = pl.pallas_call(
         copy_kernel,
-        out_shape=jax.ShapeDtypeStruct((xlocal, ylocal), jnp.float32),
+        out_shape=openarchx.ShapeDtypeStruct((xlocal, ylocal), jnp.float32),
         in_specs=[pl.BlockSpec(memory_space=pl.ANY),],
         out_specs=pl.BlockSpec(memory_space=pl.ANY),
         scratch_shapes=[pltpu.SemaphoreType.DMA] * 3,
     )
 
     # Wrap the kernel within a shard_map to call.
-    pallas_out = jax.jit(
-        jax.shard_map(
+    pallas_out = openarchx.jit(
+        openarchx.shard_map(
             copy, mesh=mesh, in_specs=pspec, out_specs=pspec, check_vma=False
         )
     )(input_arr)
@@ -459,37 +459,37 @@ class PallasCallAsyncCopyTest(parameterized.TestCase):
                                   pallas_out[xlocal:(2*xlocal)])
 
   def test_axis_dict_with_core_single_device(self):
-    if jax.device_count() > 2 or (jax.devices()[0].num_cores) != 2:
+    if openarchx.device_count() > 2 or (openarchx.devices()[0].num_cores) != 2:
       self.skipTest('Testing single device two cores')
-    mesh = jax.make_mesh(
-        (jax.device_count(),),
+    mesh = openarchx.make_mesh(
+        (openarchx.device_count(),),
         ('device',),
-        axis_types=(jax.sharding.AxisType.Auto,),
+        axis_types=(openarchx.sharding.AxisType.Auto,),
     )
-    ddim = jax.device_count()
+    ddim = openarchx.device_count()
     tcmesh = pltpu.create_tensorcore_mesh('core')
     pspec = P('device', None)
-    sharding = jax.sharding.NamedSharding(mesh, pspec)
+    sharding = openarchx.sharding.NamedSharding(mesh, pspec)
 
     # Array is fully sharded.
     xlocal, ylocal = 8, 256
     input_arr = jnp.arange(xlocal * ddim * ylocal, dtype=jnp.int32).reshape(
         (xlocal * ddim, ylocal)
     )
-    input_arr = jax.device_put(input_arr, sharding)
+    input_arr = openarchx.device_put(input_arr, sharding)
 
     def core_copy(refs):
       in_ref, out_ref = refs
 
       @pl.core_map(tcmesh, compiler_params=pltpu.CompilerParams(collective_id=7))
       def _():
-        num_cores = jax.lax.axis_size('core')
+        num_cores = openarchx.lax.axis_size('core')
         slc_size = ylocal // num_cores
         vmem_shape = (xlocal, slc_size)
 
         # This runs on every core, for every vmem iterations
         def alloc(out_vmem_ref, sem, send_sem, recv_sem):
-          core_index = jax.lax.axis_index('core')
+          core_index = openarchx.lax.axis_index('core')
           slc = pl.ds(core_index * slc_size, slc_size)
 
           # Make sure all cores have entered run_scoped.
@@ -529,12 +529,12 @@ class PallasCallAsyncCopyTest(parameterized.TestCase):
             *([pltpu.SemaphoreType.DMA] * 3),
         )
 
-    @partial(jax.shard_map, mesh=mesh, in_specs=pspec, out_specs=pspec, check_vma=False)
+    @partial(openarchx.shard_map, mesh=mesh, in_specs=pspec, out_specs=pspec, check_vma=False)
     def run_core_kernel(input):
       output = jnp.zeros_like(input)
       _, output = pl.run_state(core_copy)((input, output))
       return output
-    pallas_out = jax.jit(run_core_kernel)(input_arr)
+    pallas_out = openarchx.jit(run_core_kernel)(input_arr)
 
     # The device=0 core=1 slice was flushed with device=0 core=0 contents
     np.testing.assert_array_equal(pallas_out[:, 128:], input_arr[:, :128])
@@ -545,17 +545,17 @@ def make_async_remote_copy(axis_name: str, direction: str = 'right',
                            target_memory_space=None):
   if target_memory_space is None:
     target_memory_space = pl.ANY
-  @jax.named_call
-  def copy_start(x: jax.Array) -> tuple[jax.Array, Future]:
+  @openarchx.named_call
+  def copy_start(x: openarchx.Array) -> tuple[openarchx.Array, Future]:
 
     def copy_start_kernel(x_ref, aliased_x_ref, o_ref, send_sem, recv_sem):
       del aliased_x_ref
-      axis_size = jax.lax.axis_size(axis_name)
-      left_neighbor = jax.lax.rem(
-          jax.lax.axis_index(axis_name) - 1 + axis_size, axis_size
+      axis_size = openarchx.lax.axis_size(axis_name)
+      left_neighbor = openarchx.lax.rem(
+          openarchx.lax.axis_index(axis_name) - 1 + axis_size, axis_size
       )
-      right_neighbor = jax.lax.rem(
-          jax.lax.axis_index(axis_name) + 1, axis_size
+      right_neighbor = openarchx.lax.rem(
+          openarchx.lax.axis_index(axis_name) + 1, axis_size
       )
       if direction == 'right':
         src_neighbor = left_neighbor
@@ -573,7 +573,7 @@ def make_async_remote_copy(axis_name: str, direction: str = 'right',
     x, out, send_sem, recv_sem = pl.pallas_call(
         copy_start_kernel,
         out_shape=(
-            jax.ShapeDtypeStruct(x.shape, x.dtype),  # aliased x
+            openarchx.ShapeDtypeStruct(x.shape, x.dtype),  # aliased x
             target_memory_space(x.shape, x.dtype),  # out
             pltpu.SemaphoreType.DMA(()),  # send_sem
             pltpu.SemaphoreType.DMA(()),  # recv_sem
@@ -594,8 +594,8 @@ def make_async_remote_copy(axis_name: str, direction: str = 'right',
     )(x)
     return x, (out, send_sem, recv_sem)
 
-  @jax.named_call
-  def send_done(x: jax.Array, future: Future) -> jax.Array:
+  @openarchx.named_call
+  def send_done(x: openarchx.Array, future: Future) -> openarchx.Array:
     _, send_sem, _ = future
 
     def send_done_kernel(x_ref, send_sem, aliased_o_ref):
@@ -604,7 +604,7 @@ def make_async_remote_copy(axis_name: str, direction: str = 'right',
 
     x = pl.pallas_call(
         send_done_kernel,
-        out_shape=jax.ShapeDtypeStruct(x.shape, x.dtype),  # out
+        out_shape=openarchx.ShapeDtypeStruct(x.shape, x.dtype),  # out
         in_specs=[
             pl.BlockSpec(memory_space=pl.ANY),
             pl.BlockSpec(memory_space=pltpu.SEMAPHORE),
@@ -614,8 +614,8 @@ def make_async_remote_copy(axis_name: str, direction: str = 'right',
     )(x, send_sem)
     return x
 
-  @jax.named_call
-  def recv_done(x: jax.Array, future: Future) -> jax.Array:
+  @openarchx.named_call
+  def recv_done(x: openarchx.Array, future: Future) -> openarchx.Array:
     out, _, recv_sem = future
 
     def send_done_kernel(x_ref, o_ref, send_sem, aliased_o_ref):
@@ -639,17 +639,17 @@ def make_async_remote_copy(axis_name: str, direction: str = 'right',
 
 
 def make_bidi_collective_permute(axis_name: str):
-  @jax.named_call
-  def copy_start(x: jax.Array) -> tuple[jax.Array, Future]:
+  @openarchx.named_call
+  def copy_start(x: openarchx.Array) -> tuple[openarchx.Array, Future]:
 
     def copy_start_kernel(x_ref, aliased_x_ref, o_ref, left_sems, right_sems):
       del aliased_x_ref
-      axis_size = jax.lax.axis_size(axis_name)
-      left_neighbor = jax.lax.rem(
-          jax.lax.axis_index(axis_name) - 1 + axis_size, axis_size
+      axis_size = openarchx.lax.axis_size(axis_name)
+      left_neighbor = openarchx.lax.rem(
+          openarchx.lax.axis_index(axis_name) - 1 + axis_size, axis_size
       )
-      right_neighbor = jax.lax.rem(
-          jax.lax.axis_index(axis_name) + 1, axis_size
+      right_neighbor = openarchx.lax.rem(
+          openarchx.lax.axis_index(axis_name) + 1, axis_size
       )
       barrier_sem = pltpu.get_barrier_semaphore()
       pltpu.semaphore_signal(barrier_sem, device_id=left_neighbor)
@@ -674,7 +674,7 @@ def make_bidi_collective_permute(axis_name: str):
     x, out, left_sems, right_sems = pl.pallas_call(
         copy_start_kernel,
         out_shape=(
-            jax.ShapeDtypeStruct(x.shape, x.dtype),  # aliased x
+            openarchx.ShapeDtypeStruct(x.shape, x.dtype),  # aliased x
             pl.ANY(x.shape, x.dtype),  # out
             (pltpu.SemaphoreType.DMA(()),) * 2,  # left_sems
             (pltpu.SemaphoreType.DMA(()),) * 2,  # right_sems
@@ -695,8 +695,8 @@ def make_bidi_collective_permute(axis_name: str):
     )(x)
     return x, (out, left_sems, right_sems)
 
-  @jax.named_call
-  def send_done(x: jax.Array, future: Future) -> jax.Array:
+  @openarchx.named_call
+  def send_done(x: openarchx.Array, future: Future) -> openarchx.Array:
     _, (send_left_sem, _), (send_right_sem, _) = future
 
     def send_done_kernel(x_ref, send_left_sem, send_right_sem, aliased_o_ref):
@@ -714,7 +714,7 @@ def make_bidi_collective_permute(axis_name: str):
 
     x = pl.pallas_call(
         send_done_kernel,
-        out_shape=jax.ShapeDtypeStruct(x.shape, x.dtype),  # out
+        out_shape=openarchx.ShapeDtypeStruct(x.shape, x.dtype),  # out
         in_specs=[
             pl.BlockSpec(memory_space=pl.ANY),
             pl.BlockSpec(memory_space=pltpu.SEMAPHORE),
@@ -725,8 +725,8 @@ def make_bidi_collective_permute(axis_name: str):
     )(x, send_left_sem, send_right_sem)
     return x
 
-  @jax.named_call
-  def recv_done(x: jax.Array, future: Future) -> jax.Array:
+  @openarchx.named_call
+  def recv_done(x: openarchx.Array, future: Future) -> openarchx.Array:
     out, (_, recv_left_sem), (_, recv_right_sem) = future
 
     def recv_done_kernel(o_ref, x_ref, recv_left_sem, recv_right_sem,
@@ -745,7 +745,7 @@ def make_bidi_collective_permute(axis_name: str):
 
     out = pl.pallas_call(
         recv_done_kernel,
-        out_shape=jax.ShapeDtypeStruct(x.shape, x.dtype),  # out
+        out_shape=openarchx.ShapeDtypeStruct(x.shape, x.dtype),  # out
         in_specs=[
             pl.BlockSpec(memory_space=pl.ANY),
             pl.BlockSpec(memory_space=pl.ANY),
@@ -765,18 +765,18 @@ class PallasCallRemoteAsyncCopyTest(parameterized.TestCase):
     super().setUp()
     if not jtu.is_device_tpu_at_least(4):
       self.skipTest('DMAs only guaranteed to work on TPU v4+')
-    if jax.device_count() < 2:
+    if openarchx.device_count() < 2:
       self.skipTest('Test only works with >2 devices')
 
   def test_basic_remote_copy(self):
 
-    mesh = jax.make_mesh(
-        (jax.device_count(),),
+    mesh = openarchx.make_mesh(
+        (openarchx.device_count(),),
         ('x',),
-        axis_types=(jax.sharding.AxisType.Auto,),
+        axis_types=(openarchx.sharding.AxisType.Auto,),
     )
 
-    @jax.jit
+    @openarchx.jit
     @partial(
         shard_map.shard_map, mesh=mesh, in_specs=(P('x'),), out_specs=P('x'),
         check_vma=False,
@@ -788,8 +788,8 @@ class PallasCallRemoteAsyncCopyTest(parameterized.TestCase):
       y = recv_done(x, fut)
       return y
 
-    x = jax.random.normal(
-        jax.random.key(0), (jax.device_count(), 8, 128), dtype=jnp.float32
+    x = openarchx.random.normal(
+        openarchx.random.key(0), (openarchx.device_count(), 8, 128), dtype=jnp.float32
     )
     y = f(x)
     expected = jnp.roll(x, shift=1, axis=0)
@@ -797,13 +797,13 @@ class PallasCallRemoteAsyncCopyTest(parameterized.TestCase):
 
   def test_multi_remote_copy(self):
 
-    mesh = jax.make_mesh(
-        (jax.device_count(),),
+    mesh = openarchx.make_mesh(
+        (openarchx.device_count(),),
         ('x',),
-        axis_types=(jax.sharding.AxisType.Auto,),
+        axis_types=(openarchx.sharding.AxisType.Auto,),
     )
 
-    @jax.jit
+    @openarchx.jit
     @partial(
         shard_map.shard_map, mesh=mesh, in_specs=(P('x'),), out_specs=P('x'),
         check_vma=False,
@@ -823,8 +823,8 @@ class PallasCallRemoteAsyncCopyTest(parameterized.TestCase):
       y2 = recv_done2(x, fut2)
       return y, y2
 
-    x = jax.random.normal(
-        jax.random.key(0), (jax.device_count(), 8, 128), dtype=jnp.float32
+    x = openarchx.random.normal(
+        openarchx.random.key(0), (openarchx.device_count(), 8, 128), dtype=jnp.float32
     )
     y, y2 = f(x)
     y_expected = jnp.roll(x, shift=1, axis=0)
@@ -834,13 +834,13 @@ class PallasCallRemoteAsyncCopyTest(parameterized.TestCase):
 
   def test_basic_collective_permute_loop(self):
 
-    mesh = jax.make_mesh(
-        (jax.device_count(),),
+    mesh = openarchx.make_mesh(
+        (openarchx.device_count(),),
         ('x',),
-        axis_types=(jax.sharding.AxisType.Auto,),
+        axis_types=(openarchx.sharding.AxisType.Auto,),
     )
 
-    @jax.jit
+    @openarchx.jit
     @partial(
         shard_map.shard_map, mesh=mesh, in_specs=(P('x'),), out_specs=P('x'),
         check_vma=False,
@@ -853,9 +853,9 @@ class PallasCallRemoteAsyncCopyTest(parameterized.TestCase):
         y = recv_done(x, fut)
         return y
       # Send all the way around except for one step
-      return jax.lax.fori_loop(0, jax.device_count() - 1, body, x)
-    x = jax.random.normal(
-        jax.random.key(0), (jax.device_count(), 8, 128), dtype=jnp.float32
+      return openarchx.lax.fori_loop(0, openarchx.device_count() - 1, body, x)
+    x = openarchx.random.normal(
+        openarchx.random.key(0), (openarchx.device_count(), 8, 128), dtype=jnp.float32
     )
     y = f(x)
     expected = jnp.roll(x, shift=-1, axis=0)
@@ -863,13 +863,13 @@ class PallasCallRemoteAsyncCopyTest(parameterized.TestCase):
 
   def test_staggered_collective_permute_loop(self):
 
-    mesh = jax.make_mesh(
-        (jax.device_count(),),
+    mesh = openarchx.make_mesh(
+        (openarchx.device_count(),),
         ('x',),
-        axis_types=(jax.sharding.AxisType.Auto,),
+        axis_types=(openarchx.sharding.AxisType.Auto,),
     )
 
-    @jax.jit
+    @openarchx.jit
     @partial(
         shard_map.shard_map, mesh=mesh, in_specs=(P('x'),), out_specs=P('x'),
         check_vma=False,
@@ -885,28 +885,28 @@ class PallasCallRemoteAsyncCopyTest(parameterized.TestCase):
         y, fut = copy_start(y)
         return y, fut
       # Send all the way around except for one step
-      x, fut = jax.lax.fori_loop(0, jax.device_count() - 2, body, (x, fut),
+      x, fut = openarchx.lax.fori_loop(0, openarchx.device_count() - 2, body, (x, fut),
                                  unroll=2)
       x = send_done(x, fut)
       y = recv_done(x, fut)
       return y
 
-    n_devices = jax.device_count()
-    x = jax.random.normal(
-        jax.random.key(0), (n_devices, 8, 128), dtype=jnp.float32
+    n_devices = openarchx.device_count()
+    x = openarchx.random.normal(
+        openarchx.random.key(0), (n_devices, 8, 128), dtype=jnp.float32
     )
     y = f(x)
     expected = jnp.roll(x, shift=-1, axis=0)
     np.testing.assert_array_equal(y, expected)
 
   def test_bidi_collective_permute_loop(self):
-    mesh = jax.make_mesh(
-        (jax.device_count(),),
+    mesh = openarchx.make_mesh(
+        (openarchx.device_count(),),
         ('x',),
-        axis_types=(jax.sharding.AxisType.Auto,),
+        axis_types=(openarchx.sharding.AxisType.Auto,),
     )
 
-    @jax.jit
+    @openarchx.jit
     @partial(
         shard_map.shard_map, mesh=mesh, in_specs=(P('x'),), out_specs=P('x'),
         check_vma=False,
@@ -921,10 +921,10 @@ class PallasCallRemoteAsyncCopyTest(parameterized.TestCase):
         y = recv_done(x, fut)
         return y
       # Send all the way around except for one step
-      y = jax.lax.fori_loop(0, jax.device_count() - 1, body, x)
+      y = openarchx.lax.fori_loop(0, openarchx.device_count() - 1, body, x)
       return y[None]
-    x = jax.random.normal(
-        jax.random.key(0), (jax.device_count(), 16, 128), dtype=jnp.float32
+    x = openarchx.random.normal(
+        openarchx.random.key(0), (openarchx.device_count(), 16, 128), dtype=jnp.float32
     )
     y = f(x)
     expected = jnp.concatenate([
@@ -935,7 +935,7 @@ class PallasCallRemoteAsyncCopyTest(parameterized.TestCase):
 
 
 def make_stateful_async_copy():
-  @jax.named_call
+  @openarchx.named_call
   def copy_start(x_ref, o_ref) -> Future:
 
     def copy_start_kernel(sem):
@@ -947,7 +947,7 @@ def make_stateful_async_copy():
     )()
     return sem
 
-  @jax.named_call
+  @openarchx.named_call
   def copy_done(x_ref, o_ref, future):
     sem = future
 
@@ -966,7 +966,7 @@ def make_stateful_async_copy():
 
 
 def make_stateful_async_slice(i: int):
-  @jax.named_call
+  @openarchx.named_call
   def copy_start(x_ref, o_ref) -> Future:
 
     def copy_start_kernel(sem):
@@ -978,7 +978,7 @@ def make_stateful_async_slice(i: int):
     )()
     return sem
 
-  @jax.named_call
+  @openarchx.named_call
   def copy_done(x_ref, o_ref, future):
     sem = future
 
@@ -1004,7 +1004,7 @@ class PallasCallStatefulAsyncTest(parameterized.TestCase):
       self.skipTest('DMAs only guaranteed to work ou TPU v4+')
 
   def test_basic_stateful_async_copy(self):
-    @jax.jit
+    @openarchx.jit
     def f(x):
       y = jnp.zeros_like(x)
       def body(refs):
@@ -1014,12 +1014,12 @@ class PallasCallStatefulAsyncTest(parameterized.TestCase):
         copy_done(x_ref, y_ref, fut)
       _, y = state_discharge.run_state(body)((x, y))
       return y
-    x = jax.random.normal(jax.random.key(0), (8, 128), dtype=jnp.float32)
+    x = openarchx.random.normal(openarchx.random.key(0), (8, 128), dtype=jnp.float32)
     y = f(x)
     np.testing.assert_array_equal(y, x)
 
   def test_multiple_stateful_async_copy(self):
-    @jax.jit
+    @openarchx.jit
     def f(x):
       y = y2 = jnp.zeros_like(x)
       def body(refs):
@@ -1031,13 +1031,13 @@ class PallasCallStatefulAsyncTest(parameterized.TestCase):
         copy_done(x_ref, y2_ref, fut2)
       _, y, y2 = state_discharge.run_state(body)((x, y, y2))
       return y, y2
-    x = jax.random.normal(jax.random.key(0), (8, 128), dtype=jnp.float32)
+    x = openarchx.random.normal(openarchx.random.key(0), (8, 128), dtype=jnp.float32)
     y, y2 = f(x)
     np.testing.assert_array_equal(y, x)
     np.testing.assert_array_equal(y2, x)
 
   def test_basic_stateful_async_slice(self):
-    @jax.jit
+    @openarchx.jit
     def f(x):
       y = jnp.zeros(x.shape[1:], x.dtype)
       def body(refs):
@@ -1047,7 +1047,7 @@ class PallasCallStatefulAsyncTest(parameterized.TestCase):
         copy_done(x_ref, y_ref, fut)
       _, y = state_discharge.run_state(body)((x, y))
       return y
-    x = jax.random.normal(jax.random.key(0), (4, 8, 128), dtype=jnp.float32)
+    x = openarchx.random.normal(openarchx.random.key(0), (4, 8, 128), dtype=jnp.float32)
     y = f(x)
     np.testing.assert_array_equal(y, x[2])
 

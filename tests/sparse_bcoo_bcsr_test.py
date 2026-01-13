@@ -1,4 +1,4 @@
-# Copyright 2021 The JAX Authors.
+# Copyright 2021 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -21,24 +21,24 @@ import random
 import unittest
 
 from absl.testing import absltest
-import jax
-from jax import jit
-from jax import lax
-from jax import vmap
-from jax._src import test_util as jtu
-from jax._src import xla_bridge
-from jax._src.lax.lax import remaining
-from jax._src.util import unzip2
-from jax.experimental import sparse
-from jax.experimental.sparse import bcoo as sparse_bcoo
-from jax.experimental.sparse import bcsr as sparse_bcsr
-from jax.experimental.sparse import test_util as sptu
-from jax.experimental.sparse import util as sparse_util
-import jax.numpy as jnp
-from jax._src.util import split_list
+import openarchx
+from openarchx import jit
+from openarchx import lax
+from openarchx import vmap
+from openarchx._src import test_util as jtu
+from openarchx._src import xla_bridge
+from openarchx._src.lax.lax import remaining
+from openarchx._src.util import unzip2
+from openarchx.experimental import sparse
+from openarchx.experimental.sparse import bcoo as sparse_bcoo
+from openarchx.experimental.sparse import bcsr as sparse_bcsr
+from openarchx.experimental.sparse import test_util as sptu
+from openarchx.experimental.sparse import util as sparse_util
+import openarchx.numpy as jnp
+from openarchx._src.util import split_list
 import numpy as np
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 COMPATIBLE_SHAPE_PAIRS = [
     [(), ()],
@@ -125,8 +125,8 @@ def _generate_bcoo_dot_general_sampled_properties(
                 [rhs_permute.index(d) for d in batch_dims],
             ),
         )
-        out = jax.eval_shape(partial(lax.dot_general, dimension_numbers=dimension_numbers),
-                             jax.ShapeDtypeStruct(lhs_shape, 'float32'), jax.ShapeDtypeStruct(rhs_shape, 'float32'))
+        out = openarchx.eval_shape(partial(lax.dot_general, dimension_numbers=dimension_numbers),
+                             openarchx.ShapeDtypeStruct(lhs_shape, 'float32'), openarchx.ShapeDtypeStruct(rhs_shape, 'float32'))
         for layout in sptu.iter_sparse_layouts(out.shape):
           yield sptu.BatchedDotGeneralProperties(
               lhs_shape=lhs_shape,
@@ -149,7 +149,7 @@ def _is_required_cuda_version_satisfied(cuda_version):
 class BCOOTest(sptu.SparseTestCase):
 
   def gpu_matmul_warning_context(self, msg):
-    if jax.config.jax_bcoo_cusparse_lowering:
+    if openarchx.config.jax_bcoo_cusparse_lowering:
       return self.assertWarnsRegex(sparse.CuSparseEfficiencyWarning, msg)
     return contextlib.nullcontext()
 
@@ -309,7 +309,7 @@ class BCOOTest(sptu.SparseTestCase):
     self.assertArraysEqual(data2, jnp.array([[1, 0], [5, 0], [9, 0]]))
 
   def test_bcoo_extract_batching(self):
-    # https://github.com/jax-ml/jax/issues/9431
+    # https://github.com/openarchx-ml/openarchx/issues/9431
     indices = jnp.zeros((4, 1, 1), dtype=int)
     mat = jnp.arange(4.).reshape((4, 1))
 
@@ -344,15 +344,15 @@ class BCOOTest(sptu.SparseTestCase):
     data, indices = sparse_bcoo._bcoo_fromdense(M, nse=nse, n_batch=n_batch, n_dense=n_dense)
 
     extract = partial(sparse_bcoo._bcoo_extract, indices)
-    j1 = jax.jacfwd(extract)(M)
-    j2 = jax.jacrev(extract)(M)
-    hess = jax.hessian(extract)(M)
+    j1 = openarchx.jacfwd(extract)(M)
+    j2 = openarchx.jacrev(extract)(M)
+    hess = openarchx.hessian(extract)(M)
     self.assertArraysAllClose(j1, j2)
     self.assertEqual(j1.shape, data.shape + M.shape)
     self.assertEqual(hess.shape, data.shape + 2 * M.shape)
 
   def test_bcoo_extract_zero_nse(self):
-    # Regression test for https://github.com/jax-ml/jax/issues/13653
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/13653
 
     # (n_batch, n_sparse, n_dense) = (1, 0, 0), nse = 2
     args_maker = lambda: (jnp.zeros((3, 2, 0), dtype='int32'), jnp.arange(3))
@@ -433,7 +433,7 @@ class BCOOTest(sptu.SparseTestCase):
       props=_generate_batched_dot_general_properties(),
       dtype=jtu.dtypes.floating + jtu.dtypes.complex,
   )
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def test_bcoo_dot_general(
       self, dtype: np.dtype, props: sptu.BatchedDotGeneralProperties
   ):
@@ -476,7 +476,7 @@ class BCOOTest(sptu.SparseTestCase):
       ],
       dtype=jtu.dtypes.floating + jtu.dtypes.complex,
   )
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   @jtu.run_on_devices("gpu")
   def test_bcoo_dot_general_cusparse(
       self, lhs_shape, rhs_shape, dtype, lhs_contracting, rhs_contracting
@@ -522,7 +522,7 @@ class BCOOTest(sptu.SparseTestCase):
       ],
       dtype=jtu.dtypes.floating + jtu.dtypes.complex,
   )
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   @jtu.run_on_devices("gpu")
   def test_bcoo_batched_matmat_cusparse(
       self,
@@ -657,7 +657,7 @@ class BCOOTest(sptu.SparseTestCase):
       props=_generate_batched_dot_general_properties(),
       dtype=jtu.dtypes.floating + jtu.dtypes.complex,
   )
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def test_bcoo_rdot_general(
       self, dtype: np.dtype, props: sptu.BatchedDotGeneralProperties
   ):
@@ -709,7 +709,7 @@ class BCOOTest(sptu.SparseTestCase):
       ],
       dtype=jtu.dtypes.floating + jtu.dtypes.complex,
   )
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def test_bcoo_dot_general_partial_batch(
       self, lhs_shape, rhs_shape, dtype, dimension_numbers, n_batch, n_dense
   ):
@@ -737,14 +737,14 @@ class BCOOTest(sptu.SparseTestCase):
       props=_generate_bcoo_dot_general_sampled_properties(),
       dtype=jtu.dtypes.floating + jtu.dtypes.complex,
   )
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   @jtu.skip_on_flag("jax_skip_slow_tests", True)
   def test_bcoo_dot_general_sampled(self, props, dtype):
     rng = jtu.rand_default(self.rng())
     sprng = sptu.rand_bcoo(self.rng(), n_batch=props.n_batch, n_dense=props.n_dense)
-    out = jax.eval_shape(partial(lax.dot_general, dimension_numbers=props.dimension_numbers),
-                         jax.ShapeDtypeStruct(props.lhs_shape, dtype),
-                         jax.ShapeDtypeStruct(props.rhs_shape, dtype))
+    out = openarchx.eval_shape(partial(lax.dot_general, dimension_numbers=props.dimension_numbers),
+                         openarchx.ShapeDtypeStruct(props.lhs_shape, dtype),
+                         openarchx.ShapeDtypeStruct(props.rhs_shape, dtype))
     args_maker = lambda: [rng(props.lhs_shape, dtype), rng(props.rhs_shape, dtype),
                           sprng(out.shape, dtype).indices]
 
@@ -783,15 +783,15 @@ class BCOOTest(sptu.SparseTestCase):
       dtype=jtu.dtypes.floating + jtu.dtypes.complex,
       n_batch=[0, 1, 2],
   )
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def test_bcoo_dot_general_sampled_fast_cases(
       self, xshape, yshape, lhs_contract, rhs_contract, n_batch, dtype):
     rng = jtu.rand_default(self.rng())
     sprng = sptu.rand_bcoo(self.rng(), n_batch=n_batch)
     dimension_numbers = ((lhs_contract, rhs_contract), ([], []))
 
-    out_shape = jax.eval_shape(partial(lax.dot_general, dimension_numbers=dimension_numbers),
-                               jax.ShapeDtypeStruct(xshape, dtype), jax.ShapeDtypeStruct(yshape, dtype))
+    out_shape = openarchx.eval_shape(partial(lax.dot_general, dimension_numbers=dimension_numbers),
+                               openarchx.ShapeDtypeStruct(xshape, dtype), openarchx.ShapeDtypeStruct(yshape, dtype))
 
     args_maker = lambda: [rng(xshape, dtype), rng(yshape, dtype),
                           sprng(out_shape.shape, out_shape.dtype).indices]
@@ -840,7 +840,7 @@ class BCOOTest(sptu.SparseTestCase):
       ],
       dtype=jtu.dtypes.floating,
   )
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def test_bcoo_dot_general_sampled_ad(self, lhs_shape, rhs_shape, dtype, dimension_numbers, n_batch, n_dense):
     rng = jtu.rand_default(self.rng())
     sprng = sptu.rand_sparse(self.rng())
@@ -863,10 +863,10 @@ class BCOOTest(sptu.SparseTestCase):
           lhs, rhs, indices, dimension_numbers=dimension_numbers
       )
 
-    jf_dense = jax.jacfwd(dense_fun)(lhs, rhs, indices)
-    jf_sparse = jax.jacfwd(sparse_fun)(lhs, rhs, indices)
-    jr_dense = jax.jacrev(dense_fun)(lhs, rhs, indices)
-    jr_sparse = jax.jacrev(sparse_fun)(lhs, rhs, indices)
+    jf_dense = openarchx.jacfwd(dense_fun)(lhs, rhs, indices)
+    jf_sparse = openarchx.jacfwd(sparse_fun)(lhs, rhs, indices)
+    jr_dense = openarchx.jacrev(dense_fun)(lhs, rhs, indices)
+    jr_sparse = openarchx.jacrev(sparse_fun)(lhs, rhs, indices)
 
     self.assertAllClose(jf_sparse, jf_dense)
     self.assertAllClose(jr_sparse, jr_dense)
@@ -924,7 +924,7 @@ class BCOOTest(sptu.SparseTestCase):
       swap=[True, False],
       dtype=jtu.dtypes.floating + jtu.dtypes.complex,
   )
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   @jtu.skip_on_flag("jax_skip_slow_tests", True)
   def test_bcoo_spdot_general(self, lhs_shape, lhs_n_batch, rhs_shape, rhs_n_batch, dtype, swap, dimension_numbers):
     if swap:
@@ -958,7 +958,7 @@ class BCOOTest(sptu.SparseTestCase):
         self._CheckGradsSparse(f_dense, f_sparse, args_maker, modes=['fwd'])
 
   @jtu.sample_product(lhs_shape=[(5,), (4, 5)], rhs_shape=[(5,), (5, 4)])
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def test_bcoo_spdot_general_nse(self, lhs_shape, rhs_shape):
     rng = sptu.rand_bcoo(self.rng())
     dtype = jnp.float32
@@ -975,7 +975,7 @@ class BCOOTest(sptu.SparseTestCase):
   @jtu.ignore_warning(message="bcoo_dot_general cusparse/hipsparse lowering not available")
   @jtu.ignore_warning(category=sparse.CuSparseEfficiencyWarning)
   def test_bcoo_spdot_general_ad_bug(self):
-    # Regression test for https://github.com/jax-ml/jax/issues/10163
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/10163
     A_indices = jnp.array([[0, 1], [0, 2], [1, 1], [1, 2], [1, 0]])
     A_values = jnp.array([-2.0, 1.0, -1.0, 0.5, 2.0])
     A_shape = (2, 3)
@@ -999,9 +999,9 @@ class BCOOTest(sptu.SparseTestCase):
       dense2 = sparse.BCOO((v2, B_indices), shape=B_shape).todense()
       return sparse1 @ dense2
 
-    sp_sp_jac = jax.jacfwd(sp_sp_product, argnums=1)(A_values, B_values)
-    sp_de_jac = jax.jacfwd(sp_de_product, argnums=1)(A_values, B_values)
-    de_de_jac = jax.jacfwd(de_de_product, argnums=1)(A_values, B_values)
+    sp_sp_jac = openarchx.jacfwd(sp_sp_product, argnums=1)(A_values, B_values)
+    sp_de_jac = openarchx.jacfwd(sp_de_product, argnums=1)(A_values, B_values)
+    de_de_jac = openarchx.jacfwd(de_de_product, argnums=1)(A_values, B_values)
 
     self.assertAllClose(sp_sp_jac, de_de_jac)
     self.assertAllClose(sp_de_jac, de_de_jac)
@@ -1192,7 +1192,7 @@ class BCOOTest(sptu.SparseTestCase):
     indices = M_sorted.indices
     if indices.size > 0:
       flatind = indices.reshape(-1, *indices.shape[-2:]).transpose(0, 2, 1)
-      sorted = jax.vmap(jnp.lexsort)(flatind[:, ::-1])
+      sorted = openarchx.vmap(jnp.lexsort)(flatind[:, ::-1])
       self.assertArraysEqual(sorted, lax.broadcasted_iota(sorted.dtype, sorted.shape, sorted.ndim - 1))
 
   @jtu.sample_product(
@@ -1212,8 +1212,8 @@ class BCOOTest(sptu.SparseTestCase):
     identity = lambda M: M
     sort_ind = lambda M: M.sort_indices()
     for b in range(n_batch):
-      identity = jax.vmap(identity, in_axes=b)
-      sort_ind = jax.vmap(sort_ind, in_axes=b)
+      identity = openarchx.vmap(identity, in_axes=b)
+      sort_ind = openarchx.vmap(sort_ind, in_axes=b)
     M_sorted = sort_ind(M)
     M_expected = identity(M)
     self.assertArraysEqual(M_expected.todense(), M_sorted.todense())
@@ -1236,8 +1236,8 @@ class BCOOTest(sptu.SparseTestCase):
     def sort_indices(data):
       return sparse.BCOO((data, M.indices), shape=M.shape).sort_indices().data
 
-    data_dot_fwd = jax.jacfwd(sort_indices)(M.data)
-    data_dot_rev = jax.jacrev(sort_indices)(M.data)
+    data_dot_fwd = openarchx.jacfwd(sort_indices)(M.data)
+    data_dot_rev = openarchx.jacrev(sort_indices)(M.data)
 
     self.assertAllClose(data_dot_fwd, data_dot_rev)
 
@@ -1288,7 +1288,7 @@ class BCOOTest(sptu.SparseTestCase):
     self.assertEqual(y2.nse, x.nse)
 
   def test_bcoo_sum_duplicates_padding(self):
-    # Regression test for https://github.com/jax-ml/jax/issues/8163
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/8163
     size = 3
     data = jnp.array([1, 0, 0])
     indices = jnp.array([1, size, size])[:, None]
@@ -1444,8 +1444,8 @@ class BCOOTest(sptu.SparseTestCase):
     M = sparse.BCSR((data, indices, indptr), shape=(3, 4))
     x = jnp.array([1, 2, 3, 4], dtype='float32')
 
-    sparse_result = jax.jit(operator.matmul)(M, x)
-    dense_result = jax.jit(operator.matmul)(M.todense(), x)
+    sparse_result = openarchx.jit(operator.matmul)(M, x)
+    dense_result = openarchx.jit(operator.matmul)(M.todense(), x)
     self.assertAllClose(sparse_result, dense_result)
 
   @jtu.sample_product(
@@ -1460,7 +1460,7 @@ class BCOOTest(sptu.SparseTestCase):
       lhs_dtype=all_dtypes,
       rhs_dtype=all_dtypes,
   )
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   @jtu.ignore_warning(category=sparse.CuSparseEfficiencyWarning)
   def test_bcsr_matmul(self, lhs_shape, lhs_dtype, rhs_shape, rhs_dtype):
     # Note: currently, batch dimensions in matmul must correspond to batch
@@ -1495,7 +1495,7 @@ class BCOOTest(sptu.SparseTestCase):
       lhs_dtype=all_dtypes,
       rhs_dtype=all_dtypes,
   )
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   @jtu.ignore_warning(category=sparse.CuSparseEfficiencyWarning)
   def test_bcoo_matmul(self, lhs_shape, lhs_dtype, rhs_shape, rhs_dtype):
     if (jtu.test_device_matches(["cuda"]) and
@@ -1546,7 +1546,7 @@ class BCOOTest(sptu.SparseTestCase):
       lhs_dtype=all_dtypes,
       rhs_dtype=all_dtypes,
   )
-  @jax.numpy_rank_promotion(
+  @openarchx.numpy_rank_promotion(
       "allow"
   )  # This test explicitly exercises implicit rank promotion.
   def test_bcoo_mul_dense(self, lhs_shape, lhs_dtype, rhs_shape, rhs_dtype, n_batch, n_dense):
@@ -1607,7 +1607,7 @@ class BCOOTest(sptu.SparseTestCase):
       self._CheckAgainstDense(operator.mul, operator.mul, args_maker, tol=tol)
 
   def test_bcoo_mul_sparse_with_duplicates(self):
-    # Regression test for https://github.com/jax-ml/jax/issues/8888
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/8888
     indices = jnp.array([[0, 1, 0, 0, 1, 1],
                          [1, 0, 1, 2, 0, 2]]).T
     data = jnp.array([1, 2, 3, 4, 5, 6])
@@ -1672,7 +1672,7 @@ class BCOOTest(sptu.SparseTestCase):
       dtype=jtu.dtypes.inexact,
       format=["sp-de", "de-sp", "sp-sp"],
   )
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   @jtu.skip_on_flag("jax_skip_slow_tests", True)
   def test_bcoo_conv_general_dilated(self, lhs_shape, rhs_shape, dtype, padding, format):
     kwds = dict(window_strides=(1,), padding=padding)
@@ -1700,7 +1700,7 @@ class BCOOTest(sptu.SparseTestCase):
     todense = partial(sparse_bcoo._bcoo_todense, spinfo=sparse_util.SparseInfo(shape))
 
     for _ in range(3):
-      make_bcoo = jax.vmap(make_bcoo)
+      make_bcoo = openarchx.vmap(make_bcoo)
       Msp_data, Msp_indices = make_bcoo(M)
       Msp_dense = todense(Msp_data, Msp_indices)
       self.assertEqual(Msp_dense.shape, M.shape)
@@ -1870,7 +1870,7 @@ class BCSRTest(sptu.SparseTestCase):
       ),
       dtype=jtu.dtypes.floating + jtu.dtypes.complex,
   )
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def test_bcsr_dot_general(
       self, dtype: np.dtype, props: sptu.BatchedDotGeneralProperties
   ):
@@ -1941,7 +1941,7 @@ class BCSRTest(sptu.SparseTestCase):
       self._CheckGradsSparse(dense_func, sparse_func, args_maker)
 
   def test_bcoo_spdot_abstract_eval_bug(self):
-    # Regression test for https://github.com/jax-ml/jax/issues/21921
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/21921
     lhs = sparse.BCOO(
       (jnp.float32([[1]]), lax.broadcasted_iota(jnp.int32, (10, 1, 1), 0)),
       shape=(10, 10))

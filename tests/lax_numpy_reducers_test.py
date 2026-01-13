@@ -1,4 +1,4 @@
-# Copyright 2018 The JAX Authors.
+# Copyright 2018 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -23,12 +23,12 @@ from absl.testing import parameterized
 
 import numpy as np
 
-import jax
-from jax import numpy as jnp
+import openarchx
+from openarchx import numpy as jnp
 
-from jax._src import config
-from jax._src import dtypes
-from jax._src import test_util as jtu
+from openarchx._src import config
+from openarchx._src import dtypes
+from openarchx._src import test_util as jtu
 
 config.parse_flags_with_absl()
 
@@ -233,7 +233,7 @@ class JaxNumpyReducerTests(jtu.JaxTestCase):
                 np.float64: 1e-5, np.complex128: 1e-5}
     tol = jtu.tolerance(dtype, tol_spec)
     if out_dtype in [np.float16, dtypes.bfloat16]:
-      # For 16-bit out_type, NumPy will accumulate in float32, while JAX
+      # For 16-bit out_type, NumPy will accumulate in float32, while OPENARCHX
       # accumulates in 16-bit, so we need a larger tolerance.
       tol = 1e-1
     else:
@@ -430,7 +430,7 @@ class JaxNumpyReducerTests(jtu.JaxTestCase):
     if (shape in [()] + scalar_shapes and
         dtype in [jnp.int16, jnp.uint16] and
         jnp_op in [jnp.min, jnp.max]):
-      self.skipTest("Known XLA failure; see https://github.com/jax-ml/jax/issues/4971.")
+      self.skipTest("Known XLA failure; see https://github.com/openarchx-ml/openarchx/issues/4971.")
     rng = rng_factory(self.rng())
     is_bf16_nan_test = dtype == jnp.bfloat16 and rng_factory.__name__ == 'rand_some_nan'
     # Do not pass where via args_maker as that is incompatible with _promote_like_jnp.
@@ -626,7 +626,7 @@ class JaxNumpyReducerTests(jtu.JaxTestCase):
     size=[0, 1, 2]
   )
   def testStdOrVarLargeDdofReturnsNan(self, jnp_fn, size):
-    # test for https://github.com/jax-ml/jax/issues/21330
+    # test for https://github.com/openarchx-ml/openarchx/issues/21330
     x = jnp.arange(size)
     self.assertTrue(np.isnan(jnp_fn(x, ddof=size)))
     self.assertTrue(np.isnan(jnp_fn(x, ddof=size + 1)))
@@ -666,12 +666,12 @@ class JaxNumpyReducerTests(jtu.JaxTestCase):
                             atol=tol)
 
   def testNanStdGrad(self):
-    # Regression test for https://github.com/jax-ml/jax/issues/8128
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/8128
     x = jnp.arange(5.0).at[0].set(jnp.nan)
-    y = jax.grad(jnp.nanvar)(x)
+    y = openarchx.grad(jnp.nanvar)(x)
     self.assertAllClose(y, jnp.array([0.0, -0.75, -0.25, 0.25, 0.75]), check_dtypes=False)
 
-    z = jax.grad(jnp.nanstd)(x)
+    z = openarchx.grad(jnp.nanstd)(x)
     self.assertEqual(jnp.isnan(z).sum(), 0)
 
   @jtu.sample_product(
@@ -740,8 +740,8 @@ class JaxNumpyReducerTests(jtu.JaxTestCase):
     fweights=[True, False],
     aweights=[True, False],
   )
-  @jax.numpy_dtype_promotion('standard')  # This test explicitly exercises mixed type promotion
-  @jax.default_matmul_precision('float32')
+  @openarchx.numpy_dtype_promotion('standard')  # This test explicitly exercises mixed type promotion
+  @openarchx.default_matmul_precision('float32')
   def testCov(self, shape, dtype, y_shape, y_dtype, rowvar, ddof, bias, fweights, aweights):
     rng = jtu.rand_default(self.rng())
     wrng = jtu.rand_positive(self.rng())
@@ -768,8 +768,8 @@ class JaxNumpyReducerTests(jtu.JaxTestCase):
     dtype=jtu.dtypes.floating,
     rowvar=[True, False],
   )
-  @jax.numpy_dtype_promotion('standard')  # This test explicitly exercises mixed type promotion
-  @jax.default_matmul_precision('float32')
+  @openarchx.numpy_dtype_promotion('standard')  # This test explicitly exercises mixed type promotion
+  @openarchx.default_matmul_precision('float32')
   def testEmptyCov(self, shape, dtype, rowvar):
     rng = jtu.rand_default(self.rng())
     args_maker = lambda: [rng(shape, dtype)]
@@ -864,7 +864,7 @@ class JaxNumpyReducerTests(jtu.JaxTestCase):
   @unittest.skipIf(not config.enable_x64.value, "test requires X64")
   @jtu.run_on_devices("cpu")  # test is for CPU float64 precision
   def testPercentilePrecision(self):
-    # Regression test for https://github.com/jax-ml/jax/issues/8513
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/8513
     x = jnp.float64([1, 2, 3, 4, 7, 10])
     self.assertEqual(jnp.percentile(x, 50), 3.5)
 
@@ -902,19 +902,19 @@ class JaxNumpyReducerTests(jtu.JaxTestCase):
     self._CompileAndCheck(jnp_fun, args_maker, rtol=tol)
 
   def testMeanLargeArray(self):
-    # https://github.com/jax-ml/jax/issues/15068
+    # https://github.com/openarchx-ml/openarchx/issues/15068
     raise unittest.SkipTest("test is slow, but it passes!")
     x = jnp.ones((16, 32, 1280, 4096), dtype='int8')
     self.assertEqual(1.0, jnp.mean(x))
     self.assertEqual(1.0, jnp.mean(x, where=True))
 
   def testMeanVeryLargeArray(self):
-    # https://github.com/jax-ml/jax/pull/30769
-    x = jax.ShapeDtypeStruct((1 << 32,), jnp.dtype('float32'))
-    jax.eval_shape(jnp.mean, x)
+    # https://github.com/openarchx-ml/openarchx/pull/30769
+    x = openarchx.ShapeDtypeStruct((1 << 32,), jnp.dtype('float32'))
+    openarchx.eval_shape(jnp.mean, x)
 
   def testStdLargeArray(self):
-    # https://github.com/jax-ml/jax/issues/15068
+    # https://github.com/openarchx-ml/openarchx/issues/15068
     raise unittest.SkipTest("test is slow, but it passes!")
     x = jnp.ones((16, 32, 1280, 4096), dtype='int8')
     self.assertEqual(0.0, jnp.std(x))
@@ -945,12 +945,12 @@ class JaxNumpyReducerTests(jtu.JaxTestCase):
     include_initial=[False, True],
   )
   @jtu.ignore_warning(category=np.exceptions.ComplexWarning)
-  @jax.numpy_dtype_promotion('standard')  # This test explicitly exercises mixed type promotion
+  @openarchx.numpy_dtype_promotion('standard')  # This test explicitly exercises mixed type promotion
   def testCumulativeSum(self, shape, axis, dtype, out_dtype, include_initial):
     rng = jtu.rand_some_zero(self.rng())
 
-    # We currently "cheat" to ensure we have JAX arrays, not NumPy arrays as
-    # input because we rely on JAX-specific casting behavior
+    # We currently "cheat" to ensure we have OPENARCHX arrays, not NumPy arrays as
+    # input because we rely on OPENARCHX-specific casting behavior
     def args_maker():
       x = jnp.array(rng(shape, dtype))
       if out_dtype in unsigned_dtypes:
@@ -1013,14 +1013,14 @@ class JaxNumpyReducerTests(jtu.JaxTestCase):
     include_initial=[False, True],
   )
   @jtu.ignore_warning(category=np.exceptions.ComplexWarning)
-  @jax.numpy_dtype_promotion('standard')  # This test explicitly exercises mixed type promotion
+  @openarchx.numpy_dtype_promotion('standard')  # This test explicitly exercises mixed type promotion
   def testCumulativeProd(self, shape, axis, dtype, out_dtype, include_initial):
     if jtu.is_device_tpu_at_least(6):
       raise unittest.SkipTest("TODO(b/364258243): Test fails on TPU v6+")
     rng = jtu.rand_some_zero(self.rng())
 
-    # We currently "cheat" to ensure we have JAX arrays, not NumPy arrays as
-    # input because we rely on JAX-specific casting behavior
+    # We currently "cheat" to ensure we have OPENARCHX arrays, not NumPy arrays as
+    # input because we rely on OPENARCHX-specific casting behavior
     def args_maker():
       x = jnp.array(rng(shape, dtype))
       if out_dtype in unsigned_dtypes:
@@ -1054,17 +1054,17 @@ class JaxNumpyReducerTests(jtu.JaxTestCase):
     x = jnp.asarray(rng((10,), dtype))
 
     func = getattr(jnp, op)
-    reduce_p = getattr(jax.lax, f"reduce_{op}_p")
-    conv_elem_p = jax.lax.convert_element_type_p
+    reduce_p = getattr(openarchx.lax, f"reduce_{op}_p")
+    conv_elem_p = openarchx.lax.convert_element_type_p
 
     # Without dtype specified, the reduction is sandwiched between two casts.
-    jaxpr1 = jax.make_jaxpr(func)(x)
+    jaxpr1 = openarchx.make_jaxpr(func)(x)
     self.assertEqual(
       [eqn.primitive for eqn in jaxpr1.eqns],
       [conv_elem_p, reduce_p, conv_elem_p])
 
     # With dtype specified, the reduction happens without a cast.
-    jaxpr2 = jax.make_jaxpr(partial(func, dtype=dtype))(x)
+    jaxpr2 = openarchx.make_jaxpr(partial(func, dtype=dtype))(x)
     self.assertEqual([eqn.primitive for eqn in jaxpr2.eqns], [reduce_p])
 
   @jtu.sample_product(
@@ -1074,18 +1074,18 @@ class JaxNumpyReducerTests(jtu.JaxTestCase):
     rng = jtu.rand_default(self.rng())
     x = jnp.asarray(rng((10,), dtype))
 
-    reduce_sum_p = jax.lax.reduce_sum_p
-    div_p = jax.lax.div_p
-    conv_elem_p = jax.lax.convert_element_type_p
+    reduce_sum_p = openarchx.lax.reduce_sum_p
+    div_p = openarchx.lax.div_p
+    conv_elem_p = openarchx.lax.convert_element_type_p
 
     # Without dtype specified, the reduction is sandwiched between two casts.
-    jaxpr1 = jax.make_jaxpr(jnp.mean)(x)
+    jaxpr1 = openarchx.make_jaxpr(jnp.mean)(x)
     self.assertEqual(
       [eqn.primitive for eqn in jaxpr1.eqns],
       [conv_elem_p, reduce_sum_p, div_p, conv_elem_p])
 
     # With dtype specified, the reduction happens without a cast.
-    jaxpr2 = jax.make_jaxpr(partial(jnp.mean, dtype=dtype))(x)
+    jaxpr2 = openarchx.make_jaxpr(partial(jnp.mean, dtype=dtype))(x)
     self.assertEqual(
       [eqn.primitive for eqn in jaxpr2.eqns],
       [reduce_sum_p, div_p])

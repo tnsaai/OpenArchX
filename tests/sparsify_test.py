@@ -1,4 +1,4 @@
-# Copyright 2021 The JAX Authors.
+# Copyright 2021 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -21,17 +21,17 @@ from absl.testing import parameterized
 
 import numpy as np
 
-import jax
-from jax import jit, lax
-import jax.numpy as jnp
-import jax._src.test_util as jtu
-from jax.experimental.sparse import BCOO, BCSR, sparsify, todense, SparseTracer
-from jax.experimental.sparse.transform import (
+import openarchx
+from openarchx import jit, lax
+import openarchx.numpy as jnp
+import openarchx._src.test_util as jtu
+from openarchx.experimental.sparse import BCOO, BCSR, sparsify, todense, SparseTracer
+from openarchx.experimental.sparse.transform import (
   arrays_to_spvalues, spvalues_to_arrays, sparsify_raw, SparsifyValue, SparsifyEnv)
-from jax.experimental.sparse.util import CuSparseEfficiencyWarning
-from jax.experimental.sparse import test_util as sptu
+from openarchx.experimental.sparse.util import CuSparseEfficiencyWarning
+from openarchx.experimental.sparse import test_util as sptu
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 def rand_sparse(rng, nse=0.5, post=lambda x: x, rand_method=jtu.rand_default):
   def _rand_sparse(shape, dtype, nse=nse):
@@ -132,7 +132,7 @@ class SparsifyTest(jtu.JaxTestCase):
     self.assertArraysEqual(args[0], out[0])
     self.assertBcooIdentical(args[1], out[1])
 
-  @jax.numpy_dtype_promotion('standard')  # explicitly exercises implicit dtype promotion.
+  @openarchx.numpy_dtype_promotion('standard')  # explicitly exercises implicit dtype promotion.
   def testSparsify(self):
     M_dense = jnp.arange(24).reshape(4, 6)
     M_sparse = BCOO.fromdense(M_dense)
@@ -162,7 +162,7 @@ class SparsifyTest(jtu.JaxTestCase):
 
     self.assertAllClose(result_sparse.todense(), result_dense)
 
-  @jax.numpy_dtype_promotion('standard')
+  @openarchx.numpy_dtype_promotion('standard')
   def testSparseMatmul(self):
     X = jnp.arange(16.0, dtype='float32').reshape(4, 4)
     Xsp = BCOO.fromdense(X)
@@ -413,7 +413,7 @@ class SparsifyTest(jtu.JaxTestCase):
     sparrs = [BCOO.fromdense(arr, n_batch=n_batch) for arr in arrs]
     self.assertArraysEqual(f(arrs), f(sparrs).todense())
 
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def testSparseConvolve(self, lhs_shape=(10,), rhs_shape=(5,),
                          dtype='float32', mode='full'):
     # Note: more comprehensive tests in sparse_test.py:test_bcoo_conv_general_dilated
@@ -443,7 +443,7 @@ class SparsifyTest(jtu.JaxTestCase):
 
     arr2 = arr.reshape(new_shape)
     arr2_sparse = arr_sparse.reshape(new_shape)
-    arr2_sparse_jit = jax.jit(lambda x: x.reshape(new_shape))(arr_sparse)
+    arr2_sparse_jit = openarchx.jit(lambda x: x.reshape(new_shape))(arr_sparse)
 
     self.assertArraysEqual(arr2, arr2_sparse.todense())
     self.assertArraysEqual(arr2, arr2_sparse_jit.todense())
@@ -528,7 +528,7 @@ class SparsifyTest(jtu.JaxTestCase):
     M = jnp.arange(25).reshape(5, 5)
     M_bcoo = BCOO.fromdense(M)
 
-    with jax.numpy_dtype_promotion('standard'):
+    with openarchx.numpy_dtype_promotion('standard'):
       result_dense = func(M, x)
       result_sparse = self.sparsify(func)(M_bcoo, x)
 
@@ -612,7 +612,7 @@ class SparsifyTest(jtu.JaxTestCase):
     self.assertArraysEqual(jit(func)(Msp).todense(), expected)
 
   def testWeakTypes(self):
-    # Regression test for https://github.com/jax-ml/jax/issues/8267
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/8267
     M = jnp.arange(12, dtype='int32').reshape(3, 4)
     Msp = BCOO.fromdense(M)
     self.assertArraysEqual(
@@ -671,7 +671,7 @@ class SparsifyTest(jtu.JaxTestCase):
         self.assertArraysAllClose(sparse_result.indptr, mat.indptr)
 
   def testCustomJVP(self):
-    square = jax.custom_derivatives.custom_jvp(lambda x: x ** 2)
+    square = openarchx.custom_derivatives.custom_jvp(lambda x: x ** 2)
     square.defjvp(lambda p, t: (p[0] ** 2, 2 * t[0] * p[0]))
     x = BCOO.fromdense(jnp.arange(5.0))
 
@@ -682,9 +682,9 @@ class SparsifyTest(jtu.JaxTestCase):
     self.assertArraysAllClose(result.data, expected.data)
 
     # Test evaluating the custom gradient.
-    grad_square_sum = jax.grad(lambda x: square(x).sum())
+    grad_square_sum = openarchx.grad(lambda x: square(x).sum())
     result = self.sparsify(grad_square_sum)(x)
-    expected = self.sparsify(jax.grad(lambda x: jnp.sum(x ** 2)))(x)
+    expected = self.sparsify(openarchx.grad(lambda x: jnp.sum(x ** 2)))(x)
     self.assertArraysEqual(result.indices, expected.indices)
     self.assertArraysAllClose(result.data, expected.data)
 

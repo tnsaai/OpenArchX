@@ -7,8 +7,8 @@ just to familiarise yourself with some patterns you can find in other tutorials.
 
 In the following examples, we're going to assume the following imports are in scope:
 ```python
-import jax.experimental.pallas as pl
-import jax.experimental.pallas.mosaic_gpu as plgpu
+import openarchx.experimental.pallas as pl
+import openarchx.experimental.pallas.mosaic_gpu as plgpu
 ```
 
 ## What is a GPU?
@@ -109,7 +109,7 @@ and so it is partitioned. Unless block clusters are used (see the section of clu
 each block is only allowed to access its own SMEM allocations.
 
 Finally, the lowest level memory space is the _register memory_. This is where every single value
-(i.e. JAX array) in a Pallas kernel will be located. If the compiler runs out of registers to
+(i.e. OPENARCHX array) in a Pallas kernel will be located. If the compiler runs out of registers to
 store those arrays, it will insert _spills_, meaning that it will periodically store and reload
 values to memory. Those spills often introduce other significant performance degradations and so
 we recommend avoiding them. The warning messages about spills can be clearly seen in the `ptxas`
@@ -340,7 +340,7 @@ element type bytewidth.  The currently supported swizzles are: 128, 64, and 32. 
 swizzles are preferable as they improve the performance of GMEM-to-SMEM copies.
 
 ```python
-def mma_transforms(shape_dtype: jax.ShapeDtypeStruct):
+def mma_transforms(shape_dtype: openarchx.ShapeDtypeStruct):
   assert len(shape_dtype.shape) == 2
   if shape_dtype.shape[0] % 8:
     raise ValueError("Number of rows must be divisible by 8")
@@ -407,7 +407,7 @@ As discussed above, we recommend passing in `A` and `B` through shared memory. I
 case the correct tiling and swizzling transforms must be specified.
 
 `plgpu.wgmma` additionally allows passing in `A` through registers (i.e. not an SMEM
-reference but as a regular JAX array). This mode, however, comes with a number of
+reference but as a regular OPENARCHX array). This mode, however, comes with a number of
 significant drawbacks and it is very difficult to ensure sufficient synchronization to
 make this safe.
 
@@ -443,20 +443,20 @@ def fetch_a_b(ki, slot):
   plgpu.copy_gmem_to_smem(b_gmem.at[b_slice], b_smem.at[slot], b_loaded.at[slot])
 
 def loop_body(i, _):
-  slot = jax.lax.rem(i, buffers)
+  slot = openarchx.lax.rem(i, buffers)
   plgpu.barrier_wait(a_loaded.at[slot])
   plgpu.barrier_wait(b_loaded.at[slot])
   plgpu.wgmma(acc_ref, a_smem.at[slot], b_smem.at[slot])
   # We know that only the last issued WGMMA is running, so we can issue a async load in
   # into the other buffer
   load_i = i + buffers - 1
-  load_slot = jax.lax.rem(load_i, buffers)
+  load_slot = openarchx.lax.rem(load_i, buffers)
   @pl.when(jnp.logical_and(load_i >= buffers, load_i < num_steps))
   def _do_fetch():
     fetch_a_b(load_i, slot)
 for slot in range(buffers):
   fetch_a_b(slot, slot)
-jax.lax.fori_loop(0, num_steps, loop_body, None)
+openarchx.lax.fori_loop(0, num_steps, loop_body, None)
 ```
 
 ### Blackwell (`tcgen05`)
@@ -471,7 +471,7 @@ larger MMA operations that span both SMs. We call this a ["collective MMA operat
 #### Allocating the accumulator / Using TMEM
 
 TMEM references can be allocated in the same way in which all other references
-are allocated---using {py:func}`pl.run_scoped <jax.experimental.pallas.run_scoped>`:
+are allocated---using {py:func}`pl.run_scoped <openarchx.experimental.pallas.run_scoped>`:
 
 ```python
 @functools.partial(pl.run_scoped, tmem_ref=plgpu.TMEM((128, 128), jnp.float32))
@@ -505,7 +505,7 @@ used e.g. for SMEM are not allowed for TMEM.
 (tmem-loads)=
 ##### Loads
 
-Loads can be performed using {py:func}`plgpu.async_load_tmem <jax.experimental.pallas.mosaic_gpu.async_load_tmem>` and awaited using {py:func}`plgpu.wait_load_tmem <jax.experimental.pallas.mosaic_gpu.wait_load_tmem>`:
+Loads can be performed using {py:func}`plgpu.async_load_tmem <openarchx.experimental.pallas.mosaic_gpu.async_load_tmem>` and awaited using {py:func}`plgpu.wait_load_tmem <openarchx.experimental.pallas.mosaic_gpu.wait_load_tmem>`:
 
 ```python
 smem_ref[...] = plgpu.async_load_tmem(tmem_ref)
@@ -543,7 +543,7 @@ unrelated. This is why we need to explicitly wait before we reuse TMEM again.
 
 ##### Stores
 
-Conversely, stores are performed using {py:func}`plgpu.async_store_tmem <jax.experimental.pallas.mosaic_gpu.async_store_tmem>` and awaited using {py:func}`plgpu.commit_tmem <jax.experimental.pallas.mosaic_gpu.commit_tmem>`:
+Conversely, stores are performed using {py:func}`plgpu.async_store_tmem <openarchx.experimental.pallas.mosaic_gpu.async_store_tmem>` and awaited using {py:func}`plgpu.commit_tmem <openarchx.experimental.pallas.mosaic_gpu.commit_tmem>`:
 
 ```python
 plgpu.async_store_tmem(tmem_ref, smem_ref[...])
@@ -592,13 +592,13 @@ According to our benchmarks, here are some performance rules-of-thumb:
 
 #### Waiting for the operation to complete
 
-Awaiting the result of a {py:func}`plgpu.tcgen05_mma <jax.experimental.pallas.mosaic_gpu.tcgen05_mma>`
+Awaiting the result of a {py:func}`plgpu.tcgen05_mma <openarchx.experimental.pallas.mosaic_gpu.tcgen05_mma>`
 call requires the use of a `Barrier`. We recommend reading through the reference
 documentation for [`Barrier`s](#barrier), and especially its
 [Blackwell-related subsection](#awaiting-tcgen05-instructions) for more information.
 
 If the barrier is passed in directly to
-the {py:func}`plgpu.tcgen05_mma <jax.experimental.pallas.mosaic_gpu.tcgen05_mma>`,
+the {py:func}`plgpu.tcgen05_mma <openarchx.experimental.pallas.mosaic_gpu.tcgen05_mma>`,
 completing a wait on that barrier will indicate that the final accumulator has
 been written to TMEM. For example:
 
@@ -612,8 +612,8 @@ def barrier_scope(barrier_ref):
   ...
 ```
 
-If no barrier is given to {py:func}`plgpu.tcgen05_mma <jax.experimental.pallas.mosaic_gpu.tcgen05_mma>`,
-its completion will be tracked only once {py:func}`plgpu.tcgen05_commit <jax.experimental.pallas.mosaic_gpu.tcgen05_commit>` is called:
+If no barrier is given to {py:func}`plgpu.tcgen05_mma <openarchx.experimental.pallas.mosaic_gpu.tcgen05_mma>`,
+its completion will be tracked only once {py:func}`plgpu.tcgen05_commit <openarchx.experimental.pallas.mosaic_gpu.tcgen05_commit>` is called:
 
 ```python
 @functools.partial(pl.run_scoped, barrier_ref=plgpu.Barrier(orders_tensor_core=True))
@@ -643,7 +643,7 @@ in each of the two Pallas threads should be of sizes: `(M // 2, K)` for `A`,
 two accumulators on top would recover the result of performing a MxNxK matrix
 multiplication.
 
-To make loading of the `B` operand easier, {py:func}`plgpu.copy_gmem_to_smem <jax.experimental.pallas.mosaic_gpu.copy_gmem_to_smem>`
+To make loading of the `B` operand easier, {py:func}`plgpu.copy_gmem_to_smem <openarchx.experimental.pallas.mosaic_gpu.copy_gmem_to_smem>`
 can be used together with `collective_axes` and `partitioned_axis` to indicate
 that the two Pallas threads along the collective axis should load the same slice,
 but each will only obtain half of it. Unlike a copy with `collective_axes` alone
@@ -678,7 +678,7 @@ Let us begin with a simple Pallas kernel that increments an array:
   grid=(2,),
   in_specs=[pl.BlockSpec(block_shape=(128,), index_map=lambda i: (i,))],
   out_specs=pl.BlockSpec(block_shape=(128,), index_map=lambda i: (i,)),
-  out_shape=jax.ShapeDtypeStruct((256,), jnp.float32), # Total output shape
+  out_shape=openarchx.ShapeDtypeStruct((256,), jnp.float32), # Total output shape
 )
 def run_kernel(x_ref, y_ref):
   # x_ref and y_ref are in SMEM!
@@ -692,14 +692,14 @@ np.testing.assert_array_equal(y, x + 1)
 We can write a similar kernel using `pl.core_map`. One big difference is that
 unlike `pl.pallas_call`, no GMEM<->SMEM copies will be inserted automatically.
 If you want them, you can either insert them yourself or use the
-{py:func}`plgpu.emit_pipeline <jax.experimental.pallas.mosaic_gpu.emit_pipeline>`
+{py:func}`plgpu.emit_pipeline <openarchx.experimental.pallas.mosaic_gpu.emit_pipeline>`
 helper. We recommend reviewing the [software pipelining guide](./pipelining.md).
 
 ```python
 @pl.run_state
 def run_kernel(refs):
   x_ref, y_ref = refs
-  # Here, we're not in the kernel yet! pl.run_state simply changes the JAX
+  # Here, we're not in the kernel yet! pl.run_state simply changes the OPENARCHX
   # immutable arrays into mutable GMEM (not SMEM!) references.
 
   # Define the mesh: 2 CUDA blocks over 1 axis called "x"
@@ -708,7 +708,7 @@ def run_kernel(refs):
   @pl.core_map(mesh)  # core_map executes the body
   def kernel_body():
     # Once we enter the pl.core_map scope, we are in the body of the kernel.
-    block_slice = pl.ds(jax.lax.axis_index("x") * 128, 128)
+    block_slice = pl.ds(openarchx.lax.axis_index("x") * 128, 128)
     y_ref[block_slice] = x_ref[block_slice] + 1
 
 x = jnp.arange(256, dtype=jnp.float32)
@@ -718,20 +718,20 @@ np.testing.assert_array_equal(y, x + 1)
 ```
 
 While `pl.core_map` is a powerful API, it is also quite low-level and is pretty
-much always used in under `pl.run_state` (to make JAX arrays into refs) or
+much always used in under `pl.run_state` (to make OPENARCHX arrays into refs) or
 `pl.run_scoped` (to allocate for scratch refs). For that reason, we also
 provide a convenience API `plgpu.kernel`:
 
 ```python
 @functools.partial(
     plgpu.kernel,
-    out_shape=jax.ShapeDtypeStruct((256,), jnp.float32),
+    out_shape=openarchx.ShapeDtypeStruct((256,), jnp.float32),
     grid=(2,),
     grid_names=("x",),
 )
 def run_kernel(x_ref, y_ref):
   # x_ref and y_ref are in GMEM!
-  block_slice = pl.ds(jax.lax.axis_index("x") * 128, 128)
+  block_slice = pl.ds(openarchx.lax.axis_index("x") * 128, 128)
   y_ref[block_slice] = x_ref[block_slice] + 1
 
 x = jnp.arange(256, dtype=jnp.float32)
@@ -743,13 +743,13 @@ np.testing.assert_array_equal(y, x + 1)
 The `plgpu.Mesh` used with `pl.core_map` defines a topology for computation
 *within a single GPU*, specifying how work is distributed across CUDA blocks
 (the `grid`), Pallas threads within a block (`num_threads`), and potentially
-CUDA block clusters (`cluster`). This is analogous to how `jax.sharding.Mesh`
-defines a topology for distributed computation *across multiple devices* in JAX.
+CUDA block clusters (`cluster`). This is analogous to how `openarchx.sharding.Mesh`
+defines a topology for distributed computation *across multiple devices* in OPENARCHX.
 Both involve SPMD programs executing across the defined topology. Furthermore,
 you can run "collectives" over the Pallas threads and cluster (e.g., using
-`plgpu.ClusterBarrier` or collective async copies), similar to how JAX
-collectives (`psum`, `all_gather`, etc.) operate across devices in a JAX `Mesh`.
-Both also use named axes, and `jax.lax.axis_index(axis_name)` can be used to get
+`plgpu.ClusterBarrier` or collective async copies), similar to how OPENARCHX
+collectives (`psum`, `all_gather`, etc.) operate across devices in a OPENARCHX `Mesh`.
+Both also use named axes, and `openarchx.lax.axis_index(axis_name)` can be used to get
 a thread's or block's coordinate.
 ```
 
@@ -772,7 +772,7 @@ x = jnp.arange(128, dtype=jnp.float32)
     thread_name="pallas_thread",
 )
 def run_kernel(x_ref, y_ref, smem_ref, barrier_ref):
-  thread_id = jax.lax.axis_index("pallas_thread")
+  thread_id = openarchx.lax.axis_index("pallas_thread")
 
   @pl.when(thread_id == 0)
   def producer_thread():
@@ -811,7 +811,7 @@ same copy for the program to be valid.
 ```python
 @functools.partial(
     plgpu.kernel,
-    out_shape=jax.ShapeDtypeStruct((2, 128), jnp.float32),
+    out_shape=openarchx.ShapeDtypeStruct((2, 128), jnp.float32),
     scratch_shapes=dict(
         smem_ref=plgpu.SMEM((128,), jnp.float32),
         barrier_ref=plgpu.Barrier(),
@@ -823,7 +823,7 @@ def run_kernel(x_ref, y_ref, smem_ref, barrier_ref):
   # Specifying collective_axes will enable TMA multicast automatically.
   plgpu.copy_gmem_to_smem(x_ref, smem_ref, barrier_ref, collective_axes="cluster")
   plgpu.barrier_wait(barrier_ref)
-  plgpu.copy_smem_to_gmem(smem_ref, o_ref.at[jax.lax.axis_index("cluster")])
+  plgpu.copy_smem_to_gmem(smem_ref, o_ref.at[openarchx.lax.axis_index("cluster")])
   plgpu.wait_smem_to_gmem(0)
 
 x = jnp.arange(128, dtype=jnp.float32)
@@ -864,7 +864,7 @@ def body(out_ref):
     pl.semaphore_wait(sem_ref)  # Block 1 waits
     out_ref[...] = jnp.ones_like(out_ref)
 
-out_shape = jax.ShapeDtypeStruct((128,), jnp.float32)
+out_shape = openarchx.ShapeDtypeStruct((128,), jnp.float32)
 plgpu.kernel(body, out_shape=out_shape, grid=(2,), grid_names=("x",))()
 ```
 
@@ -979,12 +979,12 @@ reads them. We triple-buffer the SMEM region to allow more asynchrony between th
 threads:
 
 ```python
-tid = jax.lax.axis_index("thread")
+tid = openarchx.lax.axis_index("thread")
 assert queue.shape == (buffering, *item_shape)
 assert produced.shape == consumed.shape == (buffering,)
 
 def thread0_body(i, _):
-  slot = jax.lax.rem(i, buffering)
+  slot = openarchx.lax.rem(i, buffering)
   @pl.when(i >= buffering)
   def _await_consumed():
     plgpu.barrier_wait(consumed.at[slot])  # Wait for consumption of the value before overwriting it
@@ -993,14 +993,14 @@ def thread0_body(i, _):
   plgpu.barrier_arrive(produced.at[slot])  # Signal the value is ready
   # Option 2: Produce the value through async_copy
   # plgpu.copy_gmem_to_smem(..., queue.at[slot], barrier=produced.at[slot])
-pl.when(tid == 0)(lambda: jax.lax.fori_loop(0, steps, thread0_body, None))
+pl.when(tid == 0)(lambda: openarchx.lax.fori_loop(0, steps, thread0_body, None))
 
 def thread1_body(i, _):
-  slot = jax.lax.rem(i, buffering)
+  slot = openarchx.lax.rem(i, buffering)
   plgpu.barrier_wait(produced.at[slot])  # Wait for the value to be ready
   consume(queue[slot])  # Load and compute
   plgpu.barrier_arrive(consumed.at[slot])  # Signal that the value is consumed
-pl.when(tid == 1)(lambda: jax.lax.fori_loop(0, steps, thread1_body, None))
+pl.when(tid == 1)(lambda: openarchx.lax.fori_loop(0, steps, thread1_body, None))
 ```
 
 (awaiting-tcgen05-instructions)=
@@ -1023,7 +1023,7 @@ reordering mentioned above.
 
 Unlike in older GPUs, the only way to observe the completion of
 Blackwell-generation TensorCore instructions is to pass in a `Barrier` reference
-to the {py:func}`plgpu.tcgen05_mma <jax.experimental.pallas.mosaic_gpu.tcgen05_mma>`
+to the {py:func}`plgpu.tcgen05_mma <openarchx.experimental.pallas.mosaic_gpu.tcgen05_mma>`
 function. Once the MMA is complete, the TensorCore will arrive on the barrier.
 
 Note that this use of `Barrier`s requires that they are created with
@@ -1106,11 +1106,11 @@ use `Barrier`s, while for cluster synchronization it is preferable to use
 `ClusterBarrier`s. Semaphores are implemented as 32-bit atomic counters located in
 GMEM that support the following operations:
 
-* {py:func}`pl.semaphore_signal <jax.experimental.pallas.semaphore_signal>`,
+* {py:func}`pl.semaphore_signal <openarchx.experimental.pallas.semaphore_signal>`,
   which atomically increments the semaphore. Any effects performed by the thread
   before the signal (including reads or writes to remote memory over NVLINK) are
   guaranteed to complete before the signal is visible on the target device.
-* {py:func}`pl.semaphore_wait <jax.experimental.pallas.semaphore_wait>`, which
+* {py:func}`pl.semaphore_wait <openarchx.experimental.pallas.semaphore_wait>`, which
   blocks the thread until the semaphore reaches _at least_ the desired value, at
   which point the value is atomically decreased and the thread is awoken. The
   function can be optionally called with `decrement=False`, which will wake the
@@ -1129,9 +1129,9 @@ def exchange_shards(x_ref, y_ref, done_sem):
   pl.semaphore_signal(done_sem, device_id=other_dev_id)  # Signal that the write is complete
   pl.semaphore_wait(done_sem)  # Wait for the other device to write to our memory
 
-mesh = jax.make_mesh((2,), ("x",))
-y = jax.jit(
-    jax.shard_map(
+mesh = openarchx.make_mesh((2,), ("x",))
+y = openarchx.jit(
+    openarchx.shard_map(
       lambda x: plgpu.kernel(exchange_shards, out_shape=x,
                              scratch_shapes=[plgpu.Semaphore.REGULAR])(x),
       mesh=mesh, in_specs=P("x"), out_specs=P("x"), check_vma=False,
@@ -1154,8 +1154,8 @@ away most of the implementation details.
 ### Directly using the cluster launch control API
 
 Mosaic GPU directly exposes the low-level cluster launch control API as two
-functions: {py:func}`plgpu.try_cluster_cancel <jax.experimental.pallas.mosaic_gpu.try_cluster_cancel>`
-and {py:func}`plgpu.query_cluster_cancel <jax.experimental.pallas.mosaic_gpu.query_cluster_cancel>`.
+functions: {py:func}`plgpu.try_cluster_cancel <openarchx.experimental.pallas.mosaic_gpu.try_cluster_cancel>`
+and {py:func}`plgpu.query_cluster_cancel <openarchx.experimental.pallas.mosaic_gpu.query_cluster_cancel>`.
 `try_cluster_cancel` is an asynchronous operation that will atomically attempt
 to cancel the launch of an available block, and place the result in a Ref.
 The result Ref should be a scratch Ref allocated via
@@ -1190,7 +1190,7 @@ def kernel(result_ref, barrier_ref):
 It is important to ensure proper synchronization on all threads throughout the
 cluster. In most cases when canceling multiple blocks, you may need to
 double-buffer the result and barrier to ensure no race conditions occur. For
-this reason we recommend using the {py:func}`plgpu.dynamic_scheduling_loop <jax.experimental.pallas.mosaic_gpu.dynamic_scheduling_loop>`
+this reason we recommend using the {py:func}`plgpu.dynamic_scheduling_loop <openarchx.experimental.pallas.mosaic_gpu.dynamic_scheduling_loop>`
 helper function.
 ```
 
@@ -1198,7 +1198,7 @@ helper function.
 
 A common pattern when using dynamic work scheduling is to continuously poll
 and execute work within the kernel body until there are no more work left, and
-then exit the kernel. The {py:func}`plgpu.dynamic_scheduling_loop <jax.experimental.pallas.mosaic_gpu.dynamic_scheduling_loop>`
+then exit the kernel. The {py:func}`plgpu.dynamic_scheduling_loop <openarchx.experimental.pallas.mosaic_gpu.dynamic_scheduling_loop>`
 helper function implements exactly this pattern.
 
 ```python
@@ -1217,7 +1217,7 @@ kernel where the grid is set to the number of cores). Each core running
 this loop will continuously query the next available block of work and
 the loop will terminate when the entire grid has been scheduled.
 The signature of the body function is identical to the one used in
-{py:func}`plgpu.nd_loop <jax.experimental.pallas.mosaic_gpu.nd_loop>` (which
+{py:func}`plgpu.nd_loop <openarchx.experimental.pallas.mosaic_gpu.nd_loop>` (which
 is used for normal persistent kernels) and takes in a `loop_info` dataclass
 that contains iteration info, and optionally supports carry values.
 
@@ -1230,7 +1230,7 @@ which is what Mosaic uses to implement them.
 
 ### GMEM to SMEM copies
 
-To schedule an asynchronous GMEM to SMEM copy, use {py:func}`plgpu.copy_gmem_to_smem <jax.experimental.pallas.mosaic_gpu.copy_gmem_to_smem>`. The function takes three operands: a source ref,
+To schedule an asynchronous GMEM to SMEM copy, use {py:func}`plgpu.copy_gmem_to_smem <openarchx.experimental.pallas.mosaic_gpu.copy_gmem_to_smem>`. The function takes three operands: a source ref,
 a destination ref and a `Barrier`. Once the copy is complete, a single arrival will
 be observed on the barrier, as if `plgpu.barrier_arrive(barrier)` was called by a background thread:
 
@@ -1331,9 +1331,9 @@ and the SMEM data has been read out, implying that it can safely overwrite it.
 
 ### SMEM to GMEM copies
 
-To schedule an asynchronous GMEM to SMEM copy, use {py:func}`plgpu.copy_smem_to_gmem <jax.experimental.pallas.mosaic_gpu.copy_smem_to_gmem>`. As opposed to the other direction, this primitive
+To schedule an asynchronous GMEM to SMEM copy, use {py:func}`plgpu.copy_smem_to_gmem <openarchx.experimental.pallas.mosaic_gpu.copy_smem_to_gmem>`. As opposed to the other direction, this primitive
 only takes in the source and destination references. To await the completion of
-the copy, use the {py:func}`plgpu.wait_smem_to_gmem <jax.experimental.pallas.mosaic_gpu.wait_smem_to_gmem>`.
+the copy, use the {py:func}`plgpu.wait_smem_to_gmem <openarchx.experimental.pallas.mosaic_gpu.wait_smem_to_gmem>`.
 
 The synchronization scheme for SMEM to GMEM copies is a little unexpected in that
 they cannot be awaited in arbitrary orders. `plgpu.wait_smem_to_gmem` takes as
@@ -1371,7 +1371,7 @@ the data sent to GMEM just yet.
 #### Grouping multiple copies
 
 When `copy_smem_to_gmem` receives `commit_group=False` as an argument, it cannot
-be awaited until {py:func}`plgpu.commit_group <jax.experimental.pallas.mosaic_gpu.commit_group>`
+be awaited until {py:func}`plgpu.commit_group <openarchx.experimental.pallas.mosaic_gpu.commit_group>`
 is called explicitly, or another `copy_smem_to_gmem` without that argument is issued.
 All SMEM to GMEM copies since the last commit are grouped together as a single awaitable unit:
 
@@ -1397,7 +1397,7 @@ has to be indexed with that array using the `.at` operator:
 ```python
 @functools.partial(
     self.pallas_call,
-    out_shape=jax.ShapeDtypeStruct(out_shape, dtype),
+    out_shape=openarchx.ShapeDtypeStruct(out_shape, dtype),
     out_specs=plgpu.BlockSpec(memory_space=plgpu.SMEM, transforms=transforms),
     in_specs=(
         pl.BlockSpec(memory_space=plgpu.GMEM),
@@ -1431,9 +1431,9 @@ def exchange_shards(x_ref, y_ref, smem_ref, local_barrier, done_sem):
   pl.semaphore_signal(done_sem, device_id=other_dev_id)  # Signal that the write is complete
   pl.semaphore_wait(done_sem)  # Wait for the other device to write to our memory
 
-mesh = jax.make_mesh((2,), ("x",))
-y = jax.jit(
-    jax.shard_map(
+mesh = openarchx.make_mesh((2,), ("x",))
+y = openarchx.jit(
+    openarchx.shard_map(
       lambda x: plgpu.kernel(
           exchange_shards,
           out_shape=x,
@@ -1481,7 +1481,7 @@ generated low-level code:
 
 ## Calling kernels from PyTorch
 
-The {py:func}`plgpu.as_torch_kernel <jax.experimental.pallas.mosaic_gpu.as_torch_kernel>`
+The {py:func}`plgpu.as_torch_kernel <openarchx.experimental.pallas.mosaic_gpu.as_torch_kernel>`
 decorator wraps a Pallas:MGPU kernel to allow invoking it with PyTorch tensors.
 It accepts CUDA tensors as inputs and returns newly allocated CUDA tensors
 on the same device.
@@ -1490,12 +1490,12 @@ Example:
 
 ```python
 import functools
-import jax
-import jax.numpy as jnp
+import openarchx
+import openarchx.numpy as jnp
 import torch
 
 @functools.partial(
-    pl.pallas_call, out_shape=jax.ShapeDtypeStruct([128], jnp.int32)
+    pl.pallas_call, out_shape=openarchx.ShapeDtypeStruct([128], jnp.int32)
 )
 def add_kernel(x_ref, y_ref, o_ref):
   o_ref[...] = x_ref[...] + y_ref[...]
@@ -1507,4 +1507,4 @@ out = plgpu.as_torch_kernel(add_kernel)(x, y)
 
 `plgpu.as_torch_kernel` only supports functions that contain a single kernel
 invocation (e.g. via `pl.pallas_call` or `plgpu.kernel`), and no calls to
-other JAX operations, e.g. from {mod}`jax.numpy`.
+other OPENARCHX operations, e.g. from {mod}`openarchx.numpy`.

@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors.
+# Copyright 2025 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -17,16 +17,16 @@ from absl.testing import absltest
 
 import re
 import numpy as np
-import jax
-import jax.numpy as jnp
-import jax.ad_checkpoint
-from jax.sharding import Mesh
-from jax.sharding import PartitionSpec, NamedSharding
-from jax._src import config
-from jax._src import dtypes as _dtypes
-from jax._src import test_util as jtu
-from jax._src.cudnn.fused_attention_stablehlo import check_cudnn_version
-from jax._src.cudnn.scaled_matmul_stablehlo import (
+import openarchx
+import openarchx.numpy as jnp
+import openarchx.ad_checkpoint
+from openarchx.sharding import Mesh
+from openarchx.sharding import PartitionSpec, NamedSharding
+from openarchx._src import config
+from openarchx._src import dtypes as _dtypes
+from openarchx._src import test_util as jtu
+from openarchx._src.cudnn.fused_attention_stablehlo import check_cudnn_version
+from openarchx._src.cudnn.scaled_matmul_stablehlo import (
     scaled_matmul_wrapper,
     scaled_dot_general_wrapper,
     shape_normalization,
@@ -111,16 +111,16 @@ def generate_quantized_tensors(
       compute_dtype=dtype,
   )
 
-  k1, k2 = jax.random.split(jax.random.key(123), 2)
+  k1, k2 = openarchx.random.split(openarchx.random.key(123), 2)
 
   a = cast_to_representable(
-      jax.random.uniform(
+      openarchx.random.uniform(
           k1, (batch, lhs_non_contract, contract), minval=-1.0, dtype=dtype
       ),
       configs[0].data_type,
   )
   b = cast_to_representable(
-      jax.random.uniform(
+      openarchx.random.uniform(
           k2, (batch, rhs_non_contract, contract), minval=-1.0, dtype=dtype
       ),
       configs[1].data_type,
@@ -144,12 +144,12 @@ def shard_and_device_put(
   a_named_sharding = NamedSharding(mesh, a_spec)
   b_named_sharding = NamedSharding(mesh, b_spec)
 
-  a = jax.device_put(a, a_named_sharding)
-  b = jax.device_put(b, b_named_sharding)
+  a = openarchx.device_put(a, a_named_sharding)
+  b = openarchx.device_put(b, b_named_sharding)
   if a_scales is not None:
-    a_scales = jax.device_put(a_scales, a_named_sharding)
+    a_scales = openarchx.device_put(a_scales, a_named_sharding)
   if b_scales is not None:
-    b_scales = jax.device_put(b_scales, b_named_sharding)
+    b_scales = openarchx.device_put(b_scales, b_named_sharding)
 
   in_shardings = (
       a_named_sharding,
@@ -206,15 +206,15 @@ def dequantize_nvfp4_tensor(x, scale, output_type, config):
   return scaled.reshape(x.shape)
 
 def generate_nvfp4_quantized_tensors(dot_config, output_type, enable_grad_clip=False):
-  k1, k2 = jax.random.split(jax.random.key(0), 2)
+  k1, k2 = openarchx.random.split(openarchx.random.key(0), 2)
 
   a_shape, b_shape, dimension_numbers = dot_config
   (a_contract, b_contract), (a_batch, b_batch) = dimension_numbers
   a_dn = (a_contract, a_batch)
   b_dn = (b_contract, b_batch)
 
-  a_raw = jax.random.uniform(k1, a_shape, minval=-1.0, dtype=output_type)
-  b_raw = jax.random.uniform(k2, b_shape, minval=-1.0, dtype=output_type)
+  a_raw = openarchx.random.uniform(k1, a_shape, minval=-1.0, dtype=output_type)
+  b_raw = openarchx.random.uniform(k2, b_shape, minval=-1.0, dtype=output_type)
   a = shape_normalization(a_raw, a_dn)
   b = shape_normalization(b_raw, b_dn)
 
@@ -253,7 +253,7 @@ def create_mxfp8_configs():
 
 def get_hlo_text(in_shardings, block_scale_configs):
   mesh_names = ("dp", "tp")
-  devices = np.array(jax.local_devices()[:4]).reshape((2, 2))
+  devices = np.array(openarchx.local_devices()[:4]).reshape((2, 2))
   mesh = Mesh(devices, mesh_names)
   _, _, a_q, b_q, a_scales, b_scales = generate_quantized_tensors(
       2, 512, 1024, 512, block_scale_configs,
@@ -263,7 +263,7 @@ def get_hlo_text(in_shardings, block_scale_configs):
     a_q, b_q, a_scales, b_scales, in_shardings = shard_and_device_put(
         mesh, in_shardings[0], in_shardings[1], a_q, b_q, a_scales, b_scales
     )
-    pjit_fn = jax.jit(scaled_matmul_wrapper, in_shardings=in_shardings)
+    pjit_fn = openarchx.jit(scaled_matmul_wrapper, in_shardings=in_shardings)
     hlo = pjit_fn.lower(a_q, b_q, a_scales, b_scales).compile()
   return hlo.as_text()
 
@@ -287,7 +287,7 @@ class ScaledMatmulTest(jtu.JaxTestCase):
   )
   @jtu.run_on_devices("cuda")
   def test_collectives(self, in_shardings, block_scale_configs):
-    if jtu.device_under_test() != "gpu" or len(jax.local_devices()) < 4:
+    if jtu.device_under_test() != "gpu" or len(openarchx.local_devices()) < 4:
       self.skipTest("Partition Test enabled for at least 4 GPUs")
 
     expected_hlo = sharding_configs[in_shardings][0]
@@ -332,7 +332,7 @@ class ScaledMatmulTest(jtu.JaxTestCase):
       gs = a_gs * b_gs
       return (out * gs).astype(out_type)
 
-    j_scaled_matmul = jax.jit(partial(wrapper, out_type=dtype))
+    j_scaled_matmul = openarchx.jit(partial(wrapper, out_type=dtype))
     hlo_text = (
         j_scaled_matmul.lower(a_q, b_q, a_s, b_s)
         .compile()
@@ -376,7 +376,7 @@ class ScaledMatmulTest(jtu.JaxTestCase):
           preferred_element_type=out_type,
       )
 
-    j_scaled_matmul = jax.jit(partial(wrapper, out_type=dtype))
+    j_scaled_matmul = openarchx.jit(partial(wrapper, out_type=dtype))
     hlo_text = (
         j_scaled_matmul.lower(a_q, b_q, a_scales, b_scales)
         .compile()
@@ -401,14 +401,14 @@ class ScaledMatmulTest(jtu.JaxTestCase):
   )
   @jtu.run_on_devices("cuda")
   def test_scaled_matmul_sharded(self, in_shardings, block_scale_configs):
-    if len(jax.local_devices()) < 4:
+    if len(openarchx.local_devices()) < 4:
       self.skipTest("Require at least 4 devices to run sharding tests.")
     batch, contract, non_contract = 2, 1024, 256
     a, b, a_q, b_q, a_scales, b_scales = generate_quantized_tensors(
         batch, non_contract, contract, non_contract, block_scale_configs,
     )
 
-    devices = np.array(jax.local_devices()[:4])
+    devices = np.array(openarchx.local_devices()[:4])
     devices = devices.reshape((2, 2))
     expected_output_spec = sharding_configs[in_shardings][1]
 
@@ -426,7 +426,7 @@ class ScaledMatmulTest(jtu.JaxTestCase):
       )
 
       args = [a_q, b_q, a_scales, b_scales]
-      j_scaled_matmul = jax.jit(
+      j_scaled_matmul = openarchx.jit(
           scaled_matmul_wrapper, in_shardings=input_shardings
       )
       hlo_compiled = j_scaled_matmul.lower(*args).compile()
@@ -435,9 +435,9 @@ class ScaledMatmulTest(jtu.JaxTestCase):
       )
       self.assertRegex(hlo_compiled.as_text(), hlo_pattern)
 
-      j_ref = jax.jit(
+      j_ref = openarchx.jit(
           partial(
-              jax.lax.dot_general,
+              openarchx.lax.dot_general,
               dimension_numbers=(([2], [2]), ([0], [0])),
           ),
           in_shardings=input_shardings[:2],
@@ -478,9 +478,9 @@ class ScaledDotGeneralTest(jtu.JaxTestCase):
   def test_quantize_nvfp4(self, shape):
     # To test the q-dq logic is valid with XLA
     output_type = jnp.float32
-    k1, k2 = jax.random.split(jax.random.key(0), 2)
+    k1, k2 = openarchx.random.split(openarchx.random.key(0), 2)
 
-    a = jax.random.uniform(k1, shape, minval=1.0, maxval=8.0, dtype=output_type)
+    a = openarchx.random.uniform(k1, shape, minval=1.0, maxval=8.0, dtype=output_type)
 
     config, = create_nvfp4_configs([a])
 
@@ -488,7 +488,7 @@ class ScaledDotGeneralTest(jtu.JaxTestCase):
       a_nvfp4, a_scale = quantize(a, config)
       return a_nvfp4, a_scale
 
-    out_q, scale = jax.jit(fn)(a)
+    out_q, scale = openarchx.jit(fn)(a)
     out_q_ref, scale_ref = fn(a)
     self.assertArraysAllClose(out_q, out_q_ref, rtol=1e-5, atol=1e-5)
     self.assertArraysAllClose(scale, scale_ref, rtol=1e-5, atol=1e-5)
@@ -501,7 +501,7 @@ class ScaledDotGeneralTest(jtu.JaxTestCase):
   @jtu.run_on_devices("cuda")
   def test_quantize_requires_global_scale(self, value):
     output_type = jnp.float32
-    k1, k2 = jax.random.split(jax.random.key(0), 2)
+    k1, k2 = openarchx.random.split(openarchx.random.key(0), 2)
 
     a = jnp.array([value]*16)
     config, = create_nvfp4_configs([a])
@@ -540,7 +540,7 @@ class ScaledDotGeneralTest(jtu.JaxTestCase):
       )
       return jnp.sum(y)
 
-    j_train = jax.jit(jax.value_and_grad(fwd, argnums=[0, 1]))
+    j_train = openarchx.jit(openarchx.value_and_grad(fwd, argnums=[0, 1]))
     _, (x_grad, w_grad) = j_train(a_raw, b_raw)
 
     data_max = jnp.finfo(jnp.float4_e2m1fn).max.astype(output_type)
@@ -605,7 +605,7 @@ class ScaledDotGeneralTest(jtu.JaxTestCase):
     dimension_numbers = configs[2]
     is_training = configs[-1]
     def fwd(a, b, is_ref=False, use_normalized=False):
-      fn = jax.lax.dot_general if is_ref else scaled_dot_general
+      fn = openarchx.lax.dot_general if is_ref else scaled_dot_general
       if is_ref and use_normalized:
         dms = (([2], [2]), ([0], [0]))
       else:
@@ -617,12 +617,12 @@ class ScaledDotGeneralTest(jtu.JaxTestCase):
       return jnp.sum(y) if is_training else y
 
     if is_training:
-      j_train = jax.jit(jax.value_and_grad(fwd, argnums=[0, 1]))
-      j_train_ref = jax.jit(
-          jax.value_and_grad(partial(fwd, is_ref=True), argnums=[0, 1])
+      j_train = openarchx.jit(openarchx.value_and_grad(fwd, argnums=[0, 1]))
+      j_train_ref = openarchx.jit(
+          openarchx.value_and_grad(partial(fwd, is_ref=True), argnums=[0, 1])
       )
-      j_train_fwd_ref = jax.jit(
-          jax.value_and_grad(
+      j_train_fwd_ref = openarchx.jit(
+          openarchx.value_and_grad(
               partial(fwd, is_ref=True, use_normalized=True), argnums=[0, 1]
           )
       )
@@ -644,8 +644,8 @@ class ScaledDotGeneralTest(jtu.JaxTestCase):
       self.assertArraysAllClose(x_grad, x_grad_ref, rtol=1e-2, atol=1e1)
       self.assertArraysAllClose(w_grad, w_grad_ref, rtol=1e-2, atol=1e1)
     else:
-      j_inference = jax.jit(fwd)
-      j_inference_ref = jax.jit(partial(fwd, is_ref=True, use_normalized=True))
+      j_inference = openarchx.jit(fwd)
+      j_inference_ref = openarchx.jit(partial(fwd, is_ref=True, use_normalized=True))
       out = j_inference(a_raw, b_raw)
       out_ref = jnp.reshape(j_inference_ref(a_dq, b_dq), out.shape)
       self.assertArraysAllClose(out, out_ref, rtol=1e-2, atol=2e-1)
@@ -674,15 +674,15 @@ class ScaledDotGeneralTest(jtu.JaxTestCase):
         scale=jnp.ones((1,)),
         compute_dtype=jnp.float32,
     )
-    k1, k2 = jax.random.split(jax.random.key(0), 2)
+    k1, k2 = openarchx.random.split(openarchx.random.key(0), 2)
 
     a_shape, b_shape, dimension_numbers, is_training = configs
     a = cast_to_representable(
-        jax.random.uniform(k1, a_shape, minval=-1.0, dtype=output_type),
+        openarchx.random.uniform(k1, a_shape, minval=-1.0, dtype=output_type),
         self.block_scale_configs[0].data_type,
     )
     b = cast_to_representable(
-        jax.random.uniform(k2, b_shape, minval=-1.0, dtype=output_type),
+        openarchx.random.uniform(k2, b_shape, minval=-1.0, dtype=output_type),
         self.block_scale_configs[1].data_type,
     )
 
@@ -691,16 +691,16 @@ class ScaledDotGeneralTest(jtu.JaxTestCase):
         configs=self.block_scale_configs
     )
     def fwd(a, b, is_ref=False):
-      fn = jax.lax.dot_general if is_ref else scaled_dot_general
+      fn = openarchx.lax.dot_general if is_ref else scaled_dot_general
       y = fn(a, b, dimension_numbers,
              preferred_element_type=output_type)
       return jnp.sum(y)
 
     if is_training:
-      j_train = jax.jit(jax.value_and_grad(fwd, argnums=[0, 1]))
+      j_train = openarchx.jit(openarchx.value_and_grad(fwd, argnums=[0, 1]))
 
-      j_train_ref = jax.jit(
-          jax.value_and_grad(partial(fwd, is_ref=True), argnums=[0, 1])
+      j_train_ref = openarchx.jit(
+          openarchx.value_and_grad(partial(fwd, is_ref=True), argnums=[0, 1])
       )
       out, (x_grad, w_grad) = j_train(a, b)
       out_ref, (x_grad_ref, w_grad_ref) = j_train_ref(a, b)
@@ -709,8 +709,8 @@ class ScaledDotGeneralTest(jtu.JaxTestCase):
       self.assertArraysAllClose(x_grad, x_grad_ref, rtol=1e-2, atol=1e1)
       self.assertArraysAllClose(w_grad, w_grad_ref, rtol=1e-2, atol=1e1)
     else:
-      j_inference = jax.jit(fwd)
-      j_inference_ref = jax.jit(partial(fwd, is_ref=True))
+      j_inference = openarchx.jit(fwd)
+      j_inference_ref = openarchx.jit(partial(fwd, is_ref=True))
       out = j_inference(a, b)
       out_ref = j_inference_ref(a, b)
       self.assertArraysAllClose(out, out_ref, rtol=1e-2, atol=1e-2)
@@ -718,7 +718,7 @@ class ScaledDotGeneralTest(jtu.JaxTestCase):
   @jtu.sample_product(in_shardings=sharding_configs)
   @jtu.run_on_devices("cuda")
   def test_dot_general_sharded(self, in_shardings):
-    if len(jax.local_devices()) < 4:
+    if len(openarchx.local_devices()) < 4:
       self.skipTest("Require at least 4 devices to run sharding tests.")
 
     cast_to_representable = partial(
@@ -731,13 +731,13 @@ class ScaledDotGeneralTest(jtu.JaxTestCase):
     a_shape = (2, 128, 512)
     b_shape = (2, 256, 512)
 
-    k1, k2 = jax.random.split(jax.random.key(0), 2)
+    k1, k2 = openarchx.random.split(openarchx.random.key(0), 2)
     a = cast_to_representable(
-        jax.random.uniform(k1, a_shape, minval=-1.0, dtype=jnp.float32),
+        openarchx.random.uniform(k1, a_shape, minval=-1.0, dtype=jnp.float32),
         self.block_scale_configs[0].data_type,
     )
     b = cast_to_representable(
-        jax.random.uniform(k2, b_shape, minval=-1.0, dtype=jnp.float32),
+        openarchx.random.uniform(k2, b_shape, minval=-1.0, dtype=jnp.float32),
         self.block_scale_configs[1].data_type,
     )
 
@@ -746,14 +746,14 @@ class ScaledDotGeneralTest(jtu.JaxTestCase):
         configs=self.block_scale_configs
     )
     def fwd(a, b, is_ref=False):
-      fn = jax.lax.dot_general if is_ref else scaled_dot_general
+      fn = openarchx.lax.dot_general if is_ref else scaled_dot_general
       y = fn(a, b, dimension_numbers)
       # Use a little complex loss function to avoid constant grads, whose
       # sharding info might be optimized off and then cause issue with the
       # custom scaled_matmul op.
       return jnp.sum(jnp.tanh(y))
 
-    devices = np.array(jax.local_devices()[:4])
+    devices = np.array(openarchx.local_devices()[:4])
     devices = devices.reshape((2, 2))
     with Mesh(devices, ("dp", "tp")) as mesh:
       a, b, input_shardings = (
@@ -766,11 +766,11 @@ class ScaledDotGeneralTest(jtu.JaxTestCase):
           )
       )
 
-      j_train = jax.jit(jax.value_and_grad(partial(fwd), argnums=[0, 1]),
+      j_train = openarchx.jit(openarchx.value_and_grad(partial(fwd), argnums=[0, 1]),
                         in_shardings=input_shardings)
 
-      j_train_ref = jax.jit(
-          jax.value_and_grad(partial(fwd, is_ref=True), argnums=[0, 1]),
+      j_train_ref = openarchx.jit(
+          openarchx.value_and_grad(partial(fwd, is_ref=True), argnums=[0, 1]),
           in_shardings=input_shardings
       )
       out, (x_grad, w_grad) = j_train(a, b)
@@ -794,18 +794,18 @@ class ScaledDotGeneralTest(jtu.JaxTestCase):
         scale=jnp.ones((1,)),
         compute_dtype=jnp.float32,
     )
-    k1, k2 = jax.random.split(jax.random.key(0), 2)
+    k1, k2 = openarchx.random.split(openarchx.random.key(0), 2)
 
     a_shape, b_shape, vmap_axes = configs
     a_axis, b_axis, o_axis = vmap_axes
     dimension_numbers = (([1], [1]), ([], []))
 
     a = cast_to_representable(
-        jax.random.uniform(k1, a_shape, minval=-1.0, dtype=jnp.float32),
+        openarchx.random.uniform(k1, a_shape, minval=-1.0, dtype=jnp.float32),
         self.block_scale_configs[0].data_type,
     )
     b = cast_to_representable(
-        jax.random.uniform(k2, b_shape, minval=-1.0, dtype=jnp.float32),
+        openarchx.random.uniform(k2, b_shape, minval=-1.0, dtype=jnp.float32),
         self.block_scale_configs[1].data_type,
     )
 
@@ -814,17 +814,17 @@ class ScaledDotGeneralTest(jtu.JaxTestCase):
         configs=self.block_scale_configs
     )
     def fwd(a, b, is_ref=False):
-      fn = jax.vmap(
-          jax.lax.dot_general if is_ref else scaled_dot_general,
+      fn = openarchx.vmap(
+          openarchx.lax.dot_general if is_ref else scaled_dot_general,
           in_axes=(a_axis, b_axis, None),
           out_axes=o_axis,
       )
       y = fn(a, b, dimension_numbers)
       return jnp.sum(y)
 
-    j_train = jax.jit(jax.value_and_grad(fwd, argnums=[0, 1]))
-    j_train_ref = jax.jit(
-        jax.value_and_grad(partial(fwd, is_ref=True), argnums=[0, 1])
+    j_train = openarchx.jit(openarchx.value_and_grad(fwd, argnums=[0, 1]))
+    j_train_ref = openarchx.jit(
+        openarchx.value_and_grad(partial(fwd, is_ref=True), argnums=[0, 1])
     )
     out, (x_grad, w_grad) = j_train(a, b)
     out_ref, (x_grad_ref, w_grad_ref) = j_train_ref(a, b)
@@ -850,9 +850,9 @@ class ScaledDotGeneralTest(jtu.JaxTestCase):
 
     # First check that with "nothing_saveable" policy, the backwards pass
     # recomputes the scaled matmul.
-    nothing_saved_f = jax.checkpoint(
-        f, policy=jax.checkpoint_policies.nothing_saveable)
-    _, nothing_saved_f_vjp = jax.vjp(nothing_saved_f, input)
+    nothing_saved_f = openarchx.checkpoint(
+        f, policy=openarchx.checkpoint_policies.nothing_saveable)
+    _, nothing_saved_f_vjp = openarchx.vjp(nothing_saved_f, input)
     jaxpr = str(nothing_saved_f_vjp.jaxpr)
     self.assertEqual(jaxpr.count(' scaled_matmul_wrapper'), 1)
     # Check that the custom backward for scaled_matmul is used.
@@ -860,9 +860,9 @@ class ScaledDotGeneralTest(jtu.JaxTestCase):
 
     # With "checkpoint_dots" policy, the backwards pass should reuse
     # the scaled matmul from the forward pass, so it should be missing from vjp.
-    saved_dots_f = jax.checkpoint(
-        f, policy=jax.checkpoint_policies.checkpoint_dots)
-    _, saved_dots_f_vjp = jax.vjp(saved_dots_f, input)
+    saved_dots_f = openarchx.checkpoint(
+        f, policy=openarchx.checkpoint_policies.checkpoint_dots)
+    _, saved_dots_f_vjp = openarchx.vjp(saved_dots_f, input)
     jaxpr = str(saved_dots_f_vjp.jaxpr)
     self.assertEqual(jaxpr.count(' scaled_matmul_wrapper'), 0)
     # Check that the custom backward for scaled_matmul is used.
@@ -886,9 +886,9 @@ class ScaledDotGeneralTest(jtu.JaxTestCase):
 
     # Verify that scaled_matmul without batch dimensions
     # will be saved (i.e., not recomputed on backward pass).
-    checkpointed_f = jax.checkpoint(
-        f, policy=jax.checkpoint_policies.dots_with_no_batch_dims_saveable)
-    _, dot_saved_f_vjp = jax.vjp(checkpointed_f, input)
+    checkpointed_f = openarchx.checkpoint(
+        f, policy=openarchx.checkpoint_policies.dots_with_no_batch_dims_saveable)
+    _, dot_saved_f_vjp = openarchx.vjp(checkpointed_f, input)
     jaxpr = str(dot_saved_f_vjp.jaxpr)
     self.assertEqual(jaxpr.count(' scaled_matmul_wrapper'), 0)
     # Check that the custom backward for scaled_matmul is used.
@@ -896,7 +896,7 @@ class ScaledDotGeneralTest(jtu.JaxTestCase):
 
     # Scaled matmuls with batch dimensions will be recomputed
     # on backward pass. Let's verify that here.
-    _, dot_not_saved_f_vjp = jax.vjp(checkpointed_f, batched_input)
+    _, dot_not_saved_f_vjp = openarchx.vjp(checkpointed_f, batched_input)
     jaxpr = str(dot_not_saved_f_vjp.jaxpr)
     self.assertEqual(jaxpr.count(' scaled_matmul_wrapper'), 1)
     # Check that the custom backward for scaled_matmul is used.

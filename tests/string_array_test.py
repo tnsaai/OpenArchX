@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors.
+# Copyright 2025 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -14,10 +14,10 @@
 
 from absl.testing import absltest
 from absl.testing import parameterized
-import jax
-from jax import numpy as jnp
-from jax._src import config
-from jax._src import test_util as jtu
+import openarchx
+from openarchx import numpy as jnp
+from openarchx._src import config
+from openarchx._src import test_util as jtu
 import numpy as np
 
 config.parse_flags_with_absl()
@@ -29,7 +29,7 @@ class StringArrayTest(jtu.JaxTestCase):
   def make_test_string_array(self, device=None):
     """Makes and returns a simple 2x1 string array on the first CPU device."""
     if device is None:
-      cpu_devices = jax.devices("cpu")
+      cpu_devices = openarchx.devices("cpu")
       if len(cpu_devices) < 1:
         self.skipTest(
             "Skipping this test because no CPU devices are available."
@@ -39,7 +39,7 @@ class StringArrayTest(jtu.JaxTestCase):
     numpy_string_array = np.array(
         ["abcd", "efgh"], dtype=np.dtypes.StringDType()  # type: ignore
     )
-    jax_string_array = jax.device_put(numpy_string_array, device=device)
+    jax_string_array = openarchx.device_put(numpy_string_array, device=device)
     jax_string_array.block_until_ready()
     return jax_string_array
 
@@ -49,7 +49,7 @@ class StringArrayTest(jtu.JaxTestCase):
   )
   @jtu.run_on_devices("cpu")
   def test_single_device_array(self, asarray):
-    cpu_devices = jax.devices("cpu")
+    cpu_devices = openarchx.devices("cpu")
     if len(cpu_devices) < 1:
       self.skipTest("Skipping this test because no CPU devices are available.")
 
@@ -59,12 +59,12 @@ class StringArrayTest(jtu.JaxTestCase):
     if asarray:
       jax_string_array = jnp.asarray(numpy_string_array, device=cpu_devices[0])
     else:
-      jax_string_array = jax.device_put(
+      jax_string_array = openarchx.device_put(
           numpy_string_array, device=cpu_devices[0]
       )
     jax_string_array.block_until_ready()
 
-    array_read_back = jax.device_get(jax_string_array)
+    array_read_back = openarchx.device_get(jax_string_array)
     self.assertEqual(array_read_back.dtype, np.dtypes.StringDType())  # type: ignore
     np.testing.assert_array_equal(array_read_back, numpy_string_array)
 
@@ -74,7 +74,7 @@ class StringArrayTest(jtu.JaxTestCase):
   )
   @jtu.run_on_devices("cpu")
   def test_multi_device_array(self, asarray):
-    cpu_devices = jax.devices("cpu")
+    cpu_devices = openarchx.devices("cpu")
     if len(cpu_devices) < 2:
       self.skipTest(
           f"Skipping this test because only {len(cpu_devices)} host"
@@ -84,24 +84,24 @@ class StringArrayTest(jtu.JaxTestCase):
     numpy_string_array = np.array(
         [["abcd", "efgh"], ["ijkl", "mnop"]], dtype=np.dtypes.StringDType()  # type: ignore
     )
-    mesh = jax.sharding.Mesh(np.array(cpu_devices)[:2].reshape((2, 1)), ("x", "y"))
-    sharding = jax.sharding.NamedSharding(
-        mesh, jax.sharding.PartitionSpec("x", "y")
+    mesh = openarchx.sharding.Mesh(np.array(cpu_devices)[:2].reshape((2, 1)), ("x", "y"))
+    sharding = openarchx.sharding.NamedSharding(
+        mesh, openarchx.sharding.PartitionSpec("x", "y")
     )
 
     if asarray:
       jax_string_array = jnp.asarray(numpy_string_array, device=sharding)
     else:
-      jax_string_array = jax.device_put(numpy_string_array, device=sharding)
+      jax_string_array = openarchx.device_put(numpy_string_array, device=sharding)
     jax_string_array.block_until_ready()
 
-    array_read_back = jax.device_get(jax_string_array)
+    array_read_back = openarchx.device_get(jax_string_array)
     self.assertEqual(array_read_back.dtype, np.dtypes.StringDType())  # type: ignore
     np.testing.assert_array_equal(array_read_back, numpy_string_array)
 
   @jtu.run_on_devices("cpu")
   def test_dtype_conversions(self):
-    cpu_devices = jax.devices("cpu")
+    cpu_devices = openarchx.devices("cpu")
     if len(cpu_devices) < 1:
       self.skipTest("Skipping this test because no CPU devices are available.")
 
@@ -147,7 +147,7 @@ class StringArrayTest(jtu.JaxTestCase):
   )
   @jtu.skip_on_devices("cpu")
   def test_string_array_cannot_be_non_cpu_devices(self, asarray):
-    devices = jax.devices()
+    devices = openarchx.devices()
     if len(devices) < 1:
       self.skipTest("Skipping this test because no devices are available.")
 
@@ -160,36 +160,36 @@ class StringArrayTest(jtu.JaxTestCase):
       if asarray:
         jax_string_array = jnp.asarray(numpy_string_array, device=devices[0])
       else:
-        jax_string_array = jax.device_put(numpy_string_array, device=devices[0])
+        jax_string_array = openarchx.device_put(numpy_string_array, device=devices[0])
       jax_string_array.block_until_ready()
 
   def test_jit_fails_with_string_arrays(self):
-    f = jax.jit(lambda x: x)
+    f = openarchx.jit(lambda x: x)
     input_array = self.make_test_string_array()
     self.assertRaisesRegex(
         TypeError,
-        r"Argument.*is not a valid JAX type.",
+        r"Argument.*is not a valid OPENARCHX type.",
         lambda: f(input_array),
     )
 
   def test_grad_fails_with_string_arrays(self):
-    f = jax.grad(lambda x: x)
+    f = openarchx.grad(lambda x: x)
     input_array = self.make_test_string_array()
     self.assertRaisesRegex(
         TypeError,
-        r"Argument.*is not a valid JAX type.",
+        r"Argument.*is not a valid OPENARCHX type.",
         lambda: f(input_array),
     )
 
   def test_vmap_without_jit_works_with_string_arrays(self):
-    f = jax.vmap(lambda x: x)
+    f = openarchx.vmap(lambda x: x)
     input_array = self.make_test_string_array()
     output_array = f(input_array)
     self.assertEqual(output_array.dtype, input_array.dtype)
     np.testing.assert_array_equal(output_array, input_array)
 
   def test_vmap_with_jit_fails_with_string_arrays(self):
-    f = jax.vmap(lambda x: x + jnp.arange(2))
+    f = openarchx.vmap(lambda x: x + jnp.arange(2))
     input_array = self.make_test_string_array()
     self.assertRaisesRegex(
         ValueError,

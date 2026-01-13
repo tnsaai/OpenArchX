@@ -22,7 +22,7 @@ env:
 jobs:
   asan:
     # Don't execute in fork due to runner type
-    if: github.repository == 'jax-ml/jax'
+    if: github.repository == 'openarchx-ml/openarchx'
     runs-on: linux-x86-n4-64
     container:
       image: index.docker.io/library/ubuntu@sha256:b359f1067efa76f37863778f7b6d0e8d911e3ee8efa807ad01fbf5dc1ef9006b # ratchet:ubuntu:24.04
@@ -45,7 +45,7 @@ jobs:
             libffi-dev liblzma-dev
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
         with:
-          path: jax
+          path: openarchx
           persist-credentials: false
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
         with:
@@ -63,25 +63,25 @@ jobs:
           make -j64
           make install
           ${GITHUB_WORKSPACE}/cpythonasan/bin/python3 -m venv ${GITHUB_WORKSPACE}/venv
-      - name: Install JAX test requirements
+      - name: Install OPENARCHX test requirements
         env:
           ASAN_OPTIONS: detect_leaks=0
         run: |
           apt install -y xxd
           source ${GITHUB_WORKSPACE}/venv/bin/activate
-          cd jax
+          cd openarchx
           pip install uv~=0.5.30
           uv pip install -r build/test-requirements.txt
-      - name: Build and install JAX
+      - name: Build and install OPENARCHX
         env:
           ASAN_OPTIONS: detect_leaks=0
         run: |
           source ${GITHUB_WORKSPACE}/venv/bin/activate
-          cd jax
-          python build/build.py build --wheels=jaxlib --verbose \
+          cd openarchx
+          python build/build.py build --wheels=openarchxlib --verbose \
             --bazel_options=--color=yes \
             --bazel_options=--copt=-fsanitize=address
-          uv pip install dist/jaxlib-*.whl \
+          uv pip install dist/openarchxlib-*.whl \
             -e .
       - name: Run tests
         env:
@@ -92,7 +92,7 @@ jobs:
           PY_COLORS: 1
         run: |
           source ${GITHUB_WORKSPACE}/venv/bin/activate
-          cd jax
+          cd openarchx
           echo "JAX_NUM_GENERATED_CASES=$JAX_NUM_GENERATED_CASES"
           echo "JAX_ENABLE_X64=$JAX_ENABLE_X64"
           echo "JAX_SKIP_SLOW_TESTS=$JAX_SKIP_SLOW_TESTS"

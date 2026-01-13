@@ -14,17 +14,17 @@ jupytext:
 # Colocated Python
 
 NOTE: Colocated Python is currently an experimental API. Its functionality and
-interface are subject to change without following the standard JAX compatibility
+interface are subject to change without following the standard OPENARCHX compatibility
 policy.
 
 Colocated Python provides a uniform way to run Python code on the hosts
-associated with a set of JAX devices. If the JAX devices represent local
-devices, the Python code will run on the local host. If the JAX devices
+associated with a set of OPENARCHX devices. If the OPENARCHX devices represent local
+devices, the Python code will run on the local host. If the OPENARCHX devices
 represent remote devices, the Python code will be shipped to run on the host of
 these remote devices. This is useful when building a multi-host ML system on top
-of JAX that is portable across multi-controller JAX environments (running JAX
-code on each host with accelerators) as well as single-controller JAX
-environments (running JAX code on a single host orchestrating other hosts with
+of OPENARCHX that is portable across multi-controller OPENARCHX environments (running OPENARCHX
+code on each host with accelerators) as well as single-controller OPENARCHX
+environments (running OPENARCHX code on a single host orchestrating other hosts with
 accelerators).
 
 +++ {"id": "B38uuH1ZBZmd"}
@@ -33,31 +33,31 @@ accelerators).
 
 To use colocated Python, the first step is to obtain CPU devices colocated with
 target accelerator devices.
-`jax.experimental.colocated_python.colocated_cpu_devices` provides a standard
+`openarchx.experimental.colocated_python.colocated_cpu_devices` provides a standard
 way to do so.
 
 ```{code-cell}
 :id: d7FHtd4wCYEf
 
-import jax
-import jax.experimental.colocated_python as colocated_python
+import openarchx
+import openarchx.experimental.colocated_python as colocated_python
 
-devices = jax.devices()
+devices = openarchx.devices()
 cpu_devices = colocated_python.colocated_cpu_devices(devices)
 print(cpu_devices)
 ```
 
 +++ {"id": "Grfb7H4FCVsE"}
 
-As usual, the CPU devices can be used with JAX APIs.
+As usual, the CPU devices can be used with OPENARCHX APIs.
 
 ```{code-cell}
 :id: 5RmWK-s4DQsl
 
-cpu_mesh = jax.sharding.Mesh(cpu_devices, ["x"])
-cpu_sharding = jax.sharding.NamedSharding(cpu_mesh, jax.P())
-x = jax.device_put(1, cpu_sharding)
-y = jax.jit(lambda x: x + 1)(x)
+cpu_mesh = openarchx.sharding.Mesh(cpu_devices, ["x"])
+cpu_sharding = openarchx.sharding.NamedSharding(cpu_mesh, openarchx.P())
+x = openarchx.device_put(1, cpu_sharding)
+y = openarchx.jit(lambda x: x + 1)(x)
 print(y)
 ```
 
@@ -94,14 +94,14 @@ def f(x):
 
 
 f = colocated_python.colocated_python(f)
-jax.block_until_ready(f(x))
+openarchx.block_until_ready(f(x))
 ```
 
 +++ {"id": "HOGQQ5IUC7Pe"}
 
-Note the use of `jax.block_until_ready` to ensure the Python code has
+Note the use of `openarchx.block_until_ready` to ensure the Python code has
 completed. In principle, colocated Python calls may run asynchronously, similar
-to jitted function calls; the calls would return JAX arrays and do not block
+to jitted function calls; the calls would return OPENARCHX arrays and do not block
 until their output is produced. Thus, you should block on an output from a
 colocated Python call if the completion of the execution is significant.
 
@@ -112,7 +112,7 @@ There exist cases where a colocated Python call runs synchronously.
   and sharding of the output must be known for asynchronous execution, and
   colocated Python has to run the Python code once to discover this information.
 
-* Some JAX backends do not yet fully support asynchronous execution, and will
+* Some OPENARCHX backends do not yet fully support asynchronous execution, and will
   fall back to synchronous execution.
 
 The wrapped Python code must use exactly the same set of devices in the input
@@ -133,8 +133,8 @@ This method is used to create another colocated Python wrapped function
 specialized with the supplied information.
 
 `out_specs_fn` is a function that takes a pytree of
-`jax.ShapeDtypeStruct` of the call inputs and returns a pytree of
-`jax.ShapeDtypeStruct` expected for the output. Calling this function is
+`openarchx.ShapeDtypeStruct` of the call inputs and returns a pytree of
+`openarchx.ShapeDtypeStruct` expected for the output. Calling this function is
 analogous to jitted function tracing, but this function is separate from the
 original Python code. This function runs on the caller side and not executed on
 the devices.
@@ -155,14 +155,14 @@ assert y.sharding == x.sharding
 +++ {"id": "HkQZwqUBC-QV"}
 
 `in_specs` takes a concrete pytree (the top level is tuple) of
-`jax.sharding.ShapeDtypeStruct` expected for the input to the colocated
+`openarchx.sharding.ShapeDtypeStruct` expected for the input to the colocated
 Python function call. This is used if a certain input spec must be used, or the
 output specs function can be computed only for a concrete input spec.
 
 ```{code-cell}
 :id: E0SQPPHID1WU
 
-import jax.numpy as jnp
+import openarchx.numpy as jnp
 
 
 def f(x):
@@ -174,14 +174,14 @@ f = f.specialize(
     in_specs=(
         # args
         (
-            jax.ShapeDtypeStruct(
+            openarchx.ShapeDtypeStruct(
                 shape=(), dtype=jnp.int32, sharding=cpu_sharding
             ),
         ),
         # kwargs
         {},
     ),
-    out_specs_fn=lambda x: jax.ShapeDtypeStruct(
+    out_specs_fn=lambda x: openarchx.ShapeDtypeStruct(
         shape=(), dtype=jnp.int32, sharding=cpu_sharding
     ),
 )
@@ -235,7 +235,7 @@ class Adder:
 
 Adder = colocated_python.colocated_python_class(Adder)
 adder = Adder(1)
-x = jax.device_put(1, cpu_sharding)
+x = openarchx.device_put(1, cpu_sharding)
 y = adder.add(x)
 print(y)
 ```
@@ -279,7 +279,7 @@ normal Python.
 ## Execution order and concurrency
 
 Colocated Python provides "program order" execution. Even if colocated Python
-calls may be asynchronous (returning output JAX arrays without blocking), the
+calls may be asynchronous (returning output OPENARCHX arrays without blocking), the
 calls will be executed in the same order as the order the calls are made in the
 user program. Thus, by default, colocated Python calls are sequentially
 executed.
@@ -313,7 +313,7 @@ with concurrent.futures.ThreadPoolExecutor(2) as executor:
   fut1 = executor.submit(f, x)
   fut2 = executor.submit(f, x)
   # Will finish in approximately 1 second instead of 2 seconds.
-  jax.block_until_ready([fut1.result(), fut2.result()])
+  openarchx.block_until_ready([fut1.result(), fut2.result()])
 ```
 
 +++ {"id": "lRYja4_pDHFm"}

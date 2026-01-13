@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors.
+# Copyright 2025 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -19,13 +19,13 @@ from collections.abc import Callable
 
 from absl.testing import absltest
 from absl.testing import parameterized
-import jax
-from jax._src import config
-from jax._src import test_util as jtu
-from jax._src.lax import lax
-from jax._src.lib.mlir import ir
-from jax._src.lib.mlir.dialects import hlo
-import jax.numpy as jnp
+import openarchx
+from openarchx._src import config
+from openarchx._src import test_util as jtu
+from openarchx._src.lax import lax
+from openarchx._src.lib.mlir import ir
+from openarchx._src.lib.mlir.dialects import hlo
+import openarchx.numpy as jnp
 import numpy as np
 
 
@@ -205,12 +205,12 @@ class UnaryOpsAccuracyTest(jtu.JaxTestCase):
       *generate_test_cases(["exp", "expm1", "exp2", "log", "log1p", "tanh"])
   )
   def test_unary_ops_choose_impl(self, op, x, tp, **kwargs):
-    @jax.jit
+    @openarchx.jit
     def f_default(x):
       y = op(x, accuracy=tp.high)
       return y
 
-    @jax.jit
+    @openarchx.jit
     def f_accurate(x):
       y = op(x, accuracy=tp.low)
       return y
@@ -234,14 +234,14 @@ class UnaryOpsAccuracyTest(jtu.JaxTestCase):
       *generate_test_cases(["exp", "expm1", "exp2", "log", "log1p", "tanh"])
   )
   def test_unary_vmap(self, op, x, tp, min_error_val):
-    @jax.jit
+    @openarchx.jit
     def f(x, y):
       diff = lambda val: abs(
           op(val, accuracy=tp.high) - op(val, accuracy=tp.low)
       )
       return diff(x), diff(y)
 
-    diff_x, diff_y = jax.vmap(f, in_axes=(None, 0), out_axes=0)(
+    diff_x, diff_y = openarchx.vmap(f, in_axes=(None, 0), out_axes=0)(
         min_error_val, x
     )
     # diff(min_error_val) should be 0
@@ -263,19 +263,19 @@ class UnaryOpsAccuracyTest(jtu.JaxTestCase):
       *generate_test_cases(["exp", "expm1", "exp2"])
   )
   def test_diff_grad(self, op, x, tp, **kwargs):
-    @jax.jit
+    @openarchx.jit
     def f_default(x):
       default_op = op(x, accuracy=tp.low)
       return jnp.sum(default_op)
 
-    f_default_grad = jax.grad(f_default)
+    f_default_grad = openarchx.grad(f_default)
 
-    @jax.jit
+    @openarchx.jit
     def f_accurate(x):
       high_op = op(x, accuracy=tp.high)
       return jnp.sum(high_op)
 
-    f_accurate_grad = jax.grad(f_accurate)
+    f_accurate_grad = openarchx.grad(f_accurate)
     # Accuracy should be carried through to the gradient causing
     # a large diff.
     diff = abs(f_default_grad(x) - f_accurate_grad(x))
@@ -285,25 +285,25 @@ class UnaryOpsAccuracyTest(jtu.JaxTestCase):
       *generate_test_cases(["log", "log1p", "tanh"])
   )
   def test_grad_unchanged(self, op, x, tp, **kwargs):
-    @jax.jit
+    @openarchx.jit
     def f(x):
       return jnp.sum(op(x))
 
-    f_grad = jax.grad(f)
+    f_grad = openarchx.grad(f)
 
-    @jax.jit
+    @openarchx.jit
     def f_default(x):
       default_op = op(x, accuracy=tp.low)
       return jnp.sum(default_op)
 
-    f_default_grad = jax.grad(f_default)
+    f_default_grad = openarchx.grad(f_default)
 
-    @jax.jit
+    @openarchx.jit
     def f_accurate(x):
       high_op = op(x, accuracy=tp.high)
       return jnp.sum(high_op)
 
-    f_accurate_grad = jax.grad(f_accurate)
+    f_accurate_grad = openarchx.grad(f_accurate)
     # Accuracy should be carried through to the gradient causing a large diff.
     # Diff between f_default and f_accurate should follow diff(f_grad,f_default_grad).
     expected_diff = abs(f_grad(x) - f_default_grad(x))
@@ -323,11 +323,11 @@ class UnaryOpsAccuracyTest(jtu.JaxTestCase):
       *generate_test_cases(["cos", "sin", "tan", "sqrt", "rsqrt"])
   )
   def test_single_impl(self, op, x, tp, **kwargs):
-    @jax.jit
+    @openarchx.jit
     def f_tol(x):
       return op(x, accuracy=tp.high)
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       return op(x)
 
@@ -338,15 +338,15 @@ class UnaryOpsAccuracyTest(jtu.JaxTestCase):
       *generate_test_cases(["cos", "sin", "tan", "sqrt", "rsqrt"])
   )
   def test_default_grad(self, op, x, tp, **kwargs):
-    @jax.jit
+    @openarchx.jit
     def f_tol(x):
       return jnp.sum(op(x, accuracy=tp.high))
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       return jnp.sum(op(x))
 
-    self.assertTrue(jnp.all(abs(jax.grad(f_tol)(x) - jax.grad(f)(x)) == 0))
+    self.assertTrue(jnp.all(abs(openarchx.grad(f_tol)(x) - openarchx.grad(f)(x)) == 0))
 
   def test_invalid_accuracy(self):
     with self.assertRaisesRegex(
@@ -373,7 +373,7 @@ class UnaryOpsAccuracyTest(jtu.JaxTestCase):
   )
   def test_low_tol(self, op, x, **kwargs):
     with self.assertRaisesRegex(
-        jax.errors.JaxRuntimeError, "impl_type.ok()"
+        openarchx.errors.JaxRuntimeError, "impl_type.ok()"
     ):
       op(x, accuracy=lax.Tolerance(atol=1e-60, rtol=1e-60, ulps=0))
 
@@ -382,7 +382,7 @@ class UnaryOpsAccuracyTest(jtu.JaxTestCase):
     self.assertNotIn(
         "accuracy",
         str(
-            jax.make_jaxpr(lambda x: lax.exp(x, accuracy=None))(
+            openarchx.make_jaxpr(lambda x: lax.exp(x, accuracy=None))(
                 np.arange(4.0, dtype=np.float32)
             )
         ),
@@ -391,7 +391,7 @@ class UnaryOpsAccuracyTest(jtu.JaxTestCase):
     self.assertIn(
         "accuracy",
         str(
-            jax.make_jaxpr(
+            openarchx.make_jaxpr(
                 lambda x: lax.exp(
                     x, accuracy=lax.Tolerance(atol=1e-60, rtol=1e-60, ulps=0)
                 )

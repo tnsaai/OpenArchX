@@ -1,4 +1,4 @@
-# Copyright 2023 The JAX Authors.
+# Copyright 2023 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -22,24 +22,24 @@ import tempfile
 import warnings
 
 from absl.testing import absltest, parameterized
-import jax
-from jax._src import api
-from jax._src import compilation_cache as cc
-from jax._src import config
-from jax._src import monitoring
-from jax._src import pjit
-from jax._src import profiler
-from jax._src import test_util as jtu
-from jax.experimental import profiler as exp_profiler
-from jax.experimental.serialize_executable import (
+import openarchx
+from openarchx._src import api
+from openarchx._src import compilation_cache as cc
+from openarchx._src import config
+from openarchx._src import monitoring
+from openarchx._src import pjit
+from openarchx._src import profiler
+from openarchx._src import test_util as jtu
+from openarchx.experimental import profiler as exp_profiler
+from openarchx.experimental.serialize_executable import (
     deserialize_and_load,
     serialize,
 )
-import jax.numpy as jnp
-from jax.sharding import NamedSharding, PartitionSpec
+import openarchx.numpy as jnp
+from openarchx.sharding import NamedSharding, PartitionSpec
 import numpy as np
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 
 @jtu.pytest_mark_if_available('multiaccelerator')
@@ -62,7 +62,7 @@ class PgleTest(jtu.JaxTestCase):
     mesh = jtu.create_mesh((2,), ('x',))
 
     @partial(
-        jax.jit,
+        openarchx.jit,
         in_shardings=NamedSharding(mesh, PartitionSpec('x')),
         out_shardings=NamedSharding(mesh, PartitionSpec('x')),
         compiler_options={
@@ -85,7 +85,7 @@ class PgleTest(jtu.JaxTestCase):
     pgle_profiler = profiler.PGLEProfiler(1, 90)
     with config.enable_pgle(False):
       with profiler.PGLEProfiler.trace(pgle_profiler):
-        jax.block_until_ready(compiled(x, y))
+        openarchx.block_until_ready(compiled(x, y))
 
     fdo_profile = pgle_profiler.consume_fdo_profile()
     self.assertIsNotNone(fdo_profile)
@@ -103,7 +103,7 @@ class PgleTest(jtu.JaxTestCase):
     # TODO(b/37664749): Remove this flag once the bug is fixed.
     compiler_options['xla_gpu_enable_command_buffer'] = ''
     @partial(
-        jax.jit,
+        openarchx.jit,
         in_shardings=NamedSharding(mesh, PartitionSpec('x')),
         out_shardings=NamedSharding(mesh, PartitionSpec('x')),
         compiler_options=compiler_options,
@@ -143,7 +143,7 @@ class PgleTest(jtu.JaxTestCase):
       }
       # TODO(b/376647494): Remove this flag once the bug is fixed.
       @partial(
-          jax.jit,
+          openarchx.jit,
           in_shardings=NamedSharding(mesh, PartitionSpec('x')),
           out_shardings=NamedSharding(mesh, PartitionSpec('x')),
           compiler_options=compile_options,
@@ -195,7 +195,7 @@ class PgleTest(jtu.JaxTestCase):
         self.assertLess(cache_miss_count(), 2)
 
   def testAutoPgleWithAot(self):
-    @jax.jit
+    @openarchx.jit
     def f(x):
       return x * 2
 
@@ -205,7 +205,7 @@ class PgleTest(jtu.JaxTestCase):
     f_lowered = f.lower(x)
     serialized, in_tree, out_tree = serialize(f_lowered.compile())
     compiled = deserialize_and_load(
-        serialized, in_tree, out_tree, execution_devices=jax.devices()[:1])
+        serialized, in_tree, out_tree, execution_devices=openarchx.devices()[:1])
 
     with config.pgle_profiling_runs(1), config.enable_pgle(True):
       # Run 1
@@ -230,7 +230,7 @@ class PgleTest(jtu.JaxTestCase):
       }
       # TODO(b/376647494): Remove this flag once the bug is fixed.
       @partial(
-          jax.jit,
+          openarchx.jit,
           in_shardings=NamedSharding(mesh, PartitionSpec('x')),
           out_shardings=NamedSharding(mesh, PartitionSpec('x')),
           compiler_options=compiler_options,
@@ -314,7 +314,7 @@ class PgleTest(jtu.JaxTestCase):
         cache_hit = 0
         def check_if_cache_hit(event):
           nonlocal cache_hit
-          if event == '/jax/compilation_cache/cache_hits':
+          if event == '/openarchx/compilation_cache/cache_hits':
             cache_hit += 1
 
         monitoring.register_event_listener(check_if_cache_hit)
@@ -327,7 +327,7 @@ class PgleTest(jtu.JaxTestCase):
     mesh = jtu.create_mesh((2,), ('x',))
 
     @partial(
-        jax.jit,
+        openarchx.jit,
         in_shardings=NamedSharding(mesh, PartitionSpec('x')),
         out_shardings=NamedSharding(mesh, PartitionSpec('x')),
         compiler_options={
@@ -348,9 +348,9 @@ class PgleTest(jtu.JaxTestCase):
       compiled = f_lowered.compile()
 
     with tempfile.TemporaryDirectory() as cache_dir:
-      jax.profiler.start_trace(cache_dir)
+      openarchx.profiler.start_trace(cache_dir)
       compiled(x, y)
-      jax.profiler.stop_trace()
+      openarchx.profiler.stop_trace()
       directories = glob.glob(os.path.join(cache_dir, 'plugins/profile/**/'))
       directories = [d for d in directories if os.path.isdir(d)]
       rundir = directories[-1]
@@ -370,7 +370,7 @@ class PgleTest(jtu.JaxTestCase):
     mesh = jtu.create_mesh((2,), ('x',))
 
     @partial(
-        jax.jit,
+        openarchx.jit,
         in_shardings=NamedSharding(mesh, PartitionSpec('x')),
         out_shardings=NamedSharding(mesh, PartitionSpec('x')),
     )
@@ -380,11 +380,11 @@ class PgleTest(jtu.JaxTestCase):
         agg = agg @ x
       return agg
 
-    @jax.jit
+    @openarchx.jit
     def g(x):
       return x + 4
 
-    @jax.jit
+    @openarchx.jit
     def h(x):
       return x * 42
 
@@ -443,7 +443,7 @@ class PgleTest(jtu.JaxTestCase):
         cache_hit = 0
         def check_if_cache_hit(event):
           nonlocal cache_hit
-          if event == '/jax/compilation_cache/cache_hits':
+          if event == '/openarchx/compilation_cache/cache_hits':
             cache_hit += 1
 
         monitoring.register_event_listener(check_if_cache_hit)
@@ -499,7 +499,7 @@ class PgleTest(jtu.JaxTestCase):
         'xla_gpu_graph_min_graph_size': 1,
       }
       @partial(
-          jax.jit,
+          openarchx.jit,
           compiler_options=compiler_options,
       )
       def f(x):

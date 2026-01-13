@@ -1,4 +1,4 @@
-# Copyright 2019 The JAX Authors.
+# Copyright 2019 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -12,12 +12,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""JAX efficiently trains a differentially private conv net on MNIST.
+"""OPENARCHX efficiently trains a differentially private conv net on MNIST.
 
-This script contains a JAX implementation of Differentially Private Stochastic
+This script contains a OPENARCHX implementation of Differentially Private Stochastic
 Gradient Descent (https://arxiv.org/abs/1607.00133). DPSGD requires clipping
 the per-example parameter gradients, which is non-trivial to implement
-efficiently for convolutional neural networks.  The JAX XLA compiler shines in
+efficiently for convolutional neural networks.  The OPENARCHX XLA compiler shines in
 this setting by optimizing the minibatch-vectorized computation for
 convolutional architectures. Train time takes a few seconds per epoch on a
 commodity GPU.
@@ -68,14 +68,14 @@ import warnings
 from absl import app
 from absl import flags
 
-from jax import grad
-from jax import jit
-from jax import random
-from jax import vmap
-from jax.example_libraries import optimizers
-from jax.example_libraries import stax
-from jax.tree_util import tree_flatten, tree_unflatten
-import jax.numpy as jnp
+from openarchx import grad
+from openarchx import jit
+from openarchx import random
+from openarchx import vmap
+from openarchx.example_libraries import optimizers
+from openarchx.example_libraries import stax
+from openarchx.tree_util import tree_flatten, tree_unflatten
+import openarchx.numpy as jnp
 from examples import datasets
 import numpy.random as npr
 
@@ -93,7 +93,7 @@ _NOISE_MULTIPLIER = flags.DEFINE_float('noise_multiplier', 1.1,
 _L2_NORM_CLIP = flags.DEFINE_float('l2_norm_clip', 1.0, 'Clipping norm')
 _BATCH_SIZE = flags.DEFINE_integer('batch_size', 256, 'Batch size')
 _EPOCHS = flags.DEFINE_integer('epochs', 60, 'Number of epochs')
-_SEED = flags.DEFINE_integer('seed', 0, 'Seed for jax PRNG')
+_SEED = flags.DEFINE_integer('seed', 0, 'Seed for openarchx PRNG')
 _MICROBATCHES = flags.DEFINE_integer(
     'microbatches', None, 'Number of microbatches '
     '(must evenly divide batch_size)')

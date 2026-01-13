@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors. All Rights Reserved.
+# Copyright 2025 The OPENARCHX Authors. All Rights Reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -18,16 +18,16 @@ import os
 
 from absl.testing import absltest
 from absl.testing import parameterized
-import jax
-from jax._src import config
-from jax._src import dtypes
-from jax._src import test_util as jtu
-from jax._src.pallas import pallas_call
-import jax.experimental.mosaic.gpu  # noqa: F401
-from jax.experimental.pallas.ops.gpu import blackwell_matmul_mgpu
-from jax.experimental.pallas.ops.gpu import hopper_matmul_mgpu
-from jax.experimental.pallas.ops.gpu import hopper_mixed_type_matmul_mgpu
-import jax.numpy as jnp
+import openarchx
+from openarchx._src import config
+from openarchx._src import dtypes
+from openarchx._src import test_util as jtu
+from openarchx._src.pallas import pallas_call
+import openarchx.experimental.mosaic.gpu  # noqa: F401
+from openarchx.experimental.pallas.ops.gpu import blackwell_matmul_mgpu
+from openarchx.experimental.pallas.ops.gpu import hopper_matmul_mgpu
+from openarchx.experimental.pallas.ops.gpu import hopper_mixed_type_matmul_mgpu
+import openarchx.numpy as jnp
 import numpy as np
 
 
@@ -65,9 +65,9 @@ class MatrixMultiplicationSm100ATest(jtu.JaxTestCase):
   ):
     if not jtu.is_cuda_compute_capability_equal("10.0"):
       self.skipTest("Only works on GPU with capability sm100a")
-    k1, k2, = jax.random.split(jax.random.key(42), 2)
-    a = jax.random.normal(k1, (m, k), dtype)
-    b = jax.random.normal(k2, (k, n), dtype)
+    k1, k2, = openarchx.random.split(openarchx.random.key(42), 2)
+    a = openarchx.random.normal(k1, (m, k), dtype)
+    b = openarchx.random.normal(k2, (k, n), dtype)
 
     out = blackwell_matmul_mgpu.matmul_kernel(
         a,
@@ -179,9 +179,9 @@ class MatrixMultiplicationSm90ATest(jtu.JaxTestCase):
         + 2 * min(2, num_epi_tiles) * epi_tile_size) * 2
     ):
       self.skipTest("Tile too big to fit into SMEM")
-    k1, k2, = jax.random.split(jax.random.key(42), 2)
-    a = jax.random.normal(k1, (m, k), dtype)
-    b = jax.random.normal(k2, (k, n), dtype)
+    k1, k2, = openarchx.random.split(openarchx.random.key(42), 2)
+    a = openarchx.random.normal(k1, (m, k), dtype)
+    b = openarchx.random.normal(k2, (k, n), dtype)
 
     spec = hopper_matmul_mgpu.TuningConfig(
         tile_m=tile_m,
@@ -194,7 +194,7 @@ class MatrixMultiplicationSm90ATest(jtu.JaxTestCase):
         **kwargs,
     )
     out = hopper_matmul_mgpu.matmul(a, b, spec)
-    out_ref = jnp.dot(a, b, precision=jax.lax.DotAlgorithmPreset.F16_F16_F32)
+    out_ref = jnp.dot(a, b, precision=openarchx.lax.DotAlgorithmPreset.F16_F16_F32)
     np.testing.assert_allclose(out, out_ref)
 
   @parameterized.product(
@@ -251,11 +251,11 @@ class MatrixMultiplicationSm90ATest(jtu.JaxTestCase):
         + out_smem_bytes
     ):
       self.skipTest("Tile too big to fit into SMEM")
-    (k1, k2) = jax.random.split(jax.random.key(42), 2)
-    lhs = jax.random.randint(
+    (k1, k2) = openarchx.random.split(openarchx.random.key(42), 2)
+    lhs = openarchx.random.randint(
         k1, (m, k), minval=-5, maxval=5, dtype=jnp.int8
     ).astype(lhs_dtype)
-    rhs = jax.random.normal(k2, (k, n), rhs_dtype)
+    rhs = openarchx.random.normal(k2, (k, n), rhs_dtype)
 
     tuning_config = hopper_mixed_type_matmul_mgpu.TuningConfig(
         tile_m=tile_m,
@@ -272,8 +272,8 @@ class MatrixMultiplicationSm90ATest(jtu.JaxTestCase):
         lhs, rhs, out_dtype=out_dtype, config=tuning_config
     )
     precision = {
-        jnp.float16: jax.lax.DotAlgorithmPreset.F16_F16_F32,
-        jnp.bfloat16: jax.lax.DotAlgorithmPreset.BF16_BF16_F32,
+        jnp.float16: openarchx.lax.DotAlgorithmPreset.F16_F16_F32,
+        jnp.bfloat16: openarchx.lax.DotAlgorithmPreset.BF16_BF16_F32,
     }[rhs_dtype]
     out_ref = jnp.dot(
         lhs.astype(rhs_dtype), rhs, precision=precision,

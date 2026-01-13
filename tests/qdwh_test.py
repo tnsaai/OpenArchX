@@ -1,4 +1,4 @@
-# Copyright 2021 The JAX Authors.
+# Copyright 2021 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -15,11 +15,11 @@
 import functools
 
 from absl.testing import absltest
-import jax
-from jax._src import config
-from jax._src import test_util as jtu
-from jax._src.tpu.linalg import qdwh
-import jax.numpy as jnp
+import openarchx
+from openarchx._src import config
+from openarchx._src import test_util as jtu
+from openarchx._src.tpu.linalg import qdwh
+import openarchx.numpy as jnp
 import numpy as np
 
 config.parse_flags_with_absl()
@@ -191,7 +191,7 @@ class QdwhTest(jtu.JaxTestCase):
     tiny_elem = dtype(jnp.finfo(a.dtype).tiny)
     a = a.at[r, c].set(tiny_elem)
 
-    @jax.jit
+    @openarchx.jit
     def lsp_linalg_fn(a):
       u, h, _, _ = qdwh.qdwh(a)
       return u, h

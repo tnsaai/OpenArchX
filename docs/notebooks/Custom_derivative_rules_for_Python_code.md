@@ -14,30 +14,30 @@ kernelspec:
 +++ {"id": "LqiaKasFjH82"}
 
 (advanced-autodiff-custom-derivative-rules)=
-# Custom derivative rules for JAX-transformable Python functions
+# Custom derivative rules for OPENARCHX-transformable Python functions
 
 <!--* freshness: { reviewed: '2025-12-10' } *-->
 
-[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/jax-ml/jax/blob/main/docs/notebooks/Custom_derivative_rules_for_Python_code.ipynb) [![Open in Kaggle](https://kaggle.com/static/images/open-in-kaggle.svg)](https://kaggle.com/kernels/welcome?src=https://github.com/jax-ml/jax/blob/main/docs/notebooks/Custom_derivative_rules_for_Python_code.ipynb)
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/openarchx-ml/openarchx/blob/main/docs/notebooks/Custom_derivative_rules_for_Python_code.ipynb) [![Open in Kaggle](https://kaggle.com/static/images/open-in-kaggle.svg)](https://kaggle.com/kernels/welcome?src=https://github.com/openarchx-ml/openarchx/blob/main/docs/notebooks/Custom_derivative_rules_for_Python_code.ipynb)
 
-There are two ways to define differentiation rules in JAX:
+There are two ways to define differentiation rules in OPENARCHX:
 
-1. using [`jax.custom_jvp`](https://docs.jax.dev/en/latest/_autosummary/jax.custom_jvp.html) and [`jax.custom_vjp`](https://docs.jax.dev/en/latest/_autosummary/jax.custom_vjp.html) to define custom differentiation rules for Python functions that are already JAX-transformable; and
+1. using [`openarchx.custom_jvp`](https://docs.openarchx.dev/en/latest/_autosummary/openarchx.custom_jvp.html) and [`openarchx.custom_vjp`](https://docs.openarchx.dev/en/latest/_autosummary/openarchx.custom_vjp.html) to define custom differentiation rules for Python functions that are already OPENARCHX-transformable; and
 2. defining new `core.Primitive` instances along with all their transformation rules, for example to call into functions from other systems like solvers, simulators, or general numerical computing systems.
 
-This notebook is about #1. To read instead about #2, see the [notebook on adding primitives](https://docs.jax.dev/en/latest/notebooks/How_JAX_primitives_work.html).
+This notebook is about #1. To read instead about #2, see the [notebook on adding primitives](https://docs.openarchx.dev/en/latest/notebooks/How_JAX_primitives_work.html).
 
-For an introduction to JAX's automatic differentiation API, see [The Autodiff Cookbook](https://docs.jax.dev/en/latest/notebooks/autodiff_cookbook.html). This notebook assumes some familiarity with [jax.jvp](https://docs.jax.dev/en/latest/_autosummary/jax.jvp.html) and [jax.grad](https://docs.jax.dev/en/latest/_autosummary/jax.grad.html), and the mathematical meaning of JVPs and VJPs.
+For an introduction to OPENARCHX's automatic differentiation API, see [The Autodiff Cookbook](https://docs.openarchx.dev/en/latest/notebooks/autodiff_cookbook.html). This notebook assumes some familiarity with [openarchx.jvp](https://docs.openarchx.dev/en/latest/_autosummary/openarchx.jvp.html) and [openarchx.grad](https://docs.openarchx.dev/en/latest/_autosummary/openarchx.grad.html), and the mathematical meaning of JVPs and VJPs.
 
 +++ {"id": "9Fg3NFNY-2RY"}
 
-### TL;DR: Custom JVPs with `jax.custom_jvp`
+### TL;DR: Custom JVPs with `openarchx.custom_jvp`
 
 ```{code-cell} ipython3
 :id: zXic8tr--1PK
 
-import jax.numpy as jnp
-from jax import custom_jvp
+import openarchx.numpy as jnp
+from openarchx import custom_jvp
 
 @custom_jvp
 def f(x, y):
@@ -56,7 +56,7 @@ def f_jvp(primals, tangents):
 :id: RrNf588X_kJF
 :outputId: b962bafb-e8a3-4b0d-ddf4-202e088231c3
 
-from jax import jvp, grad
+from openarchx import jvp, grad
 
 print(f(2., 3.))
 y, y_dot = jvp(f, (2., 3.), (1., 0.))
@@ -91,12 +91,12 @@ print(grad(f)(2., 3.))
 
 +++ {"id": "N2DOGCREWXFj"}
 
-### TL;DR: Custom VJPs with `jax.custom_vjp`
+### TL;DR: Custom VJPs with `openarchx.custom_vjp`
 
 ```{code-cell} ipython3
 :id: 35ScHqhrBwPh
 
-from jax import custom_vjp
+from openarchx import custom_vjp
 
 @custom_vjp
 def f(x, y):
@@ -124,17 +124,17 @@ print(grad(f)(2., 3.))
 
 ## Example problems
 
-To get an idea of what problems `jax.custom_jvp` and `jax.custom_vjp` are meant to solve, let's go over a few examples. A more thorough introduction to the `jax.custom_jvp` and `jax.custom_vjp` APIs is in the next section.
+To get an idea of what problems `openarchx.custom_jvp` and `openarchx.custom_vjp` are meant to solve, let's go over a few examples. A more thorough introduction to the `openarchx.custom_jvp` and `openarchx.custom_vjp` APIs is in the next section.
 
 +++ {"id": "AR02eyd1GQhC"}
 
 ### Example: Numerical stability
 
-One application of `jax.custom_jvp` is to improve the numerical stability of differentiation.
+One application of `openarchx.custom_jvp` is to improve the numerical stability of differentiation.
 
 +++ {"id": "GksPXslaGPaW"}
 
-Say we want to write a function called `log1pexp`, which computes $x \mapsto \log ( 1 + e^x )$. We can write that using `jax.numpy`:
+Say we want to write a function called `log1pexp`, which computes $x \mapsto \log ( 1 + e^x )$. We can write that using `openarchx.numpy`:
 
 ```{code-cell} ipython3
 :id: 6lWbTvs40ET-
@@ -149,13 +149,13 @@ log1pexp(3.)
 
 +++ {"id": "PL36r_cD0oE8"}
 
-Since it's written in terms of `jax.numpy`, it's JAX-transformable:
+Since it's written in terms of `openarchx.numpy`, it's OPENARCHX-transformable:
 
 ```{code-cell} ipython3
 :id: XgtGKFld02UD
 :outputId: 809d399d-8eca-401e-b969-810e46648571
 
-from jax import jit, grad, vmap
+from openarchx import jit, grad, vmap
 
 print(jit(log1pexp)(3.))
 print(jit(grad(log1pexp))(3.))
@@ -183,7 +183,7 @@ We can get a bit more insight into what's going on by looking at the jaxpr for t
 :id: dO6uZlYR4TVp
 :outputId: 61e06b1e-14cd-4030-f330-a949be185df8
 
-from jax import make_jaxpr
+from openarchx import make_jaxpr
 
 make_jaxpr(grad(log1pexp))(100.)
 ```
@@ -194,16 +194,16 @@ Stepping through how the jaxpr would be evaluated, we can see that the last line
 
 Instead of generating such large and small values, hoping for a cancellation that floats can't always provide, we'd rather just express the derivative function as a more numerically stable program. In particular, we can write a program that more closely evaluates the equal mathematical expression $1 - \frac{1}{1 + e^x}$, with no cancellation in sight.
 
-This problem is interesting because even though our definition of `log1pexp` could already be JAX-differentiated (and transformed with [`jit`](https://docs.jax.dev/en/latest/_autosummary/jax.jit.html), [`vmap`](https://docs.jax.dev/en/latest/_autosummary/jax.vmap.html), ...), we're not happy with the result of applying standard autodiff rules to the primitives comprising `log1pexp` and composing the result. Instead, we'd like to specify how the whole function `log1pexp` should be differentiated, as a unit, and thus arrange those exponentials better.
+This problem is interesting because even though our definition of `log1pexp` could already be OPENARCHX-differentiated (and transformed with [`jit`](https://docs.openarchx.dev/en/latest/_autosummary/openarchx.jit.html), [`vmap`](https://docs.openarchx.dev/en/latest/_autosummary/openarchx.vmap.html), ...), we're not happy with the result of applying standard autodiff rules to the primitives comprising `log1pexp` and composing the result. Instead, we'd like to specify how the whole function `log1pexp` should be differentiated, as a unit, and thus arrange those exponentials better.
 
-This is one application of custom derivative rules for Python functions that are already JAX transformable: specifying how a composite function should be differentiated, while still using its original Python definition for other transformations (like `jit`, `vmap`, ...).
+This is one application of custom derivative rules for Python functions that are already OPENARCHX transformable: specifying how a composite function should be differentiated, while still using its original Python definition for other transformations (like `jit`, `vmap`, ...).
 
-Here's a solution using `jax.custom_jvp`:
+Here's a solution using `openarchx.custom_jvp`:
 
 ```{code-cell} ipython3
 :id: XQt6MAuTJewG
 
-from jax import custom_jvp
+from openarchx import custom_jvp
 
 @custom_jvp
 def log1pexp(x):
@@ -236,7 +236,7 @@ print(vmap(jit(grad(log1pexp)))(jnp.arange(3.)))
 
 +++ {"id": "9sVUGbGkUOqO"}
 
-Here's a [`defjvps`](https://docs.jax.dev/en/latest/_autosummary/jax.custom_jvp.defjvps.html) convenience wrapper to express the same thing:
+Here's a [`defjvps`](https://docs.openarchx.dev/en/latest/_autosummary/openarchx.custom_jvp.defjvps.html) convenience wrapper to express the same thing:
 
 ```{code-cell} ipython3
 :id: xfQTp8F7USEM
@@ -288,7 +288,7 @@ print(grad(f)(0.))
 
 +++ {"id": "IP0H2b7ZHkzD"}
 
-But mathematically if we think of $f$ as a function on $\mathbb{R}_+$ then it is differentiable at 0 [Rudin's Principles of Mathematical Analysis Definition 5.1, or Tao's Analysis I 3rd ed. Definition 10.1.1 and Example 10.1.6]. Alternatively, we might say as a convention we want to consider the directional derivative from the right. So there is a sensible value for the Python function `grad(f)` to return at `0.0`, namely `1.0`. By default, JAX's machinery for differentiation assumes all functions are defined over $\mathbb{R}$ and thus doesn't produce `1.0` here.
+But mathematically if we think of $f$ as a function on $\mathbb{R}_+$ then it is differentiable at 0 [Rudin's Principles of Mathematical Analysis Definition 5.1, or Tao's Analysis I 3rd ed. Definition 10.1.1 and Example 10.1.6]. Alternatively, we might say as a convention we want to consider the directional derivative from the right. So there is a sensible value for the Python function `grad(f)` to return at `0.0`, namely `1.0`. By default, OPENARCHX's machinery for differentiation assumes all functions are defined over $\mathbb{R}$ and thus doesn't produce `1.0` here.
 
 We can use a custom JVP rule! In particular, we can define the JVP rule in terms of the derivative function $x \mapsto \frac{\sqrt{x} + 2}{2(\sqrt{x} + 1)^2}$ on $\mathbb{R}_+$,
 
@@ -342,13 +342,13 @@ print(grad(f)(0.))
 
 While in some cases we want to express a mathematical differentiation computation, in other cases we may even want to take a step away from mathematics to adjust the computation autodiff performs. One canonical example is reverse-mode gradient clipping.
 
-For gradient clipping, we can use [`jnp.clip`](https://docs.jax.dev/en/latest/_autosummary/jax.numpy.clip.html) together with a [`jax.custom_vjp`](https://docs.jax.dev/en/latest/_autosummary/jax.custom_vjp.html) reverse-mode-only rule:
+For gradient clipping, we can use [`jnp.clip`](https://docs.openarchx.dev/en/latest/_autosummary/openarchx.numpy.clip.html) together with a [`openarchx.custom_vjp`](https://docs.openarchx.dev/en/latest/_autosummary/openarchx.custom_vjp.html) reverse-mode-only rule:
 
 ```{code-cell} ipython3
 :id: 8jfjSanIW_tJ
 
 from functools import partial
-from jax import custom_vjp
+from openarchx import custom_vjp
 
 @custom_vjp
 def clip_gradient(lo, hi, x):
@@ -369,7 +369,7 @@ clip_gradient.defvjp(clip_gradient_fwd, clip_gradient_bwd)
 :outputId: 5a51ff2c-79c2-41ba-eead-53679b4eddbc
 
 import matplotlib.pyplot as plt
-from jax import vmap
+from openarchx import vmap
 
 t = jnp.linspace(0, 10, 1000)
 
@@ -397,7 +397,7 @@ Another application that is motivated by development workflow rather than numeri
 
 +++ {"id": "cgxMjNTrGjJn"}
 
-When trying to track down the source of a `nan` runtime error, or just examine carefully the cotangent (gradient) values being propagated, it can be useful to insert a debugger at a point in the backward pass that corresponds to a specific point in the primal computation. You can do that with `jax.custom_vjp`.
+When trying to track down the source of a `nan` runtime error, or just examine carefully the cotangent (gradient) values being propagated, it can be useful to insert a debugger at a point in the backward pass that corresponds to a specific point in the primal computation. You can do that with `openarchx.custom_vjp`.
 
 We'll defer an example until the next section.
 
@@ -409,14 +409,14 @@ This example gets pretty deep in the mathematical weeds!
 
 +++ {"id": "szAt97t80hew"}
 
-Another application for `jax.custom_vjp` is reverse-mode differentiation of functions that are JAX-transformable (by `jit`, `vmap`, ...) but not efficiently JAX-differentiable for some reason, perhaps because they involve [`lax.while_loop`](https://docs.jax.dev/en/latest/_autosummary/jax.lax.while_loop.html). (It's not possible to produce an XLA HLO program that efficiently computes the reverse-mode derivative of an XLA HLO While loop because that would require a program with unbounded memory use, which isn't possible to express in XLA HLO, at least without side-effecting interactions through infeed/outfeed.)
+Another application for `openarchx.custom_vjp` is reverse-mode differentiation of functions that are OPENARCHX-transformable (by `jit`, `vmap`, ...) but not efficiently OPENARCHX-differentiable for some reason, perhaps because they involve [`lax.while_loop`](https://docs.openarchx.dev/en/latest/_autosummary/openarchx.lax.while_loop.html). (It's not possible to produce an XLA HLO program that efficiently computes the reverse-mode derivative of an XLA HLO While loop because that would require a program with unbounded memory use, which isn't possible to express in XLA HLO, at least without side-effecting interactions through infeed/outfeed.)
 
 For example, consider this `fixed_point` routine which computes a fixed point by iteratively applying a function in a `while_loop`:
 
 ```{code-cell} ipython3
 :id: 2uA8X2izXH2b
 
-from jax.lax import while_loop
+from openarchx.lax import while_loop
 
 def fixed_point(f, a, x_guess):
   def cond_fun(carry):
@@ -492,7 +492,7 @@ Here's the upshot:
 ```{code-cell} ipython3
 :id: g4jo-xlvdiym
 
-from jax import vjp
+from openarchx import vjp
 
 @partial(custom_vjp, nondiff_argnums=(0,))
 def fixed_point(f, a, x_guess):
@@ -560,20 +560,20 @@ A limitation to this approach is that the argument `f` can't close over any valu
 
 +++ {"id": "Dr0aNkBslfQf"}
 
-## Basic usage of `jax.custom_jvp` and `jax.custom_vjp` APIs
+## Basic usage of `openarchx.custom_jvp` and `openarchx.custom_vjp` APIs
 
 +++ {"id": "MojTOg4tmQNT"}
 
-### Use `jax.custom_jvp` to define forward-mode (and, indirectly, reverse-mode) rules
+### Use `openarchx.custom_jvp` to define forward-mode (and, indirectly, reverse-mode) rules
 
-Here's a canonical basic example of using [`jax.custom_jvp`](https://docs.jax.dev/en/latest/_autosummary/jax.custom_jvp.html), where the comments use
+Here's a canonical basic example of using [`openarchx.custom_jvp`](https://docs.openarchx.dev/en/latest/_autosummary/openarchx.custom_jvp.html), where the comments use
 [Haskell-like type signatures](https://wiki.haskell.org/Type_signature):
 
 ```{code-cell} ipython3
 :id: nVkhbIFAOGZk
 
-from jax import custom_jvp
-import jax.numpy as jnp
+from openarchx import custom_jvp
+import openarchx.numpy as jnp
 
 # f :: a -> b
 @custom_jvp
@@ -593,7 +593,7 @@ f.defjvp(f_jvp)
 :id: fxhlECvW7Krj
 :outputId: 30dc5e8b-d157-4ae2-cd17-145d4e1ba47b
 
-from jax import jvp
+from openarchx import jvp
 
 print(f(3.))
 
@@ -622,13 +622,13 @@ def f_jvp(primals, tangents):
 
 +++ {"id": "e9R-ppvdQIOC"}
 
-Even though we defined only a JVP rule and no VJP rule, we can use both forward- and reverse-mode differentiation on `f`. JAX will automatically transpose the linear computation on tangent values from our custom JVP rule, computing the VJP as efficiently as if we had written the rule by hand:
+Even though we defined only a JVP rule and no VJP rule, we can use both forward- and reverse-mode differentiation on `f`. OPENARCHX will automatically transpose the linear computation on tangent values from our custom JVP rule, computing the VJP as efficiently as if we had written the rule by hand:
 
 ```{code-cell} ipython3
 :id: hl9Io86pQD6s
 :outputId: a9ef39aa-4df0-459f-ee1d-64b648cabcc4
 
-from jax import grad
+from openarchx import grad
 
 print(grad(f)(3.))
 print(grad(grad(f))(3.))
@@ -667,7 +667,7 @@ print(grad(f)(2., 3.))
 
 +++ {"id": "YPsPS3rdaGo2"}
 
-The [`defjvps`](https://docs.jax.dev/en/latest/_autosummary/jax.custom_jvp.defjvps.html) convenience wrapper lets us define a JVP for each argument separately, and the results are computed separately then summed:
+The [`defjvps`](https://docs.openarchx.dev/en/latest/_autosummary/openarchx.custom_jvp.defjvps.html) convenience wrapper lets us define a JVP for each argument separately, and the results are computed separately then summed:
 
 ```{code-cell} ipython3
 :id: CsQIUhUkajua
@@ -736,11 +736,11 @@ print(grad(f, 1)(2., 3.))
 
 +++ {"id": "kZ0yc-Ihoezk"}
 
-Calling a `jax.custom_jvp` function with keyword arguments, or writing a `jax.custom_jvp` function definition with default arguments, are both allowed so long as they can be unambiguously mapped to positional arguments based on the function signature retrieved by the standard library `inspect.signature` mechanism.
+Calling a `openarchx.custom_jvp` function with keyword arguments, or writing a `openarchx.custom_jvp` function definition with default arguments, are both allowed so long as they can be unambiguously mapped to positional arguments based on the function signature retrieved by the standard library `inspect.signature` mechanism.
 
 +++ {"id": "3FGwfT67PDs9"}
 
-When you're not performing differentiation, the function `f` is called just as if it weren't decorated by `jax.custom_jvp`:
+When you're not performing differentiation, the function `f` is called just as if it weren't decorated by `openarchx.custom_jvp`:
 
 ```{code-cell} ipython3
 :id: b-tB3xCHPRFt
@@ -762,7 +762,7 @@ def f_jvp(primals, tangents):
 :id: xAlRea95PjA5
 :outputId: 10b4db9e-3192-415e-ac1c-0dc57c7dc086
 
-from jax import vmap, jit
+from openarchx import vmap, jit
 
 print(f(3.))
 ```
@@ -807,7 +807,7 @@ grad(grad(f))(3.)
 
 +++ {"id": "XNxAmFSsaaro"}
 
-You can use Python control flow with `jax.custom_jvp`:
+You can use Python control flow with `openarchx.custom_jvp`:
 
 ```{code-cell} ipython3
 :id: kkXlSJL6adU2
@@ -840,15 +840,15 @@ print(grad(f)(-1.))
 
 +++ {"id": "9cVdgR7ilt8l"}
 
-### Use `jax.custom_vjp` to define custom reverse-mode-only rules
+### Use `openarchx.custom_vjp` to define custom reverse-mode-only rules
 
-While `jax.custom_jvp` suffices for controlling both forward- and, via JAX's automatic transposition, reverse-mode differentiation behavior, in some cases we may want to directly control a VJP rule, for example in the latter two example problems presented above. We can do that with [`jax.custom_vjp`](https://docs.jax.dev/en/latest/_autosummary/jax.custom_vjp.html):
+While `openarchx.custom_jvp` suffices for controlling both forward- and, via OPENARCHX's automatic transposition, reverse-mode differentiation behavior, in some cases we may want to directly control a VJP rule, for example in the latter two example problems presented above. We can do that with [`openarchx.custom_vjp`](https://docs.openarchx.dev/en/latest/_autosummary/openarchx.custom_vjp.html):
 
 ```{code-cell} ipython3
 :id: zAZk1n3dUw76
 
-from jax import custom_vjp
-import jax.numpy as jnp
+from openarchx import custom_vjp
+import openarchx.numpy as jnp
 
 # f :: a -> b
 @custom_vjp
@@ -870,7 +870,7 @@ f.defvjp(f_fwd, f_bwd)
 :id: E8W-H2S0Ngdr
 :outputId: cd0dc221-e779-436d-f3b4-21e799f40620
 
-from jax import grad
+from openarchx import grad
 
 print(f(3.))
 print(grad(f)(3.))
@@ -891,7 +891,7 @@ So multiple arguments work like this:
 ```{code-cell} ipython3
 :id: IhMb64gkngAt
 
-from jax import custom_vjp
+from openarchx import custom_vjp
 
 @custom_vjp
 def f(x, y):
@@ -916,11 +916,11 @@ print(grad(f)(2., 3.))
 
 +++ {"id": "GwC26P9kn8qw"}
 
-Calling a `jax.custom_vjp` function with keyword arguments, or writing a `jax.custom_vjp` function definition with default arguments, are both allowed so long as they can be unambiguously mapped to positional arguments based on the function signature retrieved by the standard library `inspect.signature` mechanism.
+Calling a `openarchx.custom_vjp` function with keyword arguments, or writing a `openarchx.custom_vjp` function definition with default arguments, are both allowed so long as they can be unambiguously mapped to positional arguments based on the function signature retrieved by the standard library `inspect.signature` mechanism.
 
 +++ {"id": "XfH-ae8bYt6-"}
 
-As with `jax.custom_jvp`, the custom VJP rule comprised by `f_fwd` and `f_bwd` is not invoked if differentiation is not applied. If function is evaluated, or transformed with `jit`, `vmap`, or other non-differentiation transformations, then only `f` is called.
+As with `openarchx.custom_jvp`, the custom VJP rule comprised by `f_fwd` and `f_bwd` is not invoked if differentiation is not applied. If function is evaluated, or transformed with `jit`, `vmap`, or other non-differentiation transformations, then only `f` is called.
 
 ```{code-cell} ipython3
 :id: s-_Dbqi-N5Ij
@@ -973,13 +973,13 @@ print(f_vjp(1.))
 
 +++ {"id": "qFIIpkFcZCNP"}
 
-**Forward-mode autodiff cannot be used on the** `jax.custom_vjp` **function** and will raise an error:
+**Forward-mode autodiff cannot be used on the** `openarchx.custom_vjp` **function** and will raise an error:
 
 ```{code-cell} ipython3
 :id: 3RGQRbI_OSEX
 :outputId: 6385a024-7a10-445a-8380-b2eef722e597
 
-from jax import jvp
+from openarchx import jvp
 
 try:
   jvp(f, (3.,), (1.,))
@@ -989,11 +989,11 @@ except TypeError as e:
 
 +++ {"id": "u04I9j2dntAU"}
 
-If you want to use both forward- and reverse-mode, use `jax.custom_jvp` instead.
+If you want to use both forward- and reverse-mode, use `openarchx.custom_jvp` instead.
 
 +++ {"id": "YN97y7LEZbWV"}
 
-We can use `jax.custom_vjp` together with `pdb` to insert a debugger trace in the backward pass:
+We can use `openarchx.custom_vjp` together with `pdb` to insert a debugger trace in the backward pass:
 
 ```{code-cell} ipython3
 :id: -DvRKsHPZk_g
@@ -1026,7 +1026,7 @@ def foo(x):
 +++ {"id": "sGLnRcPwaKoX"}
 
 ```python
-jax.grad(foo)(3.)
+openarchx.grad(foo)(3.)
 
 > <ipython-input-113-b19a2dc1abf7>(12)debug_bwd()
 -> return g
@@ -1045,9 +1045,9 @@ Array(-0.91113025, dtype=float32)
 
 ### Working with `list` / `tuple` / `dict` containers (and other pytrees)
 
-You should expect standard Python containers like lists, tuples, namedtuples, and dicts to just work, along with nested versions of those. In general, any [pytrees](https://docs.jax.dev/en/latest/pytrees.html) are permissible, so long as their structures are consistent according to the type constraints. 
+You should expect standard Python containers like lists, tuples, namedtuples, and dicts to just work, along with nested versions of those. In general, any [pytrees](https://docs.openarchx.dev/en/latest/pytrees.html) are permissible, so long as their structures are consistent according to the type constraints. 
 
-Here's a contrived example with `jax.custom_jvp`:
+Here's a contrived example with `openarchx.custom_jvp`:
 
 ```{code-cell} ipython3
 :id: 6sDLZ3dAn3P2
@@ -1093,7 +1093,7 @@ print(grad(fun)(pt))
 
 +++ {"id": "BWLN9tu4qWQd"}
 
-And an analogous contrived example with `jax.custom_vjp`:
+And an analogous contrived example with `openarchx.custom_vjp`:
 
 ```{code-cell} ipython3
 :id: QkdbwGkJqS3J
@@ -1142,13 +1142,13 @@ print(grad(fun)(pt))
 
 +++ {"id": "7g9sXSp_uc36"}
 
-Some use cases, like the final example problem, call for non-differentiable arguments like function-valued arguments to be passed to functions with custom differentiation rules, and for those arguments to also be passed to the rules themselves. In the case of `fixed_point`, the function argument `f` was such a non-differentiable argument. A similar situation arises with `jax.experimental.odeint`.
+Some use cases, like the final example problem, call for non-differentiable arguments like function-valued arguments to be passed to functions with custom differentiation rules, and for those arguments to also be passed to the rules themselves. In the case of `fixed_point`, the function argument `f` was such a non-differentiable argument. A similar situation arises with `openarchx.experimental.odeint`.
 
 +++ {"id": "9yNIOzyBCvE5"}
 
-#### `jax.custom_jvp` with `nondiff_argnums`
+#### `openarchx.custom_jvp` with `nondiff_argnums`
 
-Use the optional `nondiff_argnums` parameter to `jax.custom_jvp` to indicate arguments like these. Here's an example with `jax.custom_jvp`:
+Use the optional `nondiff_argnums` parameter to `openarchx.custom_jvp` to indicate arguments like these. Here's an example with `openarchx.custom_jvp`:
 
 ```{code-cell} ipython3
 :id: b3YMxxTBvy0I
@@ -1214,11 +1214,11 @@ print(grad(app2, 1)(lambda x: x ** 3, 3., lambda y: 5 * y))
 
 +++ {"id": "ECbalHIkC4ts"}
 
-#### `jax.custom_vjp` with `nondiff_argnums`
+#### `openarchx.custom_vjp` with `nondiff_argnums`
 
 +++ {"id": "0u0jn4aWC8k1"}
 
-A similar option exists for `jax.custom_vjp`, and, similarly, the convention is that the non-differentiable arguments are passed as the first arguments to the `_bwd` rule, no matter where they appear in the signature of the original function. The signature of the `_fwd` rule remains unchanged - it is the same as the signature of the primal function. Here's an example:
+A similar option exists for `openarchx.custom_vjp`, and, similarly, the convention is that the non-differentiable arguments are passed as the first arguments to the `_bwd` rule, no matter where they appear in the signature of the original function. The signature of the `_fwd` rule remains unchanged - it is the same as the signature of the primal function. Here's an example:
 
 ```{code-cell} ipython3
 :id: yCdu-_9GClWs
@@ -1254,4 +1254,4 @@ print(grad(app, 1)(lambda x: x ** 2, 4.))
 
 See `fixed_point` above for another usage example.
 
-**You don't need to use** `nondiff_argnums` **with array-valued arguments**, for example ones with integer dtype. Instead, `nondiff_argnums` should only be used for argument values that don't correspond to JAX types (essentially don't correspond to array types), like Python callables or strings. If JAX detects that an argument indicated by `nondiff_argnums` contains a JAX Tracer, then an error is raised. The `clip_gradient` function above is a good example of not using `nondiff_argnums` for integer-dtype array arguments.
+**You don't need to use** `nondiff_argnums` **with array-valued arguments**, for example ones with integer dtype. Instead, `nondiff_argnums` should only be used for argument values that don't correspond to OPENARCHX types (essentially don't correspond to array types), like Python callables or strings. If OPENARCHX detects that an argument indicated by `nondiff_argnums` contains a OPENARCHX Tracer, then an error is raised. The `clip_gradient` function above is a good example of not using `nondiff_argnums` for integer-dtype array arguments.

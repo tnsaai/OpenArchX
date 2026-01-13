@@ -11,11 +11,11 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
 
 jobs:
-  build-jax-in-docker:
+  build-openarchx-in-docker:
     runs-on: linux-x86_64-cirrascale-64-8gpu-amd-mi250
     env:
       BASE_IMAGE: "ubuntu:22.04"
-      TEST_IMAGE: ubuntu-jax-upstream-${{ github.run_id }}_${{ github.run_number }}_${{ github.run_attempt }}
+      TEST_IMAGE: ubuntu-openarchx-upstream-${{ github.run_id }}_${{ github.run_number }}_${{ github.run_attempt }}
       PYTHON_VERSION: "3.11"
       ROCM_VERSION: "6.3.3"
       WORKSPACE_DIR: workdir_${{ github.run_id }}_${{ github.run_number }}_${{ github.run_attempt }}
@@ -24,7 +24,7 @@ jobs:
         run: |
           ls
           # Make sure that we own all of the files so that we have permissions to delete them
-          docker run -v "./:/jax" ubuntu /bin/bash -c "chown -R $UID /jax/workdir_* || true"
+          docker run -v "./:/openarchx" ubuntu /bin/bash -c "chown -R $UID /openarchx/workdir_* || true"
           # Remove any old work directories from this machine
           rm -rf workdir_*
           ls
@@ -35,7 +35,7 @@ jobs:
         with:
           path: ${{ env.WORKSPACE_DIR }}
           persist-credentials: false
-      - name: Build JAX
+      - name: Build OPENARCHX
         run: |
           pushd $WORKSPACE_DIR
           python3 build/rocm/ci_build \
@@ -45,7 +45,7 @@ jobs:
             --compiler=clang \
             dist_docker \
             --image-tag $TEST_IMAGE
-      - name: Archive jax wheels
+      - name: Archive openarchx wheels
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         with:
           name: rocm_jax_r${{ env.ROCM_VERSION }}_py${{ env.PYTHON_VERSION  }}_id${{ github.run_id }}

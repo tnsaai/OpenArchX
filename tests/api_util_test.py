@@ -1,4 +1,4 @@
-# Copyright 2020 The JAX Authors.
+# Copyright 2020 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -15,12 +15,12 @@
 import itertools as it
 from absl.testing import absltest
 from absl.testing import parameterized
-import jax
-from jax._src import api_util
-from jax import numpy as jnp
-from jax._src import test_util as jtu
+import openarchx
+from openarchx._src import api_util
+from openarchx import numpy as jnp
+from openarchx._src import test_util as jtu
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 
 class ApiUtilTest(jtu.JaxTestCase):
@@ -43,7 +43,7 @@ class ApiUtilTest(jtu.JaxTestCase):
           self.assertEqual(
               expected,
               api_util.donation_vector(donate_argnums, (),
-                                       jax.tree.structure((args, kwargs))))
+                                       openarchx.tree.structure((args, kwargs))))
 
   @parameterized.parameters(
       ((0,), (0,)),

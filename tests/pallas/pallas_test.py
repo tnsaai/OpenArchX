@@ -1,4 +1,4 @@
-# Copyright 2023 The JAX Authors.
+# Copyright 2023 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -24,28 +24,28 @@ import sys
 
 from absl.testing import absltest
 from absl.testing import parameterized
-import jax
-from jax import lax
-from jax import random
-from jax._src import checkify
-from jax._src import config
-from jax._src import core as jax_core
-from jax._src import dtypes
-from jax._src import hijax
-from jax._src import test_util as jtu
-from jax._src.pallas import pallas_call
-from jax._src.pallas import pallas_test_util as ptu
-from jax.experimental import pallas as pl
-import jax.export
-import jax.numpy as jnp
+import openarchx
+from openarchx import lax
+from openarchx import random
+from openarchx._src import checkify
+from openarchx._src import config
+from openarchx._src import core as jax_core
+from openarchx._src import dtypes
+from openarchx._src import hijax
+from openarchx._src import test_util as jtu
+from openarchx._src.pallas import pallas_call
+from openarchx._src.pallas import pallas_test_util as ptu
+from openarchx.experimental import pallas as pl
+import openarchx.export
+import openarchx.numpy as jnp
 import numpy as np
 
 os.environ["XLA_PYTHON_CLIENT_MEM_FRACTION"] = "0.5"
 
 if sys.platform != "win32":
-  from jax.experimental.pallas import tpu as pltpu
-  from jax.experimental.pallas import triton as pltriton
-  from jax.experimental.pallas import mosaic_gpu as plmgpu
+  from openarchx.experimental.pallas import tpu as pltpu
+  from openarchx.experimental.pallas import triton as pltriton
+  from openarchx.experimental.pallas import mosaic_gpu as plmgpu
 else:
   pltpu = None
   pltriton = None
@@ -69,13 +69,13 @@ intx = dtypes.default_int_dtype()
 floatx = dtypes.default_float_dtype()
 
 
-@functools.partial(jax.jit, static_argnames=["bm", "bn", "bk",
+@functools.partial(openarchx.jit, static_argnames=["bm", "bn", "bk",
                                              "interpret", "debug"])
 def matmul_block_spec(x, y, *, bm, bn, bk, interpret, debug=False):
   m, n, k = x.shape[0], y.shape[1], x.shape[1]
   @functools.partial(
       pl.pallas_call,
-      out_shape=jax.ShapeDtypeStruct((m, n), jnp.float32),
+      out_shape=openarchx.ShapeDtypeStruct((m, n), jnp.float32),
       interpret=interpret,
       debug=debug,
       in_specs=[
@@ -119,7 +119,7 @@ class PallasCallTest(ptu.PallasTest):
     pallas_call = functools.partial(
         pl.pallas_call,
         grid=(1,),
-        out_shape=jax.ShapeDtypeStruct((128, 128), jnp.float32),
+        out_shape=openarchx.ShapeDtypeStruct((128, 128), jnp.float32),
     )
     def add_one(x_ref, o_ref):
       x = x_ref[:]
@@ -148,7 +148,7 @@ class PallasCallTest(ptu.PallasTest):
     if jtu.test_device_matches(["tpu"]) and not self.INTERPRET:
       self.skipTest("On TPU the test works only in interpret mode")
     @functools.partial(
-        self.pallas_call, out_shape=jax.ShapeDtypeStruct((), floatx))
+        self.pallas_call, out_shape=openarchx.ShapeDtypeStruct((), floatx))
     def add_one(x_ref, o_ref):
       o_ref[()] = x_ref[()] + 1.
 
@@ -159,7 +159,7 @@ class PallasCallTest(ptu.PallasTest):
     if jtu.test_device_matches(["tpu"]) and not self.INTERPRET:
       self.skipTest("On TPU the test works only in interpret mode")
     @functools.partial(
-        self.pallas_call, out_shape=jax.ShapeDtypeStruct((1,), jnp.float32),
+        self.pallas_call, out_shape=openarchx.ShapeDtypeStruct((1,), jnp.float32),
     )
     def add_one(x_ref, o_ref):
       o_ref[0] = x_ref[0] + 1.
@@ -172,7 +172,7 @@ class PallasCallTest(ptu.PallasTest):
       self.skipTest("On TPU the test works only in interpret mode")
     @functools.partial(
         self.pallas_call,
-        out_shape=jax.ShapeDtypeStruct((8,), intx),
+        out_shape=openarchx.ShapeDtypeStruct((8,), intx),
         in_specs=[pl.BlockSpec((1,), lambda i: i)],
         out_specs=pl.BlockSpec((1,), lambda i: i),
         grid=8,
@@ -187,7 +187,7 @@ class PallasCallTest(ptu.PallasTest):
       self.skipTest("On TPU the test works only in interpret mode")
     @functools.partial(
         self.pallas_call,
-        out_shape=jax.ShapeDtypeStruct((8, 8), intx),
+        out_shape=openarchx.ShapeDtypeStruct((8, 8), intx),
         in_specs=[pl.BlockSpec((2, 2), lambda i, j: (i, j))],
         out_specs=pl.BlockSpec((2, 2), lambda i, j: (i, j)),
         grid=(4, 4),
@@ -202,7 +202,7 @@ class PallasCallTest(ptu.PallasTest):
     if jtu.test_device_matches(["tpu"]) and not self.INTERPRET:
       self.skipTest("On TPU the test works only in interpret mode")
     @functools.partial(
-        self.pallas_call, out_shape=jax.ShapeDtypeStruct((), jnp.bool_))
+        self.pallas_call, out_shape=openarchx.ShapeDtypeStruct((), jnp.bool_))
     def logical_and(x_ref, o_ref):
       o_ref[()] = jnp.logical_and(x_ref[()], True)
 
@@ -213,7 +213,7 @@ class PallasCallTest(ptu.PallasTest):
     if jtu.test_device_matches(["tpu"]) and not self.INTERPRET:
       self.skipTest("On TPU the test works only in interpret mode")
     @functools.partial(
-        self.pallas_call, out_shape=jax.ShapeDtypeStruct((), floatx),
+        self.pallas_call, out_shape=openarchx.ShapeDtypeStruct((), floatx),
     )
     def index(x_ref, i_ref, o_ref):
       o_ref[()] = x_ref[i_ref[()]]
@@ -253,7 +253,7 @@ class PallasCallTest(ptu.PallasTest):
         o1_ref[...] = jnp.full(o1_ref.shape, pl.program_id(0))
 
       return self.pallas_call(kernel,
-                              jax.ShapeDtypeStruct(shape, dtype=np.int32),
+                              openarchx.ShapeDtypeStruct(shape, dtype=np.int32),
                               grid=((shape[0] + block_shape[0] - 1) // block_shape[0],),
                               out_specs=pl.BlockSpec(block_shape, lambda i: i))()
     # No padding
@@ -279,7 +279,7 @@ class PallasCallTest(ptu.PallasTest):
       o_ref[...] = x_ref[...]
 
     res = self.pallas_call(copy_kernel,
-                           jax.ShapeDtypeStruct((6,), dtype=dtype),
+                           openarchx.ShapeDtypeStruct((6,), dtype=dtype),
                            grid=(1,),
                            in_specs=[pl.BlockSpec((6,), lambda i: 0)])(
         np.full((3,), 42, dtype=dtype)
@@ -295,7 +295,7 @@ class PallasCallTest(ptu.PallasTest):
       self.skipTest("On TPU the test works only in interpret mode")
     @functools.partial(
         self.pallas_call,
-        out_shape=jax.ShapeDtypeStruct((4,), jnp.float32),
+        out_shape=openarchx.ShapeDtypeStruct((4,), jnp.float32),
         in_specs=[
             pl.BlockSpec((None, 4), lambda _: (0, 0)),
             pl.BlockSpec((None, 4), lambda _: (1, 0)),
@@ -400,7 +400,7 @@ class PallasCallTest(ptu.PallasTest):
     with test_context:
       res = self.pallas_call(
           copy_kernel,
-          jax.ShapeDtypeStruct(x.shape, x.dtype),
+          openarchx.ShapeDtypeStruct(x.shape, x.dtype),
           grid=grid,
           in_specs=[pl.BlockSpec(block_shape, lambda *indices: indices)],
           out_specs=pl.BlockSpec(block_shape, lambda *indices: indices),
@@ -415,7 +415,7 @@ class PallasCallTest(ptu.PallasTest):
       o_ref[...] = jnp.full(o_ref.shape, 42, dtype=np.int32)
 
     pids = self.pallas_call(kernel,
-                            jax.ShapeDtypeStruct((8, 128), dtype=np.int32))()
+                            openarchx.ShapeDtypeStruct((8, 128), dtype=np.int32))()
     self.assertAllClose(pids, np.full((8, 128), 42, dtype=np.int32))
     self.assertEqual(o_ref_shape, (8, 128))
 
@@ -429,7 +429,7 @@ class PallasCallTest(ptu.PallasTest):
       o_ref[...] = jnp.full(o_ref.shape, pl.program_id(0))
 
     pids = self.pallas_call(kernel,
-                            jax.ShapeDtypeStruct((8,), dtype=np.int32),
+                            openarchx.ShapeDtypeStruct((8,), dtype=np.int32),
                             grid=(1,))()
     self.assertEqual(o_ref_shape, (8,))
     self.assertAllClose(pids, np.array([0] * 8, dtype=np.int32))
@@ -444,7 +444,7 @@ class PallasCallTest(ptu.PallasTest):
       o_ref[...] = jnp.full(o_ref.shape, pl.program_id(0))
 
     pids = self.pallas_call(kernel,
-                            jax.ShapeDtypeStruct((8,), dtype=np.int32),
+                            openarchx.ShapeDtypeStruct((8,), dtype=np.int32),
                             out_specs=pl.BlockSpec(),
                             grid=(1,))()
     self.assertEqual(o_ref_shape, (8,))
@@ -460,7 +460,7 @@ class PallasCallTest(ptu.PallasTest):
       o_ref[...] = jnp.full(o_ref.shape, pl.program_id(0))
 
     pids = self.pallas_call(kernel,
-                            jax.ShapeDtypeStruct((8,), dtype=np.int32),
+                            openarchx.ShapeDtypeStruct((8,), dtype=np.int32),
                             out_specs=pl.BlockSpec(None, lambda i: i),
                             grid=(1,))()
     self.assertEqual(o_ref_shape, (8,))
@@ -476,7 +476,7 @@ class PallasCallTest(ptu.PallasTest):
       o_ref[...] = jnp.full(o_ref.shape, pl.program_id(0))
 
     pids = self.pallas_call(kernel,
-                            jax.ShapeDtypeStruct((8,), dtype=np.int32),
+                            openarchx.ShapeDtypeStruct((8,), dtype=np.int32),
                             out_specs=pl.BlockSpec((4,)),
                             grid=(1,))()
     self.assertEqual(o_ref_shape, (4,))
@@ -485,14 +485,14 @@ class PallasCallTest(ptu.PallasTest):
   def test_const_args(self):
     if config.use_simplified_jaxpr_constants.value:
       self.skipTest("TODO: decide if we want to keep these errors")
-    # See https://github.com/jax-ml/jax/issues/21557.
+    # See https://github.com/openarchx-ml/openarchx/issues/21557.
     # to_store will be hoisted as a constant. Choose distinct shapes from in/outs.
     to_store = np.arange(128, dtype=np.float32).reshape((1, 128))
     x = np.arange(16 * 128, dtype=np.float32).reshape((16, 128))
 
     @functools.partial(
         self.pallas_call,
-        out_shape=jax.ShapeDtypeStruct((64, 128), x.dtype),
+        out_shape=openarchx.ShapeDtypeStruct((64, 128), x.dtype),
         grid=(2,),
         in_specs=[pl.BlockSpec((8, 128), lambda i: (i, 0))],
         out_specs=pl.BlockSpec((32, 128), lambda i: (i, 0)),
@@ -509,7 +509,7 @@ class PallasCallTest(ptu.PallasTest):
     if jtu.test_device_matches(["tpu"]) and not self.INTERPRET:
       self.skipTest("On TPU the test works only in interpret mode")
     @functools.partial(
-        self.pallas_call, out_shape=jax.ShapeDtypeStruct((2,), floatx),
+        self.pallas_call, out_shape=openarchx.ShapeDtypeStruct((2,), floatx),
     )
     def index(x_ref, idx_ref, o_ref):
       idx = idx_ref[()]
@@ -551,7 +551,7 @@ class PallasCallTest(ptu.PallasTest):
     m, n = 16, 32
     @functools.partial(
         self.pallas_call,
-        out_shape=jax.ShapeDtypeStruct((m, n), jnp.float32),
+        out_shape=openarchx.ShapeDtypeStruct((m, n), jnp.float32),
     )
     def dummy(_, o_ref):
       o_ref[jnp.arange(m)[:, None], jnp.arange(n)[None, :]] = jnp.ones_like(
@@ -566,7 +566,7 @@ class PallasCallTest(ptu.PallasTest):
     if jtu.test_device_matches(["tpu"]) and not self.INTERPRET:
       self.skipTest("On TPU the test works only in interpret mode")
     m, n = 32, 4
-    out_shape = jax.ShapeDtypeStruct((4, n), floatx)
+    out_shape = openarchx.ShapeDtypeStruct((4, n), floatx)
     @functools.partial(
         self.pallas_call,
         out_shape=out_shape,
@@ -583,14 +583,14 @@ class PallasCallTest(ptu.PallasTest):
       self.skipTest("On TPU the test works only in interpret mode")
     trace_count = 0
     @functools.partial(
-        self.pallas_call, out_shape=jax.ShapeDtypeStruct((), jnp.float32),
+        self.pallas_call, out_shape=openarchx.ShapeDtypeStruct((), jnp.float32),
     )
     def add_one(x_ref, o_ref):
       nonlocal trace_count
       o_ref[()] = x_ref[()] + 1.
       trace_count += 1
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       return add_one(add_one(x))
 
@@ -600,7 +600,7 @@ class PallasCallTest(ptu.PallasTest):
 
   def test_pallas_call_under_disable_jit(self):
     @functools.partial(
-        self.pallas_call, out_shape=jax.ShapeDtypeStruct((8,), jnp.float32),
+        self.pallas_call, out_shape=openarchx.ShapeDtypeStruct((8,), jnp.float32),
     )
     def add_one(x_ref, o_ref):
       o_ref[...] = x_ref[...] + 1.
@@ -610,29 +610,29 @@ class PallasCallTest(ptu.PallasTest):
     result = add_one(x)
     np.testing.assert_array_equal(result, x + 1.)
 
-    with jax.disable_jit():
+    with openarchx.disable_jit():
       result = add_one(x)
       np.testing.assert_array_equal(result, x + 1.)
 
   @parameterized.parameters(
       ("float32", None),
-      ("float32", jax.lax.Precision.DEFAULT),
-      ("float32", jax.lax.Precision.HIGH),
-      ("float32", jax.lax.Precision.HIGHEST),
-      ("float32", jax.lax.DotAlgorithmPreset.DEFAULT),
-      ("float32", jax.lax.DotAlgorithmPreset.F16_F16_F32),
-      ("float32", jax.lax.DotAlgorithmPreset.BF16_BF16_F32),
-      ("float32", jax.lax.DotAlgorithmPreset.BF16_BF16_F32_X3),
-      ("float32", jax.lax.DotAlgorithmPreset.BF16_BF16_F32_X6),
-      ("float32", jax.lax.DotAlgorithmPreset.BF16_BF16_F32_X9),
-      ("float32", jax.lax.DotAlgorithmPreset.TF32_TF32_F32),
-      ("float32", jax.lax.DotAlgorithmPreset.TF32_TF32_F32_X3),
-      ("float32", jax.lax.DotAlgorithmPreset.F32_F32_F32),
+      ("float32", openarchx.lax.Precision.DEFAULT),
+      ("float32", openarchx.lax.Precision.HIGH),
+      ("float32", openarchx.lax.Precision.HIGHEST),
+      ("float32", openarchx.lax.DotAlgorithmPreset.DEFAULT),
+      ("float32", openarchx.lax.DotAlgorithmPreset.F16_F16_F32),
+      ("float32", openarchx.lax.DotAlgorithmPreset.BF16_BF16_F32),
+      ("float32", openarchx.lax.DotAlgorithmPreset.BF16_BF16_F32_X3),
+      ("float32", openarchx.lax.DotAlgorithmPreset.BF16_BF16_F32_X6),
+      ("float32", openarchx.lax.DotAlgorithmPreset.BF16_BF16_F32_X9),
+      ("float32", openarchx.lax.DotAlgorithmPreset.TF32_TF32_F32),
+      ("float32", openarchx.lax.DotAlgorithmPreset.TF32_TF32_F32_X3),
+      ("float32", openarchx.lax.DotAlgorithmPreset.F32_F32_F32),
       ("bfloat16", None),
-      ("bfloat16", jax.lax.Precision.DEFAULT),
-      ("bfloat16", jax.lax.Precision.HIGHEST),
-      ("bfloat16", jax.lax.DotAlgorithmPreset.DEFAULT),
-      ("bfloat16", jax.lax.DotAlgorithmPreset.BF16_BF16_F32),
+      ("bfloat16", openarchx.lax.Precision.DEFAULT),
+      ("bfloat16", openarchx.lax.Precision.HIGHEST),
+      ("bfloat16", openarchx.lax.DotAlgorithmPreset.DEFAULT),
+      ("bfloat16", openarchx.lax.DotAlgorithmPreset.BF16_BF16_F32),
   )
   def test_dot_precision(self, dtype, precision):
     if not jtu.test_device_matches(["gpu"]):
@@ -640,7 +640,7 @@ class PallasCallTest(ptu.PallasTest):
 
     @functools.partial(
         self.pallas_call,
-        out_shape=jax.ShapeDtypeStruct((32, 64), jnp.float32),
+        out_shape=openarchx.ShapeDtypeStruct((32, 64), jnp.float32),
     )
     def dot_kernel(x_ref, y_ref, o_ref):
       o_ref[()] = pl.dot(x_ref[()], y_ref[()], precision=precision)
@@ -651,19 +651,19 @@ class PallasCallTest(ptu.PallasTest):
     expected = jnp.dot(
         x,
         y,
-        precision=jax.lax.Precision.HIGHEST,
+        precision=openarchx.lax.Precision.HIGHEST,
         preferred_element_type=jnp.float32,
     )
     if dtype == "bfloat16" or precision in (
-        jax.lax.Precision.HIGHEST,
-        jax.lax.DotAlgorithmPreset.F32_F32_F32,
-        jax.lax.DotAlgorithmPreset.BF16_BF16_F32_X6,
-        jax.lax.DotAlgorithmPreset.BF16_BF16_F32_X9,
+        openarchx.lax.Precision.HIGHEST,
+        openarchx.lax.DotAlgorithmPreset.F32_F32_F32,
+        openarchx.lax.DotAlgorithmPreset.BF16_BF16_F32_X6,
+        openarchx.lax.DotAlgorithmPreset.BF16_BF16_F32_X9,
     ):
       atol = 5e-6
     elif precision in (
-        jax.lax.DotAlgorithmPreset.BF16_BF16_F32_X3,
-        jax.lax.DotAlgorithmPreset.TF32_TF32_F32_X3,
+        openarchx.lax.DotAlgorithmPreset.BF16_BF16_F32_X3,
+        openarchx.lax.DotAlgorithmPreset.TF32_TF32_F32_X3,
     ):
       atol = 5e-4
     else:
@@ -677,7 +677,7 @@ class PallasCallTest(ptu.PallasTest):
 
     @functools.partial(
         self.pallas_call,
-        out_shape=jax.ShapeDtypeStruct((32, 64), jnp.int32),
+        out_shape=openarchx.ShapeDtypeStruct((32, 64), jnp.int32),
     )
     def dot_kernel(x_ref, y_ref, o_ref):
       o_ref[()] = pl.dot(x_ref[()], y_ref[()])
@@ -699,7 +699,7 @@ class PallasCallTest(ptu.PallasTest):
 
     @functools.partial(
         self.pallas_call,
-        out_shape=jax.ShapeDtypeStruct((32,), jnp.float32),
+        out_shape=openarchx.ShapeDtypeStruct((32,), jnp.float32),
     )
     def dot_kernel(x_ref, y_ref, o_ref):
       o_ref[()] = jnp.dot(x_ref[()], y_ref[()])
@@ -746,8 +746,8 @@ class PallasCallTest(ptu.PallasTest):
       self.skipTest("Unsupported type for matmul.")
 
     dtype = jnp.float8_e4m3b11fnuz
-    x = jax.random.normal(jax.random.key(0), (2048, 1024), dtype=jnp.bfloat16)
-    y = jax.random.normal(jax.random.key(1), (1024, 1024), dtype=dtype)
+    x = openarchx.random.normal(openarchx.random.key(0), (2048, 1024), dtype=jnp.bfloat16)
+    y = openarchx.random.normal(openarchx.random.key(1), (1024, 1024), dtype=dtype)
     if transpose:
       expected = x @ y.T.astype(jnp.bfloat16)
     else:
@@ -772,7 +772,7 @@ class PallasCallTest(ptu.PallasTest):
     if jtu.test_device_matches(["tpu"]) and shape[axis] == num_parts:
       self.skipTest("TPU doesn't support fully split axis.")
 
-    x = jax.random.normal(jax.random.key(0), shape)
+    x = openarchx.random.normal(openarchx.random.key(0), shape)
     expected = jnp.split(x, num_parts, axis)
 
     @functools.partial(self.pallas_call, out_shape=expected)
@@ -805,7 +805,7 @@ class PallasCallElementIndexingTest(ptu.PallasTest):
 
       return self.pallas_call(
           kernel,
-          jax.ShapeDtypeStruct(shape, dtype=np.int32),
+          openarchx.ShapeDtypeStruct(shape, dtype=np.int32),
           grid=grid,
           out_specs=pl.BlockSpec(
               block_shape, lambda i: (8 * i, 0),
@@ -855,7 +855,7 @@ class PallasCallElementIndexingTest(ptu.PallasTest):
 
     res = self.pallas_call(
         copy_kernel,
-        jax.ShapeDtypeStruct((6,), dtype=dtype),
+        openarchx.ShapeDtypeStruct((6,), dtype=dtype),
         grid=(1,),
         in_specs=[
             pl.BlockSpec(
@@ -875,7 +875,7 @@ class PallasCallElementIndexingTest(ptu.PallasTest):
 
   def test_element_indexing(self):
     shape = (16 * 8, 128)
-    result_ty = jax.ShapeDtypeStruct((15 * 8, 128), jnp.float32)
+    result_ty = openarchx.ShapeDtypeStruct((15 * 8, 128), jnp.float32)
 
     def kernel(x_ref, o_ref):
       o_ref[...] = x_ref[pl.ds(0, 8)] + x_ref[pl.ds(8, 8)]
@@ -904,7 +904,7 @@ class PallasCallElementIndexingTest(ptu.PallasTest):
       self.skipTest("TODO: padding not implemented on GPU yet")
 
     shape = (8, 128)
-    result_ty = jax.ShapeDtypeStruct((8, 128), jnp.float32)
+    result_ty = openarchx.ShapeDtypeStruct((8, 128), jnp.float32)
 
     def kernel(x_ref, y_ref):
       y_ref[...] = x_ref[pl.ds(0, 8)]
@@ -946,7 +946,7 @@ class PallasCallBoundedSliceIndexingTest(ptu.PallasTest):
                                 "Unsupported block dimension type:"):
       _ = self.pallas_call(
           kernel,
-          jax.ShapeDtypeStruct((8, 8, 128), dtype=np.int32),
+          openarchx.ShapeDtypeStruct((8, 8, 128), dtype=np.int32),
           grid=(1,),
           in_specs=(
               pl.BlockSpec(
@@ -1175,7 +1175,7 @@ class ApiErrorTest(ptu.PallasTest):
         "input\\[1\\] with abstract value .*int32\\[8,128\\].* "
         "output\\[0\\] with a different abstract value .*float32\\[8,128\\]"):
       self.pallas_call(lambda x_ref, y_ref, o1_ref: None,
-                       out_shape=[jax.ShapeDtypeStruct(x.shape, jnp.float32)],
+                       out_shape=[openarchx.ShapeDtypeStruct(x.shape, jnp.float32)],
                        input_output_aliases={1: 0})(x, x)
 
   def test_pallas_error_for_ref_to_jax(self):
@@ -1183,10 +1183,10 @@ class ApiErrorTest(ptu.PallasTest):
 
     @functools.partial(
         self.pallas_call,
-        out_shape=jax.ShapeDtypeStruct((m, n), jnp.float32),
+        out_shape=openarchx.ShapeDtypeStruct((m, n), jnp.float32),
     )
     def dot_general_kernel(x_ref, y_ref, o_ref):
-      o_ref[...] = jax.lax.dot_general(x_ref, y_ref, (((2), (1)), ((1,), (2,))))
+      o_ref[...] = openarchx.lax.dot_general(x_ref, y_ref, (((2), (1)), ((1,), (2,))))
 
     key1, key2 = random.split(random.key(0))
     x = random.normal(key1, (m, k), dtype=jnp.float32)
@@ -1202,7 +1202,7 @@ class ApiErrorTest(ptu.PallasTest):
 
   def test_pallas_error_for_writing_ref_to_ref(self):
     @functools.partial(
-        self.pallas_call, out_shape=jax.ShapeDtypeStruct((8, 128), jnp.float32),
+        self.pallas_call, out_shape=openarchx.ShapeDtypeStruct((8, 128), jnp.float32),
     )
     def kernel(x_ref, o_ref):
       o_ref[...] = x_ref
@@ -1237,7 +1237,7 @@ class PallasCallInputOutputAliasingTest(ptu.PallasTest):
 
     def kernel(x_ref, y_ref):
       y_ref[...] = x_ref[...] + 1.
-    @functools.partial(jax.jit, donate_argnums=(0,))
+    @functools.partial(openarchx.jit, donate_argnums=(0,))
     def f(x):
       return self.pallas_call(
           kernel,
@@ -1249,7 +1249,7 @@ class PallasCallInputOutputAliasingTest(ptu.PallasTest):
       )(x)
     o = f(x)
     np.testing.assert_array_equal(o, expected)
-    compiled = f.lower(jax.ShapeDtypeStruct(x.shape, x.dtype)).compile()
+    compiled = f.lower(openarchx.ShapeDtypeStruct(x.shape, x.dtype)).compile()
     mem_analysis = compiled.memory_analysis()
     expected_num_bytes = np.prod(x.shape) * x.dtype.itemsize
     self.assertEqual(mem_analysis.alias_size_in_bytes, expected_num_bytes)
@@ -1267,12 +1267,12 @@ class PallasCallInputOutputAliasingTest(ptu.PallasTest):
     def kernel(x_ref, y_ref):
       y_ref[0] = x_ref[0] + 1.0
 
-    shape = jax.ShapeDtypeStruct(x.shape, x.dtype)
+    shape = openarchx.ShapeDtypeStruct(x.shape, x.dtype)
     scalar_smem_spec = pl.BlockSpec(
         block_shape=(1,), index_map=lambda *_: (0,), memory_space=pltpu.SMEM
     )
 
-    @functools.partial(jax.jit, donate_argnums=(0,))
+    @functools.partial(openarchx.jit, donate_argnums=(0,))
     def f(x_in):
       return self.pallas_call(
           kernel,
@@ -1303,8 +1303,8 @@ class PallasCallInputOutputAliasingTest(ptu.PallasTest):
       scalar_out_ref[0] = scalar_in_ref[0] + 1.0
       vector_out_ref[:] = vector_in_ref[:] + 1.0
 
-    scalar_shape = jax.ShapeDtypeStruct(x_scalar.shape, x_scalar.dtype)
-    vector_shape = jax.ShapeDtypeStruct(x_vector.shape, x_vector.dtype)
+    scalar_shape = openarchx.ShapeDtypeStruct(x_scalar.shape, x_scalar.dtype)
+    vector_shape = openarchx.ShapeDtypeStruct(x_vector.shape, x_vector.dtype)
     scalar_spec = pl.BlockSpec(
         block_shape=(1,), index_map=lambda *_: (0,), memory_space=pltpu.SMEM
     )
@@ -1312,7 +1312,7 @@ class PallasCallInputOutputAliasingTest(ptu.PallasTest):
         block_shape=x_vector.shape, index_map=lambda *_: (0,) * x_vector.ndim
     )
 
-    @functools.partial(jax.jit, donate_argnums=(0, 1))
+    @functools.partial(openarchx.jit, donate_argnums=(0, 1))
     def f(x_scalar_in, x_vector_in):
       return self.pallas_call(
           kernel,
@@ -1360,7 +1360,7 @@ class PallasControlFlowTest(ptu.PallasTest):
     with config.enable_x64(True):
       @functools.partial(
           self.pallas_call,
-          out_shape=jax.ShapeDtypeStruct((4,), jnp.float64),
+          out_shape=openarchx.ShapeDtypeStruct((4,), jnp.float64),
       )
       def f(x_ref, y_ref):
         def body(i, acc):
@@ -1379,7 +1379,7 @@ class PallasControlFlowTest(ptu.PallasTest):
 
     arg = jnp.float32(0.)
     @functools.partial(self.pallas_call,
-                       out_shape=jax.ShapeDtypeStruct(arg.shape, jnp.float32),
+                       out_shape=openarchx.ShapeDtypeStruct(arg.shape, jnp.float32),
                    )
     def f(branch_ref, x_ref, y_ref):
       y_ref[...] = lax.switch(
@@ -1398,7 +1398,7 @@ class PallasControlFlowTest(ptu.PallasTest):
     arg = jnp.float32(0.)
     @functools.partial(
         self.pallas_call,
-        out_shape=jax.ShapeDtypeStruct(arg.shape, jnp.float32),
+        out_shape=openarchx.ShapeDtypeStruct(arg.shape, jnp.float32),
     )
     def f(branch_ref, x_ref, y_ref):
       y_ref[...] = lax.switch(
@@ -1419,7 +1419,7 @@ class PallasControlFlowTest(ptu.PallasTest):
     arg = jnp.float32([0.] * 8)
     @functools.partial(
         self.pallas_call,
-        out_shape=jax.ShapeDtypeStruct(arg.shape, jnp.float32),
+        out_shape=openarchx.ShapeDtypeStruct(arg.shape, jnp.float32),
         in_specs=[
             pl.BlockSpec((), lambda _: ()),
             pl.BlockSpec((block_size,), lambda i: i),
@@ -1444,7 +1444,7 @@ class PallasControlFlowTest(ptu.PallasTest):
     arg = jnp.float32([0.] * 8)
     @functools.partial(
         self.pallas_call,
-        out_shape=jax.ShapeDtypeStruct(arg.shape, jnp.float32),
+        out_shape=openarchx.ShapeDtypeStruct(arg.shape, jnp.float32),
         in_specs=[
             pl.BlockSpec((), lambda _: ()),
             pl.BlockSpec((block_size,), lambda i: i),
@@ -1473,7 +1473,7 @@ class PallasControlFlowTest(ptu.PallasTest):
 
     @functools.partial(
         self.pallas_call,
-        out_shape=jax.ShapeDtypeStruct((x.shape[0], y.shape[1]), floatx),
+        out_shape=openarchx.ShapeDtypeStruct((x.shape[0], y.shape[1]), floatx),
         in_specs=[
             pl.BlockSpec((), lambda _, __: ()),
             pl.BlockSpec((bx, 1), lambda i, _: (i, 0)),
@@ -1507,7 +1507,7 @@ class PallasControlFlowTest(ptu.PallasTest):
             return y + 1
           return select(y == nesting, x, y, nesting=nesting - 1)
 
-        return jax.lax.cond(pred, _true, _false)
+        return openarchx.lax.cond(pred, _true, _false)
 
       j = pl.program_id(0)
       j = select(j == 0, j, j, nesting=4)
@@ -1517,7 +1517,7 @@ class PallasControlFlowTest(ptu.PallasTest):
         kernel,
         grid=(1,),
         out_specs=pl.BlockSpec((8, 128), lambda i: (0, 0)),
-        out_shape=jax.ShapeDtypeStruct((8, 128), jnp.int32),
+        out_shape=openarchx.ShapeDtypeStruct((8, 128), jnp.int32),
     )()
     return
 
@@ -1527,21 +1527,21 @@ class PallasControlFlowTest(ptu.PallasTest):
 
     arg = jnp.arange(8, dtype=jnp.float32)
     @functools.partial(self.pallas_call,
-                       out_shape=jax.ShapeDtypeStruct(arg.shape, jnp.float32),
+                       out_shape=openarchx.ShapeDtypeStruct(arg.shape, jnp.float32),
                    )
     def f(branch_ref, x_ref, out_ref):
       out_ref[...] = -x_ref[...]
       def if_true(z):
         out_ref[4] = z
         return ()
-      jax.lax.cond(branch_ref[...], if_true, lambda z: (), x_ref[6])
+      openarchx.lax.cond(branch_ref[...], if_true, lambda z: (), x_ref[6])
     np.testing.assert_allclose(f(jnp.bool_(True), arg),
                                jnp.float32([0., -1, -2, -3, 6, -5, -6, -7]))
     np.testing.assert_allclose(f(jnp.bool_(False), arg),
                                -arg)
 
     with self.assertRaisesRegex(ValueError, "Linearization failed"):
-      _ = jax.grad(lambda x: jnp.sum(f(jnp.bool_(True), x)**2))(arg)
+      _ = openarchx.grad(lambda x: jnp.sum(f(jnp.bool_(True), x)**2))(arg)
       # np.testing.assert_allclose(
       #     dx, jnp.float32([0., 2, 4, 6, 0, 10, 12 + 12, 14]))
 
@@ -1555,10 +1555,10 @@ class PallasControlFlowTest(ptu.PallasTest):
     x = jnp.arange(7., dtype=jnp.float32)
     bx = 4
 
-    @jax.jit
+    @openarchx.jit
     @functools.partial(
         self.pallas_call,
-        out_shape=jax.ShapeDtypeStruct((x.shape[0],), jnp.float32),
+        out_shape=openarchx.ShapeDtypeStruct((x.shape[0],), jnp.float32),
         in_specs=[
             pl.BlockSpec(program.shape, lambda _: (0,)),  # program
             pl.BlockSpec(params.shape, lambda _: (0, 0)),  # params
@@ -1573,7 +1573,7 @@ class PallasControlFlowTest(ptu.PallasTest):
       def body_fn(i, args):
         state, program_ref, params_ref = args
         opcode = program_ref[i]
-        state = jax.lax.switch(
+        state = openarchx.lax.switch(
             opcode,
             (lambda state, params, i: state + params[i, 0] * 2.**i * x,
              lambda state, params, i: state + params[i, 1] * 2.**i * x,
@@ -1582,7 +1582,7 @@ class PallasControlFlowTest(ptu.PallasTest):
              ),
             state, params_ref, i)
         return state, program_ref, params_ref
-      out_ref[...] = jax.lax.fori_loop(
+      out_ref[...] = openarchx.lax.fori_loop(
           0, len(program), body_fn,
           (jnp.zeros(x.shape, dtype=jnp.float32), program_ref, params_ref))[0]
 
@@ -1594,7 +1594,7 @@ class PallasControlFlowTest(ptu.PallasTest):
     np.testing.assert_allclose(f(program, params, x), expected)
 
     with self.assertRaisesRegex(ValueError, "Linearization failed"):
-      jax.value_and_grad(lambda params, x: f(program, params, x).sum())(
+      openarchx.value_and_grad(lambda params, x: f(program, params, x).sum())(
           params, x)
 
   def test_scan_cond_vm_closing_over_ref(self):
@@ -1608,10 +1608,10 @@ class PallasControlFlowTest(ptu.PallasTest):
     x = jnp.arange(7., dtype=jnp.float32)
     bx = 4
 
-    @jax.jit
+    @openarchx.jit
     @functools.partial(
         self.pallas_call,
-        out_shape=jax.ShapeDtypeStruct((x.shape[0],), jnp.float32),
+        out_shape=openarchx.ShapeDtypeStruct((x.shape[0],), jnp.float32),
         in_specs=[
             pl.BlockSpec(program.shape, lambda _: (0,)),  # program
             pl.BlockSpec(params.shape, lambda _: (0, 0)),  # params
@@ -1626,7 +1626,7 @@ class PallasControlFlowTest(ptu.PallasTest):
       def body_fn(i, args):
         state, program_ref, params_ref = args
         opcode = program_ref[i] + 1
-        state = jax.lax.switch(
+        state = openarchx.lax.switch(
             opcode,
             (lambda state, *_: state,
              lambda state, i: state + params_ref[i, 0] * 2.**i * x,
@@ -1636,7 +1636,7 @@ class PallasControlFlowTest(ptu.PallasTest):
              ),
             state, i)
         return state, program_ref, params_ref
-      out_ref[...] = jax.lax.fori_loop(
+      out_ref[...] = openarchx.lax.fori_loop(
           0, len(program), body_fn,
           (jnp.zeros(x.shape, dtype=jnp.float32), program_ref, params_ref))[0]
 
@@ -1648,14 +1648,14 @@ class PallasControlFlowTest(ptu.PallasTest):
     np.testing.assert_allclose(f(program, params, x), expected)
 
     with self.assertRaisesRegex(ValueError, "Linearization failed"):
-      jax.value_and_grad(lambda params, x: f(program, params, x).sum())(
+      openarchx.value_and_grad(lambda params, x: f(program, params, x).sum())(
           params, x)
 
   @parameterized.product(start=[0, 1, 2], stop=[6, 7, 8], step=[None, 3])
   def test_loop(self, start, stop, step):
 
     @functools.partial(
-        self.pallas_call, out_shape=jax.ShapeDtypeStruct((128,), jnp.int32)
+        self.pallas_call, out_shape=openarchx.ShapeDtypeStruct((128,), jnp.int32)
     )
     def f(x_ref, y_ref):
       y_ref[...] = x_ref[...]
@@ -1678,7 +1678,7 @@ class PallasControlFlowTest(ptu.PallasTest):
       self.skipTest("TODO: error on TPU")
 
     @functools.partial(self.pallas_call,
-                       out_shape=jax.ShapeDtypeStruct((), jnp.int32))
+                       out_shape=openarchx.ShapeDtypeStruct((), jnp.int32))
     def f(x_ref, y_ref):
       y_ref[...] = x_ref[...]
       def body(i, _):
@@ -1692,7 +1692,7 @@ class PallasControlFlowTest(ptu.PallasTest):
       self.skipTest("TODO: error on TPU")
 
     @functools.partial(self.pallas_call,
-                       out_shape=jax.ShapeDtypeStruct((), jnp.int32))
+                       out_shape=openarchx.ShapeDtypeStruct((), jnp.int32))
     def f(x_ref, y_ref):
       y_ref[...] = x_ref[...]
       def body(i, _):
@@ -1706,7 +1706,7 @@ class PallasControlFlowTest(ptu.PallasTest):
       self.skipTest("TODO: error on TPU")
 
     @functools.partial(self.pallas_call,
-                       out_shape=jax.ShapeDtypeStruct((), jnp.int32))
+                       out_shape=openarchx.ShapeDtypeStruct((), jnp.int32))
     def f(x_ref, y_ref):
       def body(i, acc):
         return acc + 1
@@ -1720,7 +1720,7 @@ class PallasControlFlowTest(ptu.PallasTest):
       self.skipTest("TODO: error on TPU")
 
     @functools.partial(self.pallas_call,
-                       out_shape=jax.ShapeDtypeStruct((), jnp.int32))
+                       out_shape=openarchx.ShapeDtypeStruct((), jnp.int32))
     def f(x_ref, y_ref):
       def body(i, acc):
         return acc + i
@@ -1734,7 +1734,7 @@ class PallasControlFlowTest(ptu.PallasTest):
       self.skipTest("TODO: error on TPU")
 
     @functools.partial(self.pallas_call,
-                       out_shape=jax.ShapeDtypeStruct((8,), jnp.int32))
+                       out_shape=openarchx.ShapeDtypeStruct((8,), jnp.int32))
     def f(y_ref):
       def body(i, _):
         y_ref[i] = i
@@ -1747,7 +1747,7 @@ class PallasControlFlowTest(ptu.PallasTest):
       self.skipTest("TODO: error on TPU")
 
     @functools.partial(self.pallas_call,
-                       out_shape=jax.ShapeDtypeStruct((), jnp.int32))
+                       out_shape=openarchx.ShapeDtypeStruct((), jnp.int32))
     def f(lb_ref, ub_ref, y_ref):
       y_ref[...] = 0
       def body(i, a):
@@ -1764,7 +1764,7 @@ class PallasControlFlowTest(ptu.PallasTest):
       self.skipTest("TODO: error on TPU")
 
     @functools.partial(self.pallas_call,
-                       out_shape=jax.ShapeDtypeStruct((), jnp.int32))
+                       out_shape=openarchx.ShapeDtypeStruct((), jnp.int32))
     def f(x_ref, y_ref):
       x = x_ref[...]
       y_ref[...] = 0
@@ -1782,7 +1782,7 @@ class PallasControlFlowTest(ptu.PallasTest):
       self.skipTest("TODO: error on TPU")
 
     @functools.partial(self.pallas_call,
-                       out_shape=jax.ShapeDtypeStruct((), jnp.int32))
+                       out_shape=openarchx.ShapeDtypeStruct((), jnp.int32))
     def f(y_ref):
       def cond(acc):
         return acc < 5
@@ -1799,7 +1799,7 @@ class PallasControlFlowTest(ptu.PallasTest):
       self.skipTest("TODO: error on TPU")
 
     @functools.partial(self.pallas_call,
-                       out_shape=jax.ShapeDtypeStruct((), jnp.int32))
+                       out_shape=openarchx.ShapeDtypeStruct((), jnp.int32))
     def f(i_ref, y_ref):
       y_ref[...] = 0
       n_iter = i_ref[...]
@@ -1819,7 +1819,7 @@ class PallasControlFlowTest(ptu.PallasTest):
       self.skipTest("TODO: error on TPU")
 
     @functools.partial(self.pallas_call,
-                       out_shape=jax.ShapeDtypeStruct((), jnp.int32))
+                       out_shape=openarchx.ShapeDtypeStruct((), jnp.int32))
     def f(i_ref, y_ref):
       y_ref[...] = 0
       n_iter = i_ref[...]
@@ -1831,7 +1831,7 @@ class PallasControlFlowTest(ptu.PallasTest):
       _ = lax.while_loop(cond, body, 0)
 
     x = jnp.array([1, 4, 100])
-    np.testing.assert_array_equal(jax.vmap(f)(x), x)
+    np.testing.assert_array_equal(openarchx.vmap(f)(x), x)
 
   def test_range_while_loop(self):
     """Tests lowering of a while_loop which can reduce to a fori_loop."""
@@ -1848,15 +1848,15 @@ class PallasControlFlowTest(ptu.PallasTest):
       def body(carry):
         io, j = carry
         i = io - 128
-        sl = jax.lax.div(i, 128)
-        l = jax.lax.rem(i, 128)
+        sl = openarchx.lax.div(i, 128)
+        l = openarchx.lax.rem(i, 128)
         v = x_ref[0, sl, l]
         r_ref[0, 0] += v
         return io + 1, j
 
       i = 128
       j = 128 + 1024
-      i, j = jax.lax.while_loop(cond, body, (i, j))
+      i, j = openarchx.lax.while_loop(cond, body, (i, j))
 
     x = jnp.arange(4096)
     x = jnp.reshape(x, [4, 8, 128])
@@ -1865,7 +1865,7 @@ class PallasControlFlowTest(ptu.PallasTest):
         kernel,
         grid=(1,),
         out_specs=pl.BlockSpec((1, 1), memory_space=smem_on_tpu()),
-        out_shape=jax.ShapeDtypeStruct([1, 1], intx),
+        out_shape=openarchx.ShapeDtypeStruct([1, 1], intx),
         in_specs=[
             pl.BlockSpec(
                 (1, 8, 128),
@@ -1886,14 +1886,14 @@ class PallasControlFlowTest(ptu.PallasTest):
       def body(i, _):
         o_ref[0, 0] += 1
 
-      jax.lax.fori_loop(lb_ref[0, 0], ub_ref[0, 0], body, None)
+      openarchx.lax.fori_loop(lb_ref[0, 0], ub_ref[0, 0], body, None)
 
     smem = pl.BlockSpec(memory_space=smem_on_tpu())
     r = pl.pallas_call(
         kernel,
         in_specs=(smem, smem),
         out_specs=smem,
-        out_shape=jax.ShapeDtypeStruct([1, 1], jnp.int32),
+        out_shape=openarchx.ShapeDtypeStruct([1, 1], jnp.int32),
     )(*(jnp.array([[x]]) for x in (2, 6)))
     np.testing.assert_array_equal(r, 4)
 
@@ -1911,13 +1911,13 @@ class PallasControlFlowTest(ptu.PallasTest):
 
       def body(state):
         i, s = state
-        sl = jax.lax.div(i, jnp.astype(128, i.dtype))
-        l = jax.lax.rem(i, jnp.astype(128, i.dtype))
+        sl = openarchx.lax.div(i, jnp.astype(128, i.dtype))
+        l = openarchx.lax.rem(i, jnp.astype(128, i.dtype))
         v = x_ref[0, sl, l]
         return i + 1, s + v
 
       i = jnp.int32(0)
-      _, r_ref[0, 0] = jax.lax.while_loop(cond, body, (i, r_ref[0, 0]))
+      _, r_ref[0, 0] = openarchx.lax.while_loop(cond, body, (i, r_ref[0, 0]))
 
     x = jnp.arange(4096)
     x = jnp.reshape(x, [4, 8, 128])
@@ -1926,7 +1926,7 @@ class PallasControlFlowTest(ptu.PallasTest):
         kernel,
         grid=(4,),
         out_specs=pl.BlockSpec((1, 1), memory_space=smem_on_tpu()),
-        out_shape=jax.ShapeDtypeStruct([1, 1], intx),
+        out_shape=openarchx.ShapeDtypeStruct([1, 1], intx),
         in_specs=[
             pl.BlockSpec(
                 (1, 8, 128),
@@ -1949,7 +1949,7 @@ class PallasControlFlowTest(ptu.PallasTest):
       def body(v):
         return v * 2
 
-      r_ref[:] = jax.lax.while_loop(cond, body, x_ref[:])
+      r_ref[:] = openarchx.lax.while_loop(cond, body, x_ref[:])
 
     x = jnp.full((8, 128), 3, dtype=jnp.int32)
     fn = pl.pallas_call(
@@ -1957,7 +1957,7 @@ class PallasControlFlowTest(ptu.PallasTest):
         grid=(1,),
         in_specs=[pl.BlockSpec((8, 128), lambda i: (0, 0))],
         out_specs=pl.BlockSpec((8, 128), lambda i: (0, 0)),
-        out_shape=jax.ShapeDtypeStruct((8, 128), jnp.int32),
+        out_shape=openarchx.ShapeDtypeStruct((8, 128), jnp.int32),
     )
     r = fn(x)
     reduced = jnp.sum(r)
@@ -1977,7 +1977,7 @@ class PallasControlFlowTest(ptu.PallasTest):
       def body(v):
         return jnp.concatenate([v, v])[1:101] * 2
 
-      r_ref[:] = jax.lax.while_loop(cond, body, x_ref[:])
+      r_ref[:] = openarchx.lax.while_loop(cond, body, x_ref[:])
 
     x = jnp.full((100,), 3, dtype=jnp.int32)
     fn = pl.pallas_call(
@@ -1985,7 +1985,7 @@ class PallasControlFlowTest(ptu.PallasTest):
         grid=(1,),
         in_specs=[pl.BlockSpec((100,), lambda i: (0,))],
         out_specs=pl.BlockSpec((100,), lambda i: (0,)),
-        out_shape=jax.ShapeDtypeStruct((100,), jnp.int32),
+        out_shape=openarchx.ShapeDtypeStruct((100,), jnp.int32),
     )
     r = fn(x)
     reduced = jnp.sum(r)
@@ -2014,7 +2014,7 @@ class PallasControlFlowTest(ptu.PallasTest):
         out_ref[0, i] = 2
         return i + 1
 
-      jax.lax.while_loop(cond, body, 0)
+      openarchx.lax.while_loop(cond, body, 0)
 
     x = jnp.asarray([1, 1, 1, 1])
     x = jnp.asarray(x)
@@ -2029,7 +2029,7 @@ class PallasControlFlowTest(ptu.PallasTest):
             pl.BlockSpec(shape, lambda i: (0, 0), memory_space=smem_on_tpu()),
         ],
         out_shape=[
-            jax.ShapeDtypeStruct(shape, jnp.int32),
+            openarchx.ShapeDtypeStruct(shape, jnp.int32),
         ],
     )
     y = fn()[0]
@@ -2048,9 +2048,9 @@ class PallasControlFlowTest(ptu.PallasTest):
 
       def inner_cond(carry):
         i, prev_key = carry
-        sl = jax.lax.div(i, 128)
-        l = jax.lax.rem(i, 128)
-        key = jax.lax.cond(
+        sl = openarchx.lax.div(i, 128)
+        l = openarchx.lax.rem(i, 128)
+        key = openarchx.lax.cond(
             i < key_count, lambda i: in_key_ref[sl, l], lambda i: -1, i
         )
         return jnp.logical_and(i < key_count, key == prev_key)
@@ -2065,17 +2065,17 @@ class PallasControlFlowTest(ptu.PallasTest):
 
       def outer_body(carry):
         i, next_out_idx = carry
-        sl = jax.lax.div(i, 128)
-        l = jax.lax.rem(i, 128)
+        sl = openarchx.lax.div(i, 128)
+        l = openarchx.lax.rem(i, 128)
         key = in_key_ref[sl, l]
-        end, _ = jax.lax.while_loop(inner_cond, inner_body, (i + 1, key))
+        end, _ = openarchx.lax.while_loop(inner_cond, inner_body, (i + 1, key))
 
-        sl = jax.lax.div(next_out_idx, 128)
-        l = jax.lax.rem(next_out_idx, 128)
+        sl = openarchx.lax.div(next_out_idx, 128)
+        l = openarchx.lax.rem(next_out_idx, 128)
         out_size_ref[sl, l] = end - i
         return end, next_out_idx + 1
 
-      _, count = jax.lax.while_loop(outer_cond, outer_body, (0, 0))
+      _, count = openarchx.lax.while_loop(outer_cond, outer_body, (0, 0))
       out_segment_count[0, 0] = count
 
     keys = [4, 4, 4, 3, 2, 2, 7, 7, 7, 7]
@@ -2100,8 +2100,8 @@ class PallasControlFlowTest(ptu.PallasTest):
             pl.BlockSpec((8, 128), memory_space=smem_on_tpu()),
         ],
         out_shape=[
-            jax.ShapeDtypeStruct((1, 1), jnp.int32),
-            jax.ShapeDtypeStruct((8, 128), jnp.int32),
+            openarchx.ShapeDtypeStruct((1, 1), jnp.int32),
+            openarchx.ShapeDtypeStruct((8, 128), jnp.int32),
         ],
     )
     count, sizes = fn(keys)
@@ -2152,7 +2152,7 @@ class PallasCallAutodifferentiationTest(ptu.PallasTest):
       grad_tol = 1e-1
 
     @functools.partial(
-        self.pallas_call, out_shape=jax.ShapeDtypeStruct((), floatx),
+        self.pallas_call, out_shape=openarchx.ShapeDtypeStruct((), floatx),
     )
     def pallas_impl(x_ref, o_ref):
       x = x_ref[()]
@@ -2161,8 +2161,8 @@ class PallasCallAutodifferentiationTest(ptu.PallasTest):
     k1, k2 = random.split(random.key(0))
     x = random.normal(k1)
     t = random.normal(k2)
-    out_primal, out_tangent = jax.jvp(pallas_impl, (x,), (t,))
-    out_primal_ref, out_tangent_ref = jax.jvp(impl, (x,), (t,))
+    out_primal, out_tangent = openarchx.jvp(pallas_impl, (x,), (t,))
+    out_primal_ref, out_tangent_ref = openarchx.jvp(impl, (x,), (t,))
     np.testing.assert_allclose(out_primal, out_primal_ref, atol=self.tol,
                                rtol=self.tol)
     np.testing.assert_allclose(out_tangent, out_tangent_ref, atol=self.tol,
@@ -2174,16 +2174,16 @@ class PallasCallAutodifferentiationTest(ptu.PallasTest):
   def test_pallas_around_grad(self, impl):
     @functools.partial(
         self.pallas_call,
-        out_shape=jax.ShapeDtypeStruct((), floatx),
+        out_shape=openarchx.ShapeDtypeStruct((), floatx),
         name=self.id().split(".")[-1],
     )
     def pallas_impl(x_ref, o_ref):
       x = x_ref[()]
-      o_ref[()] = jax.grad(impl)(x)
+      o_ref[()] = openarchx.grad(impl)(x)
 
     x = random.normal(random.key(0))
     out_grad = pallas_impl(x)
-    out_grad_ref = jax.grad(impl)(x)
+    out_grad_ref = openarchx.grad(impl)(x)
     np.testing.assert_allclose(out_grad, out_grad_ref, atol=1e-5, rtol=1e-5)
 
   @parameterized.named_parameters(*AD_TEST_CASES)
@@ -2193,7 +2193,7 @@ class PallasCallAutodifferentiationTest(ptu.PallasTest):
       grad_tol = 1e-1
 
     @functools.partial(
-        self.pallas_call, out_shape=jax.ShapeDtypeStruct((4,), floatx),
+        self.pallas_call, out_shape=openarchx.ShapeDtypeStruct((4,), floatx),
     )
     def pallas_impl(x_ref, o_ref):
       x = x_ref[jnp.arange(2)]
@@ -2203,8 +2203,8 @@ class PallasCallAutodifferentiationTest(ptu.PallasTest):
     k1, k2 = random.split(random.key(0))
     x = random.normal(k1, (8,))
     t = random.normal(k2, (8,))
-    out_primal, out_tangent = jax.jvp(pallas_impl, (x,), (t,))
-    out_primal_ref, out_tangent_ref = jax.jvp(
+    out_primal, out_tangent = openarchx.jvp(pallas_impl, (x,), (t,))
+    out_primal_ref, out_tangent_ref = openarchx.jvp(
         lambda x: jnp.concatenate([jnp.zeros(2), impl(x[:2])]), (x,), (t,))
     np.testing.assert_allclose(out_primal, out_primal_ref, atol=self.tol,
                                rtol=self.tol)
@@ -2214,7 +2214,7 @@ class PallasCallAutodifferentiationTest(ptu.PallasTest):
                     atol=grad_tol, rtol=grad_tol)
 
   def test_custom_jvp_call(self):
-    @functools.partial(jax.custom_jvp, nondiff_argnums=(1,))
+    @functools.partial(openarchx.custom_jvp, nondiff_argnums=(1,))
     def softmax(x, axis=-1):
       unnormalized = jnp.exp(x - jnp.max(x, axis, keepdims=True))
       return unnormalized / jnp.sum(unnormalized, axis, keepdims=True)
@@ -2232,7 +2232,7 @@ class PallasCallAutodifferentiationTest(ptu.PallasTest):
     def softmax_kernel(x_ref, y_ref):
       y_ref[:] = softmax(x_ref[:])
 
-    np.testing.assert_allclose(softmax_kernel(x), jax.nn.softmax(x), atol=1e-7)
+    np.testing.assert_allclose(softmax_kernel(x), openarchx.nn.softmax(x), atol=1e-7)
 
   # TODO(sharadmv): enable this when we update Triton
   # def test_jvp_matmul(self):
@@ -2257,10 +2257,10 @@ class PallasOutOfBoundsInterpretTest(ptu.PallasTest):
     dtype = jnp.float32
     # Create input tensors which require a reduction along an axis
     # not divisible by block_size.
-    x = jax.random.normal(jax.random.key(0),
+    x = openarchx.random.normal(openarchx.random.key(0),
                           (block_size, block_size + 1),
                           dtype=dtype)
-    y = jax.random.normal(jax.random.key(1),
+    y = openarchx.random.normal(openarchx.random.key(1),
                           (block_size + 1, block_size),
                           dtype=dtype)
     expected = x @ y
@@ -2343,7 +2343,7 @@ class PallasCheckifyTest(ptu.PallasTest):
       checkify.check(True, "first check passed")
       checkify.check(False, "second check failed")
     input_ = jnp.arange(4, dtype=jnp.int32)
-    out_shape = jax.ShapeDtypeStruct(input_.shape, input_.dtype)
+    out_shape = openarchx.ShapeDtypeStruct(input_.shape, input_.dtype)
     with pl.enable_debug_checks(True):
       pallas_call = pl.pallas_call(kernel, out_shape=out_shape)
       pallas_call(input_)  # This should log "second check failed"
@@ -2356,7 +2356,7 @@ class PallasCheckifyTest(ptu.PallasTest):
       y_ref[...] = x_ref[...]
       pl.debug_check(False, "failed check")  # This check always fails.
     input_ = jnp.arange(4, dtype=jnp.int32)
-    out_shape = jax.ShapeDtypeStruct(input_.shape, input_.dtype)
+    out_shape = openarchx.ShapeDtypeStruct(input_.shape, input_.dtype)
     with pl.enable_debug_checks(False):
       pallas_call = pl.pallas_call(kernel, out_shape=out_shape)
       result = pallas_call(input_)
@@ -2367,7 +2367,7 @@ class PallasCheckifyTest(ptu.PallasTest):
       self.skipTest("Not supported on GPU.")
     def kernel(y_ref):
       y_ref[...] = jnp.zeros_like(y_ref[...])
-    out_shape = jax.ShapeDtypeStruct((2, 2), jnp.float32)
+    out_shape = openarchx.ShapeDtypeStruct((2, 2), jnp.float32)
     pallas_call = self.pallas_call(kernel,
                                    out_shape=out_shape)
     checked_call = checkify.checkify(pallas_call)
@@ -2381,7 +2381,7 @@ class PallasCheckifyTest(ptu.PallasTest):
     def kernel(y_ref):
       y_ref[...] = jnp.zeros_like(y_ref[...])
       checkify.check(False, "error in kernel")
-    out_shape = jax.ShapeDtypeStruct((2, 2), jnp.float32)
+    out_shape = openarchx.ShapeDtypeStruct((2, 2), jnp.float32)
     pallas_call = self.pallas_call(kernel,
                                    out_shape=out_shape)
     def error_before_call():
@@ -2402,7 +2402,7 @@ class PallasCheckifyTest(ptu.PallasTest):
       y_ref[...] = x_ref[...]
       checkify.check(assert_cond, "pallas check failed")
     input = jnp.arange(4, dtype=jnp.int32)
-    out_shape = jax.ShapeDtypeStruct(input.shape, input.dtype)
+    out_shape = openarchx.ShapeDtypeStruct(input.shape, input.dtype)
     pallas_call = self.pallas_call(kernel,
                                    out_shape=out_shape)
     checked_call = checkify.checkify(pallas_call)
@@ -2419,7 +2419,7 @@ class PallasCheckifyTest(ptu.PallasTest):
     def kernel(x_ref, y_ref):
       y_ref[...] = jnp.log(x_ref[...])
     input = jnp.arange(4, dtype=jnp.float32) - 2
-    out_shape = jax.ShapeDtypeStruct(input.shape, input.dtype)
+    out_shape = openarchx.ShapeDtypeStruct(input.shape, input.dtype)
     pallas_call = self.pallas_call(kernel,
                                    out_shape=out_shape)
     checked_call = checkify.checkify(pallas_call,
@@ -2439,7 +2439,7 @@ class PallasCheckifyTest(ptu.PallasTest):
       y_ref[...] = jnp.log(x_ref[...])
       checkify.check(False, "do not raise")
     input = jnp.arange(4, dtype=jnp.float32) - 10
-    out_shape = jax.ShapeDtypeStruct(input.shape, input.dtype)
+    out_shape = openarchx.ShapeDtypeStruct(input.shape, input.dtype)
     pallas_call = self.pallas_call(kernel,
                                      out_shape=out_shape)
     checked_call = checkify.checkify(pallas_call,
@@ -2464,7 +2464,7 @@ class PallasCheckifyTest(ptu.PallasTest):
     input_arr = jnp.arange(num_loops, dtype=jnp.float32)
     in_specs = [pl.BlockSpec((1,), lambda x: (x,))]
     out_specs = pl.BlockSpec((1,), lambda x: (x,))
-    out_shape = jax.ShapeDtypeStruct((1,), dtype=jnp.float32)
+    out_shape = openarchx.ShapeDtypeStruct((1,), dtype=jnp.float32)
     pallas_call = self.pallas_call(kernel,
                                  grid=(num_loops,),
                                  in_specs=in_specs,
@@ -2488,7 +2488,7 @@ class PallasCheckifyTest(ptu.PallasTest):
     input_arr = jnp.arange(18, dtype=jnp.float32)
     in_specs = [pl.BlockSpec((8,), lambda x: (x,))]
     out_specs = pl.BlockSpec((8,), lambda x: (x,))
-    out_shape = jax.ShapeDtypeStruct((18,), dtype=jnp.float32)
+    out_shape = openarchx.ShapeDtypeStruct((18,), dtype=jnp.float32)
     pallas_call = self.pallas_call(kernel,
                                  grid=(3,),
                                  in_specs=in_specs,
@@ -2580,7 +2580,7 @@ class PallasCallNamedGridTest(ptu.PallasTest):
       y_ref[...] = x_ref[...]
 
     x = jnp.arange(4 * 8 * 128, dtype=np.int32).reshape((4, 8, 128))
-    @jax.jit
+    @openarchx.jit
     def foo(n):
       return self.pallas_call(
           kernel,
@@ -2638,7 +2638,7 @@ class SymbolicPallasTest(ptu.PallasTest):
 
       return pl.pallas_call(
           sym_matmul_kernel,
-          out_shape=jax.ShapeDtypeStruct((symbolic_x_0, symbolic_y_1), x.dtype),
+          out_shape=openarchx.ShapeDtypeStruct((symbolic_x_0, symbolic_y_1), x.dtype),
           grid_spec=pltpu.PrefetchScalarGridSpec(
               num_scalar_prefetch=0,
               in_specs=[
@@ -2658,7 +2658,7 @@ class SymbolicPallasTest(ptu.PallasTest):
           ),
       )(x, y)
 
-    a, b, c, d, e = jax.export.symbolic_shape(
+    a, b, c, d, e = openarchx.export.symbolic_shape(
         "m_dim, k_dim, n_dim, grid_size, unused_dim",
         constraints=(
             "mod(floordiv(m_dim, grid_size), 8) == 0",
@@ -2666,13 +2666,13 @@ class SymbolicPallasTest(ptu.PallasTest):
             "mod(floordiv(n_dim, grid_size), 128) == 0",
         ),
     )
-    x = jax.ShapeDtypeStruct((a, b), jax.numpy.float32)
-    y = jax.ShapeDtypeStruct((b, c), jax.numpy.float32)
+    x = openarchx.ShapeDtypeStruct((a, b), openarchx.numpy.float32)
+    y = openarchx.ShapeDtypeStruct((b, c), openarchx.numpy.float32)
 
-    dummy_d = jax.ShapeDtypeStruct((d, e), jax.numpy.float32)
+    dummy_d = openarchx.ShapeDtypeStruct((d, e), openarchx.numpy.float32)
 
     exported_module = pl.lower_as_mlir(
-        jax.jit(sym_matmul), x, y, dummy_d, dynamic_shapes=True
+        openarchx.jit(sym_matmul), x, y, dummy_d, dynamic_shapes=True
     )
     assert exported_module is not None
     self.assertIn(
@@ -2680,11 +2680,11 @@ class SymbolicPallasTest(ptu.PallasTest):
         " loc(unknown), %arg2: tensor<?x?xf32>",
         str(exported_module),
     )
-    x = jax.ShapeDtypeStruct((128, 1024), jax.numpy.float32)
-    y = jax.ShapeDtypeStruct((1024, 512), jax.numpy.float32)
-    dummy_d = jax.ShapeDtypeStruct((1, 1), jax.numpy.float32)
+    x = openarchx.ShapeDtypeStruct((128, 1024), openarchx.numpy.float32)
+    y = openarchx.ShapeDtypeStruct((1024, 512), openarchx.numpy.float32)
+    dummy_d = openarchx.ShapeDtypeStruct((1, 1), openarchx.numpy.float32)
     exported_module = pl.lower_as_mlir(
-        jax.jit(sym_matmul), x, y, dummy_d, dynamic_shapes=False
+        openarchx.jit(sym_matmul), x, y, dummy_d, dynamic_shapes=False
     )
     assert exported_module is not None
     self.assertIn(
@@ -2699,8 +2699,8 @@ class PallasCallNamedGridInterpretTest(PallasCallNamedGridTest):
 
 @dataclasses.dataclass(frozen=True)
 class WeirdTuple:
-  x0: jax.Array
-  x1: jax.Array
+  x0: openarchx.Array
+  x1: openarchx.Array
 
 
 @dataclasses.dataclass(frozen=True)
@@ -2725,7 +2725,7 @@ class WeirdTupleTy(hijax.HiType):
   def lo_ty(self) -> list[jax_core.ShapedArray]:
     return [self.x0_aval, self.x1_aval]
 
-  def lower_val(self, hi_val: WeirdTuple) -> list[jax.Array]:
+  def lower_val(self, hi_val: WeirdTuple) -> list[openarchx.Array]:
     return [hi_val.x0, hi_val.x1]
 
   def raise_val(self, x0, x1) -> WeirdTuple:
@@ -2737,14 +2737,14 @@ class WeirdTupleTy(hijax.HiType):
     return [block_spec, x1_block_spec]
 
 hijax.register_hitype(
-    WeirdTuple, lambda t: WeirdTupleTy(jax.typeof(t.x0), jax.typeof(t.x1))
+    WeirdTuple, lambda t: WeirdTupleTy(openarchx.typeof(t.x0), openarchx.typeof(t.x1))
 )
 
 
 @dataclasses.dataclass(frozen=True)
 class SlicedArray:
-  x: jax.Array  # any shape/dtype
-  s: jax.Array  # i32[]
+  x: openarchx.Array  # any shape/dtype
+  s: openarchx.Array  # i32[]
 
   @property
   def shape(self) -> tuple[int, ...]:
@@ -2778,7 +2778,7 @@ class SlicedArrayTy(hijax.HiType):
   def lo_ty(self) -> list[jax_core.ShapedArray]:
     return [self.pre_sliced_aval, jax_core.ShapedArray((1,), jnp.int32)]
 
-  def lower_val(self, hi_val: SlicedArray) -> list[jax.Array]:
+  def lower_val(self, hi_val: SlicedArray) -> list[openarchx.Array]:
     return [hi_val.x, hi_val.s]
 
   def raise_val(self, x, s) -> WeirdTuple:
@@ -2793,7 +2793,7 @@ class SlicedArrayTy(hijax.HiType):
     return [x_block_spec, pl.BlockSpec(memory_space=pltpu.SMEM)]
 
 hijax.register_hitype(
-    SlicedArray, lambda t: SlicedArrayTy(jax.typeof(t.x))
+    SlicedArray, lambda t: SlicedArrayTy(openarchx.typeof(t.x))
 )
 
 index_p = jax_core.Primitive('index_p')
@@ -2801,8 +2801,8 @@ index_p.is_high = lambda *_: True
 index_p.def_abstract_eval(lambda xt: jax_core.ShapedArray(xt.shape, xt.dtype))
 
 
-def index_to_lojax(xt: jax.Ref) -> jax.Array:
-  assert isinstance(xt, jax.Ref)
+def index_to_lojax(xt: openarchx.Ref) -> openarchx.Array:
+  assert isinstance(xt, openarchx.Ref)
   x_ref = xt._refs.x
   s_ref = xt._refs.s
   s = s_ref[0]
@@ -2826,7 +2826,7 @@ class PallasHiJaxTest(ptu.PallasTest):
       xt = xt_ref[...]
       ot_ref[...] = xt
 
-    ot = self.pallas_call(kernel, out_shape=jax.typeof(xt))(xt)
+    ot = self.pallas_call(kernel, out_shape=openarchx.typeof(xt))(xt)
     self.assertArraysEqual(ot.x0, xt.x0)
     self.assertArraysEqual(ot.x1, xt.x1)
 
@@ -2842,7 +2842,7 @@ class PallasHiJaxTest(ptu.PallasTest):
       o_ref[...] = x
 
     o = self.pallas_call(
-        kernel, out_shape=jax.ShapeDtypeStruct(xs.shape, xs.dtype),
+        kernel, out_shape=openarchx.ShapeDtypeStruct(xs.shape, xs.dtype),
         in_specs=[pl.BlockSpec((8, 128), lambda i: (i, 0))],
         out_specs=pl.BlockSpec((8, 128), lambda i: (i, 0)),
         grid=(2,)
@@ -2859,10 +2859,10 @@ class PallasHiJaxTest(ptu.PallasTest):
     def kernel(xs_ref, o_ref):
       o_ref[...] = xs_ref[...]
 
-    @jax.jit
+    @openarchx.jit
     def f(xs):
       return self.pallas_call(
-          kernel, out_shape=jax.typeof(xs),
+          kernel, out_shape=openarchx.typeof(xs),
           in_specs=[pl.BlockSpec((8, 128), lambda i: (i, 0))],
           out_specs=pl.BlockSpec((8, 128), lambda i: (i, 0)),
           grid=(2,),

@@ -3,30 +3,30 @@
 
 <!--* freshness: { reviewed: '2023-11-15' } *-->
 
-So you updated JAX and you hit a speed regression?
+So you updated OPENARCHX and you hit a speed regression?
 You have a little bit of time and are ready to investigate this?
-Let's first make a JAX issue.
+Let's first make a OPENARCHX issue.
 But if you can pinpoint the commit that triggered the regression, it will really help us.
 
 This document explains how we identified the commit that caused a
-[15% performance regression](https://github.com/jax-ml/jax/issues/17686).
+[15% performance regression](https://github.com/openarchx-ml/openarchx/issues/17686).
 
 ## Steps
 
 This can be done easily if the reproducer is quick enough. This is a brute
 force method and not a bisection, but if the reproducer is quick enough, it
-works well. This makes sure that you always test XLA and JAX commits
+works well. This makes sure that you always test XLA and OPENARCHX commits
 that are compatible. It also limits XLA recompilation.
 
 Here is a suggested investigation strategy:
  1. You can do a brute force test of nightly containers between the 2 releases.
- 2. Hourly recompilation while keeping XLA and JAX in sync.
+ 2. Hourly recompilation while keeping XLA and OPENARCHX in sync.
  3. Final verification: maybe a manual check of a few commits (or a git bisect).
 
 ## Nightly investigation
 
-This can be done by using the [NVIDIA JAX-Toolbox nightly
-containers](https://github.com/NVIDIA/JAX-Toolbox).
+This can be done by using the [NVIDIA OPENARCHX-Toolbox nightly
+containers](https://github.com/NVIDIA/OPENARCHX-Toolbox).
 
 - Some days, bugs prevent the container from being built, or there are temporary regressions. Just discard those days.
 - So you should end up with a specific day or a few days where the regression happens.
@@ -34,12 +34,12 @@ containers](https://github.com/NVIDIA/JAX-Toolbox).
     - test_runner.sh: will start the containers and the test.
     - test.sh: will install missing dependencies and run the test
 
-Here are real example scripts used for the issue: https://github.com/jax-ml/jax/issues/17686
+Here are real example scripts used for the issue: https://github.com/openarchx-ml/openarchx/issues/17686
 - test_runner.sh:
 ```
   for m in 7 8 9; do
     for d in `seq -w 1 30`; do
-      docker run -v $PWD:/dir --gpus=all ghcr.io/nvidia/jax:nightly-2023-0${m}-${d} /bin/bash /dir/test.sh &> OUT-0${m}-${d}
+      docker run -v $PWD:/dir --gpus=all ghcr.io/nvidia/openarchx:nightly-2023-0${m}-${d} /bin/bash /dir/test.sh &> OUT-0${m}-${d}
     done
   Done
 ```
@@ -130,7 +130,7 @@ hourly investigation between those dates.
 
 ## Hourly investigation
 
-This does a checkout of JAX and XLA at each hour between the 2 dates,
+This does a checkout of OPENARCHX and XLA at each hour between the 2 dates,
 rebuilds everything and runs the test.  The scripts are structured
 differently. We start the working container and keep it. Then inside
 it, we only trigger incremental XLA builds except for the first
@@ -139,10 +139,10 @@ build. So it is much faster after the first iteration.
 - test_runner2.sh:
 ```
   # Execute this script inside the container:
-  # docker run -v $PWD:/dir --gpus=all ghcr.io/nvidia/jax:nightly-2023-08-24 /bin/bash
+  # docker run -v $PWD:/dir --gpus=all ghcr.io/nvidia/openarchx:nightly-2023-08-24 /bin/bash
   cd /opt/xla-source
   git remote update
-  cd /opt/jax-source
+  cd /opt/openarchx-source
   git remote update
   pip install jmp pyvista numpy matplotlib Rtree trimesh jmp termcolor orbax
   cd /tmp
@@ -163,12 +163,12 @@ build. So it is much faster after the first iteration.
   cd /opt/xla-source
   git checkout `git rev-list -1 --before="$*" origin/main`
   git show -q
-  cd /opt/jax-source
+  cd /opt/openarchx-source
   git checkout `git rev-list -1 --before="$*" origin/main`
   git show -q
 
-  rm /opt/jax-source/dist/jax*.whl
-  build-jax.sh # The script is in the nightly container
+  rm /opt/openarchx-source/dist/openarchx*.whl
+  build-openarchx.sh # The script is in the nightly container
 
   export PYTHONPATH=.
   export CUDA_VISIBLE_DEVICES=0 # only 1 GPU is needed
@@ -182,7 +182,7 @@ which hours the issue appeared between.
 ## Final verification
 
 
-With this, you need to check the JAX and XLA history between those hours. Maybe there are a few commits to test. You can use git bisect if you want to be fancy.
+With this, you need to check the OPENARCHX and XLA history between those hours. Maybe there are a few commits to test. You can use git bisect if you want to be fancy.
 
 ## Can this be improved?
 

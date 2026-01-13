@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors.
+# Copyright 2025 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -24,60 +24,60 @@ os.environ['XLA_PYTHON_CLIENT_USE_TFRT_GPU_CLIENT'] = '1'
 from absl import app
 from absl import flags
 from collections.abc import Sequence
-from jax.experimental.multihost_utils import live_devices
-import jax
-import jax.numpy as jnp
+from openarchx.experimental.multihost_utils import live_devices
+import openarchx
+import openarchx.numpy as jnp
 import time
 
 _PROCESS_ID = flags.DEFINE_integer("i", -1, "Process id")
 _NUM_PROCESSES = flags.DEFINE_integer("n", -1, "Number of processes")
 
-def replicated(x: jax.Array, devices: list[jax.Device]):
+def replicated(x: openarchx.Array, devices: list[openarchx.Device]):
   """Return x replicated across the provided devices.
 
   Note that replicated(x) doesn't actually move any data. It simply creates a
   logically replicated array with x as the local replica.
   """
   n = len(devices)
-  mesh = jax.make_mesh((n, ), ("i", ), devices=devices)
-  spec = jax.sharding.PartitionSpec(None)
-  sharding = jax.sharding.NamedSharding(mesh, spec)
+  mesh = openarchx.make_mesh((n, ), ("i", ), devices=devices)
+  spec = openarchx.sharding.PartitionSpec(None)
+  sharding = openarchx.sharding.NamedSharding(mesh, spec)
   shards = [
-      jax.device_put(x.addressable_shards[0].data, d) for d in devices
-      if d.process_index == jax.process_index()
+      openarchx.device_put(x.addressable_shards[0].data, d) for d in devices
+      if d.process_index == openarchx.process_index()
   ]
-  return jax.make_array_from_single_device_arrays(x.shape, sharding, shards)
+  return openarchx.make_array_from_single_device_arrays(x.shape, sharding, shards)
 
 
-def sharded(x: jax.Array, devices: list[jax.Device]):
+def sharded(x: openarchx.Array, devices: list[openarchx.Device]):
   """Return x sharded across the provided devices.
 
   Note that sharded(x) doesn't actually move any data. It simply creates a
   logically sharded array. x should have the same shape as the global array.
   """
   n = len(devices)
-  mesh = jax.make_mesh((n, ), ("i", ), devices=devices)
-  spec = jax.sharding.PartitionSpec("i")
-  sharding = jax.sharding.NamedSharding(mesh, spec)
+  mesh = openarchx.make_mesh((n, ), ("i", ), devices=devices)
+  spec = openarchx.sharding.PartitionSpec("i")
+  sharding = openarchx.sharding.NamedSharding(mesh, spec)
   m = sharding.addressable_devices_indices_map(x.shape)
-  shards = [jax.device_put(x[m[d]], d) for d in jax.local_devices()]
-  return jax.make_array_from_single_device_arrays(x.shape, sharding, shards)
+  shards = [openarchx.device_put(x[m[d]], d) for d in openarchx.local_devices()]
+  return openarchx.make_array_from_single_device_arrays(x.shape, sharding, shards)
 
 
 def main(_: Sequence[str]) -> None:
-  # Parse command line arguments and initialize multi-controller JAX.
-  jax.config.update("jax_enable_recoverability", True)
-  jax.distributed.initialize(coordinator_address="localhost:8000",
+  # Parse command line arguments and initialize multi-controller OPENARCHX.
+  openarchx.config.update("jax_enable_recoverability", True)
+  openarchx.distributed.initialize(coordinator_address="localhost:8000",
                              process_id=_PROCESS_ID.value,
                              num_processes=_NUM_PROCESSES.value,
                              local_device_ids=[_PROCESS_ID.value],
                              heartbeat_timeout_seconds=10)
-  print(f'{jax.devices()=}')
-  print(f'{jax.local_devices()=}')
+  print(f'{openarchx.devices()=}')
+  print(f'{openarchx.local_devices()=}')
 
   # Initialize the model's weights.
-  keys = iter(jax.random.split(jax.random.key(seed=42), num=3))
-  weights = jax.random.normal(next(keys), shape=(1, ))
+  keys = iter(openarchx.random.split(openarchx.random.key(seed=42), num=3))
+  weights = openarchx.random.normal(next(keys), shape=(1, ))
 
   # We'll learn a trivial linear model: a*x.
   def predict(weights, X):
@@ -88,18 +88,18 @@ def main(_: Sequence[str]) -> None:
     return jnp.mean((predict(weights, X) - Y)**2)
 
   # Initialize the (noisy) training data with a=10.
-  X = jax.random.permutation(next(keys), jnp.arange(-300., 300.))
-  Y = 10 * X + jax.random.normal(next(keys), X.shape)
+  X = openarchx.random.permutation(next(keys), jnp.arange(-300., 300.))
+  Y = 10 * X + openarchx.random.normal(next(keys), X.shape)
 
   # Hyperparameters.
-  loss_and_grad = jax.jit(jax.value_and_grad(loss))
+  loss_and_grad = openarchx.jit(openarchx.value_and_grad(loss))
   learning_rate = 1e-6
   device_batch_size = 10
 
   step = 0
   while True:
     try:
-      with live_devices(jax.devices()) as devices:
+      with live_devices(openarchx.devices()) as devices:
         print(f'=== Running step {step} with live devices = {devices} ===')
 
         # Replicate the model weights.
@@ -114,7 +114,7 @@ def main(_: Sequence[str]) -> None:
 
         # Compute gradients and update weights.
         l, grad = loss_and_grad(weights, X_batch, Y_batch)
-        new_weights = jax.block_until_ready(weights - learning_rate * grad)
+        new_weights = openarchx.block_until_ready(weights - learning_rate * grad)
     except Exception as e:
       print(f'Step {step} failed: {e}')
     else:

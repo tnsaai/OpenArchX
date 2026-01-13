@@ -6,7 +6,7 @@
 #
 # It consists of the following job:
 # run-tests:
-#    - Downloads the jax, jaxlib from a GCS bucket if build_jaxlib is false. Otherwise,
+#    - Downloads the openarchx, openarchxlib from a GCS bucket if build_jaxlib is false. Otherwise,
 #      the artifacts are built from source.
 #    - Executes the `run_bazel_test_cpu_rbe.sh` script, which performs the following actions:
 #      - `build_jaxlib=wheel`: Runs the Bazel CPU tests with py_import dependencies.
@@ -35,11 +35,11 @@ on:
         type: string
         default: 'no'
       build_jaxlib:
-        description: 'Should jaxlib be built from source?'
+        description: 'Should openarchxlib be built from source?'
         required: true
         type: string
       build_jax:
-        description: 'Should jax be built from source?'
+        description: 'Should openarchx be built from source?'
         required: true
         type: string
       bazel_command:
@@ -49,7 +49,7 @@ on:
         default: "test"
       gcs_download_uri:
         description: "GCS location prefix from where the artifacts should be downloaded"
-        default: 'gs://general-ml-ci-transient/jax-github-actions/jax/${{ github.workflow }}/${{ github.run_number }}/${{ github.run_attempt }}'
+        default: 'gs://general-ml-ci-transient/openarchx-github-actions/openarchx/${{ github.workflow }}/${{ github.run_number }}/${{ github.run_attempt }}'
         type: string
 
 jobs:
@@ -79,9 +79,9 @@ jobs:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3  # v6.0.0
         with:
           persist-credentials: false
-      - name: Download JAX CPU wheels
+      - name: Download OPENARCHX CPU wheels
         if: inputs.build_jaxlib == 'false'
-        uses: ./.github/actions/download-jax-cpu-wheels
+        uses: ./.github/actions/download-openarchx-cpu-wheels
         with:
           runner: ${{ inputs.runner }}
           python: ${{ inputs.python }}

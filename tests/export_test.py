@@ -1,4 +1,4 @@
-# Copyright 2023 The JAX Authors.
+# Copyright 2023 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -24,27 +24,27 @@ import re
 import unittest
 
 from absl.testing import absltest
-import jax
-from jax import lax
-from jax import numpy as jnp
-from jax import export
-from jax._src.shard_map import shard_map
-from jax.sharding import NamedSharding
-from jax.sharding import Mesh
-from jax.sharding import PartitionSpec as P
-from jax import tree_util
+import openarchx
+from openarchx import lax
+from openarchx import numpy as jnp
+from openarchx import export
+from openarchx._src.shard_map import shard_map
+from openarchx.sharding import NamedSharding
+from openarchx.sharding import Mesh
+from openarchx.sharding import PartitionSpec as P
+from openarchx import tree_util
 
-from jax._src import config
-from jax._src import compute_on
-from jax._src import core
-from jax._src import dispatch
-from jax._src import dtypes
-from jax._src import effects
-from jax._src import test_util as jtu
-from jax._src import xla_bridge as xb
-from jax._src.interpreters import mlir
-from jax._src import lib
-from jax._src.lib.mlir.dialects import hlo
+from openarchx._src import config
+from openarchx._src import compute_on
+from openarchx._src import core
+from openarchx._src import dispatch
+from openarchx._src import dtypes
+from openarchx._src import effects
+from openarchx._src import test_util as jtu
+from openarchx._src import xla_bridge as xb
+from openarchx._src.interpreters import mlir
+from openarchx._src import lib
+from openarchx._src.lib.mlir.dialects import hlo
 
 import numpy as np
 
@@ -165,21 +165,21 @@ class JaxExportTest(jtu.JaxTestCase):
     self.platforms = []
     for backend in ["cpu", "gpu", "tpu"]:
       try:
-        jax.devices(backend)
+        openarchx.devices(backend)
       except RuntimeError:
         continue
       self.platforms.append(backend)
 
   def test_basic_export_only(self):
-    @jax.jit
+    @openarchx.jit
     def my_fun(x):
       return jnp.sin(x)
-    exp = get_exported(my_fun)(jax.ShapeDtypeStruct((4,), dtype=np.float32))
+    exp = get_exported(my_fun)(openarchx.ShapeDtypeStruct((4,), dtype=np.float32))
     self.assertEqual("my_fun", exp.fun_name)
-    expected_lowering_platform = xb.canonicalize_platform(jax.default_backend())
+    expected_lowering_platform = xb.canonicalize_platform(openarchx.default_backend())
     self.assertEqual((expected_lowering_platform,),
                      exp.platforms)
-    self.assertEqual(jax.tree.flatten(((1,), {}))[1], exp.in_tree)
+    self.assertEqual(openarchx.tree.flatten(((1,), {}))[1], exp.in_tree)
     self.assertEqual((core.ShapedArray((4,), dtype=np.float32),), exp.in_avals)
     self.assertEqual((core.ShapedArray((4,), dtype=np.float32),), exp.out_avals)
 
@@ -189,15 +189,15 @@ class JaxExportTest(jtu.JaxTestCase):
     def f(a_b_pair, *, a, b):
       return (dict(res=a_b_pair, a=a, b=b), jnp.sin(a), jnp.cos(b))
 
-    exp = get_exported(jax.jit(f), platforms=("cpu",))((a, b), a=a, b=b)
+    exp = get_exported(openarchx.jit(f), platforms=("cpu",))((a, b), a=a, b=b)
     a_aval = core.ShapedArray(a.shape, a.dtype)
     b_aval = core.ShapedArray(b.shape, b.dtype)
     self.assertEqual(exp.platforms, ("cpu",))
     args = ((a, b),)
     kwargs = dict(a=a, b=b)
-    self.assertEqual(exp.in_tree, jax.tree.flatten((args, kwargs))[1])
+    self.assertEqual(exp.in_tree, openarchx.tree.flatten((args, kwargs))[1])
     self.assertEqual(exp.in_avals, (a_aval, b_aval, a_aval, b_aval))
-    self.assertEqual(exp.out_tree, jax.tree.flatten(f(*args, **kwargs))[1])
+    self.assertEqual(exp.out_tree, openarchx.tree.flatten(f(*args, **kwargs))[1])
     self.assertEqual(exp.out_avals, (a_aval, b_aval, a_aval, b_aval, a_aval, b_aval))
 
   def test_basic(self):
@@ -207,10 +207,10 @@ class JaxExportTest(jtu.JaxTestCase):
     self.assertAllClose(f(x), exp_f.call(x))
 
   def test_basic_single_device_sharding(self):
-    device = jax.local_devices()[0]
-    s = jax.sharding.SingleDeviceSharding(device)
+    device = openarchx.local_devices()[0]
+    s = openarchx.sharding.SingleDeviceSharding(device)
     x = np.arange(16, dtype=np.float32).reshape(4, -1)
-    f = jax.jit(lambda x: x * 2., in_shardings=s, out_shardings=s)
+    f = openarchx.jit(lambda x: x * 2., in_shardings=s, out_shardings=s)
     exp_f = get_exported(f)(x)
     self.assertAllClose(f(x), exp_f.call(x))
 
@@ -218,7 +218,7 @@ class JaxExportTest(jtu.JaxTestCase):
 
     with self.subTest("static_argnames"):
 
-      @functools.partial(jax.jit, static_argnames=["c"])
+      @functools.partial(openarchx.jit, static_argnames=["c"])
       def f(x, *, c):
         return c * jnp.sin(x)
 
@@ -229,7 +229,7 @@ class JaxExportTest(jtu.JaxTestCase):
 
     with self.subTest("static_argnums"):
 
-      @functools.partial(jax.jit, static_argnums=[1])
+      @functools.partial(openarchx.jit, static_argnums=[1])
       def g(x, c):
         return c * jnp.sin(x)
 
@@ -246,13 +246,13 @@ class JaxExportTest(jtu.JaxTestCase):
 
   def test_call_exported_lambda(self):
     # When we export a lambda, the exported.fun_name is not a valid MLIR function name
-    f = jax.jit(lambda x: jnp.sin(x))
+    f = openarchx.jit(lambda x: jnp.sin(x))
     x = np.arange(4, dtype=np.float32)
     exp_f = get_exported(f)(x)
     self.assertAllClose(f(x), exp_f.call(x))
 
   def test_call_name_conflict(self):
-    @jax.jit
+    @openarchx.jit
     def inner(x):
       # The lowering will contain a _where private function
       return jnp.where(x > 0, jnp.ones_like(x), jnp.zeros_like(x))
@@ -261,7 +261,7 @@ class JaxExportTest(jtu.JaxTestCase):
     exp_inner = export.export(inner)(x)
     self.assertIn("@_where(", str(exp_inner.mlir_module()))
 
-    @jax.jit
+    @openarchx.jit
     def outer(x):
       # There should be no conflict on _where
       x = exp_inner.call(x)
@@ -273,15 +273,15 @@ class JaxExportTest(jtu.JaxTestCase):
     def f(x): return jnp.sin(x)
     x = np.arange(4, dtype=np.float32)
 
-    @jax.jit
+    @openarchx.jit
     def f1(x):
-      exp_f = get_exported(jax.jit(f))(x)
+      exp_f = get_exported(openarchx.jit(f))(x)
       return exp_f.call(x) + exp_f.call(x)
 
     self.assertAllClose(2. * f(x), f1(x))
 
   def test_unused_args(self):
-    f = jax.jit(lambda x, y: jnp.sin(x))
+    f = openarchx.jit(lambda x, y: jnp.sin(x))
     x = np.arange(4, dtype=np.float32)
     y = np.arange(6, dtype=np.float32)
     exp_f = get_exported(f)(x, y)
@@ -289,7 +289,7 @@ class JaxExportTest(jtu.JaxTestCase):
     self.assertAllClose(f(x, y), exp_f.call(x, y))
 
   def test_dict_non_string_key(self):
-    @jax.jit
+    @openarchx.jit
     def f(x_dict):
       return x_dict[(0, 1)] + x_dict[(1, 2)]
 
@@ -300,17 +300,17 @@ class JaxExportTest(jtu.JaxTestCase):
 
   def test_closed_over_constant(self):
     const_size = 100
-    const = jax.random.uniform(jax.random.key(0), (const_size,),
+    const = openarchx.random.uniform(openarchx.random.key(0), (const_size,),
                                dtype=np.float32)
 
-    f = jax.jit(lambda x: x + const)
+    f = openarchx.jit(lambda x: x + const)
     x = np.zeros((const_size,), dtype=np.float32)
     exp_f = get_exported(f)(x)
 
     self.assertAllClose(f(x), exp_f.call(x))
 
   def test_override_lowering_rules(self):
-    @jax.jit
+    @openarchx.jit
     def f(x):
       return jnp.sin(x)
 
@@ -327,7 +327,7 @@ class JaxExportTest(jtu.JaxTestCase):
     def f(a_b_pair, a, b):
       return (dict(res=a_b_pair, a=a, b=b), jnp.sin(a), jnp.cos(b))
 
-    exp_f = get_exported(jax.jit(f))((a, b), a=a, b=b)
+    exp_f = get_exported(openarchx.jit(f))((a, b), a=a, b=b)
     self.assertAllClose(f((a, b), a=a, b=b),
                         exp_f.call((a, b), a=a, b=b))
 
@@ -343,7 +343,7 @@ class JaxExportTest(jtu.JaxTestCase):
     def f(x):
       return (x, x)  # return 2 copies, to check that types are shared
 
-    exp = export.export(jax.jit(f))(x)
+    exp = export.export(openarchx.jit(f))(x)
     res = exp.call(x)
     self.assertEqual(tree_util.tree_structure(res),
                      tree_util.tree_structure((x, x)))
@@ -364,7 +364,7 @@ class JaxExportTest(jtu.JaxTestCase):
     with self.assertRaisesRegex(
         ValueError,
         "Cannot serialize .* unregistered type .*SomeType"):
-      export.export(jax.jit(lambda x: x))(x).serialize()
+      export.export(openarchx.jit(lambda x: x))(x).serialize()
 
     with self.assertRaisesRegex(
         ValueError,
@@ -434,7 +434,7 @@ class JaxExportTest(jtu.JaxTestCase):
     def f(x1, x2):
       return (x1, x2, x1, x2)  # return 2 copies, to check that types are shared
 
-    exp = export.export(jax.jit(f))(x1, x2)
+    exp = export.export(openarchx.jit(f))(x1, x2)
     res = exp.call(x1, x2)
     self.assertEqual(tree_util.tree_structure(res),
                      tree_util.tree_structure((x1, x2, x1, x2)))
@@ -455,18 +455,18 @@ class JaxExportTest(jtu.JaxTestCase):
             for p in ("rbg", "unsafe_rbg", "threefry2x32")])
   def test_prng_keys(self, *, impl):
 
-    key = jax.random.key(42, impl=impl)
-    @jax.jit
+    key = openarchx.random.key(42, impl=impl)
+    @openarchx.jit
     def f(key):
       return key
-    exp_f = get_exported(jax.jit(f))(key)
+    exp_f = get_exported(openarchx.jit(f))(key)
     self.assertEqual(f(key), exp_f.call(key))
 
   def test_error_wrong_intree(self):
     def f(a_b_pair, *, c):
       return jnp.sin(a_b_pair[0]) + jnp.cos(a_b_pair[1]) + c
     a = b = c = np.arange(4, dtype=np.float32)
-    exp_f = get_exported(jax.jit(f))((a, b), c=c)
+    exp_f = get_exported(openarchx.jit(f))((a, b), c=c)
 
     with self.assertRaisesRegex(
         ValueError,
@@ -477,7 +477,7 @@ class JaxExportTest(jtu.JaxTestCase):
     def f(a, *, b):  # a: f32[4] and b: f32[4]
       return jnp.sin(a) + jnp.cos(b)
     f32_4 = np.arange(4, dtype=np.float32)
-    exp_f = get_exported(jax.jit(f))(f32_4, b=f32_4)
+    exp_f = get_exported(openarchx.jit(f))(f32_4, b=f32_4)
 
     with self.assertRaisesRegex(ValueError,
         r"Shape mismatch for args\[0\].shape\[0\]"):
@@ -545,12 +545,12 @@ class JaxExportTest(jtu.JaxTestCase):
     with self.assertRaisesRegex(ValueError,
         "Cannot serialize code with custom calls whose targets .*"):
       get_exported(
-        jax.jit(lambda a: a + test_primitive.bind(a))
+        openarchx.jit(lambda a: a + test_primitive.bind(a))
       )(a)
 
     # Now try again with the safety check disabled
     exp = get_exported(
-      jax.jit(lambda a: a + test_primitive.bind(a)),
+      openarchx.jit(lambda a: a + test_primitive.bind(a)),
       disabled_checks=[export.DisabledSafetyCheck.custom_call("disallowed_call_target")]
     )(a)
     self.assertIn("disallowed_call_target", exp.mlir_module())
@@ -572,7 +572,7 @@ class JaxExportTest(jtu.JaxTestCase):
                                               test_primitive))
     self.addCleanup(lambda: mlir.register_lowering(test_primitive, None))
 
-    f = jax.jit(test_primitive.bind)
+    f = openarchx.jit(test_primitive.bind)
     a = np.arange(3, dtype=np.float32)
     context.clear()
 
@@ -609,23 +609,23 @@ class JaxExportTest(jtu.JaxTestCase):
   def test_grad(self):
     f = lambda x: jnp.sum(jnp.sin(x))
     x = np.arange(4, dtype=np.float32)
-    exp_f = get_exported(jax.jit(f), vjp_order=1)(x)
+    exp_f = get_exported(openarchx.jit(f), vjp_order=1)(x)
 
     f1 = exp_f.call
-    self.assertAllClose(jax.grad(f)(x), jax.grad(f1)(x))
+    self.assertAllClose(openarchx.grad(f)(x), openarchx.grad(f1)(x))
 
   def test_higher_order_grad(self):
     f = lambda x: x ** 3
     x = np.float32(4.)
-    exp_f = get_exported(jax.jit(f), vjp_order=3)(x)
+    exp_f = get_exported(openarchx.jit(f), vjp_order=3)(x)
 
     f1 = exp_f.call
-    self.assertAllClose(jax.grad(f)(x),
-                        jax.grad(f1)(x))
-    self.assertAllClose(jax.grad(jax.grad(f))(x),
-                        jax.grad(jax.grad(f1))(x))
-    self.assertAllClose(jax.grad(jax.grad(jax.grad(f)))(x),
-                        jax.grad(jax.grad(jax.grad(f1)))(x))
+    self.assertAllClose(openarchx.grad(f)(x),
+                        openarchx.grad(f1)(x))
+    self.assertAllClose(openarchx.grad(openarchx.grad(f))(x),
+                        openarchx.grad(openarchx.grad(f1))(x))
+    self.assertAllClose(openarchx.grad(openarchx.grad(openarchx.grad(f)))(x),
+                        openarchx.grad(openarchx.grad(openarchx.grad(f1)))(x))
 
   @jtu.parameterized_filterable(
     kwargs=[dict(poly_shape=True), dict(poly_shape=False)])
@@ -636,15 +636,15 @@ class JaxExportTest(jtu.JaxTestCase):
     xi = np.arange(6, dtype=np.int32).reshape((2, 3))
     xf = np.arange(12, dtype=np.float32).reshape((3, 4))
 
-    # Native JAX 1st order vjp
-    (f_outi, f_outf), f_vjp = jax.vjp(f, xi, xf)
+    # Native OPENARCHX 1st order vjp
+    (f_outi, f_outf), f_vjp = openarchx.vjp(f, xi, xf)
     f_outi_ct = np.ones(f_outi.shape,
                         dtype=core.primal_dtype_to_tangent_dtype(f_outi.dtype))
     f_outf_ct = np.ones(f_outf.shape, dtype=f_outf.dtype)
     xi_ct, xf_ct = f_vjp((f_outi_ct, f_outf_ct))
 
-    # Native JAX 2nd order vjp
-    res, f_vjp2 = jax.vjp(f_vjp, (f_outi_ct, f_outf_ct))
+    # Native OPENARCHX 2nd order vjp
+    res, f_vjp2 = openarchx.vjp(f_vjp, (f_outi_ct, f_outf_ct))
     self.assertAllClose(res, (xi_ct, xf_ct))
     (f_outi_ct2, f_outf_ct2), = f_vjp2((xi_ct, xf_ct))
 
@@ -652,14 +652,14 @@ class JaxExportTest(jtu.JaxTestCase):
       args = export.symbolic_args_specs([xi, xf], shapes_specs=["2, a", "a, 4"])
     else:
       args = (xi, xf)
-    exp = get_exported(jax.jit(f), vjp_order=2)(*args)
+    exp = get_exported(openarchx.jit(f), vjp_order=2)(*args)
     fr = exp.call
 
     res = fr(xi, xf)
     self.assertAllClose(res, (f_outi, f_outf))
 
     # Reloaded 1st order vjp
-    (fr_outi, fr_outf), fr_vjp = jax.vjp(fr, xi, xf)
+    (fr_outi, fr_outf), fr_vjp = openarchx.vjp(fr, xi, xf)
     self.assertAllClose(fr_outi, f_outi)
     self.assertAllClose(fr_outf, f_outf)
     xri_ct, xrf_ct = fr_vjp((f_outi_ct, f_outf_ct))
@@ -667,7 +667,7 @@ class JaxExportTest(jtu.JaxTestCase):
     self.assertAllClose(xrf_ct, xf_ct)
 
     # Reloaded 2nd order vjp
-    res, f_vjp2 = jax.vjp(fr_vjp, (f_outi_ct, f_outf_ct))
+    res, f_vjp2 = openarchx.vjp(fr_vjp, (f_outi_ct, f_outf_ct))
     self.assertAllClose(res, (xi_ct, xf_ct))
     (fr_outi_ct2, fr_outf_ct2), = f_vjp2((xi_ct, xf_ct))
     self.assertAllClose(fr_outi_ct2, f_outi_ct2)
@@ -680,7 +680,7 @@ class JaxExportTest(jtu.JaxTestCase):
 
     a = np.arange(4, dtype=np.float32)
     b = np.arange(6, dtype=np.float32)
-    exp_f = get_exported(jax.jit(f), vjp_order=1)((a, b), a=a, b=b)
+    exp_f = get_exported(openarchx.jit(f), vjp_order=1)((a, b), a=a, b=b)
 
     out_ct = f((a, b), a=a, b=b)  # The output has the right structure as the cotangent
     def f1_jax(a, b):  # For VJP, make a function without kwargs
@@ -689,20 +689,20 @@ class JaxExportTest(jtu.JaxTestCase):
     def f1_exp(a, b):  # For VJP, make a function without kwargs
       res = exp_f.call((a, b), a=a, b=b)
       return res
-    jax_vjp = jax.vjp(f1_jax, a, b)[1](out_ct)
-    exp_vjp = jax.vjp(f1_exp, a, b)[1](out_ct)
+    jax_vjp = openarchx.vjp(f1_jax, a, b)[1](out_ct)
+    exp_vjp = openarchx.vjp(f1_exp, a, b)[1](out_ct)
     self.assertAllClose(jax_vjp, exp_vjp)
 
   def test_roundtrip(self):
     def f1(x):
       return jnp.sin(x)
     a = np.arange(4, dtype=np.float32)
-    exp_f1 = get_exported(jax.jit(f1))(a)
+    exp_f1 = get_exported(openarchx.jit(f1))(a)
     def f2(x):
       res1 = exp_f1.call(x)
       res2 = exp_f1.call(res1)
       return jnp.cos(res2)
-    exp_f2 = get_exported(jax.jit(f2))(a)
+    exp_f2 = get_exported(openarchx.jit(f2))(a)
 
     self.assertAllClose(jnp.cos(jnp.sin(jnp.sin(a))),
                         exp_f2.call(a))
@@ -713,9 +713,9 @@ class JaxExportTest(jtu.JaxTestCase):
       return jnp.concatenate([a, b], axis=0)
 
     scope = export.SymbolicScope()
-    exp = get_exported(jax.jit(f))(
-        jax.ShapeDtypeStruct(export.symbolic_shape("(2*w, h)", scope=scope), a.dtype),
-        jax.ShapeDtypeStruct(export.symbolic_shape("(w, h)", scope=scope), a.dtype))
+    exp = get_exported(openarchx.jit(f))(
+        openarchx.ShapeDtypeStruct(export.symbolic_shape("(2*w, h)", scope=scope), a.dtype),
+        openarchx.ShapeDtypeStruct(export.symbolic_shape("(w, h)", scope=scope), a.dtype))
     self.assertEqual("(2*w, h)", str(exp.in_avals[0].shape))
     self.assertEqual("(w, h)", str(exp.in_avals[1].shape))
     self.assertEqual("(3*w, h)", str(exp.out_avals[0].shape))
@@ -724,25 +724,25 @@ class JaxExportTest(jtu.JaxTestCase):
     module_str = exp.mlir_module()
     self.assertEqual(config.jax_export_calling_convention_version.value >= 7,
                      "shape_assertion" in module_str)
-    self.assertIn("jax.uses_shape_polymorphism = true", module_str)
+    self.assertIn("openarchx.uses_shape_polymorphism = true", module_str)
     wrapped_main_expected_re = (
       r"@_wrapped_jax_export_main\("
-      r"%arg0: tensor<i..> {jax.global_constant = \"h\".*"
-      r"%arg1: tensor<i..> {jax.global_constant = \"w\".*"
+      r"%arg0: tensor<i..> {openarchx.global_constant = \"h\".*"
+      r"%arg1: tensor<i..> {openarchx.global_constant = \"w\".*"
       r"%arg2: tensor<\?x\?xf32>"
     )
     self.assertRegex(module_str, wrapped_main_expected_re)
 
     # Look for private inner functions that are generated to compute the
     # dimension variables and shape assertions. All those functions must
-    # have jax.global_constant attributes on all the arguments.
+    # have openarchx.global_constant attributes on all the arguments.
     for func_name, func_args in re.findall(
         r"func.func private @([\w]+)\((.+)\) ->",
         module_str):
       if func_name == "_wrapped_jax_export_main":
         continue
       func_args_count = len(re.findall(r"%arg\d+", func_args))
-      func_args_constant_attrs = len(re.findall(r"jax.global_constant = ",
+      func_args_constant_attrs = len(re.findall(r"openarchx.global_constant = ",
                                                 func_args))
       self.assertEqual(func_args_count, func_args_constant_attrs)
 
@@ -751,8 +751,8 @@ class JaxExportTest(jtu.JaxTestCase):
     def f(a0, a1, *, ak):
       return jnp.concatenate([a0, a1, ak], axis=0)
 
-    a_poly_spec = jax.ShapeDtypeStruct(export.symbolic_shape("(w, h)"), a.dtype)
-    exp = get_exported(jax.jit(f))(a_poly_spec, a_poly_spec, ak=a_poly_spec)
+    a_poly_spec = openarchx.ShapeDtypeStruct(export.symbolic_shape("(w, h)"), a.dtype)
+    exp = get_exported(openarchx.jit(f))(a_poly_spec, a_poly_spec, ak=a_poly_spec)
     self.assertEqual("(w, h)", str(exp.in_avals[0].shape))
     self.assertEqual("(3*w, h)", str(exp.out_avals[0].shape))
 
@@ -761,15 +761,15 @@ class JaxExportTest(jtu.JaxTestCase):
     def f(x, y):
       return jnp.concatenate([x, y], axis=1)
 
-    x_poly_spec = jax.ShapeDtypeStruct(export.symbolic_shape("(w, h1)"), a.dtype)
-    y_poly_spec = jax.ShapeDtypeStruct(export.symbolic_shape("(w, h2)"), a.dtype)
+    x_poly_spec = openarchx.ShapeDtypeStruct(export.symbolic_shape("(w, h1)"), a.dtype)
+    y_poly_spec = openarchx.ShapeDtypeStruct(export.symbolic_shape("(w, h2)"), a.dtype)
     with self.assertRaisesRegex(
         ValueError,
         re.compile(
             "Invalid mixing of symbolic scopes when exporting f.*"
             r"Expected current \(from args\[0\]\) scope .*"
             r"and found for 'w' \(args\[1\]\) scope .*", re.DOTALL)):
-      get_exported(jax.jit(f))(x_poly_spec, y_poly_spec)
+      get_exported(openarchx.jit(f))(x_poly_spec, y_poly_spec)
 
   def test_poly_export_callable_with_no_name(self):
     # This was reported by a user
@@ -779,19 +779,19 @@ class JaxExportTest(jtu.JaxTestCase):
 
       # This makes it look like a jitted-function
       def lower(self, x, _experimental_lowering_parameters=None):
-        return jax.jit(self.__call__).lower(
+        return openarchx.jit(self.__call__).lower(
             x,
             _experimental_lowering_parameters=_experimental_lowering_parameters)
 
       def trace(self, x, _experimental_lowering_parameters=None):
-        return jax.jit(self.__call__).trace(
+        return openarchx.jit(self.__call__).trace(
             x,
             _experimental_lowering_parameters=_experimental_lowering_parameters)
 
     a, = export.symbolic_shape("a,")
     # No error
-    _ = get_exported(jax.jit(MyCallable()))(
-        jax.ShapeDtypeStruct((a, a), dtype=np.float32)
+    _ = get_exported(openarchx.jit(MyCallable()))(
+        openarchx.ShapeDtypeStruct((a, a), dtype=np.float32)
     )
 
   @jtu.parameterized_filterable(
@@ -802,7 +802,7 @@ class JaxExportTest(jtu.JaxTestCase):
   def test_poly_basic_versions(self, v: int):
     with config.jax_export_calling_convention_version(v):
       logging.info(
-          "Using JAX calling convention version %s",
+          "Using OPENARCHX calling convention version %s",
           config.jax_export_calling_convention_version.value)
       with contextlib.ExitStack() as e:
         if not (export.minimum_supported_calling_convention_version <= v
@@ -812,7 +812,7 @@ class JaxExportTest(jtu.JaxTestCase):
             f"The requested export calling convention version {v} is outside the range of supported versions"))
 
         exp = get_exported(jnp.sin)(
-            jax.ShapeDtypeStruct(export.symbolic_shape("w, h"), np.float32))
+            openarchx.ShapeDtypeStruct(export.symbolic_shape("w, h"), np.float32))
         x = np.arange(30, dtype=np.float32).reshape((5, 6))
         res = exp.call(x)
         self.assertAllClose(res, np.sin(x))
@@ -855,8 +855,8 @@ class JaxExportTest(jtu.JaxTestCase):
       return jnp.reshape(x, (-1, x.shape[1]))
 
     disabled_checks = ()
-    exp_f = get_exported(jax.jit(f), disabled_checks=disabled_checks)(
-        jax.ShapeDtypeStruct(export.symbolic_shape(poly_spec), np.float32))
+    exp_f = get_exported(openarchx.jit(f), disabled_checks=disabled_checks)(
+        openarchx.ShapeDtypeStruct(export.symbolic_shape(poly_spec), np.float32))
     self.assertEqual(exp_f.uses_global_constants, poly_spec != "3,4,12")
     arg = np.arange(np.prod(arg_shape),
                     dtype=arg_dtype).reshape(arg_shape)  # arg : f32[3,4,12]
@@ -957,8 +957,8 @@ class JaxExportTest(jtu.JaxTestCase):
 
     arg = np.arange(np.prod(arg_shape),
                     dtype=arg_dtype).reshape(arg_shape)  # x : f32[3,4,12]
-    inner_exp = get_exported(jax.jit(inner))(
-        jax.ShapeDtypeStruct(export.symbolic_shape(inner_poly_spec), np.float32))
+    inner_exp = get_exported(openarchx.jit(inner))(
+        openarchx.ShapeDtypeStruct(export.symbolic_shape(inner_poly_spec), np.float32))
 
     self.assertEqual(inner_exp.uses_global_constants,
                      (inner_poly_spec != "3,4,12"))
@@ -972,8 +972,8 @@ class JaxExportTest(jtu.JaxTestCase):
         stack.push(self.assertRaisesRegex(ValueError, expect_error_outer_exp))
 
       # Call it after exporting again, with polymorphic shapes
-      outer_exp = get_exported(jax.jit(outer))(
-          jax.ShapeDtypeStruct(export.symbolic_shape(outer_poly_spec), arg.dtype))
+      outer_exp = get_exported(openarchx.jit(outer))(
+          openarchx.ShapeDtypeStruct(export.symbolic_shape(outer_poly_spec), arg.dtype))
 
     if expect_error_outer_exp is not None:
       return
@@ -1007,7 +1007,7 @@ class JaxExportTest(jtu.JaxTestCase):
              "Using the following polymorphic shapes specifications: args[0].shape = (2*b + a, a, c + b + a). "
              "Obtained dimension variables: 'a' = 2 from specification 'a' for dimension args[0].shape[1] (= 2), "
              "'b' = 0 from specification '2*b + a' for dimension args[0].shape[0] (= 2), . "
-             "Please see https://docs.jax.dev/en/latest/export/shape_poly.html#shape-assertion-errors for more details."
+             "Please see https://docs.openarchx.dev/en/latest/export/shape_poly.html#shape-assertion-errors for more details."
            )),
       dict(shape=(3, 2, 6),  # a = 2, b = 0.5, c = 4 - b is not integer
            poly_spec="(a + 2*b, a, a + b + c)",
@@ -1016,7 +1016,7 @@ class JaxExportTest(jtu.JaxTestCase):
              "Division had remainder 1 when computing the value of 'b'. "
              "Using the following polymorphic shapes specifications: args[0].shape = (2*b + a, a, c + b + a). "
              "Obtained dimension variables: 'a' = 2 from specification 'a' for dimension args[0].shape[1] (= 2), . "
-             "Please see https://docs.jax.dev/en/latest/export/shape_poly.html#shape-assertion-errors for more details."
+             "Please see https://docs.openarchx.dev/en/latest/export/shape_poly.html#shape-assertion-errors for more details."
            )),
       dict(shape=(8, 2, 6),  # a = 2, b = 3 - inconsistency
            poly_spec="(a + 2*b, a, a + b)",
@@ -1026,7 +1026,7 @@ class JaxExportTest(jtu.JaxTestCase):
              "Using the following polymorphic shapes specifications: args[0].shape = (2*b + a, a, b + a). "
              "Obtained dimension variables: 'a' = 2 from specification 'a' for dimension args[0].shape[1] (= 2), "
              "'b' = 4 from specification 'b + a' for dimension args[0].shape[2] (= 6), . "
-             "Please see https://docs.jax.dev/en/latest/export/shape_poly.html#shape-assertion-errors for more details."
+             "Please see https://docs.openarchx.dev/en/latest/export/shape_poly.html#shape-assertion-errors for more details."
            )),
       dict(shape=(7, 2, 36),  # a = 2, b = 3, c = 6 - cannot solve c
            poly_spec="(2 * a + b, a, c * c)",
@@ -1035,7 +1035,7 @@ class JaxExportTest(jtu.JaxTestCase):
              "We can only solve linear uni-variate constraints. "
              "Using the following polymorphic shapes specifications: args[0].shape = (b + 2*a, a, c^2). "
              "Unprocessed specifications: 'c^2' for dimension size args[0].shape[2]. "
-             "Please see https://docs.jax.dev/en/latest/export/shape_poly.html#dimension-variables-must-be-solvable-from-the-input-shapes for more details."
+             "Please see https://docs.openarchx.dev/en/latest/export/shape_poly.html#dimension-variables-must-be-solvable-from-the-input-shapes for more details."
            )),
   ])
   def test_shape_constraints_errors(self, *,
@@ -1047,19 +1047,19 @@ class JaxExportTest(jtu.JaxTestCase):
     with contextlib.ExitStack() as stack:
       if expect_error is not None:
         stack.push(self.assertRaisesRegex(Exception, re.escape(expect_error)))
-      exp = get_exported(jax.jit(f_jax))(
-          jax.ShapeDtypeStruct(export.symbolic_shape(poly_spec), x.dtype))
+      exp = get_exported(openarchx.jit(f_jax))(
+          openarchx.ShapeDtypeStruct(export.symbolic_shape(poly_spec), x.dtype))
       exp.call(x)
 
   def test_poly_booleans(self):
     # For booleans we use a special case ConvertOp to cast to and from
     # dynamic shapes arguments.
-    @jax.jit
+    @openarchx.jit
     def f_jax(x):  # x: bool[b]
       return jnp.logical_not(x)
 
     x = np.array([True, False, True, False], dtype=np.bool_)
-    exp = get_exported(f_jax)(jax.ShapeDtypeStruct(export.symbolic_shape("b"),
+    exp = get_exported(f_jax)(openarchx.ShapeDtypeStruct(export.symbolic_shape("b"),
                                                    x.dtype))
     res = exp.call(x)
     self.assertAllClose(f_jax(x), res)
@@ -1082,12 +1082,12 @@ class JaxExportTest(jtu.JaxTestCase):
       self.skipTest("TPU does not support float8_e8m0fnu.")
     if dtype == dtypes.float4_e2m1fn and jtu.test_device_matches(['tpu']):
       self.skipTest("TPU does not support float4_e2m1fn.")
-    @jax.jit
+    @openarchx.jit
     def f_jax(x):
       return x + x
 
     x = np.arange(6, dtype=dtype)
-    exp = get_exported(f_jax)(jax.ShapeDtypeStruct(export.symbolic_shape("b"),
+    exp = get_exported(f_jax)(openarchx.ShapeDtypeStruct(export.symbolic_shape("b"),
                                                    x.dtype))
     res = exp.call(x)
     self.assertAllClose(f_jax(x), res)
@@ -1099,62 +1099,62 @@ class JaxExportTest(jtu.JaxTestCase):
       return (b + b, b - b, b * b,
               (b + 13) // b, (b + 13) % b,
               core.max_dim(b - 5, 0))
-    @jax.jit
+    @openarchx.jit
     def f(x):  # x: f32[b]
       b = x.shape[0]
       return jnp.ones(output_shape(b), dtype=x.dtype)
     x = np.arange(5, dtype=np.float32)
-    exp = get_exported(f)(jax.ShapeDtypeStruct(export.symbolic_shape("b"),
+    exp = get_exported(f)(openarchx.ShapeDtypeStruct(export.symbolic_shape("b"),
                                                 x.dtype))
     # Call with static shapes
     res = exp.call(x)
     self.assertAllClose(res, f(x))
 
     # Now re-export with shape polymorphism
-    x_spec = jax.ShapeDtypeStruct(export.symbolic_shape("a"), x.dtype)
-    exp2 = get_exported(jax.jit(exp.call))(x_spec)
+    x_spec = openarchx.ShapeDtypeStruct(export.symbolic_shape("a"), x.dtype)
+    exp2 = get_exported(openarchx.jit(exp.call))(x_spec)
     a = exp2.in_avals[0].shape[0]
     self.assertEqual(exp2.out_avals[0].shape, output_shape(a))
 
   def test_with_donation(self):
-    f = jax.jit(jnp.sin, donate_argnums=(0,))
+    f = openarchx.jit(jnp.sin, donate_argnums=(0,))
     x = np.arange(3, dtype=np.float32)
     exp = export.export(f)(x)
 
     def caller(x):
       y = exp.call(x)
       return x + y
-    res = jax.jit(caller)(x)
+    res = openarchx.jit(caller)(x)
     self.assertAllClose(res, x + np.sin(x))
 
   def test_poly_call_pmap(self):
-    if len(jax.devices()) < 2:
+    if len(openarchx.devices()) < 2:
       self.skipTest("Need at least 2 devices")
     def f(x):  # x: f32[a, 4]
       return x + jnp.arange(x.shape[0], dtype=x.dtype).reshape((x.shape[0], 1))
 
     a, = export.symbolic_shape("a")
-    exp = export.export(jax.jit(f))(
-        jax.ShapeDtypeStruct((a, 4), np.float32))
+    exp = export.export(openarchx.jit(f))(
+        openarchx.ShapeDtypeStruct((a, 4), np.float32))
     f_exp = exp.call
     x_jit = np.arange(12, dtype=np.float32).reshape((3, 4))
-    res_jit = jax.jit(f_exp)(x_jit)
+    res_jit = openarchx.jit(f_exp)(x_jit)
     self.assertAllClose(res_jit, f(x_jit))
     x_pmap = np.arange(24, dtype=np.float32).reshape((2, 3, 4))
-    res_pmap = jax.pmap(f_exp)(x_pmap)
+    res_pmap = openarchx.pmap(f_exp)(x_pmap)
     self.assertAllClose(res_pmap, jnp.stack([f(x) for x in x_pmap]))
 
   def test_with_sharding(self):
     nr_devices = 2
-    if len(jax.devices()) < nr_devices:
+    if len(openarchx.devices()) < nr_devices:
       self.skipTest("Need at least 2 devices")
-    export_devices = jax.devices()[0:nr_devices]
+    export_devices = openarchx.devices()[0:nr_devices]
     export_mesh = Mesh(export_devices, axis_names=("x",))
     a = np.arange(16 * 4, dtype=np.float32).reshape((16, 4))
     @functools.partial(
-        jax.jit,
-        in_shardings=(jax.sharding.NamedSharding(export_mesh, P("x", None),),),
-        out_shardings=jax.sharding.NamedSharding(export_mesh, P(None, "x")))
+        openarchx.jit,
+        in_shardings=(openarchx.sharding.NamedSharding(export_mesh, P("x", None),),),
+        out_shardings=openarchx.sharding.NamedSharding(export_mesh, P(None, "x")))
     def f_jax(b):  # b: f32[16 // DEVICES, 4]
       return b * 2.
 
@@ -1164,7 +1164,7 @@ class JaxExportTest(jtu.JaxTestCase):
     self.assertEqual(exp.nr_devices, len(export_devices))
     run_devices = export_devices[::-1]  # We can use other devices
     run_mesh = Mesh(run_devices, "y")
-    a_device = jax.device_put(a, jax.sharding.NamedSharding(run_mesh, P()))
+    a_device = openarchx.device_put(a, openarchx.sharding.NamedSharding(run_mesh, P()))
     if config.use_shardy_partitioner.value:
       expected_re = re.compile(
           # The top-level input is replicated
@@ -1189,7 +1189,7 @@ class JaxExportTest(jtu.JaxTestCase):
           r".*custom_call @Sharding\(%1\).*mhlo.sharding ="
           r" \"{devices=\[1,2\]<=\[2\]}\"}.*",
           re.DOTALL)
-    hlo = jax.jit(exp.call).lower(a_device).as_text()
+    hlo = openarchx.jit(exp.call).lower(a_device).as_text()
     self.assertRegex(hlo, expected_re)
 
     res_exported = exp.call(a_device)
@@ -1204,58 +1204,58 @@ class JaxExportTest(jtu.JaxTestCase):
     with self.assertRaisesRegex(
         ValueError,
         "Function .* was exported for 2 devices and is called in a context with 1 device"):
-      mesh1 = Mesh(jax.devices()[0:1], axis_names=("x",))
-      _ = jax.jit(
+      mesh1 = Mesh(openarchx.devices()[0:1], axis_names=("x",))
+      _ = openarchx.jit(
         exp.call,
-        in_shardings=(jax.sharding.NamedSharding(mesh1, P("x", None)),)
+        in_shardings=(openarchx.sharding.NamedSharding(mesh1, P("x", None)),)
       )(a)
 
   def test_input_shardings_unused_args(self):
     nr_devices = 2
-    if len(jax.devices()) < nr_devices:
+    if len(openarchx.devices()) < nr_devices:
       self.skipTest("Need at least 2 devices")
-    devices = jax.devices()[0:nr_devices]
+    devices = openarchx.devices()[0:nr_devices]
     export_mesh = Mesh(np.array(devices),
                        axis_names=("x",))
     a = np.arange(16 * 4, dtype=np.float32).reshape((16, 4))
 
-    f = jax.jit(lambda x, y: jnp.sin(x),
-                in_shardings=(jax.sharding.NamedSharding(export_mesh, P("x", None),),
+    f = openarchx.jit(lambda x, y: jnp.sin(x),
+                in_shardings=(openarchx.sharding.NamedSharding(export_mesh, P("x", None),),
                               None),
-                out_shardings=(jax.sharding.NamedSharding(export_mesh, P("x", None),)))
+                out_shardings=(openarchx.sharding.NamedSharding(export_mesh, P("x", None),)))
     exp = get_exported(f)(a, a)
 
     # We can use other devices and other meshes for running
     run_devices = devices[::-1]
     run_mesh = Mesh(run_devices, "a")
     run_input_shardings = exp.in_shardings_jax(run_mesh)
-    a_run = jax.device_put(a, run_input_shardings[0])
-    b_run = jax.device_put(a, run_input_shardings[1])
+    a_run = openarchx.device_put(a, run_input_shardings[0])
+    b_run = openarchx.device_put(a, run_input_shardings[1])
     res = exp.call(a_run, b_run)
     self.assertEqual(res.addressable_shards[0].device, run_devices[0])
     self.assertEqual(res.addressable_shards[1].device, run_devices[1])
 
   def test_export_abstract_mesh(self):
-    if jax.local_device_count() < 2:
+    if openarchx.local_device_count() < 2:
       self.skipTest("Need at least 2 devices")
 
-    abs_mesh = jax.sharding.AbstractMesh((2,), 'x')
-    input_sharding = jax.sharding.NamedSharding(abs_mesh, P("x", None))
-    output_sharding = jax.sharding.NamedSharding(abs_mesh, P(None, "x"))
-    @jax.jit
+    abs_mesh = openarchx.sharding.AbstractMesh((2,), 'x')
+    input_sharding = openarchx.sharding.NamedSharding(abs_mesh, P("x", None))
+    output_sharding = openarchx.sharding.NamedSharding(abs_mesh, P(None, "x"))
+    @openarchx.jit
     def f(a):
       b = a @ a.T
-      return jax.lax.with_sharding_constraint(b, output_sharding)
+      return openarchx.lax.with_sharding_constraint(b, output_sharding)
 
     exp = get_exported(f)(
-        jax.ShapeDtypeStruct((16, 16), dtype=np.float32,
+        openarchx.ShapeDtypeStruct((16, 16), dtype=np.float32,
                              sharding=input_sharding))
     # Call the Exported with a concrete Mesh
-    devices = jax.local_devices()[:2]
+    devices = openarchx.local_devices()[:2]
     run_mesh = Mesh(devices, ("x",))
-    a_sharding = jax.sharding.NamedSharding(run_mesh, P("x", None))
+    a_sharding = openarchx.sharding.NamedSharding(run_mesh, P("x", None))
     a = jnp.arange(16 * 16, dtype=np.float32).reshape((16, 16))
-    a = jax.device_put(a, a_sharding)
+    a = openarchx.device_put(a, a_sharding)
 
     res = exp.call(a)
     self.assertAllClose(res, f(a))
@@ -1264,82 +1264,82 @@ class JaxExportTest(jtu.JaxTestCase):
     self.assertEqual(res.addressable_shards[1].index, (slice(None), slice(8, 16)))
 
   def test_call_single_device_export_with_different_no_of_devices(self):
-    if jax.local_device_count() < 2:
+    if openarchx.local_device_count() < 2:
       self.skipTest("Need at least 2 devices")
 
-    @jax.jit
+    @openarchx.jit
     def f_without_shardings(x):
       return jnp.sum(x ** 2, axis=0)
 
-    a = jnp.arange(jax.local_device_count() * 10, dtype=np.float32).reshape(
-        (jax.local_device_count(), 10)
+    a = jnp.arange(openarchx.local_device_count() * 10, dtype=np.float32).reshape(
+        (openarchx.local_device_count(), 10)
     )
     res_native = f_without_shardings(a)
     exp = get_exported(f_without_shardings)(a)
     self.assertEqual(exp.nr_devices, 1)
 
-    run_devices = jax.local_devices()
+    run_devices = openarchx.local_devices()
     run_mesh = Mesh(run_devices, "i")
-    b = jax.device_put(a, jax.sharding.NamedSharding(run_mesh, P("i")))
+    b = openarchx.device_put(a, openarchx.sharding.NamedSharding(run_mesh, P("i")))
 
     res_exported = exp.call(b)
     self.assertAllClose(res_native, res_exported)
 
   def test_call_with_different_no_of_devices_in_shardings_success(self):
-    if jax.local_device_count() < 2:
+    if openarchx.local_device_count() < 2:
       self.skipTest("Need at least 2 devices")
 
-    mesh_1 = Mesh(jax.local_devices()[:1], "i")
-    @functools.partial(jax.jit,
+    mesh_1 = Mesh(openarchx.local_devices()[:1], "i")
+    @functools.partial(openarchx.jit,
                        in_shardings=NamedSharding(mesh_1, P("i")))
     def f_with_sharding(x):
       return jnp.sum(x ** 2, axis=0)
 
-    a = jnp.arange(jax.device_count() * 10, dtype=np.float32).reshape(
-        (jax.device_count(), 10)
+    a = jnp.arange(openarchx.device_count() * 10, dtype=np.float32).reshape(
+        (openarchx.device_count(), 10)
     )
     res_native = f_with_sharding(a)
     exp = get_exported(f_with_sharding)(a)
     self.assertEqual(exp.nr_devices, 1)
 
-    run_devices = jax.local_devices()
+    run_devices = openarchx.local_devices()
     run_mesh = Mesh(run_devices, "i")
-    b = jax.device_put(a, jax.sharding.NamedSharding(run_mesh, P("i")))
+    b = openarchx.device_put(a, openarchx.sharding.NamedSharding(run_mesh, P("i")))
 
     res_exported = exp.call(b)
     self.assertAllClose(res_native, res_exported)
 
   def test_call_with_different_no_of_devices_in_shardings_error(self):
-    if jax.local_device_count() < 3:
+    if openarchx.local_device_count() < 3:
       self.skipTest("Need at least 3 devices")
 
-    mesh_1 = Mesh(jax.local_devices()[:2], "i")
-    @functools.partial(jax.jit,
+    mesh_1 = Mesh(openarchx.local_devices()[:2], "i")
+    @functools.partial(openarchx.jit,
                        in_shardings=NamedSharding(mesh_1, P("i")))
     def f_with_sharding(x):
       return jnp.sum(x ** 2, axis=0)
 
-    a = jnp.arange(jax.device_count() * 10, dtype=np.float32).reshape(
-        (jax.device_count(), 10)
+    a = jnp.arange(openarchx.device_count() * 10, dtype=np.float32).reshape(
+        (openarchx.device_count(), 10)
     )
     exp = get_exported(f_with_sharding)(a)
     self.assertEqual(exp.nr_devices, 2)
 
-    run_devices = jax.local_devices()
+    run_devices = openarchx.local_devices()
     run_mesh = Mesh(run_devices, "i")
-    b = jax.device_put(a, jax.sharding.NamedSharding(run_mesh, P("i")))
+    b = openarchx.device_put(a, openarchx.sharding.NamedSharding(run_mesh, P("i")))
 
     with self.assertRaisesRegex(
         ValueError,
         "Function .* was exported for 2 devices and is called in a "
-        f"context with {jax.local_device_count()} devices"):
+        f"context with {openarchx.local_device_count()} devices"):
       exp.call(b)
 
   def test_call_with_different_no_of_devices_pmap(self):
-    if len(jax.devices()) < 2:
+    if len(openarchx.devices()) < 2:
       self.skipTest("Need at least 2 devices")
 
-    @jax.jit
+    @openarchx.jit
     def f_jax(x):
       return jnp.sum(x ** 2, axis=0)
 
@@ -1348,68 +1348,68 @@ class JaxExportTest(jtu.JaxTestCase):
     exp = get_exported(f_jax)(a)
     self.assertEqual(exp.nr_devices, 1)
 
-    b = jnp.arange(jax.device_count() * 100, dtype=jnp.float32).reshape(
+    b = jnp.arange(openarchx.device_count() * 100, dtype=jnp.float32).reshape(
         (-1, 1, 100)
     )
-    res_exported = jax.pmap(exp.call)(b)
+    res_exported = openarchx.pmap(exp.call)(b)
     self.assertAllClose(res_native, res_exported[0])
 
   def test_call_with_different_no_of_devices_sharding_constraint_success(self):
-    if jax.device_count() < 2:
+    if openarchx.device_count() < 2:
       self.skipTest("Need at least 2 devices")
 
-    mesh_1 = Mesh(jax.local_devices()[:1], "i")
-    @jax.jit
+    mesh_1 = Mesh(openarchx.local_devices()[:1], "i")
+    @openarchx.jit
     def f_with_sharding(x):
-      x = jax.lax.with_sharding_constraint(x, NamedSharding(mesh_1, P("i")))
+      x = openarchx.lax.with_sharding_constraint(x, NamedSharding(mesh_1, P("i")))
       return jnp.sum(x ** 2, axis=0)
 
-    a = jnp.arange(jax.device_count() * 10, dtype=np.float32).reshape(
-        (jax.device_count(), 10)
+    a = jnp.arange(openarchx.device_count() * 10, dtype=np.float32).reshape(
+        (openarchx.device_count(), 10)
     )
     res_native = f_with_sharding(a)
     exp = get_exported(f_with_sharding)(a)
     self.assertEqual(exp.nr_devices, 1)
 
-    run_devices = jax.local_devices()
+    run_devices = openarchx.local_devices()
     run_mesh = Mesh(run_devices, "i")
-    b = jax.device_put(a, jax.sharding.NamedSharding(run_mesh, P("i")))
+    b = openarchx.device_put(a, openarchx.sharding.NamedSharding(run_mesh, P("i")))
 
     res_exported = exp.call(b)
     self.assertAllClose(res_native, res_exported)
 
   def test_call_with_different_no_of_devices_sharding_constraint_error(self):
-    if jax.device_count() < 3:
+    if openarchx.device_count() < 3:
       self.skipTest("Need at least 3 devices")
 
     # We export for 2 devices, but call with >=3 devices.
-    mesh_1 = Mesh(jax.local_devices()[:2], "i")
-    @jax.jit
+    mesh_1 = Mesh(openarchx.local_devices()[:2], "i")
+    @openarchx.jit
     def f_with_sharding(x):
-      x = jax.lax.with_sharding_constraint(x, NamedSharding(mesh_1, P("i")))
+      x = openarchx.lax.with_sharding_constraint(x, NamedSharding(mesh_1, P("i")))
       return jnp.sum(x ** 2, axis=0)
 
-    a = jnp.arange(jax.device_count() * 10, dtype=np.float32).reshape(
-        (jax.device_count(), 10)
+    a = jnp.arange(openarchx.device_count() * 10, dtype=np.float32).reshape(
+        (openarchx.device_count(), 10)
     )
     exp = get_exported(f_with_sharding)(a)
     self.assertEqual(exp.nr_devices, 2)
 
-    run_devices = jax.local_devices()
+    run_devices = openarchx.local_devices()
     run_mesh = Mesh(run_devices, "i")
-    b = jax.device_put(a, jax.sharding.NamedSharding(run_mesh, P("i")))
+    b = openarchx.device_put(a, openarchx.sharding.NamedSharding(run_mesh, P("i")))
 
     with self.assertRaisesRegex(
         ValueError,
         "Function .* was exported for 2 devices and is called in a "
-        f"context with {jax.local_device_count()} devices"):
+        f"context with {openarchx.local_device_count()} devices"):
       exp.call(b)
 
   def test_memory_space(self):
-    shd = jax.sharding.SingleDeviceSharding(
-        jax.devices()[0], memory_kind="pinned_host")
-    a = jax.device_put(1, shd)
-    f = jax.jit(lambda x: x)
+    shd = openarchx.sharding.SingleDeviceSharding(
+        openarchx.devices()[0], memory_kind="pinned_host")
+    a = openarchx.device_put(1, shd)
+    f = openarchx.jit(lambda x: x)
 
     exported = get_exported(f, platforms=("tpu", "cuda"))(a)
     self.assertEqual(exported.in_avals[0].memory_space, core.MemorySpace.Host)
@@ -1419,10 +1419,10 @@ class JaxExportTest(jtu.JaxTestCase):
       self.assertEqual(b.sharding, a.sharding)
 
   def test_memory_space_from_out_shardings(self):
-    shd = jax.sharding.SingleDeviceSharding(
-        jax.devices()[0], memory_kind="pinned_host")
-    a = jax.device_put(1, shd)
-    f = jax.jit(lambda x: (x, jnp.ones((2, 2), dtype=np.float32)),
+    shd = openarchx.sharding.SingleDeviceSharding(
+        openarchx.devices()[0], memory_kind="pinned_host")
+    a = openarchx.device_put(1, shd)
+    f = openarchx.jit(lambda x: (x, jnp.ones((2, 2), dtype=np.float32)),
                 out_shardings=(shd, shd))
 
     exported = get_exported(f, platforms=("tpu", "cuda"))(a)
@@ -1440,14 +1440,14 @@ class JaxExportTest(jtu.JaxTestCase):
       for poly in (None, "2*b1,_", "_,b2", "2*b1,b2")
     ])
   def test_shard_map_collective_permute(self, poly=None):
-    if len(jax.devices()) < 2:
+    if len(openarchx.devices()) < 2:
       self.skipTest("Test requires at least 2 local devices")
-    devices = np.array(jax.devices()[:2])  # use 2 devices
+    devices = np.array(openarchx.devices()[:2])  # use 2 devices
     mesh = Mesh(devices, axis_names=("x",))
     a = np.arange(4 * 4, dtype=np.float32).reshape((4, 4))
 
     @functools.partial(
-      jax.jit,
+      openarchx.jit,
       in_shardings=NamedSharding(mesh, P("x", None),),
       out_shardings=NamedSharding(mesh, P("x", None)))
     @functools.partial(
@@ -1461,7 +1461,7 @@ class JaxExportTest(jtu.JaxTestCase):
     args_specs = export.symbolic_args_specs((a,), poly)
     exp = get_exported(f_jax)(*args_specs)
 
-    # Test JAX native execution
+    # Test OPENARCHX native execution
     res_jax = f_jax(a)
     b0, b1 = np.split(a, 2, axis=0)  # The shard_map splits on axis 0
     b0, b1 = b1, b0
@@ -1479,7 +1479,7 @@ class JaxExportTest(jtu.JaxTestCase):
 
     # Replicate the input so that the execution knows
     # that we are using multiple devices
-    a_replicated = jax.device_put(a, NamedSharding(mesh, P()))
+    a_replicated = openarchx.device_put(a, NamedSharding(mesh, P()))
     res_r = f_r(a_replicated)
     self.assertAllClose(res_r, expected)
     self.assertLen(res_r.addressable_shards, len(devices))
@@ -1498,7 +1498,7 @@ class JaxExportTest(jtu.JaxTestCase):
       for out_shardings in ("missing", None, "P")
   ])
   def test_grad_with_sharding(self, in_shardings="P", out_shardings=None):
-    if len(jax.devices()) < 2:
+    if len(openarchx.devices()) < 2:
       self.skipTest("Test requires at least 2 devices")
     x_shape = (10, 20)
     x = np.arange(np.prod(x_shape), dtype=np.float32).reshape(x_shape)
@@ -1507,7 +1507,7 @@ class JaxExportTest(jtu.JaxTestCase):
     def f_jax(x):  # x: f32[10,20] -> f32[20,10]
       return jnp.sin(x.T)
 
-    mesh = Mesh(jax.devices()[:2], "d")
+    mesh = Mesh(openarchx.devices()[:2], "d")
     jit_kwargs = {}
     sharding_None_d = NamedSharding(mesh, P(None, "d"))
     sharding_d_None = NamedSharding(mesh, P("d", None))
@@ -1518,7 +1518,7 @@ class JaxExportTest(jtu.JaxTestCase):
     if out_shardings != "missing":
       jit_kwargs["out_shardings"] = (
         sharding_d_None if out_shardings == "P" else None)
-    f_jax_jit = jax.jit(f_jax, **jit_kwargs)
+    f_jax_jit = openarchx.jit(f_jax, **jit_kwargs)
 
     with contextlib.ExitStack() as stack:
       # Serialize higher-order gradiends
@@ -1597,71 +1597,71 @@ class JaxExportTest(jtu.JaxTestCase):
     if in_shardings != "P" and out_shardings != "P":
       self.assertEqual(exp_vjp.nr_devices, 1)
       self.assertEqual(exp_vjp2.nr_devices, 1)
-      call_mesh = Mesh(jax.devices()[:1], "e")
+      call_mesh = Mesh(openarchx.devices()[:1], "e")
     else:
       self.assertEqual(exp_vjp.nr_devices, 2)
       self.assertEqual(exp_vjp2.nr_devices, 2)
-      call_mesh = Mesh(jax.devices()[:2], "e")
+      call_mesh = Mesh(openarchx.devices()[:2], "e")
 
-    g1 = jax.jit(exp_vjp.call,
+    g1 = openarchx.jit(exp_vjp.call,
                  in_shardings=(NamedSharding(call_mesh, P()),
                               NamedSharding(call_mesh, P())))(x, x.T)
-    _, f_jax_vjp = jax.vjp(f_jax, x)
+    _, f_jax_vjp = openarchx.vjp(f_jax, x)
     xbar = f_jax_vjp(x.T)
     self.assertAllClose(xbar, g1)
 
-    g2 = jax.jit(exp_vjp2.call,
+    g2 = openarchx.jit(exp_vjp2.call,
                  in_shardings=(NamedSharding(call_mesh, P()),
                                NamedSharding(call_mesh, P()),
                                NamedSharding(call_mesh, P())))(x, x.T, x)
-    _, f_jax_vjp2 = jax.vjp(f_jax_vjp, x.T)
+    _, f_jax_vjp2 = openarchx.vjp(f_jax_vjp, x.T)
     xbar2, = f_jax_vjp2((x,))
     self.assertAllClose(xbar2, g2[1])
 
   def test_grad_sharding_different_mesh(self):
     # Export and serialize with two similar meshes, the only difference being
     # the order of the devices. grad and serialization should not fail.
-    # https://github.com/jax-ml/jax/issues/21314
+    # https://github.com/openarchx-ml/openarchx/issues/21314
     def f(x):
       return jnp.sum(x * 2.)
 
-    mesh = Mesh(jax.local_devices(), "i")
-    mesh_rev = Mesh(list(reversed(jax.local_devices())), "i")
-    shardings = NamedSharding(mesh, jax.sharding.PartitionSpec(("i",)))
-    shardings_rev = NamedSharding(mesh_rev, jax.sharding.PartitionSpec(("i",)))
-    input_no_shards = jnp.ones(shape=(jax.local_device_count(),))
-    input = jnp.ones(shape=(jax.local_device_count(),), device=shardings)
-    input_rev = jnp.ones(shape=(jax.local_device_count(),), device=shardings_rev)
+    mesh = Mesh(openarchx.local_devices(), "i")
+    mesh_rev = Mesh(list(reversed(openarchx.local_devices())), "i")
+    shardings = NamedSharding(mesh, openarchx.sharding.PartitionSpec(("i",)))
+    shardings_rev = NamedSharding(mesh_rev, openarchx.sharding.PartitionSpec(("i",)))
+    input_no_shards = jnp.ones(shape=(openarchx.local_device_count(),))
+    input = jnp.ones(shape=(openarchx.local_device_count(),), device=shardings)
+    input_rev = jnp.ones(shape=(openarchx.local_device_count(),), device=shardings_rev)
 
-    exp = export.export(jax.jit(f, in_shardings=shardings))(input)
-    exp_rev = export.export(jax.jit(f, in_shardings=shardings_rev))(input_no_shards)
+    exp = export.export(openarchx.jit(f, in_shardings=shardings))(input)
+    exp_rev = export.export(openarchx.jit(f, in_shardings=shardings_rev))(input_no_shards)
 
     if CAN_SERIALIZE:
       _ = exp.serialize(vjp_order=1)
       _ = exp_rev.serialize(vjp_order=1)
 
-    g = jax.grad(exp_rev.call)(input_rev)
-    g_rev = jax.grad(exp.call)(input)
+    g = openarchx.grad(exp_rev.call)(input_rev)
+    g_rev = openarchx.grad(exp.call)(input)
     self.assertAllClose(g, g_rev)
 
   def test_multi_platform(self):
     x = np.arange(8, dtype=np.float32)
-    exp = get_exported(jax.jit(_testing_multi_platform_func),
+    exp = get_exported(openarchx.jit(_testing_multi_platform_func),
                        platforms=("tpu", "cpu", "cuda", "rocm"))(x)
     self.assertEqual(exp.platforms, ("tpu", "cpu", "cuda", "rocm"))
     module_str = str(exp.mlir_module())
     expected_main_re = (
       r"@main\("
-      r"%arg0: tensor<i..>.*jax.global_constant = \"_platform_index\".*, "
+      r"%arg0: tensor<i..>.*openarchx.global_constant = \"_platform_index\".*, "
       r"%arg1: tensor<8xf32>.*->")
     self.assertRegex(module_str, expected_main_re)
 
-    self.assertIn("jax.uses_shape_polymorphism = true",
+    self.assertIn("openarchx.uses_shape_polymorphism = true",
                   module_str)
 
     # Call with argument placed on different platforms
     for platform in self.platforms:
-      x_device = jax.device_put(x, jax.devices(platform)[0])
+      x_device = openarchx.device_put(x, openarchx.devices(platform)[0])
       res_exp = exp.call(x_device)
       self.assertAllClose(
         res_exp,
@@ -1669,14 +1669,14 @@ class JaxExportTest(jtu.JaxTestCase):
 
   def test_multi_platform_nested(self):
     x = np.arange(5, dtype=np.float32)
-    exp = get_exported(jax.jit(lambda x: _testing_multi_platform_func(jnp.sin(x))),
+    exp = get_exported(openarchx.jit(lambda x: _testing_multi_platform_func(jnp.sin(x))),
                        platforms=("cpu", "tpu", "cuda", "rocm"))(x)
     self.assertEqual(exp.platforms, ("cpu", "tpu", "cuda", "rocm"))
 
     # Now serialize the call to the exported using a different sequence of
     # lowering platforms, but included in the lowering platforms for the
     # nested exported.
-    exp2 = get_exported(jax.jit(exp.call),
+    exp2 = get_exported(openarchx.jit(exp.call),
                         platforms=("cpu", "cuda", "rocm"))(x)
 
     # Ensure that we do not have multiple lowerings of the exported function
@@ -1687,7 +1687,7 @@ class JaxExportTest(jtu.JaxTestCase):
     # Call with argument placed on different platforms
     for platform in self.platforms:
       if platform == "tpu": continue
-      x_device = jax.device_put(x, jax.devices(platform)[0])
+      x_device = openarchx.device_put(x, openarchx.devices(platform)[0])
       res_exp = exp2.call(x_device)
       self.assertAllClose(
         res_exp,
@@ -1695,14 +1695,14 @@ class JaxExportTest(jtu.JaxTestCase):
 
   def test_multi_platform_nested_inside_single_platform_export(self):
     x = np.arange(5, dtype=np.float32)
-    exp = get_exported(jax.jit(_testing_multi_platform_func),
+    exp = get_exported(openarchx.jit(_testing_multi_platform_func),
                        platforms=("cpu", "tpu", "cuda", "rocm"))(x)
     self.assertEqual(exp.platforms, ("cpu", "tpu", "cuda", "rocm"))
 
     # Now serialize the call for the current platform.
-    exp2 = get_exported(jax.jit(exp.call))(x)
+    exp2 = get_exported(openarchx.jit(exp.call))(x)
     module_str = str(exp2.mlir_module())
-    self.assertIn("jax.uses_shape_polymorphism = true",
+    self.assertIn("openarchx.uses_shape_polymorphism = true",
                   module_str)
     res2 = exp2.call(x)
     self.assertAllClose(res2, _testing_multi_platform_fun_expected(x))
@@ -1765,7 +1765,7 @@ class JaxExportTest(jtu.JaxTestCase):
                                                              multiple_results=False),
                            "tpu")
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       return times_2_or_3_or_4.bind(x)
     x = np.float32(42.)
@@ -1775,12 +1775,12 @@ class JaxExportTest(jtu.JaxTestCase):
 
   def test_multi_platform_unknown_platform(self):
     x = np.arange(8, dtype=np.float32)
-    exp = get_exported(jax.jit(jnp.sin),
+    exp = get_exported(openarchx.jit(jnp.sin),
                        platforms=("tpu", "cpu", "cuda", "other"))(x)
     self.assertEqual(exp.platforms, ("tpu", "cpu", "cuda", "other"))
 
   def test_multi_platform_with_donation(self):
-    f = jax.jit(jnp.sin, donate_argnums=(0,))
+    f = openarchx.jit(jnp.sin, donate_argnums=(0,))
     x = np.arange(3, dtype=np.float32)
     exp = export.export(f, platforms=["cpu", "tpu"])(x)
     if jtu.device_under_test() not in ["cpu", "tpu"]:
@@ -1789,7 +1789,7 @@ class JaxExportTest(jtu.JaxTestCase):
     def caller(x):
       y = exp.call(x)
       return x + y
-    res = jax.jit(caller)(x)
+    res = openarchx.jit(caller)(x)
     self.assertAllClose(res, x + np.sin(x))
 
     with self.assertRaisesRegex(
@@ -1801,26 +1801,26 @@ class JaxExportTest(jtu.JaxTestCase):
     if jtu.test_device_matches(["gpu"]):
       # The export is not applicable to GPU
       raise unittest.SkipTest("Not intended for running on GPU")
-    exp = get_exported(jax.jit(lambda x: jnp.reshape(_testing_multi_platform_func(x), (-1,))),
+    exp = get_exported(openarchx.jit(lambda x: jnp.reshape(_testing_multi_platform_func(x), (-1,))),
                        platforms=("cpu", "tpu"))(
-        jax.ShapeDtypeStruct(export.symbolic_shape("b1, b2"), np.float32)
+        openarchx.ShapeDtypeStruct(export.symbolic_shape("b1, b2"), np.float32)
     )
     x = np.arange(12, dtype=np.float32).reshape((3, 4))
     res = exp.call(x)
     self.assertAllClose(res, _testing_multi_platform_fun_expected(x).reshape((-1,)))
     # Now serialize the call to the exported
-    exp2 = get_exported(jax.jit(exp.call))(x)
+    exp2 = get_exported(openarchx.jit(exp.call))(x)
     res2 = exp2.call(x)
     self.assertAllClose(res2, _testing_multi_platform_fun_expected(x).reshape((-1,)))
 
   def test_multi_platform_and_sharding(self):
-    export_devices = jax.devices()[0:2]
+    export_devices = openarchx.devices()[0:2]
     export_mesh = Mesh(export_devices, axis_names=("x",))
     a = np.arange(16 * 4, dtype=np.float32).reshape((16, 4))
     @functools.partial(
-        jax.jit,
-        in_shardings=(jax.sharding.NamedSharding(export_mesh, P("x", None),),),
-        out_shardings=jax.sharding.NamedSharding(export_mesh, P(None, "x")))
+        openarchx.jit,
+        in_shardings=(openarchx.sharding.NamedSharding(export_mesh, P("x", None),),),
+        out_shardings=openarchx.sharding.NamedSharding(export_mesh, P(None, "x")))
     def f_jax(b):  # b: f32[16 // DEVICES, 4]
       return b * 2.
 
@@ -1829,23 +1829,23 @@ class JaxExportTest(jtu.JaxTestCase):
 
     # Call with argument placed on different platforms
     for platform in self.platforms:
-      run_devices = jax.devices(platform)[0:len(export_devices)]
+      run_devices = openarchx.devices(platform)[0:len(export_devices)]
       if len(run_devices) != len(export_devices):
         continue
       run_mesh = Mesh(run_devices, ("x",))
-      a_device = jax.device_put(a, jax.sharding.NamedSharding(run_mesh, P()))
+      a_device = openarchx.device_put(a, openarchx.sharding.NamedSharding(run_mesh, P()))
       res_exp = exp.call(a_device)
       self.assertArraysAllClose(res_native, res_exp)
 
   def test_compute_on_host(self):
     operand = np.float32(0.)
 
-    @jax.jit
+    @openarchx.jit
     @compute_on.compute_on("device_host")
     def f_host(x):
       # Adds 1 on CPU, which should be the result on all platforms because
       # this code should always run on the host.
-      return jax.lax.platform_dependent(x,
+      return openarchx.lax.platform_dependent(x,
                                         cpu=lambda x: x + np.float32(1.),
                                         default=lambda x: x + np.float32(2.))
 
@@ -1861,7 +1861,7 @@ class JaxExportTest(jtu.JaxTestCase):
   def test_ordered_effects_basic(self, *, v: int):
     with config.jax_export_calling_convention_version(v):
       logging.info(
-          "Using JAX serialization version %s",
+          "Using OPENARCHX serialization version %s",
           config.jax_export_calling_convention_version.value)
       x = np.arange(3, dtype=np.float32)
       def f_jax(x):  # x: f32[3]
@@ -1872,12 +1872,12 @@ class JaxExportTest(jtu.JaxTestCase):
             testing_primitive_with_effect_p.bind(x, effect_class_name="ForTestingUnorderedEffect1"))
         return (
           10. +
-          jax.jit(f_jax_inner)(x) +
+          openarchx.jit(f_jax_inner)(x) +
           testing_primitive_with_effect_p.bind(x, effect_class_name="ForTestingOrderedEffect1") +
           testing_primitive_with_effect_p.bind(x, effect_class_name="ForTestingOrderedEffect2")
         )
 
-      exp = get_exported(jax.jit(f_jax))(x)
+      exp = get_exported(openarchx.jit(f_jax))(x)
       self.assertEqual(["ForTestingOrderedEffect1()", "ForTestingOrderedEffect2()"],
                       sorted(str(e) for e in exp.ordered_effects))
       self.assertEqual(["ForTestingUnorderedEffect1()"],
@@ -1887,10 +1887,10 @@ class JaxExportTest(jtu.JaxTestCase):
       # Inner functions use stablehlo.token for all versions
       inner_fun_expected_re = (
         r"func.func private @f_jax_inner\("
-        r"%arg0: !stablehlo.token .*jax.token = true.*"
+        r"%arg0: !stablehlo.token .*openarchx.token = true.*"
         r"%arg1: tensor<3xf32>.*->.*"
         # Results
-        r"!stablehlo.token .*jax.token = true.*"
+        r"!stablehlo.token .*openarchx.token = true.*"
         r"tensor<3xf32>"
       )
       self.assertRegex(mlir_module_str, inner_fun_expected_re)
@@ -1899,11 +1899,11 @@ class JaxExportTest(jtu.JaxTestCase):
       # i1[0] before version 9.
       wrapped_main_expected_re = (
         r"@_wrapped_jax_export_main\("
-        r"%arg0: !stablehlo.token .*jax.token = true.*"
-        r"%arg1: !stablehlo.token .*jax.token = true.*->.*"
+        r"%arg0: !stablehlo.token .*openarchx.token = true.*"
+        r"%arg1: !stablehlo.token .*openarchx.token = true.*->.*"
         # Results
-        r"!stablehlo.token .*jax.token = true.*"
-        r"!stablehlo.token .*jax.token = true.*")
+        r"!stablehlo.token .*openarchx.token = true.*"
+        r"!stablehlo.token .*openarchx.token = true.*")
       self.assertRegex(mlir_module_str, wrapped_main_expected_re)
 
       # The main function takes tokens and has the same type as the wrapped main
@@ -1919,7 +1919,7 @@ class JaxExportTest(jtu.JaxTestCase):
             x, effect_class_name="ForTestingUnorderedEffect1") +
           exp.call(x))
 
-      lowered_outer = jax.jit(f_outer).lower(x)
+      lowered_outer = openarchx.jit(f_outer).lower(x)
       self.assertEqual(["ForTestingOrderedEffect1()", "ForTestingOrderedEffect2()"],
                       sorted(str(e) for e in lowered_outer._lowering.compile_args["ordered_effects"]))
       self.assertEqual(["ForTestingUnorderedEffect1()"],
@@ -1928,7 +1928,7 @@ class JaxExportTest(jtu.JaxTestCase):
       mlir_outer_module_str = str(lowered_outer.compiler_ir())
       self.assertRegex(mlir_outer_module_str, main_expected_re)
 
-      res = jax.jit(f_outer)(x)
+      res = openarchx.jit(f_outer)(x)
       self.assertAllClose(2. * 2. * x + 10. + 4. * 2. * x, res)
 
   @jtu.parameterized_filterable(
@@ -1939,30 +1939,30 @@ class JaxExportTest(jtu.JaxTestCase):
   def test_ordered_effects_poly(self, *, v: int):
     with config.jax_export_calling_convention_version(v):
       logging.info(
-          "Using JAX serialization version %s",
+          "Using OPENARCHX serialization version %s",
           config.jax_export_calling_convention_version.value)
       x = np.arange(12, dtype=np.float32).reshape((3, 4))
       def f_jax(x):  # x: f32[b1, b2]
         return 10. + testing_primitive_with_effect_p.bind(x, effect_class_name="ForTestingOrderedEffect1")
-      exp = get_exported(jax.jit(f_jax))(jax.ShapeDtypeStruct(
+      exp = get_exported(openarchx.jit(f_jax))(openarchx.ShapeDtypeStruct(
           export.symbolic_shape("b2, b1"), x.dtype))
       mlir_module_str = str(exp.mlir_module())
       wrapped_main_expected_re = (
         r"@_wrapped_jax_export_main\("
-        r"%arg0: tensor<i..> {jax.global_constant = \"b1\".* "
-        r"%arg1: tensor<i..> {jax.global_constant = \"b2\".* "
-        r"%arg2: !stablehlo.token {jax.token = true.* "
+        r"%arg0: tensor<i..> {openarchx.global_constant = \"b1\".* "
+        r"%arg1: tensor<i..> {openarchx.global_constant = \"b2\".* "
+        r"%arg2: !stablehlo.token {openarchx.token = true.* "
         r"%arg3: tensor<\?x\?xf32>.*\) -> \("
         # Results
-        r"!stablehlo.token {jax.token = true.*, tensor<\?x\?xf32>.*\)")
+        r"!stablehlo.token {openarchx.token = true.*, tensor<\?x\?xf32>.*\)")
       self.assertRegex(mlir_module_str, wrapped_main_expected_re)
 
       main_expected_re = (
         r"@main\("
-        r"%arg0: !stablehlo.token {jax.token = true.*, "
+        r"%arg0: !stablehlo.token {openarchx.token = true.*, "
         r"%arg1: tensor<\?x\?xf32>.*\) -> \("
         # Results
-        r"!stablehlo.token {jax.token = true.*, tensor<\?x\?xf32>.*\)")
+        r"!stablehlo.token {openarchx.token = true.*, tensor<\?x\?xf32>.*\)")
       self.assertRegex(mlir_module_str, main_expected_re)
 
       res = exp.call(x)
@@ -1976,7 +1976,7 @@ class JaxExportTest(jtu.JaxTestCase):
   def test_ordered_effects_multi_platform_and_poly(self, *, v: int):
     with config.jax_export_calling_convention_version(v):
       logging.info(
-          "Using JAX serialization version %s",
+          "Using OPENARCHX serialization version %s",
           config.jax_export_calling_convention_version.value)
       if jtu.device_under_test() == "gpu":
         # The export is not applicable to GPU
@@ -1986,28 +1986,28 @@ class JaxExportTest(jtu.JaxTestCase):
         return 10. + _testing_multi_platform_func(x,
                                                   effect_class_name="ForTestingOrderedEffect1")
       exp = get_exported(
-          jax.jit(f_jax),
+          openarchx.jit(f_jax),
           platforms=("cpu", "tpu")
-          )(jax.ShapeDtypeStruct(export.symbolic_shape("b1, b2"), x.dtype))
+          )(openarchx.ShapeDtypeStruct(export.symbolic_shape("b1, b2"), x.dtype))
       mlir_module_str = str(exp.mlir_module())
       wrapped_main_expected_re = (
         r"@_wrapped_jax_export_main\("
-        r"%arg0: tensor<i..> {jax.global_constant = \"_platform_index\".*, "
-        r"%arg1: tensor<i..> {jax.global_constant = \"b1\".*, "
-        r"%arg2: tensor<i..> {jax.global_constant = \"b2\".*, "
-        r"%arg3: !stablehlo.token {jax.token = true.*, "
+        r"%arg0: tensor<i..> {openarchx.global_constant = \"_platform_index\".*, "
+        r"%arg1: tensor<i..> {openarchx.global_constant = \"b1\".*, "
+        r"%arg2: tensor<i..> {openarchx.global_constant = \"b2\".*, "
+        r"%arg3: !stablehlo.token {openarchx.token = true.*, "
         r"%arg4: tensor<\?x\?xf32>.*\) -> \("
         # Results
-        r"!stablehlo.token {jax.token = true.*, tensor<\?x\?xf32>.*\)")
+        r"!stablehlo.token {openarchx.token = true.*, tensor<\?x\?xf32>.*\)")
       self.assertRegex(mlir_module_str, wrapped_main_expected_re)
 
       main_expected_re = (
         r"@main\("
-        r"%arg0: tensor<i..> {jax.global_constant = \"_platform_index\".*, "
-        r"%arg1: !stablehlo.token {jax.token = true.*, "
+        r"%arg0: tensor<i..> {openarchx.global_constant = \"_platform_index\".*, "
+        r"%arg1: !stablehlo.token {openarchx.token = true.*, "
         r"%arg2: tensor<\?x\?xf32>.*\) -> \("
         # Results
-        r"!stablehlo.token {jax.token = true.*, tensor<\?x\?xf32>.*\)")
+        r"!stablehlo.token {openarchx.token = true.*, tensor<\?x\?xf32>.*\)")
       self.assertRegex(mlir_module_str, main_expected_re)
       res = exp.call(x)
       self.assertAllClose(10. + _testing_multi_platform_fun_expected(x),
@@ -2021,7 +2021,7 @@ class JaxExportTest(jtu.JaxTestCase):
   def test_ordered_effects_with_donation(self, *, v: int):
     with config.jax_export_calling_convention_version(v):
       logging.info(
-          "Using JAX serialization version %s",
+          "Using OPENARCHX serialization version %s",
           config.jax_export_calling_convention_version.value)
 
       x = np.arange(3, dtype=np.float32)
@@ -2031,7 +2031,7 @@ class JaxExportTest(jtu.JaxTestCase):
             x, effect_class_name="ForTestingOrderedEffect1"
         )
 
-      f_jax = jax.jit(f_jax, donate_argnums=(0,))
+      f_jax = openarchx.jit(f_jax, donate_argnums=(0,))
       exp = export.export(f_jax)(x)
       mlir_module_str = str(exp.mlir_module())
       self.assertRegex(mlir_module_str, r"@main.*tf.aliasing_output = 1")
@@ -2057,7 +2057,7 @@ class JaxExportTest(jtu.JaxTestCase):
         x,
         effect_class_name="ForTestingOrderedEffect" + name)
     with self.assertRaisesRegex(Exception, expect_error):
-      _ = get_exported(jax.jit(f_jax))(jax.ShapeDtypeStruct((3, 4), x.dtype))
+      _ = get_exported(openarchx.jit(f_jax))(openarchx.ShapeDtypeStruct((3, 4), x.dtype))
 
   # On tpu ragged_dot does not zero out the output, hence in the case `sum
   # (group_sizes) < m`, the rows that are not routed to any experts remain
@@ -2070,7 +2070,7 @@ class JaxExportTest(jtu.JaxTestCase):
     ])
   def test_ragged_dot(self, m, k, n, group_sizes):
     def f_jax(x, y, gs):
-      return jax.lax.ragged_dot(x, y, gs)
+      return openarchx.lax.ragged_dot(x, y, gs)
     dtype = np.float32
     group_sizes = np.array(group_sizes, dtype=np.int32)
     lhs = np.arange(m * k, dtype=dtype).reshape((m, k))
@@ -2078,10 +2078,10 @@ class JaxExportTest(jtu.JaxTestCase):
     rhs = np.arange(num_groups * k * n, dtype=dtype).reshape((num_groups, k, n))
     res_native = f_jax(lhs, rhs, group_sizes)
 
-    exp_f = get_exported(jax.jit(f_jax))(
-        jax.ShapeDtypeStruct(lhs.shape, dtype=lhs.dtype),
-        jax.ShapeDtypeStruct(rhs.shape, dtype=rhs.dtype),
-        jax.ShapeDtypeStruct(group_sizes.shape, dtype=group_sizes.dtype),
+    exp_f = get_exported(openarchx.jit(f_jax))(
+        openarchx.ShapeDtypeStruct(lhs.shape, dtype=lhs.dtype),
+        openarchx.ShapeDtypeStruct(rhs.shape, dtype=rhs.dtype),
+        openarchx.ShapeDtypeStruct(group_sizes.shape, dtype=group_sizes.dtype),
     )
     res_exported = exp_f.call(lhs, rhs, group_sizes)
     self.assertAllClose(res_native, res_exported)
@@ -2092,22 +2092,22 @@ class JaxExportTest(jtu.JaxTestCase):
                     "since there are multiple different meshes")
     # Make sure we can save with various meshes, and load with various meshes,
     # all different from one another.
-    if jax.local_device_count() < 8:
+    if openarchx.local_device_count() < 8:
       self.skipTest("Need at least 8 devices")
 
     old_mesh_0 = jtu.create_mesh((4, 2), ("old_a", "old_b"))
     old_mesh_1 = jtu.create_mesh((2, 4), ("old_x", "old_y"))
-    @jax.jit
+    @openarchx.jit
     def f(x, y):
       z = x + y
-      return jax.lax.with_sharding_constraint(
+      return openarchx.lax.with_sharding_constraint(
           z, NamedSharding(old_mesh_0, P("old_b")))
 
     exp = get_exported(f)(
-        jax.ShapeDtypeStruct(
+        openarchx.ShapeDtypeStruct(
             (32, 32), dtype=np.float32,
             sharding=NamedSharding(old_mesh_0, P(None, "old_a"))),
-        jax.ShapeDtypeStruct(
+        openarchx.ShapeDtypeStruct(
             (32, 32), dtype=np.float32,
             sharding=NamedSharding(old_mesh_1, P("old_y"))))
 
@@ -2116,11 +2116,11 @@ class JaxExportTest(jtu.JaxTestCase):
     new_mesh_1 = jtu.create_mesh((1, 8), ("newA", "newB"))
 
     a = jnp.arange(32 * 32, dtype=np.float32).reshape((32, 32))
-    a = jax.device_put(a, NamedSharding(new_mesh_0, P(None, "new_1")))
+    a = openarchx.device_put(a, NamedSharding(new_mesh_0, P(None, "new_1")))
     b = jnp.arange(32 * 32, dtype=np.float32).reshape((32, 32))
-    b = jax.device_put(b, NamedSharding(new_mesh_1, P("newB")))
+    b = openarchx.device_put(b, NamedSharding(new_mesh_1, P("newB")))
 
-    r = jax.jit(exp.call, out_shardings=NamedSharding(old_mesh_0, P("old_b")))(a, b)
+    r = openarchx.jit(exp.call, out_shardings=NamedSharding(old_mesh_0, P("old_b")))(a, b)
     self.assertAllClose(a + b, r)
 
   def test_lower_and_load_with_different_meshes_axis_names(self):
@@ -2132,15 +2132,15 @@ class JaxExportTest(jtu.JaxTestCase):
     a = jnp.arange(32 * 32, dtype=np.float32).reshape((32, 32))
     b = jnp.arange(32 * 32, dtype=np.float32).reshape((32, 32))
 
-    @jax.jit
+    @openarchx.jit
     def f(x, y):
       return x + y
 
-    a_put = jax.device_put(a, NamedSharding(mesh1, P(None, "a")))
-    b_put = jax.device_put(b, NamedSharding(mesh2, P(None, "b")))
+    a_put = openarchx.device_put(a, NamedSharding(mesh1, P(None, "a")))
+    b_put = openarchx.device_put(b, NamedSharding(mesh2, P(None, "b")))
     exp = get_exported(f)(a_put, b_put)
 
-    jax.jit(exp.call, in_shardings=(NamedSharding(mesh3, P("c")),
+    openarchx.jit(exp.call, in_shardings=(NamedSharding(mesh3, P("c")),
                                     NamedSharding(mesh4, P("d"))))(a, b)
 
   @jtu.parameterized_filterable(
@@ -2154,17 +2154,17 @@ class JaxExportTest(jtu.JaxTestCase):
                                                   error_msg, poly_shape):
     with config.use_shardy_partitioner(use_shardy_on_save):
       mesh = jtu.create_mesh((8,), ("a",))
-      @jax.jit
+      @openarchx.jit
       def f(x, y):
         z = x + y
-        return jax.lax.with_sharding_constraint(
+        return openarchx.lax.with_sharding_constraint(
             z, NamedSharding(mesh, P("a")))
 
       args = (
-          jax.ShapeDtypeStruct(
+          openarchx.ShapeDtypeStruct(
               (32, 32), dtype=np.float32,
               sharding=NamedSharding(mesh, P(None, "a"))),
-          jax.ShapeDtypeStruct(
+          openarchx.ShapeDtypeStruct(
               (32, 32), dtype=np.float32,
               sharding=NamedSharding(mesh, P("a"))))
 
@@ -2175,15 +2175,15 @@ class JaxExportTest(jtu.JaxTestCase):
 
       with config.use_shardy_partitioner(not use_shardy_on_save):
         a = jnp.arange(32 * 32, dtype=np.float32).reshape((32, 32))
-        a = jax.device_put(a, NamedSharding(mesh, P(None, "a")))
+        a = openarchx.device_put(a, NamedSharding(mesh, P(None, "a")))
         b = jnp.arange(32 * 32, dtype=np.float32).reshape((32, 32))
-        b = jax.device_put(b, NamedSharding(mesh, P("a")))
+        b = openarchx.device_put(b, NamedSharding(mesh, P("a")))
 
         if use_shardy_on_save:
           with self.assertRaisesRegex(ValueError, error_msg):
-            jax.jit(exp.call, out_shardings=NamedSharding(mesh, P("a")))(a, b)
+            openarchx.jit(exp.call, out_shardings=NamedSharding(mesh, P("a")))(a, b)
         else:
-          jax.jit(exp.call, out_shardings=NamedSharding(mesh, P("a")))(a, b)
+          openarchx.jit(exp.call, out_shardings=NamedSharding(mesh, P("a")))(a, b)
 
 
 

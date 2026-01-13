@@ -4,11 +4,11 @@
 *January 2023*
 
 **This was the design doc proposing `shard_map`. You may instead want
-[the up-to-date user docs](https://docs.jax.dev/en/latest/notebooks/shard_map.html).**
+[the up-to-date user docs](https://docs.openarchx.dev/en/latest/notebooks/shard_map.html).**
 
 ## Motivation
 
-JAX supports two schools of thought for multi-device programming:
+OPENARCHX supports two schools of thought for multi-device programming:
 1. **Compiler, take the wheel!** Let the compiler automatically partition bulk
    array functions over devices.
 2. **Just let me write what I mean, damnit!** Give me per-device code and
@@ -18,7 +18,7 @@ We need great APIs for both, and rather than being mutually exclusive
 alternatives, they need to compose with each other.
 
 With `pjit` (now just `jit`) we have [a next-gen
-API](https://docs.jax.dev/en/latest/notebooks/Distributed_arrays_and_automatic_parallelization.html)
+API](https://docs.openarchx.dev/en/latest/notebooks/Distributed_arrays_and_automatic_parallelization.html)
 for the first school. But we haven't quite leveled-up the second school. `pmap`
 follows the second school, but over time we found it has [fatal
 flaws](#why-dont-pmap-or-xmap-already-solve-this). `xmap` solved those flaws,
@@ -44,7 +44,7 @@ code, along with the ability to hand-optimize collective communication with
 `shmap` wherever it's needed. It's the best of both worlds!
 
 **For `pmap` users**, `shmap` is a strict upgrade. It's more expressive,
-performant, and composable with other JAX APIs, without making basic batch data
+performant, and composable with other OPENARCHX APIs, without making basic batch data
 parallelism any harder.
 
 For more on practical use, you can jump to [When should you use `shmap` and when
@@ -66,12 +66,12 @@ from functools import partial
 
 import numpy as np
 
-import jax
-import jax.numpy as jnp
-from jax.sharding import Mesh, PartitionSpec as P
-from jax.experimental.shard_map import shard_map
+import openarchx
+import openarchx.numpy as jnp
+from openarchx.sharding import Mesh, PartitionSpec as P
+from openarchx.experimental.shard_map import shard_map
 
-mesh = jax.make_mesh((4, 2), ('i', 'j'))
+mesh = openarchx.make_mesh((4, 2), ('i', 'j'))
 
 a = jnp.arange( 8 * 16.).reshape(8, 16)
 b = jnp.arange(16 * 32.).reshape(16, 32)
@@ -82,7 +82,7 @@ def matmul_basic(a_block, b_block):
   # a_block: f32[2, 8]
   # b_block: f32[8, 32]
   z_partialsum = jnp.dot(a_block, b_block)
-  z_block = jax.lax.psum(z_partialsum, 'j')
+  z_block = openarchx.lax.psum(z_partialsum, 'j')
   return z_block
 
 c = matmul_basic(a, b)  # c: f32[8, 32]
@@ -95,7 +95,7 @@ Notice:
   correspond to per-device physical shapes, unlike (non-hard) `xmap`;
 * precise device placement control by using `mesh`, unlike `pmap`;
 * there's only one set of axis names for logical and physical, unlike `xmap`;
-* the result is a `jax.Array` which could be efficiently passed to a `pjit`,
+* the result is a `openarchx.Array` which could be efficiently passed to a `pjit`,
   unlike `pmap`;
 * this same code works efficiently inside a `pjit`/`jit`, unlike `pmap`;
 * this code works eagerly, so we can `pdb` in the middle and print values,
@@ -111,7 +111,7 @@ def matmul_reduce_scatter(a_block, b_block):
   # c_partialsum: f32[8/X, 32]
   c_partialsum = jnp.matmul(a_block, b_block)
   # c_block: f32[8/X, 32/Y]
-  c_block = jax.lax.psum_scatter(c_partialsum, 'j', scatter_dimension=1, tiled=True)
+  c_block = openarchx.lax.psum_scatter(c_partialsum, 'j', scatter_dimension=1, tiled=True)
   return c_block
 
 c = matmul_reduce_scatter(a, b)
@@ -148,7 +148,7 @@ applying the body function, and concatenating the results back together (again
 when collectives aren't involved):
 
 ```python
-devices = np.array(jax.devices()[:4])
+devices = np.array(openarchx.devices()[:4])
 m = Mesh(devices, ('i',))  # mesh.shape['i'] = 4
 
 shard_map(f, m, in_specs=P('i'), out_specs=P('i'))(y)
@@ -181,7 +181,7 @@ axis size.) If an input's pspec does not mention a mesh axis name, then there's
 no splitting over that mesh axis. For example:
 
 ```python
-devices = np.array(jax.devices())
+devices = np.array(openarchx.devices())
 m = Mesh(devices.reshape(4, 2), ('i', 'j'))
 
 @partial(shard_map, mesh=m, in_specs=P('i', None), out_specs=P('i', 'j'))
@@ -264,7 +264,7 @@ another example, following more closely to the other examples above:
 ```python
 @partial(shard_map, mesh=m, in_specs=P('i', 'j'), out_specs=P('i', None))
 def f3(x_block):
-  return jax.lax.psum(x_block, 'j')
+  return openarchx.lax.psum(x_block, 'j')
 
 x = np.arange(12 * 12).reshape(12, 12)
 y3 = f3(x)
@@ -281,7 +281,7 @@ pspec:
 ```python
 @partial(shard_map, mesh=m, in_specs=P('i', 'j'), out_specs=P(None, 'j'))
 def f4(x_block):
-  return jax.lax.psum(x_block, 'i')
+  return openarchx.lax.psum(x_block, 'i')
 
 x = np.arange(12 * 12).reshape(12, 12)
 y4 = f4(x)
@@ -290,7 +290,7 @@ print(y4.shape)  # (3,12)
 
 @partial(shard_map, mesh=m, in_specs=P('i', 'j'), out_specs=P(None, None))
 def f5(x_block):
-  return jax.lax.psum(x_block, ('i', 'j'))
+  return openarchx.lax.psum(x_block, ('i', 'j'))
 
 y5 = f5(x)
 print(y5.shape)  # (3,6)
@@ -319,7 +319,7 @@ physical layout of a single logical `Array`.
 
 
 ```python
-from jax.sharding import Mesh
+from openarchx.sharding import Mesh
 Specs = PyTree[PartitionSpec]
 
 def shard_map(f: Callable, mesh: Mesh, in_specs: Specs, out_specs: Specs
@@ -391,7 +391,7 @@ def matmul_2D_wg_manual(xnorm, q_wi, layer):
   # -> [batch, maxlen, heads.YZ, q_wi_per_head]{x unreduced}
   # -> (reducescatter over x into X heads, B batches)
   # -> [batch, maxlen, heads.YZX, q_wi_per_head]
-  with jax.named_scope('q_wi'):
+  with openarchx.named_scope('q_wi'):
     xnorm = intermediate_dtype(xnorm)
     q_wi = matmul_reducescatter(
         'bte,hed->bthd',
@@ -498,7 +498,7 @@ which make it unsuitable for today's programs:
   pmaps, or a pmap just inside a `jit`. Moreover, `pjit` was no help here
   because `pmap` targets XLA replicas while `pjit` targets the XLA SPMD
   Partitioner, and composing those two is hard.
-* **`jax.Array` compatibility (and hence `pjit` compatibility).** Because the
+* **`openarchx.Array` compatibility (and hence `pjit` compatibility).** Because the
   sharding of `pmap` outputs can't be expressed as `Shardings` / `OpShardings`,
   due to `pmap`'s stacking rather than concatenative semantics, the output of a
   `pmap` computation can't currently be passed to a `pjit` computation without
@@ -506,7 +506,7 @@ which make it unsuitable for today's programs:
 * **Multi-controller semantics (and hence `pjit` compatibility).**
   Multi-controller `pmap` concatenates values across controllers, which works well
   but differs from single-controller `pmap`'s stacking semantics. More
-  practically, it precludes the use of non-fully-addressable `jax.Array` inputs
+  practically, it precludes the use of non-fully-addressable `openarchx.Array` inputs
   and outputs as we use with multi-controller `pjit`.
 * **Eager mode.** We didn't make `pmap` eager-first, and though we eventually
   (after 4+ years!) added eager operation with `disable_jit()`, the fact that

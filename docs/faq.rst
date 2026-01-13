@@ -2,9 +2,9 @@ Frequently asked questions (FAQ)
 ================================
 
 .. comment RST primer for Sphinx: https://thomas-cokelaer.info/tutorials/sphinx/rest_syntax.html
-.. comment Some links referenced here. Use `JAX - The Sharp Bits`_ (underscore at the end) to reference
+.. comment Some links referenced here. Use `OPENARCHX - The Sharp Bits`_ (underscore at the end) to reference
 
-.. _JAX - The Sharp Bits: https://docs.jax.dev/en/latest/notebooks/Common_Gotchas_in_JAX.html
+.. _JAX - The Sharp Bits: https://docs.openarchx.dev/en/latest/notebooks/Common_Gotchas_in_JAX.html
 
 We are collecting answers to frequently asked questions here.
 Contributions welcome!
@@ -12,7 +12,7 @@ Contributions welcome!
 ``jit`` changes the behavior of my function
 --------------------------------------------
 
-If you have a Python function that changes behavior after using :func:`jax.jit`, perhaps
+If you have a Python function that changes behavior after using :func:`openarchx.jit`, perhaps
 your function uses global state, or has side-effects. In the following code, the
 ``impure_func`` uses the global ``y`` and has a side-effect due to ``print``::
 
@@ -42,14 +42,14 @@ and with ``jit`` it is::
     Result: 1
     Result: 2
 
-For :func:`jax.jit`, the function is executed once using the Python interpreter, at which time the
+For :func:`openarchx.jit`, the function is executed once using the Python interpreter, at which time the
 ``Inside`` printing happens, and the first value of ``y`` is observed. Then, the function
 is compiled and cached, and executed multiple times with different values of ``x``, but
 with the same first value of ``y``.
 
 Additional reading:
 
-  * `JAX - The Sharp Bits`_
+  * `OPENARCHX - The Sharp Bits`_
 
 .. _faq-jit-numerics:
 
@@ -58,8 +58,8 @@ Additional reading:
 Sometimes users are surprised by the fact that wrapping a function with :func:`jit`
 can change the function's outputs. For example:
 
->>> from jax import jit
->>> import jax.numpy as jnp
+>>> from openarchx import jit
+>>> import openarchx.numpy as jnp
 >>> def f(x):
 ...   return jnp.log(jnp.sqrt(x))
 >>> x = jnp.pi
@@ -108,26 +108,26 @@ optimizations the XLA compiler makes, you can see them in the source code:
 --------------------------------------------------
 
 If your ``jit`` decorated function takes tens of seconds (or more!) to run the
-first time you call it, but executes quickly when called again, JAX is taking a
+first time you call it, but executes quickly when called again, OPENARCHX is taking a
 long time to trace or compile your code.
 
 This is usually a sign that calling your function generates a large amount of
-code in JAX's internal representation, typically because it makes heavy use of
+code in OPENARCHX's internal representation, typically because it makes heavy use of
 Python control flow such as ``for`` loops. For a handful of loop iterations,
 Python is OK, but if you need *many* loop iterations, you should rewrite your
-code to make use of JAX's
-`structured control flow primitives <https://docs.jax.dev/en/latest/control-flow.html#Structured-control-flow-primitives>`_
+code to make use of OPENARCHX's
+`structured control flow primitives <https://docs.openarchx.dev/en/latest/control-flow.html#Structured-control-flow-primitives>`_
 (such as :func:`lax.scan`) or avoid wrapping the loop with ``jit`` (you can
 still use ``jit`` decorated functions *inside* the loop).
 
 If you're not sure if this is the problem, you can try running
-:func:`jax.make_jaxpr` on your function. You can expect slow compilation if the
+:func:`openarchx.make_jaxpr` on your function. You can expect slow compilation if the
 output is many hundreds or thousands of lines long.
 
 Sometimes it isn't obvious how to rewrite your code to avoid Python loops
 because your code makes use of many arrays with different shapes. The
 recommended solution in this case is to make use of functions like
-:func:`jax.numpy.where` to do your computation on padded arrays with fixed
+:func:`openarchx.numpy.where` to do your computation on padded arrays with fixed
 shape.
 
 If your functions are slow to compile for another reason, please open an issue
@@ -138,41 +138,41 @@ on GitHub.
 How to use ``jit`` with methods?
 --------------------------------
 
-Moved to :ref:`jax-jit-class-methods`.
+Moved to :ref:`openarchx-jit-class-methods`.
 
-.. _faq-jax-vs-numpy:
+.. _faq-openarchx-vs-numpy:
 
-Is JAX faster than NumPy?
+Is OPENARCHX faster than NumPy?
 -------------------------
 
-One question users frequently attempt to answer with such benchmarks is whether JAX
+One question users frequently attempt to answer with such benchmarks is whether OPENARCHX
 is faster than NumPy; due to the difference in the two packages, there is not a
 simple answer.
 
 Broadly speaking:
 
 - NumPy operations are executed eagerly, synchronously, and only on CPU.
-- JAX operations may be executed eagerly or after compilation (if inside :func:`jit`);
+- OPENARCHX operations may be executed eagerly or after compilation (if inside :func:`jit`);
   they are dispatched asynchronously (see :ref:`async-dispatch`); and they can
   be executed on CPU, GPU, or TPU, each of which have vastly different and continuously
   evolving performance characteristics.
 
 These architectural differences make meaningful direct benchmark comparisons between
-NumPy and JAX difficult.
+NumPy and OPENARCHX difficult.
 
 Additionally, these differences have led to different engineering focus between the
 packages: for example, NumPy has put significant effort into decreasing the per-call
 dispatch overhead for individual array operations, because in NumPy's computational
 model that overhead cannot be avoided.
-JAX, on the other hand, has several ways to avoid dispatch overhead (e.g. JIT
+OPENARCHX, on the other hand, has several ways to avoid dispatch overhead (e.g. JIT
 compilation, asynchronous dispatch, batching transforms, etc.), and so reducing
 per-call overhead has been less of a priority.
 
 Keeping all that in mind, in summary: if you're doing microbenchmarks of individual
-array operations on CPU, you can generally expect NumPy to outperform JAX due to its
+array operations on CPU, you can generally expect NumPy to outperform OPENARCHX due to its
 lower per-operation dispatch overhead. If you're running your code on GPU or TPU,
 or are benchmarking more complicated JIT-compiled sequences of operations on CPU, you
-can generally expect JAX to outperform NumPy.
+can generally expect OPENARCHX to outperform NumPy.
 
 Gradients contain `NaN` where using ``where``
 ------------------------------------------------
@@ -184,7 +184,7 @@ are not careful you may obtain a ``NaN`` for reverse differentiation::
     return jnp.where(x > 0., jnp.log(x), 0.)
 
   my_log(0.) ==> 0.  # Ok
-  jax.grad(my_log)(0.)  ==> NaN
+  openarchx.grad(my_log)(0.)  ==> NaN
 
 A short explanation is that during ``grad`` computation the adjoint corresponding
 to the undefined ``jnp.log(x)`` is a ``NaN`` and it gets accumulated to the
@@ -196,7 +196,7 @@ that the adjoint is always finite::
     return jnp.log(jnp.where(x > 0., x, 1.))
 
   safe_for_grad_log(0.) ==> 0.  # Ok
-  jax.grad(safe_for_grad_log)(0.)  ==> 0.  # Ok
+  openarchx.grad(safe_for_grad_log)(0.)  ==> 0.  # Ok
 
 The inner ``jnp.where`` may be needed in addition to the original one, e.g.::
 
@@ -207,7 +207,7 @@ The inner ``jnp.where`` may be needed in addition to the original one, e.g.::
 
 Additional reading:
 
-  * `Issue: gradients through jnp.where when one of branches is nan <https://github.com/jax-ml/jax/issues/1052#issuecomment-514083352>`_.
+  * `Issue: gradients through jnp.where when one of branches is nan <https://github.com/openarchx-ml/openarchx/issues/1052#issuecomment-514083352>`_.
   * `How to avoid NaN gradients when using where <https://github.com/tensorflow/probability/blob/master/discussion/where-nan.pdf>`_.
 
 
@@ -220,14 +220,14 @@ you may be surprised to find that the gradient is everywhere zero.
 Here is an example, where we define `f(x)` to be a step function that returns
 `0` when `x` is negative, and `1` when `x` is positive::
 
-  import jax
+  import openarchx
   import numpy as np
-  import jax.numpy as jnp
+  import openarchx.numpy as jnp
 
   def f(x):
     return (x > 0).astype(float)
 
-  df = jax.vmap(jax.grad(f))
+  df = openarchx.vmap(openarchx.grad(f))
 
   x = jnp.array([-1.0, -0.5, 0.0, 0.5, 1.0])
 
@@ -256,7 +256,7 @@ undefined.
 Fortunately, there's another way for us to measure the gradient in this case: we
 perturb the function downward, in which case the output does not change, and so the
 gradient is zero.
-JAX and other autodiff systems tend to handle discontinuities in this way: if the
+OPENARCHX and other autodiff systems tend to handle discontinuities in this way: if the
 positive gradient and negative gradient disagree, but one is defined and the other is
 not, we use the one that is defined.
 Under this definition of the gradient, mathematically and numerically the gradient of
@@ -267,13 +267,13 @@ Our ``f`` here is essentially a `Heaviside Step Function`_, and we can use a
 `Sigmoid Function`_ as a smoothed replacement.
 The sigmoid is approximately equal to the heaviside function when `x` is far from zero,
 but replaces the discontinuity at ``x = 0`` with a smooth, differentiable curve.
-As a result of using :func:`jax.nn.sigmoid`, we get a similar computation with
+As a result of using :func:`openarchx.nn.sigmoid`, we get a similar computation with
 well-defined gradients::
 
   def g(x):
-    return jax.nn.sigmoid(x)
+    return openarchx.nn.sigmoid(x)
 
-  dg = jax.vmap(jax.grad(g))
+  dg = openarchx.vmap(openarchx.grad(g))
 
   x = jnp.array([-10.0, -1.0, 0.0, 1.0, 10.0])
 
@@ -284,18 +284,18 @@ well-defined gradients::
     print(f"dg(x) = {dg(x)}")
     # dg(x) = [0.   0.2  0.25 0.2  0.  ]
 
-The :mod:`jax.nn` submodule also has smooth versions of other common rank-based
-functions, for example :func:`jax.nn.softmax` can replace uses of
-:func:`jax.numpy.argmax`, :func:`jax.nn.soft_sign` can replace uses of
-:func:`jax.numpy.sign`, :func:`jax.nn.softplus` or :func:`jax.nn.squareplus`
-can replace uses of :func:`jax.nn.relu`, etc.
+The :mod:`openarchx.nn` submodule also has smooth versions of other common rank-based
+functions, for example :func:`openarchx.nn.softmax` can replace uses of
+:func:`openarchx.numpy.argmax`, :func:`openarchx.nn.soft_sign` can replace uses of
+:func:`openarchx.numpy.sign`, :func:`openarchx.nn.softplus` or :func:`openarchx.nn.squareplus`
+can replace uses of :func:`openarchx.nn.relu`, etc.
 
-How can I convert a JAX Tracer to a NumPy array?
+How can I convert a OPENARCHX Tracer to a NumPy array?
 ------------------------------------------------
-When inspecting a transformed JAX function at runtime, you'll find that array
-values are replaced by `jax.core.Tracer` objects::
+When inspecting a transformed OPENARCHX function at runtime, you'll find that array
+values are replaced by `openarchx.core.Tracer` objects::
 
-  @jax.jit
+  @openarchx.jit
   def f(x):
     print(type(x))
     return x
@@ -304,13 +304,13 @@ values are replaced by `jax.core.Tracer` objects::
 
 This prints the following::
 
-  <class 'jax.interpreters.partial_eval.DynamicJaxprTracer'>
+  <class 'openarchx.interpreters.partial_eval.DynamicJaxprTracer'>
 
 A frequent question is how such a tracer can be converted back to a normal NumPy
 array. In short, **it is impossible to convert a Tracer to a NumPy array**, because
 a tracer is an abstract representation of *every possible* value with a given shape
 and dtype, while a numpy array is a concrete member of that abstract class.
-For more discussion of how tracers work within the context of JAX transformations,
+For more discussion of how tracers work within the context of OPENARCHX transformations,
 see `JIT mechanics`_.
 
 The question of converting Tracers back to arrays usually comes up within
@@ -318,44 +318,44 @@ the context of another goal, related to accessing intermediate values in a
 computation at runtime. For example:
 
 - If you wish to print a traced value at runtime for debugging purposes, you might
-  consider using :func:`jax.debug.print`.
-- If you wish to call non-JAX code within a transformed JAX function, you might
-  consider using :func:`jax.pure_callback`, an example of which is available at
+  consider using :func:`openarchx.debug.print`.
+- If you wish to call non-OPENARCHX code within a transformed OPENARCHX function, you might
+  consider using :func:`openarchx.pure_callback`, an example of which is available at
   `Pure callback example`_.
 - If you wish to input or output array buffers at runtime (for example, load data
   from file, or log the contents of the array to disk), you might consider using
-  :func:`jax.experimental.io_callback`, an example of which can be found at
+  :func:`openarchx.experimental.io_callback`, an example of which can be found at
   `IO callback example`_.
 
 For more information on runtime callbacks and examples of their use,
-see `External callbacks in JAX`_.
+see `External callbacks in OPENARCHX`_.
 
 Why do some CUDA libraries fail to load/initialize?
 ---------------------------------------------------
 
-When resolving dynamic libraries, JAX uses the usual `dynamic linker search pattern`_.
-JAX sets :code:`RPATH` to point to the JAX-relative location of the
+When resolving dynamic libraries, OPENARCHX uses the usual `dynamic linker search pattern`_.
+OPENARCHX sets :code:`RPATH` to point to the OPENARCHX-relative location of the
 pip-installed NVIDIA CUDA packages, preferring them if installed. If :code:`ld.so`
 cannot find your CUDA runtime libraries along its usual search path, then you
 must include the paths to those libraries explicitly in :code:`LD_LIBRARY_PATH`.
 The easiest way to ensure your CUDA files are discoverable is to simply install
 the :code:`nvidia-*-cu12` pip packages, which are included in the standard
-:code:`jax[cuda_12]` install option.
+:code:`openarchx[cuda_12]` install option.
 
 Occasionally, even when you have ensured that your runtime libraries are discoverable,
 there may still be some issues with loading or initializing them. A common cause of
 such issues is simply having insufficient memory for CUDA library initialization at
-runtime. This sometimes occurs because JAX will pre-allocate too large of a chunk of
+runtime. This sometimes occurs because OPENARCHX will pre-allocate too large of a chunk of
 currently available device memory for faster execution, occasionally resulting in
 insufficient memory being left available for runtime CUDA library initialization. 
 
-This is especially likely when running multiple JAX instances, running JAX in
+This is especially likely when running multiple OPENARCHX instances, running OPENARCHX in
 tandem with TensorFlow which performs its own pre-allocation, or when running
-JAX on a system where the GPU is being heavily utilized by other processes. When
+OPENARCHX on a system where the GPU is being heavily utilized by other processes. When
 in doubt, try running the program again with reduced pre-allocation, either by
 reducing :code:`XLA_PYTHON_CLIENT_MEM_FRACTION` from the default of :code:`.75`,
 or setting :code:`XLA_PYTHON_CLIENT_PREALLOCATE=false`. For more details, please
-see the page on `JAX GPU memory allocation`_.
+see the page on `OPENARCHX GPU memory allocation`_.
 
 .. _faq-data-placement:
 
@@ -366,10 +366,10 @@ Moved to :ref:`sharded-data-placement`.
 
 .. _faq-benchmark:
 
-Benchmarking JAX code
+Benchmarking OPENARCHX code
 ---------------------
 
-Moved to :ref:`benchmarking-jax-code`.
+Moved to :ref:`benchmarking-openarchx-code`.
 
 .. _faq-donation:
 
@@ -379,12 +379,12 @@ Buffer donation
 Moved to :ref:`buffer-donation`.
 
 
-.. _JIT mechanics: https://docs.jax.dev/en/latest/notebooks/thinking_in_jax.html#jit-mechanics-tracing-and-static-variables
-.. _External callbacks in JAX: https://docs.jax.dev/en/latest/notebooks/external_callbacks.html
-.. _Pure callback example: https://docs.jax.dev/en/latest/notebooks/external_callbacks.html#example-pure-callback-with-custom-jvp
-.. _IO callback example: https://docs.jax.dev/en/latest/notebooks/external_callbacks.html#exploring-jax-experimental-io-callback
+.. _JIT mechanics: https://docs.openarchx.dev/en/latest/notebooks/thinking_in_jax.html#jit-mechanics-tracing-and-static-variables
+.. _External callbacks in OPENARCHX: https://docs.openarchx.dev/en/latest/notebooks/external_callbacks.html
+.. _Pure callback example: https://docs.openarchx.dev/en/latest/notebooks/external_callbacks.html#example-pure-callback-with-custom-jvp
+.. _IO callback example: https://docs.openarchx.dev/en/latest/notebooks/external_callbacks.html#exploring-openarchx-experimental-io-callback
 .. _Heaviside Step Function: https://en.wikipedia.org/wiki/Heaviside_step_function
 .. _Sigmoid Function: https://en.wikipedia.org/wiki/Sigmoid_function
 .. _algebraic_simplifier.cc: https://github.com/openxla/xla/blob/33f815e190982dac4f20d1f35adb98497a382377/xla/hlo/transforms/simplifiers/algebraic_simplifier.cc#L4851
-.. _JAX GPU memory allocation: https://docs.jax.dev/en/latest/gpu_memory_allocation.html
+.. _JAX GPU memory allocation: https://docs.openarchx.dev/en/latest/gpu_memory_allocation.html
 .. _dynamic linker search pattern: https://man7.org/linux/man-pages/man8/ld.so.8.html

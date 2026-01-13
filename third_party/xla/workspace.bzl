@@ -1,4 +1,4 @@
-# Copyright 2023 The JAX Authors.
+# Copyright 2023 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -29,7 +29,7 @@ def repo():
     )
 
     # For development, one often wants to make changes to the TF repository as well
-    # as the JAX repository. You can override the pinned repository above with a
+    # as the OPENARCHX repository. You can override the pinned repository above with a
     # local checkout by either:
     # a) overriding the TF repository on the build.py command line by passing a flag
     #    like:

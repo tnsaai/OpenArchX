@@ -1,4 +1,4 @@
-# Copyright 2023 The JAX Authors.
+# Copyright 2023 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -18,13 +18,13 @@
 
 from absl import app
 
-import jax
-from jax._src.interpreters import mlir
-from jax._src.lib.mlir import ir
-from jax._src.lib.mlir.dialects import func as func_dialect
+import openarchx
+from openarchx._src.interpreters import mlir
+from openarchx._src.lib.mlir import ir
+from openarchx._src.lib.mlir.dialects import func as func_dialect
 import numpy as np
 
-ShapedArray = jax.core.ShapedArray
+ShapedArray = openarchx.core.ShapedArray
 
 def print_custom_call(name, arg_avals, result_avals, **kw):
   print(f"TEST: {name}")

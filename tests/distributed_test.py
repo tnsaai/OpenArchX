@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors.
+# Copyright 2025 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -17,21 +17,21 @@ import unittest
 
 from absl.testing import absltest, parameterized
 
-import jax
-from jax._src import distributed
-from jax._src import test_util as jtu
+import openarchx
+from openarchx._src import distributed
+from openarchx._src import test_util as jtu
 
 try:
   import portpicker
 except ImportError:
   portpicker = None
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 
 @unittest.skipIf(not portpicker, "Test requires portpicker")
 class DistributedTest(jtu.JaxTestCase):
-  # TODO(phawkins): Enable after https://github.com/jax-ml/jax/issues/11222
+  # TODO(phawkins): Enable after https://github.com/openarchx-ml/openarchx/issues/11222
   # is fixed.
   @unittest.SkipTest
   def testInitializeAndShutdown(self):
@@ -40,13 +40,13 @@ class DistributedTest(jtu.JaxTestCase):
     # Tests the public APIs. Since they use global state, we cannot use
     # concurrency to simulate multiple tasks.
     port = portpicker.pick_unused_port()
-    jax.distributed.initialize(
+    openarchx.distributed.initialize(
         coordinator_address=f"localhost:{port}",
         num_processes=1,
         process_id=0,
         cluster_detection_method="deactivate",
     )
-    jax.distributed.shutdown()
+    openarchx.distributed.shutdown()
 
   @parameterized.parameters([1, 2, 4])
   def testConcurrentInitializeAndShutdown(self, n):

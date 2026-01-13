@@ -20,20 +20,20 @@ module = [
     "flax.*",
     "google.colab.*",
     "hypothesis.*",
-    "jax.experimental.jax2tf.tests.back_compat_testdata",
-    "jax.experimental.jax2tf.tests.flax_models",
+    "openarchx.experimental.jax2tf.tests.back_compat_testdata",
+    "openarchx.experimental.jax2tf.tests.flax_models",
     "jax_cuda12_plugin.*",
     "jax_cuda13_plugin.*",
-    "jaxlib.cpu_feature_guard",
-    "jaxlib.cuda.*",
-    "jaxlib.mlir.*",
-    "jaxlib.mosaic.dialect.gpu.*",
-    "jaxlib.mosaic.python._tpu_gen",
-    "jaxlib.triton.*",
-    "jaxlib.utils",
-    "jaxlib.version",
-    "jaxlib._jax.utils",
-    "jaxlib._pretty_printer",
+    "openarchxlib.cpu_feature_guard",
+    "openarchxlib.cuda.*",
+    "openarchxlib.mlir.*",
+    "openarchxlib.mosaic.dialect.gpu.*",
+    "openarchxlib.mosaic.python._tpu_gen",
+    "openarchxlib.triton.*",
+    "openarchxlib.utils",
+    "openarchxlib.version",
+    "openarchxlib._jax.utils",
+    "openarchxlib._pretty_printer",
     "jraph.*",
     "libtpu.*",
     "matplotlib.*",
@@ -71,7 +71,7 @@ filterwarnings = [
     "default:.*not machine-readable.*:UserWarning",
     "default:Special cases found for .* but none were parsed.*:UserWarning",
 
-    # jax.profiler imports tensorflow.python.profiler.trace internally, which
+    # openarchx.profiler imports tensorflow.python.profiler.trace internally, which
     # will fail with python 3.12 and some versions of protobuf because the
     # "error" entry above promotes DeprecationWarnings into errors. See also:
     # https://github.com/protocolbuffers/protobuf/issues/12186#issuecomment-1745679358
@@ -84,7 +84,7 @@ filterwarnings = [
     "ignore:Transparent hugepages",
 
     # TODO(phawkins): Remove this once cloud_tpu_init is removed.
-    "ignore:jax.cloud_tpu_init was deprecated",
+    "ignore:openarchx.cloud_tpu_init was deprecated",
 
     # NOTE: this is probably not where you want to add code to suppress a
     # warning. Only pytest tests look at this list, whereas Bazel tests also

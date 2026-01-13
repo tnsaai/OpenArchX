@@ -5,36 +5,36 @@
 The {ref}`ahead-of-time-lowering` APIs produce
 objects that can be used for debugging or for compilation and
 execution in the same process.
-Sometimes you want to serialize a lowered JAX function for
+Sometimes you want to serialize a lowered OPENARCHX function for
 compilation and execution in a separate process, perhaps
 at a later time. This would allow you to:
 
   * compile and execute the function in another process or machine
-    without requiring access to the JAX program,
+    without requiring access to the OPENARCHX program,
     and without having to repeat the staging-out and lowering, e.g.,
     in an inference system.
   * trace and lower a function on a machine that does not have access
     to the accelerator for which you want to later compile and execute
     the function.
-  * archive a snapshot of a JAX function, e.g., to be able to
+  * archive a snapshot of a OPENARCHX function, e.g., to be able to
     reproduce later your results. **Note:** check out the [compatibility
     guarantees](#compatibility-guarantees) for this use case.
 
-For more details see the {mod}`jax.export` API reference.
+For more details see the {mod}`openarchx.export` API reference.
 
 Here is an example:
 
 ```python
 >>> import re
 >>> import numpy as np
->>> import jax
->>> from jax import export
+>>> import openarchx
+>>> from openarchx import export
 
 >>> def f(x): return 2 * x * x
 
 
->>> exported: export.Exported = export.export(jax.jit(f))(
-...    jax.ShapeDtypeStruct((), np.float32))
+>>> exported: export.Exported = export.export(openarchx.jit(f))(
+...    openarchx.ShapeDtypeStruct((), np.float32))
 
 >>> # You can inspect the Exported object
 >>> exported.fun_name
@@ -44,13 +44,13 @@ Here is an example:
 (ShapedArray(float32[]),)
 
 >>> print(re.search(r".*@main.*", exported.mlir_module()).group(0))
-  func.func public @main(%arg0: tensor<f32> loc("x")) -> (tensor<f32> {jax.result_info = "result"}) {
+  func.func public @main(%arg0: tensor<f32> loc("x")) -> (tensor<f32> {openarchx.result_info = "result"}) {
 
 >>> # And you can serialize the Exported to a bytearray.
 >>> serialized: bytearray = exported.serialize()
 
 >>> # The serialized function can later be rehydrated and called from
->>> # another JAX computation, possibly in another process.
+>>> # another OPENARCHX computation, possibly in another process.
 >>> rehydrated_exp: export.Exported = export.deserialize(serialized)
 >>> rehydrated_exp.in_avals
 (ShapedArray(float32[]),)
@@ -64,9 +64,9 @@ Array(96., dtype=float32)
 ```
 
 Serialization is broken down into two stages:
-   1. exporting to produce an {class}`jax.export.Exported` object that contains
+   1. exporting to produce an {class}`openarchx.export.Exported` object that contains
      the StableHLO for the lowered function along with the metadata necessary to
-     call it from another JAX function. We have plans to add code to generate
+     call it from another OPENARCHX function. We have plans to add code to generate
      `Exported` objects from TensorFlow, and to use `Exported` objects from
      TensorFlow and PyTorch.
    2. the actual serialization to a byte array using the flatbuffers format.
@@ -77,55 +77,55 @@ Serialization is broken down into two stages:
 ## Support for reverse-mode AD
 
 Serialization can optionally support higher-order reverse-mode AD. This is done
-by serializing the {func}`jax.vjp` of the primal function along with the primal function,
+by serializing the {func}`openarchx.vjp` of the primal function along with the primal function,
 up to a user-specified order (default is 0, meaning that the rehydrated
 function cannot be differentiated):
 
 ```python
->>> import jax
->>> from jax import export
+>>> import openarchx
+>>> from openarchx import export
 >>> from typing import Callable
 
 >>> def f(x): return 7 * x * x * x
 
 >>> # Serialize 3 levels of VJP along with the primal function
->>> blob: bytearray = export.export(jax.jit(f))(1.).serialize(vjp_order=3)
+>>> blob: bytearray = export.export(openarchx.jit(f))(1.).serialize(vjp_order=3)
 >>> rehydrated_f: Callable = export.deserialize(blob).call
 
 >>> rehydrated_f(0.1)  # 7 * 0.1^3
 Array(0.007, dtype=float32)
 
->>> jax.grad(rehydrated_f)(0.1)  # 7*3 * 0.1^2
+>>> openarchx.grad(rehydrated_f)(0.1)  # 7*3 * 0.1^2
 Array(0.21000001, dtype=float32)
 
->>> jax.grad(jax.grad(rehydrated_f))(0.1)  # 7*3*2 * 0.1
+>>> openarchx.grad(openarchx.grad(rehydrated_f))(0.1)  # 7*3*2 * 0.1
 Array(4.2, dtype=float32)
 
->>> jax.grad(jax.grad(jax.grad(rehydrated_f)))(0.1)  # 7*3*2
+>>> openarchx.grad(openarchx.grad(openarchx.grad(rehydrated_f)))(0.1)  # 7*3*2
 Array(42., dtype=float32)
 
->>> jax.grad(jax.grad(jax.grad(jax.grad(rehydrated_f))))(0.1)  # doctest: +IGNORE_EXCEPTION_DETAIL
+>>> openarchx.grad(openarchx.grad(openarchx.grad(openarchx.grad(rehydrated_f))))(0.1)  # doctest: +IGNORE_EXCEPTION_DETAIL
 Traceback (most recent call last):
 ValueError: No VJP is available
 
 ```
 
 Note that the VJP function is computed lazily while serializing,
-when the JAX program is still available.
-This means that it respects all features of JAX VJP,
-e.g., {func}`jax.custom_vjp` and {func}`jax.remat`.
+when the OPENARCHX program is still available.
+This means that it respects all features of OPENARCHX VJP,
+e.g., {func}`openarchx.custom_vjp` and {func}`openarchx.remat`.
 
 Note that the rehydrated function does not support any other
-transformations, e.g., forward-mode AD (jvp), or {func}`jax.vmap`.
+transformations, e.g., forward-mode AD (jvp), or {func}`openarchx.vmap`.
 
 ## Compatibility guarantees
 
 You should not use the raw StableHLO that is obtained from just lowering
-(`jax.jit(f).lower(1.).compiler_ir()`)
+(`openarchx.jit(f).lower(1.).compiler_ir()`)
 for archival and for compilation in another process, for several reasons.
 
 First, the compilation may use a different version of the compiler, supporting a
-different version of StableHLO. The {class}`jax.export` module takes
+different version of StableHLO. The {class}`openarchx.export` module takes
 care of this by using the
 [portable-artifact feature of StableHLO](https://github.com/openxla/stablehlo/blob/main/docs/compatibility.md)
 to deal with the possible evolution of the StableHLO opset.
@@ -134,48 +134,48 @@ to deal with the possible evolution of the StableHLO opset.
 
 Second, the raw StableHLO may contain custom calls referencing C++
 functions.
-JAX uses custom calls for lowering of a small number of primitives,
+OPENARCHX uses custom calls for lowering of a small number of primitives,
 e.g., linear algebra primitives, sharding annotations, or Pallas kernels.
 These do not fall under the compatibility guarantees for StableHLO.
 The C++ implementations of these functions change rarely, but they can change.
 
-`jax.export` makes the following export compatibility guarantees:
-A JAX exported artifact can be compiled and executed by a compiler and
-JAX runtime system that are:
+`openarchx.export` makes the following export compatibility guarantees:
+A OPENARCHX exported artifact can be compiled and executed by a compiler and
+OPENARCHX runtime system that are:
 
-  * **up to 6 months newer** than the version of JAX used for exporting
-  (we say that JAX export offers **6 months backward compatibility**).
+  * **up to 6 months newer** than the version of OPENARCHX used for exporting
+  (we say that OPENARCHX export offers **6 months backward compatibility**).
   This is useful if we want to archive the exported artifact to be compiled and executed later.
-  * **up to 3 weeks older** than the version of JAX used for exporting
-  (we say that JAX export offers **3 weeks forward compatibility**).
+  * **up to 3 weeks older** than the version of OPENARCHX used for exporting
+  (we say that OPENARCHX export offers **3 weeks forward compatibility**).
   This is useful if we want to compile and run an exported artifact with a
   consumer that was built and deployed before the export, e.g.,
   an inference system that is already deployed when the exporting is done.
 
-(The particular compatibility window lengths are the same that JAX
-[promised for jax2tf](https://github.com/jax-ml/jax/blob/main/jax/experimental/jax2tf/README.md#usage-saved-model),
+(The particular compatibility window lengths are the same that OPENARCHX
+[promised for jax2tf](https://github.com/openarchx-ml/openarchx/blob/main/openarchx/experimental/jax2tf/README.md#usage-saved-model),
 and are based on [TensorFlow Compatibility](https://www.tensorflow.org/guide/versions#graph_and_checkpoint_compatibility_when_extending_tensorflow).
 The terminology “backward compatibility” is from the perspective of the consumer,
 e.g., the inference system.)
 
 What **matters is when the exporting and consuming components were built**,
 not the time when the exporting and the compilation happen.
-For external JAX users, it is
-[possible to run JAX and jaxlib at different versions](https://docs.jax.dev/en/latest/jep/9419-jax-versioning.html#how-are-jax-and-jaxlib-versioned);
-what matters is when the jaxlib release was built.
+For external OPENARCHX users, it is
+[possible to run OPENARCHX and openarchxlib at different versions](https://docs.openarchx.dev/en/latest/jep/9419-openarchx-versioning.html#how-are-openarchx-and-openarchxlib-versioned);
+what matters is when the openarchxlib release was built.
 
-To reduce chances of incompatibility, internal JAX users should:
+To reduce chances of incompatibility, internal OPENARCHX users should:
   * **rebuild and redeploy consumer systems as frequently as possible**.
 
 and external users should:
-  * run the exporting and consumer systems with the same version of jaxlib, whenever possible, and
-  * export for archival **with the latest released version of jaxlib**.
+  * run the exporting and consumer systems with the same version of openarchxlib, whenever possible, and
+  * export for archival **with the latest released version of openarchxlib**.
 
-The compatibility guarantees do not apply if you bypass the `jax.export` APIs
+The compatibility guarantees do not apply if you bypass the `openarchx.export` APIs
 to obtain the StableHLO code.
 
-In order to ensure forward compatibility, when we change the JAX lowering rules
-to use a new custom call target, JAX will refrain for 3 weeks to use the new
+In order to ensure forward compatibility, when we change the OPENARCHX lowering rules
+to use a new custom call target, OPENARCHX will refrain for 3 weeks to use the new
 target. To use the latest lowering rules, you can pass the
 `--jax_export_ignore_forward_compatibility=1` configuration flag
 or the `JAX_EXPORT_IGNORE_FORWARD_COMPATIBILITY=1` environment variable.
@@ -195,31 +195,31 @@ e.g., with target `my_target`, you can add
 as in the following example:
 
 ```python
->>> import jax
->>> from jax import export
->>> from jax import lax
->>> from jax._src import core
->>> from jax._src.interpreters import mlir
+>>> import openarchx
+>>> from openarchx import export
+>>> from openarchx import lax
+>>> from openarchx._src import core
+>>> from openarchx._src.interpreters import mlir
 >>> # Define a new primitive backed by a custom call
 >>> new_prim = core.Primitive("new_prim")
 >>> _ = new_prim.def_abstract_eval(lambda x: x)
 >>> _ = mlir.register_lowering(new_prim, lambda ctx, o: mlir.custom_call("my_new_prim", operands=[o], result_types=[o.type]).results)
->>> print(jax.jit(new_prim.bind).lower(1.).compiler_ir())
+>>> print(openarchx.jit(new_prim.bind).lower(1.).compiler_ir())
 module @jit_bind attributes {mhlo.num_partitions = 1 : i32, mhlo.num_replicas = 1 : i32} {
-  func.func public @main(%arg0: tensor<f32>) -> (tensor<f32> {jax.result_info = "result"}) {
+  func.func public @main(%arg0: tensor<f32>) -> (tensor<f32> {openarchx.result_info = "result"}) {
     %0 = stablehlo.custom_call @my_new_prim(%arg0) {api_version = 2 : i32, backend_config = ""} : (tensor<f32>) -> tensor<f32>
     return %0 : tensor<f32>
   }
 }
 
 >>> # If we try to export, we get an error
->>> export.export(jax.jit(new_prim.bind))(1.)  # doctest: +IGNORE_EXCEPTION_DETAIL
+>>> export.export(openarchx.jit(new_prim.bind))(1.)  # doctest: +IGNORE_EXCEPTION_DETAIL
 Traceback (most recent call last):
 ValueError: Cannot serialize code with custom calls whose targets have no compatibility guarantees: my_new_bind
 
 >>> # We can avoid the error if we pass a `DisabledSafetyCheck.custom_call`
 >>> exp = export.export(
-...    jax.jit(new_prim.bind),
+...    openarchx.jit(new_prim.bind),
 ...    disabled_checks=[export.DisabledSafetyCheck.custom_call("my_new_prim")])(1.)
 
 ```
@@ -229,12 +229,12 @@ ensuring compatibility.
 
 ## Cross-platform and multi-platform export
 
-JAX lowering is platform specific for a small number of JAX primitives.
+OPENARCHX lowering is platform specific for a small number of OPENARCHX primitives.
 By default, the code is lowered and exported for the accelerator
 present on the exporting machine:
 
 ```python
->>> from jax import export
+>>> from openarchx import export
 >>> export.default_export_platform()
 'cpu'
 
@@ -253,13 +253,13 @@ on multiple platforms.
 
 
 ```python
->>> import jax
->>> from jax import export
->>> from jax import lax
+>>> import openarchx
+>>> from openarchx import export
+>>> from openarchx import lax
 
 >>> # You can specify the export platform, e.g., `tpu`, `cpu`, `cuda`, `rocm`
 >>> # even if the current machine does not have that accelerator.
->>> exp = export.export(jax.jit(lax.cos), platforms=['tpu'])(1.)
+>>> exp = export.export(openarchx.jit(lax.cos), platforms=['tpu'])(1.)
 
 >>> # But you will get an error if you try to compile `exp`
 >>> # on a machine that does not have TPUs.
@@ -272,7 +272,7 @@ ValueError: Function 'cos' was lowered for platforms '('tpu',)' but it is used o
 >>> # that the code lowered will run adequately on the current
 >>> # compilation platform (which is the case for `cos` in this
 >>> # example):
->>> exp_unsafe = export.export(jax.jit(lax.cos),
+>>> exp_unsafe = export.export(openarchx.jit(lax.cos),
 ...    platforms=['tpu'],
 ...    disabled_checks=[export.DisabledSafetyCheck.platform()])(1.)
 
@@ -280,7 +280,7 @@ ValueError: Function 'cos' was lowered for platforms '('tpu',)' but it is used o
 Array(0.5403023, dtype=float32, weak_type=True)
 
 # and similarly with multi-platform lowering
->>> exp_multi = export.export(jax.jit(lax.cos),
+>>> exp_multi = export.export(openarchx.jit(lax.cos),
 ...    platforms=['tpu', 'cpu', 'cuda'])(1.)
 >>> exp_multi.call(1.)
 Array(0.5403023, dtype=float32, weak_type=True)
@@ -296,20 +296,20 @@ primitives with platform-specific lowering, you will get
 the same StableHLO as for the single-platform export.
 
 ```python
->>> import jax
->>> from jax import export
->>> from jax import lax
+>>> import openarchx
+>>> from openarchx import export
+>>> from openarchx import lax
 >>> # A largish function
 >>> def f(x):
 ...   for i in range(1000):
 ...     x = jnp.cos(x)
 ...   return x
 
->>> exp_single = export.export(jax.jit(f))(1.)
+>>> exp_single = export.export(openarchx.jit(f))(1.)
 >>> len(exp_single.mlir_module_serialized)  # doctest: +SKIP
 9220
 
->>> exp_multi = export.export(jax.jit(f),
+>>> exp_multi = export.export(openarchx.jit(f),
 ...                           platforms=["cpu", "tpu", "cuda"])(1.)
 >>> len(exp_multi.mlir_module_serialized)  # doctest: +SKIP
 9282
@@ -318,7 +318,7 @@ the same StableHLO as for the single-platform export.
 
 ## Shape polymorphic export
 
-When used in JIT mode, JAX will trace and lower a function separately
+When used in JIT mode, OPENARCHX will trace and lower a function separately
 for each combination of input shapes. When exporting, it is possible
 in some cases to use dimension variables for some input dimensions
 in order to obtain an exported artifact that can be used with multiple
@@ -336,17 +336,17 @@ means that you can compile and run the exported artifacts on different
 physical devices that were used for exporting.
 
 The cleanest way to achieve a device-polymorphic export is to
-use shardings constructed with a `jax.sharding.AbstractMesh`,
+use shardings constructed with a `openarchx.sharding.AbstractMesh`,
 which contains only the mesh shape and axis names. But,
 you can achieve the same results if you use shardings
 constructed for a mesh with concrete devices, since the actual
 devices in the mesh are ignored for tracing and lowering:
 
 ```python
->>> import jax
->>> from jax import export
->>> from jax.sharding import AbstractMesh, Mesh, NamedSharding
->>> from jax.sharding import PartitionSpec as P
+>>> import openarchx
+>>> from openarchx import export
+>>> from openarchx.sharding import AbstractMesh, Mesh, NamedSharding
+>>> from openarchx.sharding import PartitionSpec as P
 >>>
 >>> # Use an AbstractMesh for exporting
 >>> export_mesh = AbstractMesh((4,), ("a",))
@@ -354,8 +354,8 @@ devices in the mesh are ignored for tracing and lowering:
 >>> def f(x):
 ...   return x.T
 
->>> exp = export.export(jax.jit(f))(
-...    jax.ShapeDtypeStruct((32,), dtype=np.int32,
+>>> exp = export.export(openarchx.jit(f))(
+...    openarchx.ShapeDtypeStruct((32,), dtype=np.int32,
 ...                         sharding=NamedSharding(export_mesh, P("a"))))
 
 >>> # `exp` knows for how many devices it was exported.
@@ -368,10 +368,10 @@ devices in the mesh are ignored for tracing and lowering:
 ({devices=[4]<=[4]},)
 
 >>> # You can also use a concrete set of devices for exporting
->>> concrete_devices = jax.local_devices()[:4]
+>>> concrete_devices = openarchx.local_devices()[:4]
 >>> concrete_mesh = Mesh(concrete_devices, ("a",))
->>> exp2 = export.export(jax.jit(f))(
-...    jax.ShapeDtypeStruct((32,), dtype=np.int32,
+>>> exp2 = export.export(openarchx.jit(f))(
+...    openarchx.ShapeDtypeStruct((32,), dtype=np.int32,
 ...                         sharding=NamedSharding(concrete_mesh, P("a"))))
 
 >>> # You can expect the same results
@@ -379,7 +379,7 @@ devices in the mesh are ignored for tracing and lowering:
 
 >>> # When you call an Exported, you must use a concrete set of devices
 >>> arg = jnp.arange(8 * 4)
->>> res1 = exp.call(jax.device_put(arg,
+>>> res1 = exp.call(openarchx.device_put(arg,
 ...                                NamedSharding(concrete_mesh, P("a"))))
 
 >>> # Check out the first 2 shards of the result
@@ -390,8 +390,8 @@ devices in the mesh are ignored for tracing and lowering:
 >>> # We can call `exp` with some other 4 devices and another
 >>> # mesh with a different shape, as long as the number of devices is
 >>> # the same.
->>> other_mesh = Mesh(np.array(jax.local_devices()[2:6]).reshape((2, 2)), ("b", "c"))
->>> res2 = exp.call(jax.device_put(arg,
+>>> other_mesh = Mesh(np.array(openarchx.local_devices()[2:6]).reshape((2, 2)), ("b", "c"))
+>>> res2 = exp.call(openarchx.device_put(arg,
 ...                                NamedSharding(other_mesh, P("b"))))
 
 >>> # Check out the first 2 shards of the result. Notice that the output is
@@ -407,18 +407,18 @@ It is an error to try to invoke an exported artifact with a different number
 of devices than it was exported for:
 
 ```python
->>> import jax
->>> from jax import export
->>> from jax.sharding import Mesh, NamedSharding
->>> from jax.sharding import PartitionSpec as P
+>>> import openarchx
+>>> from openarchx import export
+>>> from openarchx.sharding import Mesh, NamedSharding
+>>> from openarchx.sharding import PartitionSpec as P
 
->>> export_devices = jax.local_devices()
+>>> export_devices = openarchx.local_devices()
 >>> export_mesh = Mesh(np.array(export_devices), ("a",))
 >>> def f(x):
 ...   return x.T
 
->>> exp = export.export(jax.jit(f))(
-...    jax.ShapeDtypeStruct((4 * len(export_devices),), dtype=np.int32,
+>>> exp = export.export(openarchx.jit(f))(
+...    openarchx.ShapeDtypeStruct((4 * len(export_devices),), dtype=np.int32,
 ...                         sharding=NamedSharding(export_mesh, P("a"))))
 
 >>> arg = jnp.arange(4 * len(export_devices))
@@ -432,19 +432,19 @@ There are helper functions to shard the inputs for calling an exported
 artifacts using a new mesh constructed at the call site:
 
 ```python
->>> import jax
->>> from jax import export
->>> from jax.sharding import Mesh, NamedSharding
->>> from jax.sharding import PartitionSpec as P
+>>> import openarchx
+>>> from openarchx import export
+>>> from openarchx.sharding import Mesh, NamedSharding
+>>> from openarchx.sharding import PartitionSpec as P
 
->>> export_devices = jax.local_devices()
+>>> export_devices = openarchx.local_devices()
 >>> export_mesh = Mesh(np.array(export_devices), ("a",))
 >>> def f(x):
 ...   return x.T
 
 
->>> exp = export.export(jax.jit(f))(
-...    jax.ShapeDtypeStruct((4 * len(export_devices),), dtype=np.int32,
+>>> exp = export.export(openarchx.jit(f))(
+...    openarchx.ShapeDtypeStruct((4 * len(export_devices),), dtype=np.int32,
 ...                         sharding=NamedSharding(export_mesh, P("a"))))
 
 >>> # Prepare the mesh for calling `exp`.
@@ -452,7 +452,7 @@ artifacts using a new mesh constructed at the call site:
 
 >>> # Shard the arg according to what `exp` expects.
 >>> arg = jnp.arange(4 * len(export_devices))
->>> sharded_arg = jax.device_put(arg, exp.in_shardings_jax(calling_mesh)[0])
+>>> sharded_arg = openarchx.device_put(arg, exp.in_shardings_jax(calling_mesh)[0])
 >>> res = exp.call(sharded_arg)
 
 ```
@@ -463,16 +463,16 @@ on multiple devices, and the compiler will shard the function appropriately:
 
 ```python
 ```python
->>> import jax
->>> from jax import export
->>> from jax.sharding import Mesh, NamedSharding
->>> from jax.sharding import PartitionSpec as P
+>>> import openarchx
+>>> from openarchx import export
+>>> from openarchx.sharding import Mesh, NamedSharding
+>>> from openarchx.sharding import PartitionSpec as P
 
 >>> def f(x):
 ...   return jnp.cos(x)
 
 >>> arg = jnp.arange(4)
->>> exp = export.export(jax.jit(f))(arg)
+>>> exp = export.export(openarchx.jit(f))(arg)
 >>> exp.in_avals
 (ShapedArray(int32[4]),)
 
@@ -480,10 +480,10 @@ on multiple devices, and the compiler will shard the function appropriately:
 1
 
 >>> # Prepare the mesh for calling `exp`.
->>> calling_mesh = Mesh(jax.local_devices()[:4], ("b",))
+>>> calling_mesh = Mesh(openarchx.local_devices()[:4], ("b",))
 
 >>> # Shard the arg according to what `exp` expects.
->>> sharded_arg = jax.device_put(arg,
+>>> sharded_arg = openarchx.device_put(arg,
 ...                              NamedSharding(calling_mesh, P("b")))
 >>> res = exp.call(sharded_arg)
 
@@ -491,14 +491,14 @@ on multiple devices, and the compiler will shard the function appropriately:
 
 ## Calling convention versions
 
-The JAX export support has evolved over time, e.g., to support
+The OPENARCHX export support has evolved over time, e.g., to support
 effects. In order to support compatibility (see [compatibility guarantees](#compatibility-guarantees))
 we maintain a calling convention version for each `Exported`.
 As of June 2024, all function exported with version 9
 (the latest, see [all calling convention versions](#calling-convention-versions)):
 
 ```python
->>> from jax import export
+>>> from openarchx import export
 >>> exp: export.Exported = export.export(jnp.cos)(1.)
 >>> exp.calling_convention_version
 10
@@ -511,11 +511,11 @@ version to use using the `--jax_export_calling_convention_version` flag
 or the `JAX_EXPORT_CALLING_CONVENTION_VERSION` environment variable:
 
 ```python
->>> from jax import export
+>>> from openarchx import export
 >>> (export.minimum_supported_calling_convention_version, export.maximum_supported_calling_convention_version)
 (9, 10)
 
->>> from jax._src import config
+>>> from openarchx._src import config
 >>> with config.jax_export_calling_convention_version(10):
 ...  exp = export.export(jnp.cos)(1.)
 ...  exp.calling_convention_version
@@ -551,7 +551,7 @@ one ordered effect. The `main` function will be as follows:
 
 ```
       func public main(
-            platform_index: i32 {jax.global_constant="_platform_index"},
+            platform_index: i32 {openarchx.global_constant="_platform_index"},
             token_in: token,
             arg: f32[?, ?]) {
          arg_w = hlo.get_dimension_size(arg, 0)
@@ -575,10 +575,10 @@ The signature of the `_wrapped_jax_export_main` is:
 
 ```
       func private _wrapped_jax_export_main(
-          platform_index: i32 {jax.global_constant="_platform_index"},
-          arg_h: i32 {jax.global_constant="h"},
-          arg_w: i32 {jax.global_constant="w"},
-          arg_token: stablehlo.token {jax.token=True},
+          platform_index: i32 {openarchx.global_constant="_platform_index"},
+          arg_h: i32 {openarchx.global_constant="h"},
+          arg_w: i32 {openarchx.global_constant="w"},
+          arg_token: stablehlo.token {openarchx.token=True},
           arg: f32[?, ?]) -> (stablehlo.token, ...)
 ```
 
@@ -592,16 +592,16 @@ tokens (both before and after calling convention version 9)
 
 Also starting with calling convention version 9, function arguments that contain
 the platform index or the dimension variable values have a
-`jax.global_constant` string attribute whose value is the name of the
+`openarchx.global_constant` string attribute whose value is the name of the
 global constant, either `_platform_index` or a dimension variable name.
 The global constant name may be empty if it is not known.
 Some global constant computations use inner functions, e.g., for
-`floor_divide`. The arguments of such functions have a `jax.global_constant`
+`floor_divide`. The arguments of such functions have a `openarchx.global_constant`
 attribute for all attributes, meaning that the result of the function is
 also a global constant.
 
 Note that `main` contains a call to `_check_shape_assertions`.
-JAX tracing assumes that `arg.shape[1]` is even, and that both `w` and `h`
+OPENARCHX tracing assumes that `arg.shape[1]` is even, and that both `w` and `h`
 have values >= 1. We must check these constraints when we invoke the
 module. We use a special custom call `@shape_assertion` that takes
 a boolean first operand, a string `error_message` attribute that may contain
@@ -636,41 +636,41 @@ We list here a history of the calling convention version numbers:
   * Version 3 supports platform checking and multiple platforms.
     Used from February 2023. Not supported anymore.
   * Version 4 supports StableHLO with compatibility guarantees.
-    This is the earliest version at the time of the JAX native serialization
+    This is the earliest version at the time of the OPENARCHX native serialization
     launch.
-    Used in JAX from March 15, 2023 (cl/516885716). Starting with
+    Used in OPENARCHX from March 15, 2023 (cl/516885716). Starting with
     March 28th, 2023 we stopped using `dim_args_spec` (cl/520033493).
     The support for this version was dropped on
     October 17th, 2023 (cl/573858283).
   * Version 5 adds support for `call_tf_graph`. This is currently used
-    for some specialized use cases. Used in JAX from May 3rd, 2023
+    for some specialized use cases. Used in OPENARCHX from May 3rd, 2023
     (cl/529106145).
   * Version 6 adds support for the `disabled_checks` attribute. This version
     mandates a non-empty `platforms` attribute. Supported by XlaCallModule
-    since June 7th, 2023 and available in JAX since
-    June 13th, 2023 (JAX 0.4.13).
+    since June 7th, 2023 and available in OPENARCHX since
+    June 13th, 2023 (OPENARCHX 0.4.13).
   * Version 7 adds support for `stablehlo.shape_assertion` operations and
     for `shape_assertions` specified in `disabled_checks`.
-    See [Errors in presence of shape polymorphism](https://github.com/jax-ml/jax/blob/main/jax/experimental/jax2tf/README.md#errors-in-presence-of-shape-polymorphism). Supported by XlaCallModule
+    See [Errors in presence of shape polymorphism](https://github.com/openarchx-ml/openarchx/blob/main/openarchx/experimental/jax2tf/README.md#errors-in-presence-of-shape-polymorphism). Supported by XlaCallModule
     since July 12th, 2023 (cl/547482522),
-    available in JAX serialization since July 20th, 2023 (JAX 0.4.14),
-    and the default since August 12th, 2023 (JAX 0.4.15).
-  * Version 8 adds support for the `jax.uses_shape_polymorphism` module
+    available in OPENARCHX serialization since July 20th, 2023 (OPENARCHX 0.4.14),
+    and the default since August 12th, 2023 (OPENARCHX 0.4.15).
+  * Version 8 adds support for the `openarchx.uses_shape_polymorphism` module
     attribute and enables the shape refinement pass only when the
     attribute is present. Supported by XlaCallModule since July 21st, 2023
-    (cl/549973693), available in JAX since July 26th, 2023 (JAX 0.4.14),
-    and the default since October 21st, 2023 (JAX 0.4.20).
+    (cl/549973693), available in OPENARCHX since July 26th, 2023 (OPENARCHX 0.4.14),
+    and the default since October 21st, 2023 (OPENARCHX 0.4.20).
   * Version 9 adds support for effects.
     See the docstring for `export.Exported` for the precise calling convention.
     In this calling convention version we also tag the platform index and the
-    dimension variables arguments with `jax.global_constant` attributes.
+    dimension variables arguments with `openarchx.global_constant` attributes.
     Supported by XlaCallModule since October 27th, 2023,
-    available in JAX since October 20th, 2023 (JAX 0.4.20),
-    and the default since February 1st, 2024 (JAX 0.4.24).
+    available in OPENARCHX since October 20th, 2023 (OPENARCHX 0.4.20),
+    and the default since February 1st, 2024 (OPENARCHX 0.4.24).
     This is the only supported version as of 27th of March, 2024.
-  * Version 10 propagate the `jax.config.use_shardy_partitioner` value to
+  * Version 10 propagate the `openarchx.config.use_shardy_partitioner` value to
     XlaCallModule. Supported by XlaCallModule since May 20th, 2025, and
-    the default in JAX since July 14th, 2025 (JAX 0.7.0).
+    the default in OPENARCHX since July 14th, 2025 (OPENARCHX 0.7.0).
 
 ## Developer documentation
 
@@ -689,7 +689,7 @@ pytest tests/export_test.py -k test_basic --log-level=3 --log-file=/tmp/mylog.tx
 
 You will see a log line of the form:
 ```shell
-I0619 10:54:18.978733 8299482112 _export.py:606] Exported JAX function: fun_name=sin version=9 lowering_platforms=('cpu',) disabled_checks=()
+I0619 10:54:18.978733 8299482112 _export.py:606] Exported OPENARCHX function: fun_name=sin version=9 lowering_platforms=('cpu',) disabled_checks=()
 I0619 10:54:18.978767 8299482112 _export.py:607] Define JAX_DUMP_IR_TO to dump the module.
 ```
 
@@ -698,7 +698,7 @@ modules will be saved there.
 
 ```shell
 JAX_DUMP_IR_TO=/tmp/export.dumps pytest tests/export_test.py -k test_basic --log-level=3 --log-file=/tmp/mylog.txt
-INFO     absl:_export.py:606 Exported JAX function: fun_name=sin version=9 lowering_platforms=('cpu',) disabled_checks=()
+INFO     absl:_export.py:606 Exported OPENARCHX function: fun_name=sin version=9 lowering_platforms=('cpu',) disabled_checks=()
 INFO     absl:_export.py:607 The module was dumped to jax_ir0_jit_sin_export.mlir.
 ```
 
@@ -713,58 +713,58 @@ total 32
 -rw-rw-r--@ 1 necula  wheel  2333 Jun 19 11:04 jax_ir3_jit_my_fun_export.mlir
 ```
 
-Set [`JAX_DEBUG_LOG_MODULES=jax._src.export`](https://docs.jax.dev/en/latest/config_options.html#jax_debug_log_modules) to enable extra debugging logging.
+Set [`JAX_DEBUG_LOG_MODULES=openarchx._src.export`](https://docs.openarchx.dev/en/latest/config_options.html#jax_debug_log_modules) to enable extra debugging logging.
 
 (export_ensuring_compat)=
 ### Ensuring forward and backward compatibility
 
-This section discusses the process JAX developers
+This section discusses the process OPENARCHX developers
 should use to ensure the [compatibility guarantees](#compatibility-guarantees).
 
-One complication is that external users install JAX and jaxlib
+One complication is that external users install OPENARCHX and openarchxlib
 in separate packages,
-and users often end up using an older jaxlib than JAX.
-We observe that the custom calls live in the jaxlib, and only the jaxlib is relevant
+and users often end up using an older openarchxlib than OPENARCHX.
+We observe that the custom calls live in the openarchxlib, and only the openarchxlib is relevant
 for a consumer of an exported artifact.
 To simplify the process, we are setting the expectation for external users
-that the compatibility window is defined in terms of jaxlib releases,
-and it is their responsibility to ensure that they export with a new jaxlib
-even if JAX would function with an older version.
+that the compatibility window is defined in terms of openarchxlib releases,
+and it is their responsibility to ensure that they export with a new openarchxlib
+even if OPENARCHX would function with an older version.
 
-Thus, we care only about jaxlib releases.
-We can start a backward-compatibility deprecation clock when we make a jaxlib release,
+Thus, we care only about openarchxlib releases.
+We can start a backward-compatibility deprecation clock when we make a openarchxlib release,
 even if we don’t force it to be the minimum allowed version.
 
 Let’s say that we need to add, delete, or change the semantics of a
-custom call target `T` used by the JAX lowering rules.
+custom call target `T` used by the OPENARCHX lowering rules.
 Here is a possible chronology (for changing custom call targets
-that live in jaxlib):
+that live in openarchxlib):
 
-  1. Day “D - 1”, before the change. Say that the active internal JAX version is `0.4.31`
-     (the version of the next JAX and jaxlib releases).
-     The JAX lowering rules use a custom call `T`.
+  1. Day “D - 1”, before the change. Say that the active internal OPENARCHX version is `0.4.31`
+     (the version of the next OPENARCHX and openarchxlib releases).
+     The OPENARCHX lowering rules use a custom call `T`.
   2. Day “D”, we add the new custom call target `T_NEW`.
     We should create a new custom call target, and clean up the old
     target roughly after 6 months, rather than updating `T` in place:
-       * See the example [PR #20997](https://github.com/jax-ml/jax/pull/20997)
+       * See the example [PR #20997](https://github.com/openarchx-ml/openarchx/pull/20997)
          implementing the steps below.
        * We add the custom call target `T_NEW`.
-       * We change the JAX lowering rules that were previous using `T`,
+       * We change the OPENARCHX lowering rules that were previous using `T`,
          to use `T_NEW`, conditionally as follows:
 
         ```python
-        from jax._src import config
-        from jax._src.lib import version as jaxlib_version
+        from openarchx._src import config
+        from openarchx._src.lib import version as openarchxlib_version
 
         def my_lowering_rule(ctx: LoweringRuleContext, ...):
-          if ctx.is_forward_compat() or jaxlib_version < (0, 4, 31):
+          if ctx.is_forward_compat() or openarchxlib_version < (0, 4, 31):
             # this is the old lowering, using target T, while we
             # are in forward compatibility mode for T, or we
-            # are in OSS and are using an old jaxlib.
+            # are in OSS and are using an old openarchxlib.
             return hlo.custom_call("T", ...)
           else:
             # This is the new lowering, using target T_NEW, for
-            # when we use a jaxlib with version `>= (0, 4, 31)`
+            # when we use a openarchxlib with version `>= (0, 4, 31)`
             # (or when this is internal usage), and also we are
             # in JIT mode.
             return hlo.custom_call("T_NEW", ...)
@@ -778,53 +778,53 @@ that live in jaxlib):
      [`_CUSTOM_CALL_TARGETS_GUARANTEED_STABLE`](https://github.com/search?q=repo%3Ajax-ml%2Fjax++%22_CUSTOM_CALL_TARGETS_GUARANTEED_STABLE+%3D%22+path%3A_export.py&amp%3Btype=code&type=code) in `_export.py`.
        * Instructions for adding backwards compatibility tests are at the top of
          [export_back_compat_test_util.py](https://github.com/search?q=repo%3Ajax-ml%2Fjax+++path%3Aexport_back_compat_test_util.py&amp%3Btype=code&type=code).
-       * An example is in [PR #29488](https://github.com/jax-ml/jax/pull/29488).
+       * An example is in [PR #29488](https://github.com/openarchx-ml/openarchx/pull/29488).
        * Note that if you do this before the next step, the exporting will still not
          use the `T_NEW` lowering, and you have to add
          `with config.export_ignore_forward_compatibility(True):` around the call to
          `self.run_one_test`. This can be removed when you actually get to step 4.
-       * You may also need to enable the test only for new versions of jaxlib.
+       * You may also need to enable the test only for new versions of openarchxlib.
   4. Day “D + 21” (end of forward compatibility window; can be even later than 21 days):
     We remove the `forward_compat_mode` in the lowering code, so now exporting
-    will start using the new custom call target `T_NEW` as long as we are using a new `jaxlib`.
-  5. Day "RELEASE > D" (the first JAX release date after `D`, when we release version `0.4.31`):
+    will start using the new custom call target `T_NEW` as long as we are using a new `openarchxlib`.
+  5. Day "RELEASE > D" (the first OPENARCHX release date after `D`, when we release version `0.4.31`):
     we start the clock for the 6 months backwards compatibility.
     Note that this is relevant only if `T` is among the custom call targets for which
     we already guarantee stability, i.e., are listed in
     [`_CUSTOM_CALL_TARGETS_GUARANTEED_STABLE`](https://github.com/search?q=repo%3Ajax-ml%2Fjax++%22_CUSTOM_CALL_TARGETS_GUARANTEED_STABLE+%3D%22+path%3A_export.py&amp%3Btype=code&type=code).
       * If `RELEASE` is in the forward compatibility window `[D, D + 21]` and if
-        we make `RELEASE` the minimum allowed jaxlib version then we can
-        remove the `jaxlib_version < (0, 4, 31)` conditional in the
+        we make `RELEASE` the minimum allowed openarchxlib version then we can
+        remove the `openarchxlib_version < (0, 4, 31)` conditional in the
         JIT branch.
   6. Day “RELEASE + 180” (end of backward compatibility window,
     can be even later than 180 days): By now, we must have bumped
-    the minimum jaxlib so that the lowering conditional `jaxlib_version < (0, 4, 31)`
-    was already removed and JAX lowering cannot generate custom calls to `T`.
+    the minimum openarchxlib so that the lowering conditional `openarchxlib_version < (0, 4, 31)`
+    was already removed and OPENARCHX lowering cannot generate custom calls to `T`.
       * We remove the C++ implementation of the old custom call target `T`.
       * We remove also the backwards compatibility test for `T`
 
-## Migration guide from jax.experimental.export
+## Migration guide from openarchx.experimental.export
 
-On June 18, 2024 (JAX version 0.4.30)
-we deprecated the `jax.experimental.export` APIs
-in favor of `jax.export` APIs. There have been some minor changes:
+On June 18, 2024 (OPENARCHX version 0.4.30)
+we deprecated the `openarchx.experimental.export` APIs
+in favor of `openarchx.export` APIs. There have been some minor changes:
 
-  * `jax.experimental.export.export`:
+  * `openarchx.experimental.export.export`:
     * The old function used to allow any Python callable, or the result of
-      `jax.jit`. Now only the latter is accepted. You have to manually apply
-      `jax.jit` to the function to export before calling `export`.
+      `openarchx.jit`. Now only the latter is accepted. You have to manually apply
+      `openarchx.jit` to the function to export before calling `export`.
     * The old `lowering_parameters` kwarg is now named `platforms`
-  * `jax.experimental.export.default_lowering_platform()` is now
-    at {func}`jax.export.default_export_platform`.
-  * `jax.experimental.export.call` is now a method of the {class}`jax.export.Exported` object.
+  * `openarchx.experimental.export.default_lowering_platform()` is now
+    at {func}`openarchx.export.default_export_platform`.
+  * `openarchx.experimental.export.call` is now a method of the {class}`openarchx.export.Exported` object.
     Instead of `export.call(exp)` you should use `exp.call`.
-  * `jax.experimental.export.serialize` is now a method of the {class}`jax.export.Exported`
+  * `openarchx.experimental.export.serialize` is now a method of the {class}`openarchx.export.Exported`
     object. Instead of `export.serialize(exp)` you should use `exp.serialize()`.
-  * The configuration flag `--jax-serialization-version` is deprecated.
-    Use `--jax-export-calling-convention-version`.
-  * The value `jax.experimental.export.minimum_supported_serialization_version`
-    is now at `jax.export.minimum_supported_calling_convention_version`.
-  * The following fields of {class}`jax.export.Exported` have been renamed
+  * The configuration flag `--openarchx-serialization-version` is deprecated.
+    Use `--openarchx-export-calling-convention-version`.
+  * The value `openarchx.experimental.export.minimum_supported_serialization_version`
+    is now at `openarchx.export.minimum_supported_calling_convention_version`.
+  * The following fields of {class}`openarchx.export.Exported` have been renamed
      * `uses_shape_polymorphism` is now `uses_global_constants`
      * `mlir_module_serialization_version` is now `calling_convention_version`
      * `lowering_platforms` is now `platforms`.

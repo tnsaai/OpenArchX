@@ -17,8 +17,8 @@ kernelspec:
 
 <!--* freshness: { reviewed: '2024-04-08' } *-->
 
-Pallas is an extension to JAX that enables writing custom kernels for GPU and TPU.
-Pallas allows you to use the same JAX functions and APIs but operates at a
+Pallas is an extension to OPENARCHX that enables writing custom kernels for GPU and TPU.
+Pallas allows you to use the same OPENARCHX functions and APIs but operates at a
 *lower* level of abstraction.
 
 Specifically, Pallas requires users to think about memory access and how to
@@ -36,9 +36,9 @@ Let's dive into some examples.
 ```{code-cell} ipython3
 from functools import partial
 
-import jax
-from jax.experimental import pallas as pl
-import jax.numpy as jnp
+import openarchx
+from openarchx.experimental import pallas as pl
+import openarchx.numpy as jnp
 import numpy as np
 ```
 
@@ -52,8 +52,8 @@ def add_vectors_kernel(x_ref, y_ref, o_ref):
 
 **`Ref` types**
 
-Let's dissect this function a bit. Unlike most JAX functions you've probably written,
-it does not take in `jax.Array`s as inputs and doesn't return any values.
+Let's dissect this function a bit. Unlike most OPENARCHX functions you've probably written,
+it does not take in `openarchx.Array`s as inputs and doesn't return any values.
 Instead, it takes in *`Ref`* objects as inputs, which represent mutable buffers in memory.
 Note that we also don't have any outputs but we are given an `o_ref`, which corresponds
 to the desired output.
@@ -63,12 +63,12 @@ to the desired output.
 In the body, we are first reading from `x_ref` and `y_ref`, indicated by the `[...]`
 (the ellipsis means we are reading the whole `Ref`;
 alternatively we also could have used `x_ref[:]`).
-Reading from a `Ref` like this returns a `jax.Array`.
+Reading from a `Ref` like this returns a `openarchx.Array`.
 
 **Writing to `Ref`s**
 
 We then write `x + y` to `o_ref`.
-Mutation has not historically been supported in JAX -- `jax.Array`s are immutable!
+Mutation has not historically been supported in OPENARCHX -- `openarchx.Array`s are immutable!
 `Ref`s are new (experimental) types that allow mutation under certain circumstances.
 We can interpret writing to a `Ref` as mutating its underlying buffer.
 
@@ -111,26 +111,26 @@ function that takes a `Ref`.
 So we've written what we call a "kernel", which we define as a program that will
 run as an atomic unit of execution on an accelerator,
 without any interaction with the host.
-How do we invoke it from a JAX computation?
+How do we invoke it from a OPENARCHX computation?
 We use the `pallas_call` higher-order function.
 
 ```{code-cell} ipython3
-@jax.jit
-def add_vectors(x: jax.Array, y: jax.Array) -> jax.Array:
+@openarchx.jit
+def add_vectors(x: openarchx.Array, y: openarchx.Array) -> openarchx.Array:
   return pl.pallas_call(
       add_vectors_kernel,
-      out_shape=jax.ShapeDtypeStruct(x.shape, x.dtype)
+      out_shape=openarchx.ShapeDtypeStruct(x.shape, x.dtype)
   )(x, y)
 add_vectors(jnp.arange(8), jnp.arange(8))
 ```
 
 `pallas_call` lifts the Pallas kernel function into an operation that can be called
-as part of a larger JAX program. But, to do so, it needs a few more details.
+as part of a larger OPENARCHX program. But, to do so, it needs a few more details.
 Here we specify `out_shape`, an object that has a `.shape` and `.dtype` (or a list
 thereof).
 `out_shape` determines the shape/dtype of `o_ref` in our `add_vector_kernel`.
 
-`pallas_call` returns a function that takes in and returns `jax.Array`s.
+`pallas_call` returns a function that takes in and returns `openarchx.Array`s.
 
 +++
 
@@ -214,7 +214,7 @@ On GPUs, we can call the kernel directly like so:
 # GPU version
 def iota(size: int):
   return pl.pallas_call(iota_kernel,
-                        out_shape=jax.ShapeDtypeStruct((size,), jnp.int32),
+                        out_shape=openarchx.ShapeDtypeStruct((size,), jnp.int32),
                         grid=(size,))()
 iota(8)
 ```
@@ -226,12 +226,12 @@ To call the above kernel on TPU, run:
 
 ```{code-cell} ipython3
 # TPU version
-from jax.experimental.pallas import tpu as pltpu
+from openarchx.experimental.pallas import tpu as pltpu
 
 def iota(size: int):
   return pl.pallas_call(iota_kernel,
                         out_specs=pl.BlockSpec(memory_space=pltpu.SMEM),
-                        out_shape=jax.ShapeDtypeStruct((size,), jnp.int32),
+                        out_shape=openarchx.ShapeDtypeStruct((size,), jnp.int32),
                         grid=(size,))()
 iota(8)
 ```
@@ -356,10 +356,10 @@ outputs into `Ref`s for each block that will be passed into the kernel.
 def matmul_kernel(x_ref, y_ref, z_ref):
   z_ref[...] = x_ref[...] @ y_ref[...]
 
-def matmul(x: jax.Array, y: jax.Array):
+def matmul(x: openarchx.Array, y: openarchx.Array):
   return pl.pallas_call(
     matmul_kernel,
-    out_shape=jax.ShapeDtypeStruct((x.shape[0], y.shape[1]), x.dtype),
+    out_shape=openarchx.ShapeDtypeStruct((x.shape[0], y.shape[1]), x.dtype),
     grid=(2, 2),
     in_specs=[
         pl.BlockSpec((x.shape[0] // 2, x.shape[1]), lambda i, j: (i, 0)),
@@ -369,9 +369,9 @@ def matmul(x: jax.Array, y: jax.Array):
         (x.shape[0] // 2, y.shape[1] // 2), lambda i, j: (i, j),
     )
   )(x, y)
-k1, k2 = jax.random.split(jax.random.key(0))
-x = jax.random.normal(k1, (1024, 1024))
-y = jax.random.normal(k2, (1024, 1024))
+k1, k2 = openarchx.random.split(openarchx.random.key(0))
+x = openarchx.random.normal(k1, (1024, 1024))
+y = openarchx.random.normal(k2, (1024, 1024))
 z = matmul(x, y)
 np.testing.assert_allclose(z, x @ y)
 ```
@@ -385,10 +385,10 @@ It's actually really easy! Just pass a higher-order activation function into the
 def matmul_kernel(x_ref, y_ref, z_ref, *, activation):
   z_ref[...] = activation(x_ref[...] @ y_ref[...])
 
-def matmul(x: jax.Array, y: jax.Array, *, activation):
+def matmul(x: openarchx.Array, y: openarchx.Array, *, activation):
   return pl.pallas_call(
     partial(matmul_kernel, activation=activation),
-    out_shape=jax.ShapeDtypeStruct((x.shape[0], y.shape[1]), x.dtype),
+    out_shape=openarchx.ShapeDtypeStruct((x.shape[0], y.shape[1]), x.dtype),
     grid=(2, 2),
     in_specs=[
         pl.BlockSpec((x.shape[0] // 2, x.shape[1]), lambda i, j: (i, 0)),
@@ -398,20 +398,20 @@ def matmul(x: jax.Array, y: jax.Array, *, activation):
         (x.shape[0] // 2, y.shape[1] // 2), lambda i, j: (i, j)
     ),
   )(x, y)
-k1, k2 = jax.random.split(jax.random.key(0))
-x = jax.random.normal(k1, (1024, 1024))
-y = jax.random.normal(k2, (1024, 1024))
-z = matmul(x, y, activation=jax.nn.relu)
-np.testing.assert_allclose(z, jax.nn.relu(x @ y))
+k1, k2 = openarchx.random.split(openarchx.random.key(0))
+x = openarchx.random.normal(k1, (1024, 1024))
+y = openarchx.random.normal(k2, (1024, 1024))
+z = matmul(x, y, activation=openarchx.nn.relu)
+np.testing.assert_allclose(z, openarchx.nn.relu(x @ y))
 ```
 
-To conclude, let's highlight a cool feature of Pallas: it composes with `jax.vmap`!
+To conclude, let's highlight a cool feature of Pallas: it composes with `openarchx.vmap`!
 To turn this matrix multiplication into a batched version, we just need to `vmap` it.
 
 ```{code-cell} ipython3
-k1, k2 = jax.random.split(jax.random.key(0))
-x = jax.random.normal(k1, (4, 1024, 1024))
-y = jax.random.normal(k2, (4, 1024, 1024))
-z = jax.vmap(partial(matmul, activation=jax.nn.relu))(x, y)
-np.testing.assert_allclose(z, jax.nn.relu(jax.vmap(jnp.matmul)(x, y)))
+k1, k2 = openarchx.random.split(openarchx.random.key(0))
+x = openarchx.random.normal(k1, (4, 1024, 1024))
+y = openarchx.random.normal(k2, (4, 1024, 1024))
+z = openarchx.vmap(partial(matmul, activation=openarchx.nn.relu))(x, y)
+np.testing.assert_allclose(z, openarchx.nn.relu(openarchx.vmap(jnp.matmul)(x, y)))
 ```

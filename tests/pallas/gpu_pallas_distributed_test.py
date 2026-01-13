@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors.
+# Copyright 2025 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -18,22 +18,22 @@ import functools
 import os
 
 from absl.testing import parameterized
-import jax
-from jax import lax
-from jax._src import test_multiprocess as jt_multiprocess
-from jax._src import test_util as jtu
-from jax.experimental import multihost_utils
-from jax.experimental import pallas as pl
-import jax.experimental.mosaic.gpu as mgpu
-from jax.experimental.pallas import mosaic_gpu as plgpu
-from jax.experimental.pallas.ops.gpu.reduce_scatter_mgpu import reduce_scatter
-from jax.experimental.pallas.ops.gpu.all_gather_mgpu import all_gather
-import jax.numpy as jnp
+import openarchx
+from openarchx import lax
+from openarchx._src import test_multiprocess as jt_multiprocess
+from openarchx._src import test_util as jtu
+from openarchx.experimental import multihost_utils
+from openarchx.experimental import pallas as pl
+import openarchx.experimental.mosaic.gpu as mgpu
+from openarchx.experimental.pallas import mosaic_gpu as plgpu
+from openarchx.experimental.pallas.ops.gpu.reduce_scatter_mgpu import reduce_scatter
+from openarchx.experimental.pallas.ops.gpu.all_gather_mgpu import all_gather
+import openarchx.numpy as jnp
 import math
 import numpy as np
 
 
-P = jax.sharding.PartitionSpec
+P = openarchx.sharding.PartitionSpec
 partial = functools.partial
 
 
@@ -45,7 +45,7 @@ class TestCase(jt_multiprocess.MultiProcessTest):
       self.skipTest("Only works on GPU with capability >= sm90")
     if not mgpu.supports_cross_device_collectives():
       self.skipTest("NVSHMEM library unavailable.")
-    if jax.process_count() == 1:
+    if openarchx.process_count() == 1:
       self.skipTest("Test requires multiple processes.")
     if os.environ.get("XLA_PYTHON_CLIENT_ALLOCATOR", "") == "platform":
       self.skipTest("NVSHMEM doesn't work with the platform allocator.")
@@ -55,7 +55,7 @@ class TestCase(jt_multiprocess.MultiProcessTest):
 class PallasCallRemoteDMATest(TestCase):
 
   def test_remote_dma_basic(self):
-    if jax.process_index() > 2:
+    if openarchx.process_index() > 2:
       return  # Only 2 processes needed.
     def kernel(x_ref, y_ref, ready_sem, recv_sem):
       other_dev_id = 1 - lax.axis_index('x')
@@ -73,29 +73,29 @@ class PallasCallRemoteDMATest(TestCase):
           kernel,
           in_specs=[pl.BlockSpec(memory_space=plgpu.GMEM)],
           out_specs=pl.BlockSpec(memory_space=plgpu.GMEM),
-          out_shape=jax.ShapeDtypeStruct((8, 128), jnp.float32),
+          out_shape=openarchx.ShapeDtypeStruct((8, 128), jnp.float32),
           scratch_shapes=[
               plgpu.SemaphoreType.REGULAR,
               plgpu.SemaphoreType.REGULAR,
           ],
       )(x)
 
-    devices = jax.devices()[:2]
-    mesh = jax.sharding.Mesh(devices, ['x'])
-    y = jax.jit(
-        jax.shard_map(
+    devices = openarchx.devices()[:2]
+    mesh = openarchx.sharding.Mesh(devices, ['x'])
+    y = openarchx.jit(
+        openarchx.shard_map(
             body, mesh=mesh, in_specs=P('x'), out_specs=P('x'), check_vma=False,
         )
     )(x)
 
-    expected = x[8:] if jax.process_index() == 0 else x[:8]
+    expected = x[8:] if openarchx.process_index() == 0 else x[:8]
     np.testing.assert_allclose(y.addressable_shards[0].data, expected)
 
   @parameterized.parameters(('x',), ('y',))
   def test_remote_dma_2d_mesh(self, axis):
-    if jax.process_count() < 4:
+    if openarchx.process_count() < 4:
       self.skipTest('Test requires at least 4 devices (and processes).')
-    if jax.process_index() > 4:
+    if openarchx.process_index() > 4:
       return  # Only 4 processes needed.
     def kernel(x_ref, y_ref, recv_sem):
       other_dev_id = {axis: 1 - lax.axis_index(axis)}
@@ -110,23 +110,23 @@ class PallasCallRemoteDMATest(TestCase):
           kernel,
           in_specs=[pl.BlockSpec(memory_space=plgpu.GMEM)],
           out_specs=pl.BlockSpec(memory_space=plgpu.GMEM),
-          out_shape=jax.ShapeDtypeStruct((8, 128), jnp.float32),
+          out_shape=openarchx.ShapeDtypeStruct((8, 128), jnp.float32),
           scratch_shapes=[plgpu.SemaphoreType.REGULAR],
       )(x)
 
-    devices = jax.devices()[:4]
-    mesh = jax.sharding.Mesh(np.asarray(devices).reshape(2, 2), ['x', 'y'])
-    y = jax.jit(
-        jax.shard_map(
+    devices = openarchx.devices()[:4]
+    mesh = openarchx.sharding.Mesh(np.asarray(devices).reshape(2, 2), ['x', 'y'])
+    y = openarchx.jit(
+        openarchx.shard_map(
             body, mesh=mesh, in_specs=P(axis), out_specs=P(axis), check_vma=False,
         )
     )(x)
 
-    expected = x[8:] if jax.process_index() == 0 else x[:8]
+    expected = x[8:] if openarchx.process_index() == 0 else x[:8]
     np.testing.assert_allclose(y.addressable_shards[0].data, expected)
 
   def test_wait_twice(self):
-    if jax.process_index() > 2:
+    if openarchx.process_index() > 2:
       return  # Only 2 processes needed.
 
     def kernel(y_ref, sem):
@@ -139,21 +139,21 @@ class PallasCallRemoteDMATest(TestCase):
     kernel_call = pl.pallas_call(
         kernel,
         out_specs=pl.BlockSpec(memory_space=plgpu.GMEM),
-        out_shape=jax.ShapeDtypeStruct((8, 128), jnp.float32),
+        out_shape=openarchx.ShapeDtypeStruct((8, 128), jnp.float32),
         scratch_shapes=[plgpu.SemaphoreType.REGULAR],
     )
 
-    devices = jax.devices()[:2]
-    mesh = jax.sharding.Mesh(devices, ['x'])
-    y = jax.jit(
-        jax.shard_map(
+    devices = openarchx.devices()[:2]
+    mesh = openarchx.sharding.Mesh(devices, ['x'])
+    y = openarchx.jit(
+        openarchx.shard_map(
             kernel_call, mesh=mesh, in_specs=(), out_specs=P(None), check_vma=False,
         )
     )()
     np.testing.assert_allclose(y, jnp.ones_like(y))
 
   def test_wait_nodec(self):
-    if jax.process_index() > 2:
+    if openarchx.process_index() > 2:
       return  # Only 2 processes needed.
 
     def kernel(y_ref, sem):
@@ -167,21 +167,21 @@ class PallasCallRemoteDMATest(TestCase):
     kernel_call = pl.pallas_call(
         kernel,
         out_specs=pl.BlockSpec(memory_space=plgpu.GMEM),
-        out_shape=jax.ShapeDtypeStruct((8, 128), jnp.float32),
+        out_shape=openarchx.ShapeDtypeStruct((8, 128), jnp.float32),
         scratch_shapes=[plgpu.SemaphoreType.REGULAR],
     )
 
-    devices = jax.devices()[:2]
-    mesh = jax.sharding.Mesh(devices, ['x'])
-    y = jax.jit(
-        jax.shard_map(
+    devices = openarchx.devices()[:2]
+    mesh = openarchx.sharding.Mesh(devices, ['x'])
+    y = openarchx.jit(
+        openarchx.shard_map(
             kernel_call, mesh=mesh, in_specs=(), out_specs=P(None), check_vma=False,
         )
     )()
     np.testing.assert_allclose(y, jnp.ones_like(y))
 
   def test_signal_parallel(self):
-    if jax.process_index() > 2:
+    if openarchx.process_index() > 2:
       return  # Only 2 processes needed.
 
     def kernel(y_ref, sem, sem2):
@@ -197,21 +197,21 @@ class PallasCallRemoteDMATest(TestCase):
     kernel_call = pl.pallas_call(
         kernel,
         out_specs=pl.BlockSpec(memory_space=plgpu.GMEM),
-        out_shape=jax.ShapeDtypeStruct((8, 128), jnp.float32),
+        out_shape=openarchx.ShapeDtypeStruct((8, 128), jnp.float32),
         scratch_shapes=[plgpu.SemaphoreType.REGULAR] * 2,
     )
 
-    devices = jax.devices()[:2]
-    mesh = jax.sharding.Mesh(devices, ['x'])
-    y = jax.jit(
-        jax.shard_map(
+    devices = openarchx.devices()[:2]
+    mesh = openarchx.sharding.Mesh(devices, ['x'])
+    y = openarchx.jit(
+        openarchx.shard_map(
             kernel_call, mesh=mesh, in_specs=(), out_specs=P(None), check_vma=False,
         )
     )()
     np.testing.assert_allclose(y, jnp.ones_like(y))
 
   def test_semaphore_signal_collective_axes(self):
-    if jax.process_index() > 2:
+    if openarchx.process_index() > 2:
       return  # Only 2 processes needed.
 
     def kernel(y_ref, sem):
@@ -223,14 +223,14 @@ class PallasCallRemoteDMATest(TestCase):
     kernel_call = pl.pallas_call(
         kernel,
         out_specs=pl.BlockSpec(memory_space=plgpu.GMEM),
-        out_shape=jax.ShapeDtypeStruct((8, 128), jnp.float32),
+        out_shape=openarchx.ShapeDtypeStruct((8, 128), jnp.float32),
         scratch_shapes=[plgpu.SemaphoreType.REGULAR],
     )
 
-    devices = jax.devices()[:2]
-    mesh = jax.sharding.Mesh(devices, ['x'])
-    y = jax.jit(
-        jax.shard_map(
+    devices = openarchx.devices()[:2]
+    mesh = openarchx.sharding.Mesh(devices, ['x'])
+    y = openarchx.jit(
+        openarchx.shard_map(
             kernel_call, mesh=mesh, in_specs=(), out_specs=P(None), check_vma=False,
         )
     )()
@@ -245,12 +245,12 @@ class PallasCallRemoteDMATest(TestCase):
     kernel_call = pl.pallas_call(
         kernel,
         out_specs=pl.BlockSpec(memory_space=plgpu.GMEM),
-        out_shape=jax.ShapeDtypeStruct((8, 128), jnp.float32),
+        out_shape=openarchx.ShapeDtypeStruct((8, 128), jnp.float32),
         scratch_shapes=[plgpu.SemaphoreType.REGULAR],
     )
-    mesh = jax.sharding.Mesh(jax.devices()[::-1], ['x'])  # Reverse the devices.
-    f = jax.jit(
-        jax.shard_map(
+    mesh = openarchx.sharding.Mesh(openarchx.devices()[::-1], ['x'])  # Reverse the devices.
+    f = openarchx.jit(
+        openarchx.shard_map(
             kernel_call, mesh=mesh, in_specs=(), out_specs=P(None), check_vma=False,
         )
     )
@@ -263,7 +263,7 @@ class PallasCallRemoteDMATest(TestCase):
 
   @parameterized.parameters(False, True)
   def test_copy_tma(self, use_dict):
-    if jax.process_index() > 2:
+    if openarchx.process_index() > 2:
       return  # Only 2 processes needed.
 
     def kernel(y_ref, smem_ref, sem):
@@ -291,15 +291,15 @@ class PallasCallRemoteDMATest(TestCase):
     kernel_call = pl.pallas_call(
         kernel,
         out_specs=pl.BlockSpec(memory_space=plgpu.GMEM),
-        out_shape=jax.ShapeDtypeStruct((128, 128), jnp.int32),
+        out_shape=openarchx.ShapeDtypeStruct((128, 128), jnp.int32),
         scratch_shapes=[
             plgpu.SMEM((128, 128), jnp.int32, transforms=transforms),
             plgpu.SemaphoreType.REGULAR,
         ],
     )
     mesh = jtu.create_mesh((1, 2), ("x", "y"))
-    y = jax.jit(
-        jax.shard_map(
+    y = openarchx.jit(
+        openarchx.shard_map(
             kernel_call, mesh=mesh, in_specs=(), out_specs=P("y"), check_vma=False,
         )
     )()
@@ -308,7 +308,7 @@ class PallasCallRemoteDMATest(TestCase):
     np.testing.assert_array_equal(y, np.concat([ref, ref], axis=0))
 
   def test_contiguous_copy_tma(self):
-    if jax.process_index() > 2:
+    if openarchx.process_index() > 2:
       return  # Only 2 processes needed.
 
     shape = (512,)
@@ -337,15 +337,15 @@ class PallasCallRemoteDMATest(TestCase):
     kernel_call = pl.pallas_call(
         kernel,
         out_specs=pl.BlockSpec(memory_space=plgpu.GMEM),
-        out_shape=jax.ShapeDtypeStruct(shape, jnp.int32),
+        out_shape=openarchx.ShapeDtypeStruct(shape, jnp.int32),
         scratch_shapes=[
             plgpu.SMEM(shape, jnp.int32),
             plgpu.SemaphoreType.REGULAR,
         ],
     )
     mesh = jtu.create_mesh((1, 2), ("x", "y"))
-    y = jax.jit(
-        jax.shard_map(
+    y = openarchx.jit(
+        openarchx.shard_map(
             kernel_call, mesh=mesh, in_specs=(), out_specs=P("y"), check_vma=False,
         )
     )()
@@ -374,7 +374,7 @@ class PallasCallMultimemTest(TestCase):
         raise ValueError(reduction)
 
   def test_multimem_store_regs(self):
-    if jax.process_index() > 2:
+    if openarchx.process_index() > 2:
       return  # Only 2 processes needed.
 
     def kernel(y_ref, sem):
@@ -389,12 +389,12 @@ class PallasCallMultimemTest(TestCase):
     kernel_call = pl.pallas_call(
         kernel,
         out_specs=pl.BlockSpec(memory_space=plgpu.GMEM),
-        out_shape=jax.ShapeDtypeStruct((128, 128), jnp.int32),
+        out_shape=openarchx.ShapeDtypeStruct((128, 128), jnp.int32),
         scratch_shapes=[plgpu.SemaphoreType.REGULAR],
     )
-    mesh = jax.sharding.Mesh(jax.devices(), ['x'])
-    y = jax.jit(
-        jax.shard_map(
+    mesh = openarchx.sharding.Mesh(openarchx.devices(), ['x'])
+    y = openarchx.jit(
+        openarchx.shard_map(
             kernel_call, mesh=mesh, in_specs=(), out_specs=P("x"), check_vma=False,
         )
     )()
@@ -403,7 +403,7 @@ class PallasCallMultimemTest(TestCase):
     np.testing.assert_array_equal(y, np.concat([ref, ref], axis=0))
 
   def test_multimem_store_tma(self):
-    if jax.process_index() > 2:
+    if openarchx.process_index() > 2:
       return  # Only 2 processes needed.
 
     def kernel(y_ref, smem_ref, sem):
@@ -421,15 +421,15 @@ class PallasCallMultimemTest(TestCase):
     kernel_call = pl.pallas_call(
         kernel,
         out_specs=pl.BlockSpec(memory_space=plgpu.GMEM),
-        out_shape=jax.ShapeDtypeStruct((128, 128), jnp.int32),
+        out_shape=openarchx.ShapeDtypeStruct((128, 128), jnp.int32),
         scratch_shapes=[
             plgpu.SMEM((128, 128), jnp.int32, transforms=transforms),
             plgpu.SemaphoreType.REGULAR,
         ],
     )
-    mesh = jax.sharding.Mesh(jax.devices(), ['x'])
-    y = jax.jit(
-        jax.shard_map(
+    mesh = openarchx.sharding.Mesh(openarchx.devices(), ['x'])
+    y = openarchx.jit(
+        openarchx.shard_map(
             kernel_call, mesh=mesh, in_specs=(), out_specs=P("x"), check_vma=False,
         )
     )()
@@ -438,7 +438,7 @@ class PallasCallMultimemTest(TestCase):
     np.testing.assert_array_equal(y, np.concat([ref, ref], axis=0))
 
   def test_multimem_store_contiguous_tma(self):
-    if jax.process_index() > 2:
+    if openarchx.process_index() > 2:
       return  # Only 2 processes needed.
 
     shape = (512,)
@@ -460,15 +460,15 @@ class PallasCallMultimemTest(TestCase):
     kernel_call = pl.pallas_call(
         kernel,
         out_specs=pl.BlockSpec(memory_space=plgpu.GMEM),
-        out_shape=jax.ShapeDtypeStruct(shape, jnp.int32),
+        out_shape=openarchx.ShapeDtypeStruct(shape, jnp.int32),
         scratch_shapes=[
             plgpu.SMEM(shape, jnp.int32,),
             plgpu.SemaphoreType.REGULAR,
         ],
     )
-    mesh = jax.sharding.Mesh(jax.devices(), ['x'])
-    y = jax.jit(
-        jax.shard_map(
+    mesh = openarchx.sharding.Mesh(openarchx.devices(), ['x'])
+    y = openarchx.jit(
+        openarchx.shard_map(
             kernel_call, mesh=mesh, in_specs=(), out_specs=P("x"), check_vma=False,
         )
     )()
@@ -505,9 +505,9 @@ class PallasCallMultimemTest(TestCase):
         jnp.float8_e4m3fn,
     ) and not jtu.is_cuda_compute_capability_at_least("10.0"):
       self.skipTest("Only works on GPU with capability >= sm100")
-    if jax.process_index() > 2:
+    if openarchx.process_index() > 2:
       return  # Only 2 processes needed.
-    devices = jax.devices()[:2]
+    devices = openarchx.devices()[:2]
 
     def kernel(x_ref, y_ref, _, sem_ref):
       if tiled_layout:
@@ -537,7 +537,7 @@ class PallasCallMultimemTest(TestCase):
       pl.semaphore_wait(sem_ref)
 
     # The rounding we see in low precision types seems to be different from
-    # what JAX/XLA use.
+    # what OPENARCHX/XLA use.
     match jnp.dtype(dtype).itemsize:
       case 4:
         bound = 800000
@@ -547,14 +547,14 @@ class PallasCallMultimemTest(TestCase):
         bound = 4
       case _:
         raise ValueError(f"Unsupported dtype: {dtype}")
-    x_local = jax.random.randint(
-        jax.random.key(1234), (128 + 64, 32), dtype=jnp.int32, minval=-bound, maxval=bound,
+    x_local = openarchx.random.randint(
+        openarchx.random.key(1234), (128 + 64, 32), dtype=jnp.int32, minval=-bound, maxval=bound,
     ).astype(dtype)
-    mesh = jax.sharding.Mesh(devices, ("x",))
-    x_shard = jax.ShapeDtypeStruct((64 + 32, 32), dtype)
-    y_shape = jax.ShapeDtypeStruct((64, 32), dtype)
-    y, _ = jax.jit(
-        jax.shard_map(
+    mesh = openarchx.sharding.Mesh(devices, ("x",))
+    x_shard = openarchx.ShapeDtypeStruct((64 + 32, 32), dtype)
+    y_shape = openarchx.ShapeDtypeStruct((64, 32), dtype)
+    y, _ = openarchx.jit(
+        openarchx.shard_map(
             pl.pallas_call(
                 kernel,
                 in_specs=[pl.BlockSpec(memory_space=plgpu.GMEM)],
@@ -592,15 +592,15 @@ class PallasCallMultimemTest(TestCase):
       vec_size=None,
       num_blocks=None,
   ):
-    if jax.process_index() > 2:
+    if openarchx.process_index() > 2:
       return
 
-    devices = jax.devices()[:2]
-    mesh = jax.sharding.Mesh(devices, ["x"])
+    devices = openarchx.devices()[:2]
+    mesh = openarchx.sharding.Mesh(devices, ["x"])
     if jnp.issubdtype(dtype, jnp.floating):
-      x = jax.random.uniform(jax.random.key(42), shape, dtype=dtype, minval=-1.0, maxval=1.0)
+      x = openarchx.random.uniform(openarchx.random.key(42), shape, dtype=dtype, minval=-1.0, maxval=1.0)
     else:
-      x = jax.random.randint(jax.random.key(42), shape, dtype=dtype, minval=-1000, maxval=1000)
+      x = openarchx.random.randint(openarchx.random.key(42), shape, dtype=dtype, minval=-1000, maxval=1000)
 
     def body(x):
       return reduce_scatter(
@@ -614,8 +614,8 @@ class PallasCallMultimemTest(TestCase):
       )
 
     spec = P(*([None] * scatter_dimension), "x")
-    y = jax.jit(
-        jax.shard_map(
+    y = openarchx.jit(
+        openarchx.shard_map(
             body, mesh=mesh, in_specs=spec, out_specs=spec, check_vma=False
         )
     )(x)
@@ -696,9 +696,9 @@ class PallasCallMultimemTest(TestCase):
       num_blocks=None,
   ):
     """Helper function to test all-reduce functionality."""
-    devices = jax.devices()[:2]
-    mesh = jax.sharding.Mesh(devices, ['x'])
-    x = jax.random.normal(jax.random.key(42), (2, *shape), dtype)
+    devices = openarchx.devices()[:2]
+    mesh = openarchx.sharding.Mesh(devices, ['x'])
+    x = openarchx.random.normal(openarchx.random.key(42), (2, *shape), dtype)
 
     def body(x):
       return reduce_scatter(
@@ -712,8 +712,8 @@ class PallasCallMultimemTest(TestCase):
       )
 
     spec = P("x")
-    y = jax.jit(
-        jax.shard_map(
+    y = openarchx.jit(
+        openarchx.shard_map(
             body, mesh=mesh, in_specs=spec, out_specs=spec, check_vma=False
         )
     )(x)
@@ -736,13 +736,13 @@ class PallasCallMultimemTest(TestCase):
       vec_size=None,
       num_blocks=None,
   ):
-    if jax.process_index() > 2:
+    if openarchx.process_index() > 2:
       return
 
     if jnp.issubdtype(dtype, jnp.floating):
-      x = jax.random.uniform(jax.random.key(42), shape, dtype=dtype, minval=-1.0, maxval=1.0)
+      x = openarchx.random.uniform(openarchx.random.key(42), shape, dtype=dtype, minval=-1.0, maxval=1.0)
     else:
-      x = jax.random.randint(jax.random.key(42), shape, dtype=dtype, minval=-1000, maxval=1000)
+      x = openarchx.random.randint(openarchx.random.key(42), shape, dtype=dtype, minval=-1000, maxval=1000)
 
     def body(x):
       return all_gather(
@@ -755,10 +755,10 @@ class PallasCallMultimemTest(TestCase):
       )
 
     spec = P(*([None] * gather_dimension), "x")
-    devices = jax.devices()[:2]
-    mesh = jax.sharding.Mesh(devices, ["x"])
-    y = jax.jit(
-        jax.shard_map(
+    devices = openarchx.devices()[:2]
+    mesh = openarchx.sharding.Mesh(devices, ["x"])
+    y = openarchx.jit(
+        openarchx.shard_map(
             body, mesh=mesh, in_specs=spec, out_specs=spec, check_vma=False
         )
     )(x)

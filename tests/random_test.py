@@ -1,4 +1,4 @@
-# Copyright 2018 The JAX Authors.
+# Copyright 2018 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -27,19 +27,19 @@ from absl.testing import parameterized
 
 import numpy as np
 
-import jax
-from jax import lax
-from jax import numpy as jnp
-from jax import random
-from jax._src import config
-from jax._src import core
-from jax._src import dispatch
-from jax._src import dtypes
-from jax._src import test_util as jtu
-from jax import vmap
+import openarchx
+from openarchx import lax
+from openarchx import numpy as jnp
+from openarchx import random
+from openarchx._src import config
+from openarchx._src import core
+from openarchx._src import dispatch
+from openarchx._src import dtypes
+from openarchx._src import test_util as jtu
+from openarchx import vmap
 
-from jax._src import random as jax_random
-from jax._src import prng as prng_internal
+from openarchx._src import random as jax_random
+from openarchx._src import prng as prng_internal
 
 config.parse_flags_with_absl()
 
@@ -237,7 +237,7 @@ class PrngTest(jtu.JaxTestCase):
 
   def testThreefry2x32Empty(self):
     # Regression test for an op-by-op crash for empty arrays in CUDA mode.
-    with jax.disable_jit():
+    with openarchx.disable_jit():
       result = prng_internal.threefry_2x32(
         (np.uint32(0x13198a2e), np.uint32(0x03707344)),
         jnp.ones((10, 0,), jnp.uint32))
@@ -255,7 +255,7 @@ class PrngTest(jtu.JaxTestCase):
   @skipIf(config.threefry_partitionable.value, 'changed random bit values')
   @parameterized.parameters([{'make_key': ctor} for ctor in KEY_CTORS])
   def testRngRandomBits(self, make_key):
-    # Test specific outputs to ensure consistent random values between JAX versions.
+    # Test specific outputs to ensure consistent random values between OPENARCHX versions.
     seed = 1701
 
     bits8 = random.bits(make_key(seed), (3,), 'uint8')
@@ -293,11 +293,11 @@ class PrngTest(jtu.JaxTestCase):
     @config.explicit_x64_dtypes(explicit_x64_dtypes)
     def random_bits(key, width, shape):
       dtype = jnp.dtype(f'uint{width}')
-      return jax.random.bits(key, shape, dtype)
+      return openarchx.random.bits(key, shape, dtype)
 
     seed = 1701
 
-    with jax.default_prng_impl(prng_name):
+    with openarchx.default_prng_impl(prng_name):
       bits8 = random_bits(make_key(seed), 8, (3,))
       self.assertEqual(bits8.shape, (3,))
       self.assertEqual(bits8.dtype, np.dtype('uint8'))
@@ -333,7 +333,7 @@ class PrngTest(jtu.JaxTestCase):
 
     def random_bits(key, width, shape):
       dtype = jnp.dtype(f'uint{width}')
-      return jax.random.bits(key, shape, dtype)
+      return openarchx.random.bits(key, shape, dtype)
 
     N = 10
     nbits = [8, 16, 32]
@@ -352,7 +352,7 @@ class PrngTest(jtu.JaxTestCase):
 
     Any refactoring of random distributions that leads to non-trivial
     differences in this test should follow the procedure outlined at
-    https://docs.jax.dev/en/latest/api_compatibility.html#numerics-and-randomness
+    https://docs.openarchx.dev/en/latest/api_compatibility.html#numerics-and-randomness
 
     This includes:
     * Announcing the change in the CHANGELOG.md
@@ -363,7 +363,7 @@ class PrngTest(jtu.JaxTestCase):
       self.skipTest("test produces different values when jax_enable_x64=True")
     if not config.enable_x64.value:
       self.skipTest("test only valid when jax_enable_x64=True")
-    with jax.default_prng_impl(case.prng_impl):
+    with openarchx.default_prng_impl(case.prng_impl):
       func = getattr(random, case.name)
       key = make_key(case._seed())
       if case.dtype:
@@ -375,7 +375,7 @@ class PrngTest(jtu.JaxTestCase):
   @skipIf(config.threefry_partitionable.value, 'changed random bit values')
   @parameterized.parameters([{'make_key': ctor} for ctor in KEY_CTORS])
   def testPRNGValues(self, make_key):
-    # Test to ensure consistent random values between JAX versions
+    # Test to ensure consistent random values between OPENARCHX versions
     seed = 0
     self.assertEqual(random.randint(make_key(seed), (3, 3), 0, 8).dtype,
                      dtypes.default_int_dtype())
@@ -404,15 +404,15 @@ class PrngTest(jtu.JaxTestCase):
 
   @jtu.run_on_devices("gpu")
   def test_threefry_gpu_kernel_lowering(self):
-    f = lambda key: jax.random.uniform(key, (1,))
-    with jax._src.config.threefry_gpu_kernel_lowering(False):
-      hlo_text = jax.jit(f).lower(jax.random.key(17)).as_text()
+    f = lambda key: openarchx.random.uniform(key, (1,))
+    with openarchx._src.config.threefry_gpu_kernel_lowering(False):
+      hlo_text = openarchx.jit(f).lower(openarchx.random.key(17)).as_text()
       if jtu.is_device_rocm():
         self.assertNotIn("hip_threefry2x32", hlo_text)
       else:
         self.assertNotIn("cu_threefry2x32", hlo_text)
-    with jax._src.config.threefry_gpu_kernel_lowering(True):
-      hlo_text = jax.jit(f).lower(jax.random.key(17)).as_text()
+    with openarchx._src.config.threefry_gpu_kernel_lowering(True):
+      hlo_text = openarchx.jit(f).lower(openarchx.random.key(17)).as_text()
       if jtu.is_device_rocm():
         self.assertIn("hip_threefry2x32", hlo_text)
       else:
@@ -437,7 +437,7 @@ class PrngTest(jtu.JaxTestCase):
   @skipIf(not config.threefry_partitionable.value, 'enable after upgrade')
   @parameterized.parameters([{'make_key': ctor} for ctor in KEY_CTORS])
   def test_threefry_split_fold_in_symmetry(self, make_key):
-    with jax.default_prng_impl('threefry2x32'):
+    with openarchx.default_prng_impl('threefry2x32'):
       key = make_key(72)
       f1, f2, f3 = (random.fold_in(key, i) for i in range(3))
       s1, s2, s3 = random.split(key, 3)
@@ -450,8 +450,8 @@ class PrngTest(jtu.JaxTestCase):
   @skipIf(not config.threefry_partitionable.value, 'enable after upgrade')
   @parameterized.parameters([{'make_key': ctor} for ctor in KEY_CTORS])
   def test_threefry_split_vmapped_fold_in_symmetry(self, make_key):
-    # See https://github.com/jax-ml/jax/issues/7708
-    with jax.default_prng_impl('threefry2x32'):
+    # See https://github.com/openarchx-ml/openarchx/issues/7708
+    with openarchx.default_prng_impl('threefry2x32'):
       key = make_key(72)
       f1, f2, f3 = vmap(lambda k, _: random.fold_in(k, lax.axis_index('batch')),
                         in_axes=(None, 0), axis_name='batch')(key, jnp.ones(3))
@@ -464,7 +464,7 @@ class PrngTest(jtu.JaxTestCase):
 
   @skipIf(config.threefry_partitionable.value, 'changed random bit values')
   def test_loggamma_nan_corner_case(self):
-    # regression test for https://github.com/jax-ml/jax/issues/17922
+    # regression test for https://github.com/openarchx-ml/openarchx/issues/17922
     # This particular key previously led to NaN output.
     # If the underlying implementation ever changes, this test will no longer
     # exercise this corner case, so we compare to a particular output value
@@ -506,7 +506,7 @@ class PrngTest(jtu.JaxTestCase):
   def test_prng_seeds_and_keys(self, seed, typ, jit, key, make_key):
     seed = typ(seed)
     if jit:
-      maker = lambda k: random.key_data(jax.jit(make_key)(k))
+      maker = lambda k: random.key_data(openarchx.jit(make_key)(k))
     else:
       maker = lambda k: random.key_data(make_key(k))
     if (jit and typ is int and not config.enable_x64.value and
@@ -537,7 +537,7 @@ class PrngTest(jtu.JaxTestCase):
       for ctor in KEY_CTORS
       for name, impl in PRNG_IMPLS])
   def test_default_prng_selection(self, make_key, name, impl):
-    with jax.default_prng_impl(name):
+    with openarchx.default_prng_impl(name):
       self.assertIs(jax_random.default_prng_impl(), impl)
       key = make_key(42)
       self.check_key_has_impl(key, impl)
@@ -555,35 +555,35 @@ class PrngTest(jtu.JaxTestCase):
   @parameterized.parameters([{'make_key': ctor} for ctor in KEY_CTORS])
   def test_isinstance(self, make_key):
     key = make_key(0)
-    self.assertIsInstance(key, jax.Array)
+    self.assertIsInstance(key, openarchx.Array)
 
   @parameterized.parameters([{'make_key': ctor} for ctor in KEY_CTORS])
   def test_key_output_vjp(self, make_key):
-    # See https://github.com/jax-ml/jax/issues/14856
+    # See https://github.com/openarchx-ml/openarchx/issues/14856
     def f(seed): return make_key(seed)
-    jax.vjp(f, 1)  # doesn't crash
+    openarchx.vjp(f, 1)  # doesn't crash
 
   def test_legacy_prng_key_flag(self):
     raw_key = jnp.zeros(2, dtype='uint32')
     invalid_key = jnp.zeros(1, dtype='float32')
-    msg = "Legacy uint32 key array passed as key to jax.random function."
+    msg = "Legacy uint32 key array passed as key to openarchx.random function."
 
-    with jax.legacy_prng_key('allow'):
+    with openarchx.legacy_prng_key('allow'):
       # TODO(jakevdp): remove when enable_custom_prng no longer issues warnings
-      with jax.enable_custom_prng(False):
+      with openarchx.enable_custom_prng(False):
         with self.assertNoWarnings():
           random.uniform(raw_key)
 
-    with jax.legacy_prng_key('warn'):
+    with openarchx.legacy_prng_key('warn'):
       with self.assertWarnsRegex(UserWarning, msg):
         random.uniform(raw_key)
 
-    with jax.legacy_prng_key('error'):
+    with openarchx.legacy_prng_key('error'):
       with self.assertRaisesRegex(ValueError, msg):
         random.uniform(raw_key)
 
       # Invalid key error should take precedence.
-      with self.assertRaisesRegex(TypeError, "JAX encountered invalid PRNG key data"):
+      with self.assertRaisesRegex(TypeError, "OPENARCHX encountered invalid PRNG key data"):
         random.uniform(invalid_key)
 
 
@@ -592,9 +592,9 @@ class ThreefryPrngTest(jtu.JaxTestCase):
       partial(random.PRNGKey, impl='threefry2x32'),
       partial(random.key, impl='threefry2x32')]])
   def test_seed_no_implicit_transfers(self, make_key):
-    # See https://github.com/jax-ml/jax/issues/15613
-    with jax.transfer_guard('disallow'):
-      make_key(jax.device_put(42))  # doesn't crash
+    # See https://github.com/openarchx-ml/openarchx/issues/15613
+    with openarchx.transfer_guard('disallow'):
+      make_key(openarchx.device_put(42))  # doesn't crash
 
 
 class KeyArrayTest(jtu.JaxTestCase):
@@ -618,7 +618,7 @@ class KeyArrayTest(jtu.JaxTestCase):
 
   def make_keys(self, *shape, seed=28, impl='threefry2x32'):
     seeds = seed + jnp.arange(math.prod(shape), dtype=jnp.uint32)
-    return jax.vmap(partial(random.key, impl=impl))(seeds).reshape(shape)
+    return openarchx.vmap(partial(random.key, impl=impl))(seeds).reshape(shape)
 
   def test_construction(self):
     key = random.key(42)
@@ -628,9 +628,9 @@ class KeyArrayTest(jtu.JaxTestCase):
     key = random.wrap_key_data(np.array([42, 173], dtype=np.uint32),
                                impl='threefry2x32')
     self.assertIsInstance(key, prng_internal.PRNGKeyArray)
-    self.assertIsInstance(key._base_array, jax.Array)
-    self.assertEqual(key._base_array.device, jax.devices()[0])
-    self.assertEqual(key.device, jax.devices()[0])
+    self.assertIsInstance(key._base_array, openarchx.Array)
+    self.assertEqual(key._base_array.device, openarchx.devices()[0])
+    self.assertEqual(key.device, openarchx.devices()[0])
 
   def test_device_property(self):
     key = random.key(42)
@@ -639,10 +639,10 @@ class KeyArrayTest(jtu.JaxTestCase):
   def test_random_clone(self):
     # Here we test value semantics and compatibility with jit/vmap
     # key reuse semantics are tested in key_reuse_test.py
-    keys = jax.random.split(jax.random.key(0), 5)
-    self.assertKeysEqual(keys, jax.random.clone(keys))
-    self.assertKeysEqual(keys, jax.jit(jax.random.clone)(keys))
-    self.assertKeysEqual(keys, jax.vmap(jax.random.clone)(keys))
+    keys = openarchx.random.split(openarchx.random.key(0), 5)
+    self.assertKeysEqual(keys, openarchx.random.clone(keys))
+    self.assertKeysEqual(keys, openarchx.jit(openarchx.random.clone)(keys))
+    self.assertKeysEqual(keys, openarchx.vmap(openarchx.random.clone)(keys))
 
   def test_issubdtype(self):
     key = random.key(42)
@@ -706,7 +706,7 @@ class KeyArrayTest(jtu.JaxTestCase):
     def f(k):
       g.append(k.dtype)
       return random.split(k)
-    _ = jax.jit(f)(self.make_keys())
+    _ = openarchx.jit(f)(self.make_keys())
     self.assertEqual(g[0], k1.dtype)
     self.assertEqual(g[0], k2.dtype)
 
@@ -729,17 +729,17 @@ class KeyArrayTest(jtu.JaxTestCase):
     self.assertKeysEqual(key, key.copy())
     self.assertKeysEqual(key, copy.copy(key))
     self.assertKeysEqual(key, copy.deepcopy(key))
-    self.assertKeysEqual(key, jax.jit(lambda k: k.copy())(key))
+    self.assertKeysEqual(key, openarchx.jit(lambda k: k.copy())(key))
 
   # TODO(jakevdp) remove this decorator when reuse checks move to C++
-  @jax.debug_key_reuse(False)
+  @openarchx.debug_key_reuse(False)
   def test_cpp_dispatch_normal(self):
     # Ensure we stay on the C++ dispatch path when calling a jitted
     # function with a key array as an argument.
 
-    @jax.jit
+    @openarchx.jit
     def f(key):
-      return jax.random.normal(key)
+      return openarchx.random.normal(key)
 
     key = self.make_keys()
     with jtu.count_pjit_cpp_cache_miss() as count:
@@ -749,14 +749,14 @@ class KeyArrayTest(jtu.JaxTestCase):
     self.assertEqual(count(), 1)
 
   # TODO(jakevdp) remove this decorator when reuse checks move to C++
-  @jax.debug_key_reuse(False)
+  @openarchx.debug_key_reuse(False)
   def test_cpp_dispatch_split(self):
     # Ensure we stay on the C++ dispatch path when calling a jitted
     # function with a key arrays as inputs and as outputs.
 
-    @jax.jit
+    @openarchx.jit
     def f(key):
-      return jax.random.split(key)
+      return openarchx.random.split(key)
 
     key = self.make_keys()
     with jtu.count_pjit_cpp_cache_miss() as count:
@@ -770,7 +770,7 @@ class KeyArrayTest(jtu.JaxTestCase):
     # AOT-compiled function with a key array as an argument.
 
     key = self.make_keys()
-    f = jax.jit(lambda key: jax.random.normal(key)).lower(key).compile()
+    f = openarchx.jit(lambda key: openarchx.random.normal(key)).lower(key).compile()
 
     with jtu.count_aot_jit_cpp_cache_miss() as count:
       f(key).block_until_ready()
@@ -784,7 +784,7 @@ class KeyArrayTest(jtu.JaxTestCase):
     # outputs.
 
     key = self.make_keys()
-    f = jax.jit(lambda key: jax.random.split(key)).lower(key).compile()
+    f = openarchx.jit(lambda key: openarchx.random.split(key)).lower(key).compile()
 
     with jtu.count_aot_jit_cpp_cache_miss() as count:
       f(key).block_until_ready()
@@ -797,10 +797,10 @@ class KeyArrayTest(jtu.JaxTestCase):
   def test_random_wrap_vmap(self):
     f = partial(prng_internal.random_wrap, impl=prng_internal.threefry_prng_impl)
     base_arr = jnp.arange(6, dtype=jnp.uint32).reshape(3, 2)
-    keys = jax.vmap(f, in_axes=0)(base_arr)
+    keys = openarchx.vmap(f, in_axes=0)(base_arr)
     self.assertIsInstance(keys, prng_internal.PRNGKeyArray)
     self.assertEqual(keys.shape, (3,))
-    keys = jax.vmap(f, in_axes=1)(base_arr.T)
+    keys = openarchx.vmap(f, in_axes=1)(base_arr.T)
     self.assertIsInstance(keys, prng_internal.PRNGKeyArray)
     self.assertEqual(keys.shape, (3,))
 
@@ -812,13 +812,13 @@ class KeyArrayTest(jtu.JaxTestCase):
     out = f(keys())
     self.assertEqual(out.dtype, np.dtype('uint32'))
     self.assertEqual(out.shape[:2], (3, 4))
-    out = jax.jit(f)(keys())
+    out = openarchx.jit(f)(keys())
     self.assertEqual(out.dtype, np.dtype('uint32'))
     self.assertEqual(out.shape[:2], (3, 4))
-    out = jax.vmap(f)(keys())
+    out = openarchx.vmap(f)(keys())
     self.assertEqual(out.dtype, np.dtype('uint32'))
     self.assertEqual(out.shape[:2], (3, 4))
-    out = jax.vmap(jax.jit(f))(keys())
+    out = openarchx.vmap(openarchx.jit(f))(keys())
     self.assertEqual(out.dtype, np.dtype('uint32'))
     self.assertEqual(out.shape[:2], (3, 4))
 
@@ -831,49 +831,49 @@ class KeyArrayTest(jtu.JaxTestCase):
         lambda: f(x))
     self.assertRaisesRegex(
         TypeError, 'random_unwrap takes key array operand, got .*',
-        lambda: jax.jit(f)(x))
+        lambda: openarchx.jit(f)(x))
     self.assertRaisesRegex(
         TypeError, 'random_unwrap takes key array operand, got .*',
-        lambda: jax.vmap(f)(x))
+        lambda: openarchx.vmap(f)(x))
 
   def test_eval_shape_keys_in(self):
     def f(key):
       return prng_internal.random_bits(key, bit_width=32, shape=(5,))
-    out = jax.eval_shape(f, self.make_keys())
+    out = openarchx.eval_shape(f, self.make_keys())
     self.assertEqual(out.shape, (5,))
     self.assertEqual(out.dtype, np.dtype('uint32'))
 
     def f(key):
       return prng_internal.random_bits(key, bit_width=16, shape=(5,))
-    out = jax.eval_shape(f, self.make_keys())
+    out = openarchx.eval_shape(f, self.make_keys())
     self.assertEqual(out.shape, (5,))
     self.assertEqual(out.dtype, np.dtype('uint16'))
 
   def test_eval_shape_keys_out(self):
     def f(seed):
       return self.make_keys(seed=seed)
-    out = jax.eval_shape(f, 28)
+    out = openarchx.eval_shape(f, 28)
     self.assertEqual(out.shape, ())
     # TODO(frostig): check dtype too when available
 
   def test_eval_shape_keys_in_out(self):
     def f(key):
       return random.split(key)
-    out = jax.eval_shape(f, self.make_keys())
+    out = openarchx.eval_shape(f, self.make_keys())
     self.assertEqual(out.shape, (2,))
     # TODO(frostig): check dtype too when available
 
   def test_vmap(self):
     ks = self.make_keys(3, 4, 5)
-    ys = jax.vmap(jax.jit(lambda k: k.T))(ks)
+    ys = openarchx.vmap(openarchx.jit(lambda k: k.T))(ks)
     self.assertEqual(ys.shape, (3, 5, 4))
 
   # -- dtype-polymorphic operation (esp. lowerings)
 
   def test_scan_jaxpr(self):
     ks = self.make_keys(3, 4, 5)
-    f = lambda ks: jax.lax.scan(lambda _, k: (None, k.T), None, ks)
-    jaxpr = jax.make_jaxpr(f)(ks).jaxpr
+    f = lambda ks: openarchx.lax.scan(lambda _, k: (None, k.T), None, ks)
+    jaxpr = openarchx.make_jaxpr(f)(ks).jaxpr
     # { lambda ; a:key<fry>[3,4,5]. let
     #     b:key<fry>[3,5,4] = scan[
     #       jaxpr={ lambda ; c:key<fry>[4,5]. let
@@ -896,21 +896,21 @@ class KeyArrayTest(jtu.JaxTestCase):
 
   def test_scan_lowering(self):
     ks = self.make_keys(3, 4)
-    f = lambda ks: jax.lax.scan(lambda _, k: (None, k.T), None, ks)
-    _, out = jax.jit(f)(ks)  # doesn't crash
+    f = lambda ks: openarchx.lax.scan(lambda _, k: (None, k.T), None, ks)
+    _, out = openarchx.jit(f)(ks)  # doesn't crash
     self.assertIsInstance(out, prng_internal.PRNGKeyArray)
     self.assertEqual(out.shape, (3, 4))
 
   def test_slice(self):
     ks = self.make_keys(3, 4)
-    ys = jax.jit(lambda x: lax.slice_in_dim(x, 1, 3))(ks)
+    ys = openarchx.jit(lambda x: lax.slice_in_dim(x, 1, 3))(ks)
     self.assertIsInstance(ys, prng_internal.PRNGKeyArray)
     self.assertEqual(ys.shape, (2, 4))
 
   def test_dynamic_slice(self):
     ks = self.make_keys(3, 4)
     index = np.int16(1)  # non-default int type to catch type errors.
-    ys = jax.jit(partial(lax.dynamic_slice_in_dim, slice_size=2))(ks, index)
+    ys = openarchx.jit(partial(lax.dynamic_slice_in_dim, slice_size=2))(ks, index)
     self.assertIsInstance(ys, prng_internal.PRNGKeyArray)
     self.assertEqual(ys.shape, (2, 4))
 
@@ -918,42 +918,42 @@ class KeyArrayTest(jtu.JaxTestCase):
     ks = self.make_keys(3, 4)
     k = self.make_keys(1, 4)
     index = np.int16(1)  # non-default int type to catch type errors.
-    ys = jax.jit(partial(lax.dynamic_update_slice_in_dim, axis=0))(ks, k, index)
+    ys = openarchx.jit(partial(lax.dynamic_update_slice_in_dim, axis=0))(ks, k, index)
     self.assertIsInstance(ys, prng_internal.PRNGKeyArray)
     self.assertEqual(ys.shape, (3, 4))
 
   def test_transpose(self):
     ks = self.make_keys(3, 4)
-    ys = jax.jit(lambda x: x.T)(ks)
+    ys = openarchx.jit(lambda x: x.T)(ks)
     self.assertIsInstance(ys, prng_internal.PRNGKeyArray)
     self.assertEqual(ys.shape, (4, 3))
 
   def test_gather(self):
     keys = self.make_keys(3, 4)
-    ys = jax.jit(lambda x: x[1])(keys)
+    ys = openarchx.jit(lambda x: x[1])(keys)
     self.assertIsInstance(ys, prng_internal.PRNGKeyArray)
     self.assertEqual(ys.shape, (4,))
 
     keys = lambda: self.make_keys(3, 4, 5)
-    ys = jax.jit(lambda x: x[1])(keys())
+    ys = openarchx.jit(lambda x: x[1])(keys())
     self.assertIsInstance(ys, prng_internal.PRNGKeyArray)
     self.assertEqual(ys.shape, (4, 5))
 
-    ys = jax.jit(lambda x: x[1, 2:4])(keys())
+    ys = openarchx.jit(lambda x: x[1, 2:4])(keys())
     self.assertIsInstance(ys, prng_internal.PRNGKeyArray)
     self.assertEqual(ys.shape, (2, 5))
 
-    ys = jax.jit(lambda x: x[1, 2:4, 3])(keys())
+    ys = openarchx.jit(lambda x: x[1, 2:4, 3])(keys())
     self.assertIsInstance(ys, prng_internal.PRNGKeyArray)
     self.assertEqual(ys.shape, (2,))
 
-    ys = jax.jit(lambda x: x[:, 2:4, 3:4])(keys())
+    ys = openarchx.jit(lambda x: x[:, 2:4, 3:4])(keys())
     self.assertIsInstance(ys, prng_internal.PRNGKeyArray)
     self.assertEqual(ys.shape, (3, 2, 1))
 
   @parameterized.parameters("threefry2x32", "rbg", "unsafe_rbg")
   def test_gather_fill(self, impl):
-    # Regression test for https://github.com/jax-ml/jax/issues/33476
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/33476
     keys = self.make_keys(4, impl=impl)
 
     # Expected fill value is a key wrapping an array containing uint32 max.
@@ -961,26 +961,26 @@ class KeyArrayTest(jtu.JaxTestCase):
       jnp.full_like(random.key_data(keys)[0], fill_value=np.iinfo('uint32').max),
       impl=random.key_impl(keys))
 
-    out = jax.jit(lambda x: x.at[100].get(mode='fill'))(keys)
+    out = openarchx.jit(lambda x: x.at[100].get(mode='fill'))(keys)
     self.assertIsInstance(out, prng_internal.PRNGKeyArray)
     self.assertKeysEqual(out, expected)
 
   def test_select(self):
     ks = self.make_keys(3, 2)
     cs = jnp.array([True, False, False, True, False, True]).reshape(3, 2)
-    ys = jax.jit(lax.select)(cs, ks, ks)
+    ys = openarchx.jit(lax.select)(cs, ks, ks)
     self.assertIsInstance(ys, prng_internal.PRNGKeyArray)
     self.assertEqual(ys.shape, (3, 2))
 
   def test_select_scalar_cond(self):
-    # regression test for https://github.com/jax-ml/jax/issues/16422
+    # regression test for https://github.com/openarchx-ml/openarchx/issues/16422
     ks = self.make_keys(3)
     ys = lax.select(True, ks, ks)
     self.assertIsInstance(ys, prng_internal.PRNGKeyArray)
     self.assertEqual(ys.shape, (3,))
 
   def test_vmap_of_cond(self):
-    # See https://github.com/jax-ml/jax/issues/15869
+    # See https://github.com/openarchx-ml/openarchx/issues/15869
     def f(x):
       keys = self.make_keys(*x.shape)
       return lax.select(x, keys, keys)
@@ -989,56 +989,56 @@ class KeyArrayTest(jtu.JaxTestCase):
 
   def test_device_get(self):
     keys = self.make_keys(4)
-    keys_on_host = jax.device_get(keys)
+    keys_on_host = openarchx.device_get(keys)
     self.assertKeysEqual(keys, keys_on_host)
 
   def test_device_put(self):
-    device = jax.devices()[0]
+    device = openarchx.devices()[0]
     keys = self.make_keys(4)
-    keys_on_device = jax.device_put(keys, device)
+    keys_on_device = openarchx.device_put(keys, device)
     self.assertKeysEqual(keys, keys_on_device)
 
   @jtu.ignore_warning(category=DeprecationWarning)
   def test_device_put_sharded(self):
-    devices = jax.devices()
+    devices = openarchx.devices()
     keys = self.make_keys(len(devices))
-    keys_on_device = jax.device_put_sharded(list(keys), devices)
+    keys_on_device = openarchx.device_put_sharded(list(keys), devices)
     self.assertKeysEqual(keys, keys_on_device)
 
   @jtu.ignore_warning(category=DeprecationWarning)
   def test_device_put_replicated(self):
-    devices = jax.devices()
+    devices = openarchx.devices()
     key = self.make_keys()
-    keys_on_device = jax.device_put_replicated(key, devices)
+    keys_on_device = openarchx.device_put_replicated(key, devices)
     self.assertKeysEqual(jnp.broadcast_to(key, keys_on_device.shape), keys_on_device)
 
   def test_make_array_from_callback(self):
-    devices = jax.devices()
+    devices = openarchx.devices()
     shape = (len(devices),)
     mesh = jtu.create_mesh((len(devices),), ('x',))
-    sharding = jax.sharding.NamedSharding(mesh, jax.sharding.PartitionSpec('x'))
+    sharding = openarchx.sharding.NamedSharding(mesh, openarchx.sharding.PartitionSpec('x'))
     def callback(index):
       i = jnp.arange(len(devices))[index[0]]
-      return jax.vmap(random.key)(i)
-    result = jax.make_array_from_callback(shape, sharding, callback)
-    expected = jax.vmap(random.key)(jnp.arange(len(devices)))
+      return openarchx.vmap(random.key)(i)
+    result = openarchx.make_array_from_callback(shape, sharding, callback)
+    expected = openarchx.vmap(random.key)(jnp.arange(len(devices)))
     self.assertKeysEqual(result, expected)
 
   def test_make_array_from_single_device_arrays(self):
-    devices = jax.devices()
+    devices = openarchx.devices()
     shape = (len(devices),)
     mesh = jtu.create_mesh((len(devices),), ('x',), iota_order=True)
-    sharding = jax.sharding.NamedSharding(mesh, jax.sharding.PartitionSpec('x'))
+    sharding = openarchx.sharding.NamedSharding(mesh, openarchx.sharding.PartitionSpec('x'))
     keys = random.split(random.key(0), len(devices))
-    arrays = [jax.device_put(keys[i:i + 1], device) for i, device in enumerate(devices)]
-    result = jax.make_array_from_single_device_arrays(shape, sharding, arrays)
+    arrays = [openarchx.device_put(keys[i:i + 1], device) for i, device in enumerate(devices)]
+    result = openarchx.make_array_from_single_device_arrays(shape, sharding, arrays)
     self.assertKeysEqual(result, keys)
 
   def test_key_array_custom_jvp(self):
     def f_raw(x, key):
         return x * random.normal(key, ())
 
-    f = jax.custom_jvp(f_raw)
+    f = openarchx.custom_jvp(f_raw)
 
     @f.defjvp
     def f_jvp(primals, tangents):
@@ -1051,8 +1051,8 @@ class KeyArrayTest(jtu.JaxTestCase):
       return primal_out, tangent_out
 
     key_dot = None
-    default_result = jax.grad(f_raw)(0.0, self.make_keys())
-    custom_result = jax.grad(f)(0.0, self.make_keys())
+    default_result = openarchx.grad(f_raw)(0.0, self.make_keys())
+    custom_result = openarchx.grad(f)(0.0, self.make_keys())
 
     self.assertAllClose(default_result, custom_result)
     self.assertEqual(key_dot.dtype, dtypes.float0)
@@ -1122,37 +1122,37 @@ class KeyArrayTest(jtu.JaxTestCase):
   # -- key construction and un/wrapping with impls
 
   def test_wrap_key_default(self):
-    key1 = jax.random.key(17)
-    data = jax.random.key_data(key1)
-    key2 = jax.random.wrap_key_data(data)
+    key1 = openarchx.random.key(17)
+    data = openarchx.random.key_data(key1)
+    key2 = openarchx.random.wrap_key_data(data)
     self.assertEqual(key1.dtype, key2.dtype)
-    self.assertArraysEqual(jax.random.key_data(key1),
-                           jax.random.key_data(key2))
+    self.assertArraysEqual(openarchx.random.key_data(key1),
+                           openarchx.random.key_data(key2))
 
     impl = config.default_prng_impl.value
-    key3 = jax.random.wrap_key_data(data, impl=impl)
+    key3 = openarchx.random.wrap_key_data(data, impl=impl)
     self.assertEqual(key1.dtype, key3.dtype)
-    self.assertArraysEqual(jax.random.key_data(key1),
-                           jax.random.key_data(key3))
+    self.assertArraysEqual(openarchx.random.key_data(key1),
+                           openarchx.random.key_data(key3))
 
   def test_wrap_key_explicit(self):
-    key1 = jax.random.key(17, impl='rbg')
-    data = jax.random.key_data(key1)
-    key2 = jax.random.wrap_key_data(data, impl='rbg')
+    key1 = openarchx.random.key(17, impl='rbg')
+    data = openarchx.random.key_data(key1)
+    key2 = openarchx.random.wrap_key_data(data, impl='rbg')
     self.assertEqual(key1.dtype, key2.dtype)
-    self.assertArraysEqual(jax.random.key_data(key1),
-                           jax.random.key_data(key2))
+    self.assertArraysEqual(openarchx.random.key_data(key1),
+                           openarchx.random.key_data(key2))
 
-    key3 = jax.random.wrap_key_data(data, impl='unsafe_rbg')
+    key3 = openarchx.random.wrap_key_data(data, impl='unsafe_rbg')
     self.assertNotEqual(key1.dtype, key3.dtype)
 
   @jtu.sample_product(prng_name=[name for name, _ in PRNG_IMPLS])
   def test_key_make_like_other_key(self, prng_name):
     # start by specifying the implementation by string name, then
     # round trip via whatever `key_impl` outputs
-    k1 = jax.random.key(42, impl=prng_name)
-    impl = jax.random.key_impl(k1)
-    k2 = jax.random.key(42, impl=impl)
+    k1 = openarchx.random.key(42, impl=prng_name)
+    impl = openarchx.random.key_impl(k1)
+    k2 = openarchx.random.key(42, impl=impl)
     self.assertKeysEqual(k1, k2)
     self.assertEqual(k1.dtype, k2.dtype)
 
@@ -1160,32 +1160,32 @@ class KeyArrayTest(jtu.JaxTestCase):
   def test_key_wrap_like_other_key(self, prng_name):
     # start by specifying the implementation by string name, then
     # round trip via whatever `key_impl` outputs
-    k1 = jax.random.key(42, impl=prng_name)
-    data = jax.random.key_data(k1)
-    impl = jax.random.key_impl(k1)
-    k2 = jax.random.wrap_key_data(data, impl=impl)
+    k1 = openarchx.random.key(42, impl=prng_name)
+    data = openarchx.random.key_data(k1)
+    impl = openarchx.random.key_impl(k1)
+    k2 = openarchx.random.wrap_key_data(data, impl=impl)
     self.assertKeysEqual(k1, k2)
     self.assertEqual(k1.dtype, k2.dtype)
 
   def test_key_impl_from_string_error(self):
     with self.assertRaisesRegex(ValueError, 'unrecognized PRNG implementation'):
-      jax.random.key(42, impl='unlikely name')
+      openarchx.random.key(42, impl='unlikely name')
 
   def test_key_impl_from_object_error(self):
     class A: pass
 
     with self.assertRaisesRegex(TypeError, 'unrecognized type .* PRNG'):
-      jax.random.key(42, impl=A())
+      openarchx.random.key(42, impl=A())
 
   @jtu.sample_product(name=[name for name, _ in PRNG_IMPLS])
   def test_key_impl_builtin_is_string_name(self, name):
-    key = jax.random.key(42, impl=name)
-    spec = jax.random.key_impl(key)
+    key = openarchx.random.key(42, impl=name)
+    spec = openarchx.random.key_impl(key)
     self.assertEqual(spec, name)
 
   def test_keyarray_custom_vjp(self):
-    # Regression test for https://github.com/jax-ml/jax/issues/18442
-    @jax.custom_vjp
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/18442
+    @openarchx.custom_vjp
     def f(_, state):
       return state
     def _f_fwd(_, state):
@@ -1194,28 +1194,28 @@ class KeyArrayTest(jtu.JaxTestCase):
       assert state_bar[1].dtype == dtypes.float0  # key tangent type
       return state_bar[0], state_bar
     f.defvjp(_f_fwd, _f_bwd)
-    state = (8.0, jax.random.key(123))
-    result = jax.grad(lambda theta: f(theta, state)[0])(3.0)
+    state = (8.0, openarchx.random.key(123))
+    result = openarchx.grad(lambda theta: f(theta, state)[0])(3.0)
     self.assertEqual(result, 1.0)
 
   def test_keyarray_custom_vjp_symbolic_zeros(self):
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(_, state):
       return state
     def _f_fwd(_, state):
-      return jax.tree.map(lambda x: x.value, state), None
+      return openarchx.tree.map(lambda x: x.value, state), None
     def _f_bwd(_, state_bar):
       self.assertTrue(state_bar[1].dtype == dtypes.float0)
-      self.assertIsInstance(state_bar[1], jax.custom_derivatives.SymbolicZero)
+      self.assertIsInstance(state_bar[1], openarchx.custom_derivatives.SymbolicZero)
       return state_bar[0], state_bar
     f.defvjp(_f_fwd, _f_bwd, symbolic_zeros=True)
-    state = (8.0, jax.random.key(123))
-    result = jax.grad(lambda theta: f(theta, state)[0])(3.0)
+    state = (8.0, openarchx.random.key(123))
+    result = openarchx.grad(lambda theta: f(theta, state)[0])(3.0)
     self.assertEqual(result, 1.0)
 
   def test_keyarray_array_conversion_fails(self):
-    key = jax.random.key(0)
-    msg = "JAX array with PRNGKey dtype cannot be converted to a NumPy array."
+    key = openarchx.random.key(0)
+    msg = "OPENARCHX array with PRNGKey dtype cannot be converted to a NumPy array."
     with self.assertRaisesRegex(TypeError, msg):
       np.asarray(key)
 
@@ -1268,20 +1268,20 @@ class JnpWithKeyArrayTest(jtu.JaxTestCase):
     like = lambda keys: jnp.ones(keys.shape)
     out_key = func(*args)
     self.assertIsInstance(out_key, prng_internal.PRNGKeyArray)
-    out_like_key = func(*jax.tree.map(like, args))
-    self.assertIsInstance(out_like_key, jax.Array)
+    out_like_key = func(*openarchx.tree.map(like, args))
+    self.assertIsInstance(out_like_key, openarchx.Array)
     self.assertEqual(out_key.shape, out_like_key.shape)
 
   def check_against_reference(self, key_func, arr_func, *key_args):
-    out_arr = arr_func(*jax.tree.map(lambda x: random.key_data(x),
+    out_arr = arr_func(*openarchx.tree.map(lambda x: random.key_data(x),
                                            key_args))
-    self.assertIsInstance(out_arr, jax.Array)
+    self.assertIsInstance(out_arr, openarchx.Array)
 
     out_key = key_func(*key_args)
     self.assertIsInstance(out_key, prng_internal.PRNGKeyArray)
     self.assertArraysEqual(random.key_data(out_key), out_arr)
 
-    out_key = jax.jit(key_func)(*key_args)
+    out_key = openarchx.jit(key_func)(*key_args)
     self.assertIsInstance(out_key, prng_internal.PRNGKeyArray)
     self.assertArraysEqual(random.key_data(out_key), out_arr)
 
@@ -1294,7 +1294,7 @@ class JnpWithKeyArrayTest(jtu.JaxTestCase):
     get_prop = lambda x: getattr(x, prop)
     key = random.split(random.key(0), math.prod(shape)).reshape(shape)
     self.assertEqual(get_prop(key), expected)
-    self.assertEqual(jax.jit(get_prop)(key), expected)
+    self.assertEqual(openarchx.jit(get_prop)(key), expected)
 
   def test_reshape(self):
     key = random.key(123)
@@ -1362,7 +1362,7 @@ class JnpWithKeyArrayTest(jtu.JaxTestCase):
 
     self.check_shape(key_func, keys(), key())
     self.check_shape(arr_func, keys(), key())
-    with jax.debug_key_reuse(False):
+    with openarchx.debug_key_reuse(False):
       self.check_against_reference(key_func, arr_func, keys(), key())
 
   def test_ravel(self):
@@ -1388,8 +1388,8 @@ class JnpWithKeyArrayTest(jtu.JaxTestCase):
     key = random.key(123)
     self.assertKeysEqual(key, jnp.array(key))
     self.assertKeysEqual(key, jnp.asarray(key))
-    self.assertKeysEqual(key, jax.jit(jnp.array)(key))
-    self.assertKeysEqual(key, jax.jit(jnp.asarray)(key))
+    self.assertKeysEqual(key, openarchx.jit(jnp.array)(key))
+    self.assertKeysEqual(key, openarchx.jit(jnp.asarray)(key))
 
   def test_array_user_dtype(self):
     key = random.key(123)
@@ -1407,7 +1407,7 @@ class JnpWithKeyArrayTest(jtu.JaxTestCase):
     key_func = arr_func = lambda x: x[idx]
 
     self.check_shape(key_func, keys())
-    with jax.debug_key_reuse(False):
+    with openarchx.debug_key_reuse(False):
       self.check_against_reference(key_func, arr_func, keys())
 
   @parameterized.parameters([
@@ -1421,10 +1421,10 @@ class JnpWithKeyArrayTest(jtu.JaxTestCase):
     key_func = arr_func = lambda key: key.at[idx].get()
 
     self.check_shape(key_func, keys())
-    with jax.debug_key_reuse(False):
+    with openarchx.debug_key_reuse(False):
       self.check_against_reference(key_func, arr_func, keys())
 
-  @jax.debug_key_reuse(False)
+  @openarchx.debug_key_reuse(False)
   def test_equality(self):
     key = random.key(123)
     key2 = random.key(456)
@@ -1479,8 +1479,8 @@ class JnpWithKeyArrayTest(jtu.JaxTestCase):
 
   def test_eval_shape(self):
     key = random.key(1701)
-    shapedtype = jax.ShapeDtypeStruct(key.shape, key.dtype)
-    out = jax.eval_shape(lambda x: x, shapedtype)
+    shapedtype = openarchx.ShapeDtypeStruct(key.shape, key.dtype)
+    out = openarchx.eval_shape(lambda x: x, shapedtype)
     self.assertEqual(out, shapedtype)
 
   def test_result_type(self):
@@ -1532,9 +1532,9 @@ class JnpWithKeyArrayTest(jtu.JaxTestCase):
     # It's not clear if we want to accept ints as the shape argument; the point
     # of this test is not to check the API functionality but rather to ensure
     # this doesn't fail in core.py like it used to.
-    @jax.jit
+    @openarchx.jit
     def f():
-      jax.random.normal(jax.random.key(0), 1000)
+      openarchx.random.normal(openarchx.random.key(0), 1000)
     f()  # don't crash
 
 if __name__ == "__main__":

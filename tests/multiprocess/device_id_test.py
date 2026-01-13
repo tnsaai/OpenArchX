@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors.
+# Copyright 2025 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -12,9 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import jax
-from jax._src import test_multiprocess as jt_multiprocess
-from jax._src import test_util as jtu
+import openarchx
+from openarchx._src import test_multiprocess as jt_multiprocess
+from openarchx._src import test_util as jtu
 
 
 class DeviceIdTest(jt_multiprocess.MultiProcessTest):
@@ -24,57 +24,57 @@ class DeviceIdTest(jt_multiprocess.MultiProcessTest):
     # process index.
     if not jtu.test_device_matches(["tpu"]):
       self.assertEqual(
-          jax.process_index(),
+          openarchx.process_index(),
           jt_multiprocess.MULTIPROCESS_TEST_WORKER_ID.value,
       )
     self.assertLen(
-        jax.devices(),
-        jt_multiprocess.NUM_PROCESSES.value * jax.local_device_count(),
+        openarchx.devices(),
+        jt_multiprocess.NUM_PROCESSES.value * openarchx.local_device_count(),
     )
     self.assertEqual(
-        jax.local_devices()[0].process_index,
-        jax.process_index(),
+        openarchx.local_devices()[0].process_index,
+        openarchx.process_index(),
     )
 
   def testPrimitive(self):
-    with jax.default_device(jax.local_devices(backend="cpu")[0]):
-      self.assertEqual(2, jax.lax.neg(jax.lax.neg(2)))
+    with openarchx.default_device(openarchx.local_devices(backend="cpu")[0]):
+      self.assertEqual(2, openarchx.lax.neg(openarchx.lax.neg(2)))
 
   def testJit(self):
     """Verifies that local computation works inside a distributed job."""
-    x = jax.device_put(1)
+    x = openarchx.device_put(1)
     self.assertEqual(x, 1)
-    y = jax.jit(lambda x: x + 1)(x)
+    y = openarchx.jit(lambda x: x + 1)(x)
     self.assertEqual(y, 2)
 
   # TODO(phawkins): this test CHECK-fails on TPU.
   @jtu.skip_on_devices("tpu")
   def testNonaddressableDeviceToDevicePut(self):
-    source_device = jax.local_devices(backend="cpu")[0]
-    x = jax.device_put(0, source_device)
-    for device in jax.devices():
-      if device.process_index != jax.process_index():
+    source_device = openarchx.local_devices(backend="cpu")[0]
+    x = openarchx.device_put(0, source_device)
+    for device in openarchx.devices():
+      if device.process_index != openarchx.process_index():
         with self.assertRaisesRegex(
             RuntimeError,
             "(Cannot copy array to non-addressable device.*|.*is not a local"
             " device.*)",
         ):
-          jax.device_put(x, device)
+          openarchx.device_put(x, device)
 
   def testDefaultDevicePlatformString(self):
-    with jax.default_device("cpu"):
-      result = jax.jit(lambda x: x + 1)(1)
+    with openarchx.default_device("cpu"):
+      result = openarchx.jit(lambda x: x + 1)(1)
     self.assertEqual(result.device.platform, "cpu")
-    self.assertEqual(result.device, jax.local_devices(backend="cpu")[0])
+    self.assertEqual(result.device, openarchx.local_devices(backend="cpu")[0])
 
-    result = jax.jit(lambda x: x + 1)(1)
-    self.assertEqual(result.device.platform, jax.default_backend())
-    self.assertEqual(result.device, jax.local_devices()[0])
+    result = openarchx.jit(lambda x: x + 1)(1)
+    self.assertEqual(result.device.platform, openarchx.default_backend())
+    self.assertEqual(result.device, openarchx.local_devices()[0])
 
   # def testCrossProcessReduceScatter(self):
   #   i = multiprocess_test.MULTIPROCESS_TEST_WORKER_ID.value
   #   n = multiprocess_test.NUM_PROCESSES.value
-  #   f = jax.pmap(
+  #   f = openarchx.pmap(
   #       lambda x: lax.psum_scatter(
   #           x,
   #           "i",

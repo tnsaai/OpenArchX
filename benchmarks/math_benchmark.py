@@ -1,4 +1,4 @@
-# Copyright 2023 The JAX Authors.
+# Copyright 2023 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -16,8 +16,8 @@
 import functools
 
 import google_benchmark as benchmark
-import jax
-import jax.numpy as jnp
+import openarchx
+import openarchx.numpy as jnp
 import numpy as np
 import os
 import sys
@@ -75,7 +75,7 @@ def jax_unary(state, **kwargs):
   op = kwargs['op']
   input0 = np.random.random(shape).astype(dtype)
   f = op
-  f_jitted = jax.jit(f)
+  f_jitted = openarchx.jit(f)
   f_jitted(input0).block_until_ready()
   while state:
     f_jitted(input0).block_until_ready()
@@ -130,7 +130,7 @@ def jax_binary_op(state, **kwargs):
   a = np.random.random([m, k]).astype(dtype)
   b = np.random.random([k, n]).astype(dtype)
   f = op
-  f_jitted = jax.jit(f)
+  f_jitted = openarchx.jit(f)
   f_jitted(a, b).block_until_ready()
   while state:
     f_jitted(a, b).block_until_ready()

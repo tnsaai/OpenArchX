@@ -1,4 +1,4 @@
-# Copyright 2021 The JAX Authors. All Rights Reserved.
+# Copyright 2021 The OPENARCHX Authors. All Rights Reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -20,11 +20,11 @@ import dataclasses
 from absl import logging
 from absl.testing import absltest
 from absl.testing import parameterized
-from jax._src import mesh as mesh_lib
-from jax._src import test_util
-from jax._src.sharding_impls import NamedSharding, PartitionSpec, local_to_global_shape
-from jax._src import mesh_utils
-from jax.sharding import Mesh  # pylint: disable=g-importing-member
+from openarchx._src import mesh as mesh_lib
+from openarchx._src import test_util
+from openarchx._src.sharding_impls import NamedSharding, PartitionSpec, local_to_global_shape
+from openarchx._src import mesh_utils
+from openarchx.sharding import Mesh  # pylint: disable=g-importing-member
 import numpy as np
 
 # pyformat: disable
@@ -52,7 +52,7 @@ class MockTpuDevice:
 
 def mock_tpu_devices(x, y, z, dev_kind, one_device_per_chip, num_slices=1,
                      reorder=False):
-  """Produce fake jax.devices() output for a TPU slice."""
+  """Produce fake openarchx.devices() output for a TPU slice."""
   assert x > 0 and y > 0 and z > 0
 
   cores_per_chip = 1 if one_device_per_chip else 2
@@ -130,75 +130,75 @@ def _validate_mocked_devices(devices, num_local_devices):
 
 
 def mock_1x1_devices():
-  """Hard-coded reproduction of jax.devices() output on v3-1x1."""
+  """Hard-coded reproduction of openarchx.devices() output on v3-1x1."""
   return mock_tpu_devices(1, 1, 1, 'TPU v3', False)
 
 
 def mock_2x2_devices():
-  """Hard-coded reproduction of jax.devices() output on v3-2x2."""
+  """Hard-coded reproduction of openarchx.devices() output on v3-2x2."""
   return mock_tpu_devices(2, 2, 1, 'TPU v3', False)
 
 
 def mock_4x4_devices():
-  """Hard-coded reproduction of jax.devices() output on v3-4x4."""
+  """Hard-coded reproduction of openarchx.devices() output on v3-4x4."""
   return mock_tpu_devices(4, 4, 1, 'TPU v3', False)
 
 
 def mock_8x8_devices(one_device_per_chip=False):
-  """Hard-coded reproduction of jax.devices() output on v3-8x8."""
+  """Hard-coded reproduction of openarchx.devices() output on v3-8x8."""
   return mock_tpu_devices(8, 8, 1, 'TPU v3', one_device_per_chip)
 
 
 def mock_1x2x1_devices(one_device_per_chip):
-  """Hard-coded reproduction of jax.devices() output on 2x2x1."""
+  """Hard-coded reproduction of openarchx.devices() output on 2x2x1."""
   return mock_tpu_devices(1, 2, 1, 'TPU v4', one_device_per_chip)
 
 
 def mock_2x2x1_devices(one_device_per_chip):
-  """Hard-coded reproduction of jax.devices() output on 2x2x1."""
+  """Hard-coded reproduction of openarchx.devices() output on 2x2x1."""
   return mock_tpu_devices(2, 2, 1, 'TPU v4', one_device_per_chip)
 
 
 def mock_2x2x4_devices(one_device_per_chip):
-  """Hard-coded reproduction of jax.devices() output on 2x2x4."""
+  """Hard-coded reproduction of openarchx.devices() output on 2x2x4."""
   return mock_tpu_devices(2, 2, 4, 'TPU v4', one_device_per_chip)
 
 
 def mock_4x4x4_devices(one_device_per_chip):
-  """Hard-coded reproduction of jax.devices() output on 4x4x4."""
+  """Hard-coded reproduction of openarchx.devices() output on 4x4x4."""
   return mock_tpu_devices(4, 4, 4, 'TPU v4', one_device_per_chip)
 
 
 def mock_4x4x8_devices(one_device_per_chip):
-  """Hard-coded reproduction of jax.devices() output on 4x4x8."""
+  """Hard-coded reproduction of openarchx.devices() output on 4x4x8."""
   return mock_tpu_devices(4, 4, 8, 'TPU v4', one_device_per_chip)
 
 
 def mock_8x8x8_devices(one_device_per_chip):
-  """Hard-coded reproduction of jax.devices() output on 8x8x8."""
+  """Hard-coded reproduction of openarchx.devices() output on 8x8x8."""
   return mock_tpu_devices(8, 8, 8, 'TPU v4', one_device_per_chip)
 
 
 def mock_4x8x8_devices(one_device_per_chip):
-  """Hard-coded reproduction of jax.devices() output on 4x8x8."""
+  """Hard-coded reproduction of openarchx.devices() output on 4x8x8."""
   return mock_tpu_devices(4, 8, 8, 'TPU v4', one_device_per_chip)
 
 
 def mock_4x8x16_devices(one_device_per_chip):
-  """Hard-coded reproduction of jax.devices() output on 4x8x16."""
+  """Hard-coded reproduction of openarchx.devices() output on 4x8x16."""
   return mock_tpu_devices(4, 8, 16, 'TPU v4', one_device_per_chip)
 
 
 def mock_8x8x16_devices(one_device_per_chip):
-  """Hard-coded reproduction of jax.devices() output on 8x8x16."""
+  """Hard-coded reproduction of openarchx.devices() output on 8x8x16."""
   return mock_tpu_devices(8, 8, 16, 'TPU v4', one_device_per_chip)
 
 def mock_4x2_v5e_devices(one_device_per_chip=True):
-  """Hard-coded reproduction of jax.devices() output on 4x2 v5e."""
+  """Hard-coded reproduction of openarchx.devices() output on 4x2 v5e."""
   return mock_tpu_devices(4, 2, 1, 'TPU v5 lite', one_device_per_chip)
 
 def mock_2x2x2_v5e_devices(one_device_per_chip=True):
-  """Hard-coded reproduction of jax.devices() output on 2x2x2 v5e."""
+  """Hard-coded reproduction of openarchx.devices() output on 2x2x2 v5e."""
   return mock_tpu_devices(2, 2, 2, 'TPU v5 lite', one_device_per_chip)
 
 

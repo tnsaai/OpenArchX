@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors.
+# Copyright 2025 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -15,17 +15,17 @@ import dataclasses
 from typing import Any
 
 from absl.testing import absltest
-import jax
-from jax import numpy as jnp
-from jax._src import core as jax_core
-from jax._src import test_util as jtu
-from jax._src.pallas.pipelining import pipeline_test_util as test_util
-from jax._src.pallas.pipelining import schedule_api
-from jax._src.state import types as state_types
+import openarchx
+from openarchx import numpy as jnp
+from openarchx._src import core as jax_core
+from openarchx._src import test_util as jtu
+from openarchx._src.pallas.pipelining import pipeline_test_util as test_util
+from openarchx._src.pallas.pipelining import schedule_api
+from openarchx._src.state import types as state_types
 import numpy as np
 
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 
 @dataclasses.dataclass(frozen=True)
@@ -93,7 +93,7 @@ class ApiTest(absltest.TestCase):
         eval_fn=test_util.print_stage,
     )
     ref = jnp.ones((128, 128), jnp.float32)
-    ref = jax.new_ref(ref)
+    ref = openarchx.new_ref(ref)
     with jtu.capture_stdout() as stdout:
       pipeline(ref, ref)
     output = stdout().strip().split("\n")

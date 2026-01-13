@@ -1,4 +1,4 @@
-# Copyright 2023 The JAX Authors.
+# Copyright 2023 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -19,13 +19,13 @@ from absl.testing import absltest
 from absl.testing import parameterized
 import numpy as np
 
-import jax
-import jax.numpy as jnp
-from jax.sharding import NamedSharding, PartitionSpec as P, SingleDeviceSharding
-from jax._src import config
-from jax._src import test_util as jtu
-from jax._src.util import safe_zip
-from jax.experimental.layout import with_layout_constraint, Format, Layout
+import openarchx
+import openarchx.numpy as jnp
+from openarchx.sharding import NamedSharding, PartitionSpec as P, SingleDeviceSharding
+from openarchx._src import config
+from openarchx._src import test_util as jtu
+from openarchx._src.util import safe_zip
+from openarchx.experimental.layout import with_layout_constraint, Format, Layout
 
 config.parse_flags_with_absl()
 jtu.request_cpu_devices(8)
@@ -48,10 +48,10 @@ class LayoutTest(jtu.JaxTestCase):
 
     np_inp1 = np.arange(math.prod(shape1)).reshape(shape1)
     np_inp2 = np.arange(math.prod(shape2)).reshape(shape2)
-    sds1 = jax.ShapeDtypeStruct(np_inp1.shape, np_inp1.dtype, sharding=s1)
-    sds2 = jax.ShapeDtypeStruct(np_inp2.shape, np_inp2.dtype, sharding=s2)
+    sds1 = openarchx.ShapeDtypeStruct(np_inp1.shape, np_inp1.dtype, sharding=s1)
+    sds2 = openarchx.ShapeDtypeStruct(np_inp2.shape, np_inp2.dtype, sharding=s2)
 
-    lowered_apply = jax.jit(apply, in_shardings=Format(Layout.AUTO),
+    lowered_apply = openarchx.jit(apply, in_shardings=Format(Layout.AUTO),
                             out_shardings=Format(Layout.AUTO)).lower(sds1, sds2)
     compiled_apply = lowered_apply.compile()
 
@@ -62,15 +62,15 @@ class LayoutTest(jtu.JaxTestCase):
       self.assertEqual(i.layout.major_to_minor,
                        o.layout.major_to_minor[::-1])
 
-    init_compiled = jax.jit(
+    init_compiled = openarchx.jit(
         init, out_shardings=arg_formats).lower(sds1, sds2).compile()
 
     for i, o in zip(init_compiled.input_formats[0],
                     init_compiled.output_formats):
       self.assertEqual(i, o)
 
-    arr1 = jax.device_put(np_inp1, s1)
-    arr2 = jax.device_put(np_inp2, s2)
+    arr1 = openarchx.device_put(np_inp1, s1)
+    arr2 = openarchx.device_put(np_inp2, s2)
 
     with jtu.count_aot_jit_cpp_cache_miss() as init_count:
       init_out = init_compiled(arr1, arr2)
@@ -103,13 +103,13 @@ class LayoutTest(jtu.JaxTestCase):
     shape = (4, 4, 2)
     np_inp = np.arange(math.prod(shape)).reshape(shape)
     s = NamedSharding(mesh, P('x', 'y'))
-    sds = jax.ShapeDtypeStruct(np_inp.shape, np_inp.dtype, sharding=s)
-    arr = jax.device_put(np_inp, s)
+    sds = openarchx.ShapeDtypeStruct(np_inp.shape, np_inp.dtype, sharding=s)
+    arr = openarchx.device_put(np_inp, s)
 
     def f(x):
       return x.T
 
-    lowered = jax.jit(f, in_shardings=None, out_shardings=None).lower(sds)
+    lowered = openarchx.jit(f, in_shardings=None, out_shardings=None).lower(sds)
     compiled = lowered.compile()
     out = compiled(arr)
 
@@ -122,7 +122,7 @@ class LayoutTest(jtu.JaxTestCase):
     self.assertArraysEqual(out, np_inp.T)
     self.assertEqual(out.sharding, NamedSharding(mesh, P(None, 'y', 'x')))
 
-    compiled_auto = jax.jit(f, in_shardings=Format(Layout.AUTO),
+    compiled_auto = openarchx.jit(f, in_shardings=Format(Layout.AUTO),
                             out_shardings=Format(Layout.AUTO)).lower(sds).compile()
     self.assertTupleEqual(
         compiled_auto.input_formats[0][0].layout.major_to_minor[::-1],
@@ -132,8 +132,8 @@ class LayoutTest(jtu.JaxTestCase):
         (0, 1, 2))
 
     with self.assertRaisesRegex(
-        ValueError, "jax.jit` does not accept device-local layouts directly"):
-      jax.jit(f, in_shardings=Layout.AUTO,
+        ValueError, "openarchx.jit` does not accept device-local layouts directly"):
+      openarchx.jit(f, in_shardings=Layout.AUTO,
               out_shardings=Layout.AUTO).lower(sds).compile()
 
   def test_in_layouts_out_layouts(self):
@@ -141,12 +141,12 @@ class LayoutTest(jtu.JaxTestCase):
     shape = (8, 8)
     np_inp = np.arange(math.prod(shape)).reshape(shape)
     s = NamedSharding(mesh, P('x', 'y'))
-    arr = jax.device_put(np_inp, s)
+    arr = openarchx.device_put(np_inp, s)
 
     def f(x):
       return x.T
 
-    compiled = jax.jit(f, in_shardings=Format(),
+    compiled = openarchx.jit(f, in_shardings=Format(),
                        out_shardings=Format(Layout.AUTO)).lower(arr).compile()
     self.assertTupleEqual(
         compiled.input_formats[0][0].layout.major_to_minor[::-1],
@@ -166,7 +166,7 @@ class LayoutTest(jtu.JaxTestCase):
     np_inp = np.arange(math.prod(shape)).reshape(shape)
     s = NamedSharding(mesh, P('x', 'y'))
 
-    compiled = jax.jit(lambda x: x.T, in_shardings=Format(Layout.AUTO, s),
+    compiled = openarchx.jit(lambda x: x.T, in_shardings=Format(Layout.AUTO, s),
                        out_shardings=Format(Layout.AUTO, s)).lower(np_inp).compile()
     out = compiled(np_inp)
     self.assertTupleEqual(
@@ -185,12 +185,12 @@ class LayoutTest(jtu.JaxTestCase):
 
     shape = (8, 2)
     inps = [np.arange(math.prod(shape)).reshape(shape)] * 6
-    compiled = jax.jit(f, in_shardings=Format(Layout.AUTO),
+    compiled = openarchx.jit(f, in_shardings=Format(Layout.AUTO),
                        out_shardings=Format(Layout.AUTO)).lower(*inps).compile()
     arg_formats, _ = compiled.input_formats
     out1, out2 = compiled(*inps)
 
-    compiled2 = jax.jit(f, in_shardings=arg_formats).lower(*inps).compile()
+    compiled2 = openarchx.jit(f, in_shardings=arg_formats).lower(*inps).compile()
     out3, out4 = compiled2(*inps)
 
     for l1, l2 in safe_zip(arg_formats, compiled2.input_formats[0]):
@@ -199,8 +199,8 @@ class LayoutTest(jtu.JaxTestCase):
     self.assertArraysEqual(out1, out3)
     self.assertArraysEqual(out2, out4)
 
-    arrs = [jax.device_put(i, l) for i, l in zip(inps, arg_formats)]
-    out5, out6 = jax.jit(f)(*arrs)
+    arrs = [openarchx.device_put(i, l) for i, l in zip(inps, arg_formats)]
+    out5, out6 = openarchx.jit(f)(*arrs)
     self.assertArraysEqual(out1, out5)
     self.assertArraysEqual(out2, out6)
 
@@ -209,18 +209,18 @@ class LayoutTest(jtu.JaxTestCase):
     shape = (8, 2)
     s = NamedSharding(mesh, P('x', 'y'))
     np_inp = np.arange(math.prod(shape)).reshape(shape)
-    arr1 = jax.device_put(np_inp, s)
-    arr2 = jax.device_put(np_inp, s)
+    arr1 = openarchx.device_put(np_inp, s)
+    arr2 = openarchx.device_put(np_inp, s)
     arrs = [arr1, arr2]
 
     def f(x, y):
       return x * 2
 
-    jf = jax.jit(f, in_shardings=Format(Layout.AUTO, s),
+    jf = openarchx.jit(f, in_shardings=Format(Layout.AUTO, s),
                  out_shardings=Format(Layout.AUTO, s))
     compiled = jf.lower(np_inp, np_inp).compile()
     arg_formats, _ = compiled.input_formats
-    arrs = [jax.device_put(i, l) for i, l in zip(arrs, arg_formats)]
+    arrs = [openarchx.device_put(i, l) for i, l in zip(arrs, arg_formats)]
     compiled(*arrs)
 
   def test_aot_layout_mismatch(self):
@@ -235,8 +235,8 @@ class LayoutTest(jtu.JaxTestCase):
     np_inp = np.arange(math.prod(shape)).reshape(shape)
     s = NamedSharding(mesh, P('x'))
 
-    sds = jax.ShapeDtypeStruct(np_inp.shape, np_inp.dtype, sharding=s)
-    arr = jax.device_put(np_inp, s)
+    sds = openarchx.ShapeDtypeStruct(np_inp.shape, np_inp.dtype, sharding=s)
+    arr = openarchx.device_put(np_inp, s)
 
     def f(x):
       return (x * 2).T
@@ -244,9 +244,9 @@ class LayoutTest(jtu.JaxTestCase):
     with self.assertRaisesRegex(
         ValueError,
         'Layout passed to jit does not match the layout on the respective arg'):
-      jax.jit(f, in_shardings=Format(Layout.AUTO)).lower(arr)
+      openarchx.jit(f, in_shardings=Format(Layout.AUTO)).lower(arr)
 
-    compiled = jax.jit(f, in_shardings=Format(Layout.AUTO),
+    compiled = openarchx.jit(f, in_shardings=Format(Layout.AUTO),
                        out_shardings=Format(Layout.AUTO)).lower(sds).compile()
 
     with self.assertRaisesRegex(
@@ -258,10 +258,10 @@ class LayoutTest(jtu.JaxTestCase):
   @jtu.ignore_warning(category=DeprecationWarning,
                       message="backend and device argument")
   def test_cpu_default_backend_layout(self):
-    inp = jax.device_put(np.ones((8, 8)), device=jax.devices('cpu')[0])
-    out_cpu = jax.jit(jnp.dot)(inp, inp)
+    inp = openarchx.device_put(np.ones((8, 8)), device=openarchx.devices('cpu')[0])
+    out_cpu = openarchx.jit(jnp.dot)(inp, inp)
 
-    jax.jit(jnp.dot, backend=jax.default_backend()).lower(
+    openarchx.jit(jnp.dot, backend=openarchx.default_backend()).lower(
         out_cpu, out_cpu).compile()  # doesn't crash
 
   def test_device_put_concrete_layout(self):
@@ -269,13 +269,13 @@ class LayoutTest(jtu.JaxTestCase):
     shape = (8, 128)
     np_inp = np.arange(math.prod(shape)).reshape(shape)
     s = NamedSharding(mesh, P('x', 'y'))
-    arr = jax.device_put(np_inp, s)
+    arr = openarchx.device_put(np_inp, s)
 
-    compiled = jax.jit(
+    compiled = openarchx.jit(
         lambda x: x * 2, out_shardings=Format(Layout.AUTO)).lower(arr).compile()
     col = compiled.output_formats
 
-    out = jax.device_put(np_inp, col)
+    out = openarchx.device_put(np_inp, col)
     self.assertEqual(out.format, col)
     self.assertArraysEqual(out, np_inp)
     for s in out.addressable_shards:
@@ -285,24 +285,24 @@ class LayoutTest(jtu.JaxTestCase):
   def test_device_put_non_concrete_layout_error(self):
     np_inp = np.arange(16).reshape(8, 2)
 
-    l1 = Format(Layout.AUTO, SingleDeviceSharding(jax.devices()[0]))
+    l1 = Format(Layout.AUTO, SingleDeviceSharding(openarchx.devices()[0]))
     with self.assertRaisesRegex(
         ValueError, 'sharding and layout.*should be concrete'):
-      jax.device_put(np_inp, l1)
+      openarchx.device_put(np_inp, l1)
 
     l2 = Format(Layout.AUTO)
     with self.assertRaisesRegex(
         ValueError, 'sharding and layout.*should be concrete'):
-      jax.device_put(np_inp, l2)
+      openarchx.device_put(np_inp, l2)
 
-    l3 = Format(None, SingleDeviceSharding(jax.devices()[0]))
-    out = jax.device_put(np_inp, l3)
+    l3 = Format(None, SingleDeviceSharding(openarchx.devices()[0]))
+    out = openarchx.device_put(np_inp, l3)
     self.assertArraysEqual(out, np_inp)
     self.assertTrue(out._committed)
 
   def invalid_layout_spec(self):
     x = np.arange(8)
-    compiled = jax.jit(lambda x: x).lower(x).compile()
+    compiled = openarchx.jit(lambda x: x).lower(x).compile()
     with self.assertRaisesRegex(
         ValueError, 'Sharding has to be concrete when layout.*'):
       Format(compiled.output_formats[0], None)
@@ -311,30 +311,30 @@ class LayoutTest(jtu.JaxTestCase):
     mesh = jtu.create_mesh((2, 1), ('x', 'y'))
     s = NamedSharding(mesh, P('x', 'y'))
     np_inp = np.arange(16).reshape(8, 2)
-    arr = jax.device_put(np_inp, s)
+    arr = openarchx.device_put(np_inp, s)
 
-    out_format = jax.jit(jnp.sin, out_shardings=Format(Layout.AUTO)).lower(
+    out_format = openarchx.jit(jnp.sin, out_shardings=Format(Layout.AUTO)).lower(
         arr).compile().output_formats
 
-    sds = jax.ShapeDtypeStruct(arr.shape, arr.dtype, sharding=out_format)
-    arg_format, _ = jax.jit(lambda x: x * 2).lower(sds).compile().input_formats
+    sds = openarchx.ShapeDtypeStruct(arr.shape, arr.dtype, sharding=out_format)
+    arg_format, _ = openarchx.jit(lambda x: x * 2).lower(sds).compile().input_formats
     self.assertEqual(arg_format[0], out_format)
 
     with self.assertRaisesRegex(
         TypeError,
         'Layout.AUTO` cannot be used in place of a device-local'
         ' layout in a `ShapeDtypeStruct`'):
-      jax.ShapeDtypeStruct(arr.shape, arr.dtype, sharding=Format(Layout.AUTO))
+      openarchx.ShapeDtypeStruct(arr.shape, arr.dtype, sharding=Format(Layout.AUTO))
 
   def test_make_array_from_callback(self):
     mesh = jtu.create_mesh((2, 1), ('x', 'y'))
     s = NamedSharding(mesh, P('x', 'y'))
     np_inp = np.arange(16).reshape(8, 2)
-    sds = jax.ShapeDtypeStruct(np_inp.shape, np_inp.dtype, sharding=s)
+    sds = openarchx.ShapeDtypeStruct(np_inp.shape, np_inp.dtype, sharding=s)
 
-    format = jax.jit(lambda x: x * 2).lower(sds).compile().output_formats
+    format = openarchx.jit(lambda x: x * 2).lower(sds).compile().output_formats
 
-    out = jax.make_array_from_callback(np_inp.shape, format,
+    out = openarchx.make_array_from_callback(np_inp.shape, format,
                                        lambda idx: np_inp[idx])
     self.assertArraysEqual(out, np_inp)
     self.assertEqual(out.format, format)
@@ -343,12 +343,12 @@ class LayoutTest(jtu.JaxTestCase):
         TypeError,
         '`Layout.AUTO` cannot be used in place of a device-local'
         ' layout'):
-      jax.make_array_from_callback(np_inp.shape, Format(Layout.AUTO, s),
+      openarchx.make_array_from_callback(np_inp.shape, Format(Layout.AUTO, s),
                                    lambda idx: np_inp[idx])
 
     with self.assertRaisesRegex(
-        TypeError, 'sharding should be an instance of `jax.sharding`'):
-      jax.make_array_from_callback(
+        TypeError, 'sharding should be an instance of `openarchx.sharding`'):
+      openarchx.make_array_from_callback(
           np_inp.shape, Format(None, None), lambda idx: np_inp[idx])
 
   def test_wsc_concrete_layout(self):
@@ -356,17 +356,17 @@ class LayoutTest(jtu.JaxTestCase):
     shape = (16, 128)
     s = NamedSharding(mesh, P('x'))
     np_inp = np.arange(math.prod(shape)).reshape(shape)
-    arr = jax.device_put(np_inp, s)
+    arr = openarchx.device_put(np_inp, s)
 
     # Create a custom layout instead of using `arr.layout` to test the API.
     custom_dll = Layout(major_to_minor=(0, 1))
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       y = x.T
       # Constrain `y` to the original layout of `arr` because without it,
       # the layout of `y` would be the transpose of `arr`.
-      return jax.lax.with_sharding_constraint(y, Format(custom_dll, s))
+      return openarchx.lax.with_sharding_constraint(y, Format(custom_dll, s))
 
     out = f(arr)
     self.assertEqual(out.format.layout.major_to_minor,
@@ -379,17 +379,17 @@ class LayoutTest(jtu.JaxTestCase):
     shape = (64, 128)
     s = NamedSharding(mesh, P('x'))
     inp = jnp.arange(math.prod(shape), dtype=jnp.bfloat16).reshape(shape)
-    arr = jax.device_put(inp, s)
+    arr = openarchx.device_put(inp, s)
 
     # Create a custom layout instead of using `arr.layout` to test the API.
     custom_dll = Layout(major_to_minor=(0, 1))
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       y = x.T
       # Constrain `y` to the original layout of `arr` because without it,
       # the layout of `y` would be the transpose of `arr`.
-      return jax.lax.with_sharding_constraint(y, Format(custom_dll, s))
+      return openarchx.lax.with_sharding_constraint(y, Format(custom_dll, s))
 
     out = f(arr)
     self.assertEqual(out.format.layout.major_to_minor,
@@ -401,9 +401,9 @@ class LayoutTest(jtu.JaxTestCase):
     shape = (8, 128)
     np_inp = np.arange(math.prod(shape)).reshape(shape)
     dll = Layout(major_to_minor=(1, 0))
-    s = SingleDeviceSharding(jax.devices()[0])
+    s = SingleDeviceSharding(openarchx.devices()[0])
 
-    out = jax.device_put(np_inp, Format(dll, s))
+    out = openarchx.device_put(np_inp, Format(dll, s))
     self.assertEqual(out.format.layout.major_to_minor,
                      dll.major_to_minor)
     self.assertArraysEqual(out, np_inp)
@@ -414,15 +414,15 @@ class LayoutTest(jtu.JaxTestCase):
     s = NamedSharding(mesh, P('x'))
     np_inp = np.arange(math.prod(shape)).reshape(shape)
     jnp_inp = jnp.arange(math.prod(shape)).reshape(shape)
-    arr = jax.device_put(np_inp, s)
+    arr = openarchx.device_put(np_inp, s)
 
     custom_format = Format(Layout(major_to_minor=(0, 1)), s)
-    out1 = jax.device_put(arr, custom_format)
+    out1 = openarchx.device_put(arr, custom_format)
 
-    with jax.set_mesh(mesh):
-      out2 = jax.device_put(arr, custom_format)
-      out3 = jax.device_put(jnp_inp, custom_format)
-      out4 = jax.device_put(np_inp, custom_format)
+    with openarchx.set_mesh(mesh):
+      out2 = openarchx.device_put(arr, custom_format)
+      out3 = openarchx.device_put(jnp_inp, custom_format)
+      out4 = openarchx.device_put(np_inp, custom_format)
 
     for o in [out1, out2, out3, out4]:
       self.assertArraysEqual(o, np_inp)
@@ -434,13 +434,13 @@ class LayoutTest(jtu.JaxTestCase):
     shape = (16, 128)
     s = NamedSharding(mesh, P('x'))
     np_inp = np.arange(math.prod(shape)).reshape(shape)
-    arr = jax.device_put(np_inp, s)
+    arr = openarchx.device_put(np_inp, s)
 
     def f(x):
       return x.T
 
     custom_dll = Layout(major_to_minor=(0, 1))
-    f = jax.jit(f, out_shardings=Format(custom_dll, s))
+    f = openarchx.jit(f, out_shardings=Format(custom_dll, s))
 
     out = f(arr)
     self.assertArraysEqual(out, np_inp.T)
@@ -449,10 +449,10 @@ class LayoutTest(jtu.JaxTestCase):
 
   def test_compatible_aval_error(self):
     custom_dll = Layout(major_to_minor=(0, 1, 2))
-    l = Format(custom_dll, SingleDeviceSharding(jax.devices()[0]))
+    l = Format(custom_dll, SingleDeviceSharding(openarchx.devices()[0]))
     inp = np.arange(8)
 
-    @jax.jit(in_shardings=l)
+    @openarchx.jit(in_shardings=l)
     def f(x):
       return x * 2
 
@@ -463,24 +463,24 @@ class LayoutTest(jtu.JaxTestCase):
 
   def test_incompatible_aval_error_device_put(self):
     custom_dll = Layout(major_to_minor=(0, 1, 2))
-    l = Format(custom_dll, SingleDeviceSharding(jax.devices()[0]))
+    l = Format(custom_dll, SingleDeviceSharding(openarchx.devices()[0]))
     inp = np.arange(8)
 
     with self.assertRaisesRegex(
         ValueError,
         '.*Length of major_to_minor and the rank of the value should match.*'):
-      jax.device_put(inp, l)
+      openarchx.device_put(inp, l)
 
   def test_concrete_layout_in_shardings(self):
     mesh = jtu.create_mesh((2, 2), ('x', 'y'))
     s = NamedSharding(mesh, P('x', 'y'))
     shape = (16, 128)
     np_inp = np.arange(math.prod(shape)).reshape(shape)
-    arr = jax.device_put(np_inp, s)
+    arr = openarchx.device_put(np_inp, s)
 
     custom_dll = Layout(major_to_minor=(0, 1))
 
-    @partial(jax.jit,
+    @partial(openarchx.jit,
              in_shardings=Format(custom_dll, s),
              out_shardings=Format(Layout.AUTO))
     def f(x):
@@ -493,7 +493,7 @@ class LayoutTest(jtu.JaxTestCase):
 
     custom_dll2 = Layout(major_to_minor=(1, 0))
 
-    @jax.jit(in_shardings=Format(custom_dll2, s))
+    @openarchx.jit(in_shardings=Format(custom_dll2, s))
     def g(x):
       return x.T
 
@@ -504,9 +504,9 @@ class LayoutTest(jtu.JaxTestCase):
 
   def test_in_layouts_jit_jnp_input(self):
     major_last_layout = Layout(major_to_minor=(1, 0))
-    sharding = jax.sharding.SingleDeviceSharding(jax.devices()[0])
+    sharding = openarchx.sharding.SingleDeviceSharding(openarchx.devices()[0])
 
-    f = jax.jit(lambda x: x + 1,
+    f = openarchx.jit(lambda x: x + 1,
                 in_shardings=Format(major_last_layout, sharding))
 
     arr = jnp.arange(8 * 128).reshape(8, 128)
@@ -532,9 +532,9 @@ class LayoutTest(jtu.JaxTestCase):
     np_inp = np.arange(math.prod(shape)).reshape(shape)
 
     custom_dll = Layout(major_to_minor=(0, 1))
-    arr = jax.device_put(np_inp, Format(custom_dll, s))
+    arr = openarchx.device_put(np_inp, Format(custom_dll, s))
 
-    @jax.jit(in_shardings=Format(custom_dll, s), donate_argnums=0)
+    @openarchx.jit(in_shardings=Format(custom_dll, s), donate_argnums=0)
     def f(x):
       return x
 
@@ -547,9 +547,9 @@ class LayoutTest(jtu.JaxTestCase):
     shape = (128, 16)
     np_inp = np.arange(math.prod(shape)).reshape(shape)
 
-    arr = jax.device_put(np_inp, s)
+    arr = openarchx.device_put(np_inp, s)
 
-    @jax.jit(out_shardings=Format(Layout.AUTO), donate_argnums=0)
+    @openarchx.jit(out_shardings=Format(Layout.AUTO), donate_argnums=0)
     def f(x):
       return x * x
 
@@ -564,9 +564,9 @@ class LayoutTest(jtu.JaxTestCase):
 
     custom_dll = Layout(major_to_minor=(0, 1))
     l = Format(custom_dll, s)
-    arr = jax.device_put(np_inp, l)
+    arr = openarchx.device_put(np_inp, l)
 
-    @jax.jit(in_shardings=l, out_shardings=l, donate_argnums=0)
+    @openarchx.jit(in_shardings=l, out_shardings=l, donate_argnums=0)
     def f(x):
       return x * x
 
@@ -584,18 +584,18 @@ class LayoutTest(jtu.JaxTestCase):
               else ((8, 128), (2, 1)))
     custom_dll1 = Layout(major_to_minor=(1, 0), tiling=tiling)
     l1 = Format(custom_dll1, s)
-    arr = jax.device_put(np_inp, s)
+    arr = openarchx.device_put(np_inp, s)
 
-    @jax.jit(out_shardings=l1, donate_argnums=0)
+    @openarchx.jit(out_shardings=l1, donate_argnums=0)
     def f(x):
       return x * x
 
-    sds = jax.ShapeDtypeStruct(np_inp.shape, np_inp.dtype, sharding=s)
+    sds = openarchx.ShapeDtypeStruct(np_inp.shape, np_inp.dtype, sharding=s)
     f.lower(sds).compile()(arr)
     self.assertFalse(arr.is_deleted())
 
   def test_donation_error_on_auto(self):
-    @jax.jit(donate_argnums=0, in_shardings=Format(Layout.AUTO))
+    @openarchx.jit(donate_argnums=0, in_shardings=Format(Layout.AUTO))
     def f(x):
       return x * 2
 
@@ -603,7 +603,7 @@ class LayoutTest(jtu.JaxTestCase):
         ValueError, ".*Did you mean to set the.*output layout.*AUTO.*"):
       f(jnp.arange(8))
 
-    @jax.jit(donate_argnums=0, out_shardings=Format(Layout.AUTO))
+    @openarchx.jit(donate_argnums=0, out_shardings=Format(Layout.AUTO))
     def g(x):
       return x * 2
 
@@ -616,13 +616,13 @@ class LayoutTest(jtu.JaxTestCase):
     s = NamedSharding(mesh, P('x', 'y'))
     shape = (16, 16)
     np_inp = np.arange(math.prod(shape)).reshape(shape)
-    arr = jax.device_put(np_inp, s)
+    arr = openarchx.device_put(np_inp, s)
 
     arr_m2m = arr.format.layout.major_to_minor
     custom_format = Format(Layout(major_to_minor=arr_m2m[::-1]), s)
-    arr2 = jax.device_put(np_inp, custom_format)
+    arr2 = openarchx.device_put(np_inp, custom_format)
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       return x @ x.T
 
@@ -639,16 +639,16 @@ class LayoutTest(jtu.JaxTestCase):
     s = NamedSharding(mesh, P('x', 'y'))
     shape = (16, 16)
     np_inp = np.arange(math.prod(shape)).reshape(shape)
-    arr = jax.device_put(np_inp, s)
+    arr = openarchx.device_put(np_inp, s)
     out_format = Format(arr.format.layout, s)
 
-    @jax.jit(out_shardings=out_format, donate_argnums=0)
+    @openarchx.jit(out_shardings=out_format, donate_argnums=0)
     def f(x):
       return x * 2
 
     lowered_text = f.lower(arr).as_text()
     self.assertIn('tf.aliasing_output = 0', lowered_text)
-    self.assertNotIn('jax.buffer_donor', lowered_text)
+    self.assertNotIn('openarchx.buffer_donor', lowered_text)
 
     out = f(arr)
     self.assertArraysEqual(out, np_inp * 2)
@@ -661,7 +661,7 @@ class LayoutTest(jtu.JaxTestCase):
     shape = (16, 128)
     s = NamedSharding(mesh, P('x'))
     np_inp = np.arange(math.prod(shape)).reshape(shape)
-    arr = jax.device_put(np_inp, s)
+    arr = openarchx.device_put(np_inp, s)
 
     # Create a custom layout instead of using `arr.layout` to test the API.
     custom_dll = Layout(major_to_minor=arr.format.layout.major_to_minor[::-1])
@@ -675,7 +675,7 @@ class LayoutTest(jtu.JaxTestCase):
 
     f(arr)  # doesn't crash
 
-    f = jax.jit(f)
+    f = openarchx.jit(f)
     out = f(arr)
     self.assertEqual(out.format.layout.major_to_minor,
                      custom_dll.major_to_minor)
@@ -691,7 +691,7 @@ class LayoutTest(jtu.JaxTestCase):
     shape = (16, 128)
     s = NamedSharding(mesh, P('x'))
     np_inp = np.arange(math.prod(shape)).reshape(shape)
-    arr = jax.device_put(np_inp, s)
+    arr = openarchx.device_put(np_inp, s)
 
     def f(x):
       y = x.T
@@ -700,7 +700,7 @@ class LayoutTest(jtu.JaxTestCase):
       y = with_layout_constraint(y, Layout(major_to_minor=(0,)))
       return y * 2
 
-    out = jax.jit(jax.vmap(f))(arr)
+    out = openarchx.jit(openarchx.vmap(f))(arr)
     self.assertEqual(out.format.layout.major_to_minor, (0, 1))
 
   def test_eval_shape_format(self):
@@ -711,35 +711,35 @@ class LayoutTest(jtu.JaxTestCase):
 
     custom_dll = Layout(major_to_minor=(0, 1))
     l = Format(custom_dll, s)
-    arr = jax.device_put(np_inp, l)
+    arr = openarchx.device_put(np_inp, l)
 
-    @jax.jit(in_shardings=l, out_shardings=l)
+    @openarchx.jit(in_shardings=l, out_shardings=l)
     def f(x):
       return x * x
 
-    out = jax.eval_shape(f, arr)
+    out = openarchx.eval_shape(f, arr)
     self.assertEqual(out.format, l)
     self.assertEqual(out.sharding, s)
 
   def test_valid_custom_layout_after_copy_across_clients(self):
-    if jax._src.lib.ifrt_version < 45:
+    if openarchx._src.lib.ifrt_version < 45:
       self.skipTest('Only works for JAX_IFRT_VERSION_NUMBER >= 45')
     if not jtu.test_device_matches(['tpu']):
       self.skipTest('Only works for TPU')
 
     custom_dll = Layout(major_to_minor=(1, 0))
 
-    cpu_sharding = jax.sharding.SingleDeviceSharding(
-        jax.local_devices(backend='cpu')[0])
+    cpu_sharding = openarchx.sharding.SingleDeviceSharding(
+        openarchx.local_devices(backend='cpu')[0])
     cpu_format = Format(custom_dll, cpu_sharding)
-    cpu_array = jax.device_put(np.ones((128, 8)), cpu_format)
+    cpu_array = openarchx.device_put(np.ones((128, 8)), cpu_format)
 
     mesh = jtu.create_mesh((1, 1), ('x', 'y'))
-    tpu_sharding = jax.sharding.NamedSharding(mesh, P())
+    tpu_sharding = openarchx.sharding.NamedSharding(mesh, P())
     tpu_format = Format(custom_dll, tpu_sharding)
 
-    copied_tpu_array = jax.device_put(cpu_array, tpu_format.sharding)
-    canonical_tpu_array = jax.device_put(np.ones((128, 8)), tpu_format)
+    copied_tpu_array = openarchx.device_put(cpu_array, tpu_format.sharding)
+    canonical_tpu_array = openarchx.device_put(np.ones((128, 8)), tpu_format)
     self.assertEqual(
         copied_tpu_array.format.layout, canonical_tpu_array.format.layout)
 
@@ -758,9 +758,9 @@ class LayoutTest(jtu.JaxTestCase):
     custom_dll = Layout(major_to_minor=(1, 0))
 
     mesh = jtu.create_mesh((1, 1), ('x', 'y'))
-    src_tpu_sharding = jax.sharding.NamedSharding(
+    src_tpu_sharding = openarchx.sharding.NamedSharding(
         mesh, P(), memory_kind=src_memory_kind)
-    dst_tpu_sharding = jax.sharding.NamedSharding(
+    dst_tpu_sharding = openarchx.sharding.NamedSharding(
         mesh, P(), memory_kind=dst_memory_kind)
 
     # TPU unpinned_host memories do not support custom layouts.
@@ -773,10 +773,10 @@ class LayoutTest(jtu.JaxTestCase):
     else:
       dst_tpu_format = Format(custom_dll, dst_tpu_sharding)
 
-    tpu_array = jax.device_put(np.ones((128, 8)), src_tpu_format)
+    tpu_array = openarchx.device_put(np.ones((128, 8)), src_tpu_format)
 
-    copied_tpu_array = jax.device_put(tpu_array, dst_tpu_sharding)
-    canonical_tpu_array = jax.device_put(np.ones((128, 8)), dst_tpu_format)
+    copied_tpu_array = openarchx.device_put(tpu_array, dst_tpu_sharding)
+    canonical_tpu_array = openarchx.device_put(np.ones((128, 8)), dst_tpu_format)
     self.assertEqual(
         copied_tpu_array.format.layout, canonical_tpu_array.format.layout)
 

@@ -1,4 +1,4 @@
-# Copyright 2018 The JAX Authors.
+# Copyright 2018 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -21,13 +21,13 @@ from absl.testing import absltest
 import numpy as np
 import scipy.stats as osp_stats
 
-import jax
-import jax.numpy as jnp
-from jax._src import test_util as jtu
-from jax.scipy import stats as lsp_stats
-from jax.scipy.special import expit
+import openarchx
+import openarchx.numpy as jnp
+from openarchx._src import test_util as jtu
+from openarchx.scipy import stats as lsp_stats
+from openarchx.scipy.special import expit
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 all_shapes = [(), (4,), (3, 4), (3, 1), (1, 4), (2, 1, 4)]
 one_and_two_dim_shapes = [(4,), (3, 4), (3, 1), (1, 4)]
@@ -308,7 +308,7 @@ class LaxBackedScipyStatsTests(jtu.JaxTestCase):
                             rtol={np.float32: 2e-3, np.float64: 1e-4})
 
   def testBetaLogPdfZero(self):
-    # Regression test for https://github.com/jax-ml/jax/issues/7645
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/7645
     a = b = 1.
     x = np.array([0., 1.])
     self.assertAllClose(
@@ -485,7 +485,7 @@ class LaxBackedScipyStatsTests(jtu.JaxTestCase):
       x, alpha = _normalize(x.astype('float64'), alpha)
 
       result = osp_stats.dirichlet.logpdf(x, alpha)
-      # if x.shape is (N, 1), scipy flattens the output, while JAX returns arrays
+      # if x.shape is (N, 1), scipy flattens the output, while OPENARCHX returns arrays
       # of a consistent rank. This check ensures the results have the same shape.
       return result if x.ndim == 1 else np.atleast_1d(result)
 
@@ -613,13 +613,13 @@ class LaxBackedScipyStatsTests(jtu.JaxTestCase):
       self._CompileAndCheck(lax_fun, args_maker)
 
   def testGammaLogPdfZero(self):
-    # Regression test for https://github.com/jax-ml/jax/issues/7256
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/7256
     self.assertAllClose(
       osp_stats.gamma.pdf(0.0, 1.0), lsp_stats.gamma.pdf(0.0, 1.0), atol=1E-6)
 
   def testGammaDebugNans(self):
-    # Regression test for https://github.com/jax-ml/jax/issues/24939
-    with jax.debug_nans(True):
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/24939
+    with openarchx.debug_nans(True):
       self.assertAllClose(
           osp_stats.gamma.pdf(0.0, 1.0, 1.0), lsp_stats.gamma.pdf(0.0, 1.0, 1.0)
       )
@@ -791,7 +791,7 @@ class LaxBackedScipyStatsTests(jtu.JaxTestCase):
       self._CompileAndCheck(lax_fun, args_maker)
 
   def testLogisticLogpdfOverflow(self):
-    # Regression test for https://github.com/jax-ml/jax/issues/10219
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/10219
     self.assertAllClose(
       np.array([-100, -100], np.float32),
       lsp_stats.logistic.logpdf(np.array([-100, 100], np.float32)),
@@ -936,7 +936,7 @@ class LaxBackedScipyStatsTests(jtu.JaxTestCase):
       self._CompileAndCheck(lax_fun, args_maker)
 
   def testNormSfNearZero(self):
-    # Regression test for https://github.com/jax-ml/jax/issues/17199
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/17199
     value = np.array(10, np.float32)
     self.assertAllClose(osp_stats.norm.sf(value).astype('float32'),
                         lsp_stats.norm.sf(value),
@@ -1386,7 +1386,7 @@ class LaxBackedScipyStatsTests(jtu.JaxTestCase):
       self._CompileAndCheck(lax_fun, args_maker, rtol=tol, atol=tol)
 
   def testBinomPmfOutOfRange(self):
-    # Regression test for https://github.com/jax-ml/jax/issues/19150
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/19150
     self.assertEqual(lsp_stats.binom.pmf(k=6.5, n=5, p=0.8), 0.0)
 
   def testBinomLogPmfZerokZeron(self):
@@ -1529,7 +1529,7 @@ class LaxBackedScipyStatsTests(jtu.JaxTestCase):
     cov = factor @ factor.transpose(0, 2, 1)
 
     result1 = lsp_stats.multivariate_normal.logpdf(x, mean, cov)
-    result2 = jax.vmap(lsp_stats.multivariate_normal.logpdf)(x, mean, cov)
+    result2 = openarchx.vmap(lsp_stats.multivariate_normal.logpdf)(x, mean, cov)
     self.assertArraysAllClose(result1, result2, check_dtypes=False)
 
 
@@ -1782,7 +1782,7 @@ class LaxBackedScipyStatsTests(jtu.JaxTestCase):
     method=[None, "scott", "silverman", 1.5, "callable"],
     func=[None, "evaluate", "logpdf", "pdf"],
   )
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def testKde(self, inshape, dtype, outsize, weights, method, func):
     if method == "callable":
       method = lambda kde: kde.neff ** -1./(kde.d+4)
@@ -1798,7 +1798,7 @@ class LaxBackedScipyStatsTests(jtu.JaxTestCase):
       return result.astype(dtype)
 
     def lax_fun(dataset, points, w):
-      w = jax.numpy.abs(w) if weights else None
+      w = openarchx.numpy.abs(w) if weights else None
       kde = lsp_stats.gaussian_kde(dataset, bw_method=method, weights=w)
       if func is None:
         result = kde(points)
@@ -1833,7 +1833,7 @@ class LaxBackedScipyStatsTests(jtu.JaxTestCase):
       return kde.integrate_gaussian(mean, covariance).astype(dtype)
 
     def lax_fun(dataset, weights):
-      kde = lsp_stats.gaussian_kde(dataset, weights=jax.numpy.abs(weights))
+      kde = lsp_stats.gaussian_kde(dataset, weights=openarchx.numpy.abs(weights))
       return kde.integrate_gaussian(mean, covariance)
 
     # Construct a random mean and positive definite covariance matrix
@@ -1863,7 +1863,7 @@ class LaxBackedScipyStatsTests(jtu.JaxTestCase):
       return kde.integrate_box_1d(-0.5, 1.5).astype(dtype)
 
     def lax_fun(dataset, weights):
-      kde = lsp_stats.gaussian_kde(dataset, weights=jax.numpy.abs(weights))
+      kde = lsp_stats.gaussian_kde(dataset, weights=openarchx.numpy.abs(weights))
       return kde.integrate_box_1d(-0.5, 1.5)
 
     rng = jtu.rand_default(self.rng())
@@ -1887,9 +1887,9 @@ class LaxBackedScipyStatsTests(jtu.JaxTestCase):
       return kde.integrate_kde(other).astype(dtype)
 
     def lax_fun(dataset, weights):
-      kde = lsp_stats.gaussian_kde(dataset, weights=jax.numpy.abs(weights))
+      kde = lsp_stats.gaussian_kde(dataset, weights=openarchx.numpy.abs(weights))
       other = lsp_stats.gaussian_kde(
-        dataset[..., :-3] + 0.1, weights=jax.numpy.abs(weights[:-3]))
+        dataset[..., :-3] + 0.1, weights=openarchx.numpy.abs(weights[:-3]))
       return kde.integrate_kde(other)
 
     rng = jtu.rand_default(self.rng())
@@ -1904,27 +1904,27 @@ class LaxBackedScipyStatsTests(jtu.JaxTestCase):
     shape=[(15,), (3, 15), (1, 12)],
     dtype=jtu.dtypes.floating,
   )
-  @jax.legacy_prng_key('allow')
+  @openarchx.legacy_prng_key('allow')
   def testKdeResampleShape(self, shape, dtype):
     def resample(key, dataset, weights, *, shape):
-      kde = lsp_stats.gaussian_kde(dataset, weights=jax.numpy.abs(weights))
+      kde = lsp_stats.gaussian_kde(dataset, weights=openarchx.numpy.abs(weights))
       return kde.resample(key, shape=shape)
 
     rng = jtu.rand_default(self.rng())
     args_maker = lambda: [
-      jax.random.PRNGKey(0), rng(shape, dtype), rng(shape[-1:], dtype)]
+      openarchx.random.PRNGKey(0), rng(shape, dtype), rng(shape[-1:], dtype)]
 
     ndim = shape[0] if len(shape) > 1 else 1
 
     func = partial(resample, shape=())
-    with jax.debug_key_reuse(False):
+    with openarchx.debug_key_reuse(False):
       self._CompileAndCheck(
         func, args_maker, rtol={np.float32: 3e-07, np.float64: 4e-15})
     result = func(*args_maker())
     assert result.shape == (ndim,)
 
     func = partial(resample, shape=(4,))
-    with jax.debug_key_reuse(False):
+    with openarchx.debug_key_reuse(False):
       self._CompileAndCheck(
         func, args_maker, rtol={np.float32: 3e-07, np.float64: 4e-15})
     result = func(*args_maker())
@@ -1934,23 +1934,23 @@ class LaxBackedScipyStatsTests(jtu.JaxTestCase):
     shape=[(15,), (1, 12)],
     dtype=jtu.dtypes.floating,
   )
-  @jax.legacy_prng_key('allow')
+  @openarchx.legacy_prng_key('allow')
   def testKdeResample1d(self, shape, dtype):
     rng = jtu.rand_default(self.rng())
     dataset = rng(shape, dtype)
-    weights = jax.numpy.abs(rng(shape[-1:], dtype))
+    weights = openarchx.numpy.abs(rng(shape[-1:], dtype))
     kde = lsp_stats.gaussian_kde(dataset, weights=weights)
-    samples = jax.numpy.squeeze(kde.resample(jax.random.PRNGKey(5), shape=(1000,)))
+    samples = openarchx.numpy.squeeze(kde.resample(openarchx.random.PRNGKey(5), shape=(1000,)))
 
     def cdf(x):
-      result = jax.vmap(partial(kde.integrate_box_1d, -np.inf))(x)
+      result = openarchx.vmap(partial(kde.integrate_box_1d, -np.inf))(x)
       # Manually casting to numpy in order to avoid type promotion error
       return np.array(result)
 
     self.assertGreater(osp_stats.kstest(samples, cdf).pvalue, 0.01)
 
   def testKdePyTree(self):
-    @jax.jit
+    @openarchx.jit
     def evaluate_kde(kde, x):
       return kde.evaluate(x)
 
@@ -1959,9 +1959,9 @@ class LaxBackedScipyStatsTests(jtu.JaxTestCase):
     dataset = rng((3, 15), dtype)
     x = rng((3, 12), dtype)
     kde = lsp_stats.gaussian_kde(dataset)
-    leaves, treedef = jax.tree.flatten(kde)
-    kde2 = jax.tree.unflatten(treedef, leaves)
-    jax.tree.map(lambda a, b: self.assertAllClose(a, b), kde, kde2)
+    leaves, treedef = openarchx.tree.flatten(kde)
+    kde2 = openarchx.tree.unflatten(treedef, leaves)
+    openarchx.tree.map(lambda a, b: self.assertAllClose(a, b), kde, kde2)
     self.assertAllClose(evaluate_kde(kde, x), kde.evaluate(x))
 
   @jtu.sample_product(
@@ -2004,7 +2004,7 @@ class LaxBackedScipyStatsTests(jtu.JaxTestCase):
     args_maker = lambda: [rng(shape, dtype)]
 
     def scipy_mode_wrapper(a, axis=0, nan_policy='propagate', keepdims=None):
-      """Wrapper to manage the shape discrepancies between scipy and jax"""
+      """Wrapper to manage the shape discrepancies between scipy and openarchx"""
       result = osp_stats.mode(a, axis=axis, nan_policy=nan_policy, keepdims=keepdims)
 
       if a.size != 0 and axis == None and keepdims == True:

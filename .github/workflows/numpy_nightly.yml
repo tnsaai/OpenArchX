@@ -1,7 +1,7 @@
 
-name: CI - jaxlib head with NumPy nightly
+name: CI - openarchxlib head with NumPy nightly
 # This workflow is used to build and test against NumPy nightly releases. We build ml_dtypes from
-# HEAD using the NumPy nightly ABI, then build jaxlib at head, and then finally run tests against
+# HEAD using the NumPy nightly ABI, then build openarchxlib at head, and then finally run tests against
 # NumPy nightly.
 
 on:
@@ -37,7 +37,7 @@ jobs:
       matrix:
             python: ["3.13",]
     container: "us-docker.pkg.dev/ml-oss-artifacts-published/ml-public-container/ml-build:latest"
-    name: "CI - jaxlib head with NumPy nightly"
+    name: "CI - openarchxlib head with NumPy nightly"
 
     env:
       JAXCI_HERMETIC_PYTHON_VERSION: "${{ matrix.python }}"
@@ -52,7 +52,7 @@ jobs:
       - name: Checkout ml_dtypes
         uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3
         with:
-          repository: jax-ml/ml_dtypes
+          repository: openarchx-ml/ml_dtypes
           ref: main
           path: ml_dtypes
           persist-credentials: false
@@ -79,10 +79,10 @@ jobs:
           git submodule update
           "$JAXCI_PYTHON" -m uv pip install . --no-build-isolation
           popd
-      - name: Build jax at HEAD
-        run: ./ci/build_artifacts.sh jax
-      - name: Build jaxlib at HEAD
-        run: ./ci/build_artifacts.sh jaxlib
+      - name: Build openarchx at HEAD
+        run: ./ci/build_artifacts.sh openarchx
+      - name: Build openarchxlib at HEAD
+        run: ./ci/build_artifacts.sh openarchxlib
       - name: Install test dependencies
         run: $JAXCI_PYTHON -m uv pip install -r build/test-requirements.txt
       - name: Run Pytest CPU tests

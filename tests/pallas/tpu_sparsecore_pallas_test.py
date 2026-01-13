@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors.
+# Copyright 2025 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -22,20 +22,20 @@ from absl.testing import absltest
 from absl.testing import parameterized
 import hypothesis as hp
 import hypothesis.strategies as hps
-import jax
-from jax import lax
-from jax._src import test_util as jtu
-from jax._src.pallas.mosaic import sc_core
-from jax._src.state import discharge as state_discharge
-from jax.experimental import pallas as pl
-from jax.experimental.pallas import tpu as pltpu
-from jax.experimental.pallas import tpu_sc as plsc
-import jax.numpy as jnp
+import openarchx
+from openarchx import lax
+from openarchx._src import test_util as jtu
+from openarchx._src.pallas.mosaic import sc_core
+from openarchx._src.state import discharge as state_discharge
+from openarchx.experimental import pallas as pl
+from openarchx.experimental.pallas import tpu as pltpu
+from openarchx.experimental.pallas import tpu_sc as plsc
+import openarchx.numpy as jnp
 import numpy as np
 
 
 jtu.setup_hypothesis()
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 
 class PallasSCTest(jtu.JaxTestCase):
@@ -107,7 +107,7 @@ class DebugPrintTest(PallasSCTest):
       pl.debug_print("Single float", debug_float)
       pl.debug_print("No values")
 
-    compiled_kernel = jax.jit(
+    compiled_kernel = openarchx.jit(
         kernel,
         compiler_options={
             "xla_tpu_enable_sc_log_recorder": "true",
@@ -115,7 +115,7 @@ class DebugPrintTest(PallasSCTest):
         },
     )
     with jtu.capture_stderr() as get_output:
-      jax.block_until_ready(compiled_kernel(x))
+      openarchx.block_until_ready(compiled_kernel(x))
     self.assertIn("Memref", get_output())
     self.assertIn("0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15", get_output())
     self.assertIn("Vector value", get_output())
@@ -159,7 +159,7 @@ class DebugPrintTest(PallasSCTest):
           pl.debug_print("Single float", debug_float)
           pl.debug_print("No values")
 
-    compiled_kernel = jax.jit(
+    compiled_kernel = openarchx.jit(
         kernel,
         compiler_options={
             "xla_tpu_enable_sc_log_recorder": "true",
@@ -168,7 +168,7 @@ class DebugPrintTest(PallasSCTest):
         },
     )
     with jtu.capture_stderr() as get_output:
-      jax.block_until_ready(compiled_kernel(int32s, int16s, int8s))
+      openarchx.block_until_ready(compiled_kernel(int32s, int16s, int8s))
     print(get_output())
     self.assertIn("s32 array, data: s32", get_output())
     self.assertIn("{ 8, 9, 10, 11, 12, 13, 14, 15 }", get_output())
@@ -262,7 +262,7 @@ class VectorSubcoreTest(PallasSCTest):
     ]
 
     @self.vector_subcore_kernel(
-        out_shape=jax.ShapeDtypeStruct(shape=out_shape, dtype=dtype),
+        out_shape=openarchx.ShapeDtypeStruct(shape=out_shape, dtype=dtype),
     )
     def kernel(x_ref, o_ref):
       o_ref[...] = sum(x_ref[..., idx] for idx in indices)
@@ -275,7 +275,7 @@ class VectorSubcoreTest(PallasSCTest):
   @parameterized.product(major_dim=[2, 3, 4])
   def test_get_index(self, major_dim):
     @self.vector_subcore_kernel(
-        out_shape=jax.ShapeDtypeStruct(shape=(8,), dtype=jnp.int32),
+        out_shape=openarchx.ShapeDtypeStruct(shape=(8,), dtype=jnp.int32),
     )
     def kernel(x_ref, o_ref):
       o_ref[...] = lax.fori_loop(
@@ -287,7 +287,7 @@ class VectorSubcoreTest(PallasSCTest):
 
   def test_get_multi_index(self):
     @self.vector_subcore_kernel(
-        out_shape=jax.ShapeDtypeStruct(shape=(8,), dtype=jnp.int32)
+        out_shape=openarchx.ShapeDtypeStruct(shape=(8,), dtype=jnp.int32)
     )
     def kernel(x_ref, o_ref):
       o_ref[...] = jnp.zeros_like(o_ref)
@@ -328,10 +328,10 @@ class VectorSubcoreTest(PallasSCTest):
       bound, *other_bounds = bounds
       def _loop_body(i, _):
         nd_loop(other_bounds, body, _idxs=(*_idxs, i))
-      jax.lax.fori_loop(0, bound, _loop_body, None)
+      openarchx.lax.fori_loop(0, bound, _loop_body, None)
 
     @self.vector_subcore_kernel(
-        out_shape=jax.ShapeDtypeStruct(shape=slice_shape, dtype=jnp.int32),
+        out_shape=openarchx.ShapeDtypeStruct(shape=slice_shape, dtype=jnp.int32),
         in_specs=[pl.BlockSpec(slice_shape, lambda: offsets)],
     )
     def kernel(x_ref, o_ref):
@@ -348,7 +348,7 @@ class VectorSubcoreTest(PallasSCTest):
   @parameterized.product(major_dim=[2, 3, 4])
   def test_swap_index(self, major_dim):
     @self.vector_subcore_kernel(
-        out_shape=jax.ShapeDtypeStruct(shape=(major_dim, 8), dtype=jnp.int32),
+        out_shape=openarchx.ShapeDtypeStruct(shape=(major_dim, 8), dtype=jnp.int32),
     )
     def kernel(x_ref, o_ref):
       @pl.loop(0, major_dim)
@@ -363,7 +363,7 @@ class VectorSubcoreTest(PallasSCTest):
     self.skip_if_tc_tiling()
     x = jnp.arange(math.prod(shape)).reshape(shape)
     major_dim, *_ = shape
-    indices = jax.random.permutation(jax.random.key(42), jnp.arange(major_dim))
+    indices = openarchx.random.permutation(openarchx.random.key(42), jnp.arange(major_dim))
 
     @self.vector_subcore_kernel(
         out_shape=x, out_specs=pl.BlockSpec(memory_space=pltpu.HBM)
@@ -379,7 +379,7 @@ class VectorSubcoreTest(PallasSCTest):
 
   def test_scatter_1d_array(self):
     x = jnp.arange(8)
-    indices = jax.random.permutation(jax.random.key(42), jnp.arange(8))
+    indices = openarchx.random.permutation(openarchx.random.key(42), jnp.arange(8))
 
     @self.vector_subcore_kernel(
         out_shape=x, out_specs=pl.BlockSpec(memory_space=pltpu.HBM)
@@ -394,7 +394,7 @@ class VectorSubcoreTest(PallasSCTest):
   def test_scatter_1d_array_from_transformed_src(self):
     self.skip_if_tc_tiling()
     x = jnp.arange(16).reshape(2, -1)
-    indices = jax.random.permutation(jax.random.key(42), jnp.arange(8))
+    indices = openarchx.random.permutation(openarchx.random.key(42), jnp.arange(8))
 
     @self.vector_subcore_kernel(
         out_shape=x[0], out_specs=pl.BlockSpec(memory_space=pltpu.HBM),
@@ -409,7 +409,7 @@ class VectorSubcoreTest(PallasSCTest):
   @parameterized.product(kind=["ref", "array"])
   def test_gather_1d(self, kind):
     x = jnp.arange(8)
-    indices = jax.random.permutation(jax.random.key(42), x)
+    indices = openarchx.random.permutation(openarchx.random.key(42), x)
 
     @self.vector_subcore_kernel(
         out_shape=x,
@@ -428,10 +428,10 @@ class VectorSubcoreTest(PallasSCTest):
   def test_gather_1d_to_transformed_dst(self, kind):
     self.skip_if_tc_tiling()
     x = jnp.arange(8)
-    indices = jax.random.permutation(jax.random.key(42), x)
+    indices = openarchx.random.permutation(openarchx.random.key(42), x)
 
     @self.vector_subcore_kernel(
-        out_shape=jax.ShapeDtypeStruct(shape=(2, 8,), dtype=jnp.int32),
+        out_shape=openarchx.ShapeDtypeStruct(shape=(2, 8,), dtype=jnp.int32),
         in_specs=(
             pl.BlockSpec(memory_space=pltpu.HBM),
             pl.BlockSpec(memory_space=pltpu.VMEM),
@@ -445,7 +445,7 @@ class VectorSubcoreTest(PallasSCTest):
 
   def test_large_gather_1d(self):
     x = jnp.arange(1024)
-    indices = jax.random.permutation(jax.random.key(42), x)
+    indices = openarchx.random.permutation(openarchx.random.key(42), x)
 
     @self.vector_subcore_kernel(
         out_shape=x,
@@ -462,10 +462,10 @@ class VectorSubcoreTest(PallasSCTest):
   def test_gather_1d_with_indexing(self):
     self.skip_if_tc_tiling("Small 1d gather does not work on TC tiling.")
     x = jnp.arange(4 * 4 * 8).reshape(4, 4, 8)
-    indices = jax.random.permutation(jax.random.key(42), jnp.arange(8))
+    indices = openarchx.random.permutation(openarchx.random.key(42), jnp.arange(8))
 
     @self.vector_subcore_kernel(
-        out_shape=jax.ShapeDtypeStruct(shape=(8,), dtype=jnp.int32),
+        out_shape=openarchx.ShapeDtypeStruct(shape=(8,), dtype=jnp.int32),
         in_specs=(
             pl.BlockSpec(memory_space=pltpu.HBM),
             pl.BlockSpec(memory_space=pltpu.VMEM),
@@ -478,10 +478,10 @@ class VectorSubcoreTest(PallasSCTest):
 
   def test_gather_2d_with_indexing(self):
     x = jnp.arange(4 * 16 * 128).reshape(4, 16, 128)
-    indices = jax.random.permutation(jax.random.key(42), jnp.arange(8))
+    indices = openarchx.random.permutation(openarchx.random.key(42), jnp.arange(8))
 
     @self.vector_subcore_kernel(
-        out_shape=jax.ShapeDtypeStruct(shape=(8, 128,), dtype=jnp.int32),
+        out_shape=openarchx.ShapeDtypeStruct(shape=(8, 128,), dtype=jnp.int32),
         in_specs=(
             pl.BlockSpec(memory_space=pltpu.HBM),
             pl.BlockSpec(memory_space=pltpu.VMEM),
@@ -494,10 +494,10 @@ class VectorSubcoreTest(PallasSCTest):
 
   def test_gather_1d_with_indexed_ref(self):
     x = jnp.arange(16)
-    indices = jax.random.permutation(jax.random.key(42), jnp.arange(16))
+    indices = openarchx.random.permutation(openarchx.random.key(42), jnp.arange(16))
 
     @self.vector_subcore_kernel(
-        out_shape=jax.ShapeDtypeStruct(shape=(8,), dtype=jnp.int32),
+        out_shape=openarchx.ShapeDtypeStruct(shape=(8,), dtype=jnp.int32),
         in_specs=(
             pl.BlockSpec(memory_space=pltpu.HBM),
             pl.BlockSpec(memory_space=pltpu.VMEM),
@@ -513,10 +513,10 @@ class VectorSubcoreTest(PallasSCTest):
   def test_gather_1d_with_dynamically_sized_ref(self):
     self.skip_if_tc_tiling()
     x = jnp.arange(16)
-    indices = jax.random.permutation(jax.random.key(42), jnp.arange(16))
+    indices = openarchx.random.permutation(openarchx.random.key(42), jnp.arange(16))
 
     @self.vector_subcore_kernel(
-        out_shape=jax.ShapeDtypeStruct(shape=(8,), dtype=jnp.int32),
+        out_shape=openarchx.ShapeDtypeStruct(shape=(8,), dtype=jnp.int32),
         grid=(1,),
         in_specs=(
             pl.BlockSpec(memory_space=pltpu.HBM),
@@ -539,12 +539,12 @@ class VectorSubcoreTest(PallasSCTest):
     self.skip_if_tc_tiling()
 
     x = jnp.arange(16)
-    indices = jax.random.permutation(
-        jax.random.key(42), jnp.arange(2 * 16).reshape(2, -1), axis=1
+    indices = openarchx.random.permutation(
+        openarchx.random.key(42), jnp.arange(2 * 16).reshape(2, -1), axis=1
     )
 
     @self.vector_subcore_kernel(
-        out_shape=jax.ShapeDtypeStruct(
+        out_shape=openarchx.ShapeDtypeStruct(
             shape=(indices.size // 4,), dtype=jnp.int32
         ),
         grid=(1,),
@@ -567,10 +567,10 @@ class VectorSubcoreTest(PallasSCTest):
 
   def test_invalid_gather_1d_with_extra_transforms(self):
     x = jnp.arange(8)
-    indices = jax.random.permutation(jax.random.key(42), x)
+    indices = openarchx.random.permutation(openarchx.random.key(42), x)
 
     @self.vector_subcore_kernel(
-        out_shape=jax.ShapeDtypeStruct(shape=x.shape, dtype=jnp.int32),
+        out_shape=openarchx.ShapeDtypeStruct(shape=x.shape, dtype=jnp.int32),
         in_specs=(
             pl.BlockSpec(memory_space=pltpu.HBM),
             pl.BlockSpec(memory_space=pltpu.VMEM),
@@ -586,10 +586,10 @@ class VectorSubcoreTest(PallasSCTest):
 
   def test_invalid_gather_1d_with_indexed_destination(self):
     x = jnp.arange(8)
-    indices = jax.random.permutation(jax.random.key(42), x)
+    indices = openarchx.random.permutation(openarchx.random.key(42), x)
 
     @self.vector_subcore_kernel(
-        out_shape=jax.ShapeDtypeStruct(shape=x.shape, dtype=jnp.int32),
+        out_shape=openarchx.ShapeDtypeStruct(shape=x.shape, dtype=jnp.int32),
         in_specs=(
             pl.BlockSpec(memory_space=pltpu.HBM),
             pl.BlockSpec(memory_space=pltpu.VMEM),
@@ -603,10 +603,10 @@ class VectorSubcoreTest(PallasSCTest):
 
   def test_invalid_gather_1d_memory_space(self):
     x = jnp.arange(8)
-    indices = jax.random.permutation(jax.random.key(42), x)
+    indices = openarchx.random.permutation(openarchx.random.key(42), x)
 
     @self.vector_subcore_kernel(
-        out_shape=jax.ShapeDtypeStruct(shape=x.shape, dtype=jnp.int32),
+        out_shape=openarchx.ShapeDtypeStruct(shape=x.shape, dtype=jnp.int32),
         in_specs=(
             pl.BlockSpec(memory_space=pltpu.HBM),
             pl.BlockSpec(memory_space=pltpu.VMEM),
@@ -623,10 +623,10 @@ class VectorSubcoreTest(PallasSCTest):
 
   def test_invalid_gather_1d_offsets_memory_space(self):
     x = jnp.arange(8)
-    indices = jax.random.permutation(jax.random.key(42), x)
+    indices = openarchx.random.permutation(openarchx.random.key(42), x)
 
     @self.vector_subcore_kernel(
-        out_shape=jax.ShapeDtypeStruct(shape=x.shape, dtype=jnp.int32),
+        out_shape=openarchx.ShapeDtypeStruct(shape=x.shape, dtype=jnp.int32),
         in_specs=(
             pl.BlockSpec(memory_space=pltpu.HBM),
             pl.BlockSpec(memory_space=pltpu.HBM),
@@ -644,10 +644,10 @@ class VectorSubcoreTest(PallasSCTest):
     self.skip_if_tc_tiling()
     num_steps = 4
     x = jnp.arange(num_steps * 8).reshape(num_steps, 8)
-    indices = jax.random.permutation(jax.random.key(42), jnp.arange(num_steps))
+    indices = openarchx.random.permutation(openarchx.random.key(42), jnp.arange(num_steps))
 
     @self.vector_subcore_kernel(
-        out_shape=jax.ShapeDtypeStruct(shape=(num_steps, 8), dtype=jnp.int32),
+        out_shape=openarchx.ShapeDtypeStruct(shape=(num_steps, 8), dtype=jnp.int32),
         grid=(num_steps,),
         in_specs=(
             plsc.BlockSpec((1, 8), indexed_by=1, indexed_dim=0),
@@ -665,7 +665,7 @@ class VectorSubcoreTest(PallasSCTest):
 
   def test_load_gather_1d(self):
     x = jnp.arange(8)
-    indices = jax.random.permutation(jax.random.key(42), jnp.arange(8))
+    indices = openarchx.random.permutation(openarchx.random.key(42), jnp.arange(8))
 
     @self.vector_subcore_kernel(out_shape=x)
     def kernel(x_ref, indices_ref, o_ref):
@@ -675,11 +675,11 @@ class VectorSubcoreTest(PallasSCTest):
 
   def test_load_gather_2d(self):
     x = jnp.arange(8 * 8).reshape(8, -1)
-    indices0 = indices1 = jax.random.permutation(
-        jax.random.key(42), jnp.arange(8)
+    indices0 = indices1 = openarchx.random.permutation(
+        openarchx.random.key(42), jnp.arange(8)
     )
 
-    @self.vector_subcore_kernel(out_shape=jax.ShapeDtypeStruct((8,), x.dtype))
+    @self.vector_subcore_kernel(out_shape=openarchx.ShapeDtypeStruct((8,), x.dtype))
     def kernel(x_ref, indices0_ref, indices1_ref, o_ref):
       o_ref[...] = plsc.load_gather(
           x_ref, [indices0_ref[...], indices1_ref[...]]
@@ -693,7 +693,7 @@ class VectorSubcoreTest(PallasSCTest):
     self.skip_if_tc_tiling()
     num_steps = 4
     x = jnp.arange(num_steps * 8).reshape(num_steps, 8)
-    indices = jax.random.permutation(jax.random.key(42), jnp.arange(8))
+    indices = openarchx.random.permutation(openarchx.random.key(42), jnp.arange(8))
 
     @self.vector_subcore_kernel(out_shape=x)
     def kernel(x_ref, indices_ref, o_ref):
@@ -708,7 +708,7 @@ class VectorSubcoreTest(PallasSCTest):
   @parameterized.parameters(*MASK_FNS)
   def test_load_gather_masked(self, mask_fn):
     x = jnp.arange(8)
-    indices = jax.random.permutation(jax.random.key(42), jnp.arange(8))
+    indices = openarchx.random.permutation(openarchx.random.key(42), jnp.arange(8))
 
     @self.vector_subcore_kernel(out_shape=x)
     def kernel(x_ref, indices_ref, o_ref):
@@ -723,7 +723,7 @@ class VectorSubcoreTest(PallasSCTest):
     self.skip_if_tc_tiling()
     num_steps = 4
     x = jnp.arange(num_steps * 8).reshape(num_steps, 8)
-    indices = jax.random.permutation(jax.random.key(42), jnp.arange(8))
+    indices = openarchx.random.permutation(openarchx.random.key(42), jnp.arange(8))
 
     @self.vector_subcore_kernel(out_shape=x)
     def kernel(x_ref, indices_ref, o_ref):
@@ -741,7 +741,7 @@ class VectorSubcoreTest(PallasSCTest):
   @parameterized.parameters(*MASK_FNS)
   def test_store_scatter_masked(self, mask_fn):
     x = jnp.arange(8)
-    indices = jax.random.permutation(jax.random.key(42), jnp.arange(8))
+    indices = openarchx.random.permutation(openarchx.random.key(42), jnp.arange(8))
 
     @self.vector_subcore_kernel(out_shape=x)
     def kernel(x_ref, indices_ref, o_ref):
@@ -759,7 +759,7 @@ class VectorSubcoreTest(PallasSCTest):
 
     num_steps = 4
     x = jnp.arange(num_steps * 8).reshape(num_steps, 8)
-    indices = jax.random.permutation(jax.random.key(42), jnp.arange(8))
+    indices = openarchx.random.permutation(openarchx.random.key(42), jnp.arange(8))
 
     @self.vector_subcore_kernel(out_shape=x)
     def kernel(x_ref, indices_ref, o_ref):
@@ -779,7 +779,7 @@ class VectorSubcoreTest(PallasSCTest):
   def test_addupdate_scatter(self, mask_fn):
     self.skip_if_tc_tiling()
     x = jnp.arange(8)
-    indices = jax.random.permutation(jax.random.key(42), jnp.arange(8))
+    indices = openarchx.random.permutation(openarchx.random.key(42), jnp.arange(8))
 
     @self.vector_subcore_kernel(out_shape=x)
     def kernel(x_ref, indices_ref, o_ref):
@@ -796,7 +796,7 @@ class VectorSubcoreTest(PallasSCTest):
   @parameterized.parameters(*MASK_FNS)
   def test_load_expanded(self, mask_fn):
     @self.vector_subcore_kernel(
-        out_shape=jax.ShapeDtypeStruct(shape=(8,), dtype=jnp.int32)
+        out_shape=openarchx.ShapeDtypeStruct(shape=(8,), dtype=jnp.int32)
     )
     def kernel(x_ref, o_ref):
       o_ref[...] = plsc.load_expanded(x_ref.at[...], mask=mask_fn(x_ref[...]))
@@ -809,7 +809,7 @@ class VectorSubcoreTest(PallasSCTest):
   @parameterized.parameters(*MASK_FNS)
   def test_store_compressed(self, mask_fn):
     @self.vector_subcore_kernel(
-        out_shape=jax.ShapeDtypeStruct(shape=(8,), dtype=jnp.int32)
+        out_shape=openarchx.ShapeDtypeStruct(shape=(8,), dtype=jnp.int32)
     )
     def kernel(x_ref, o_ref):
       x = x_ref[...]
@@ -821,7 +821,7 @@ class VectorSubcoreTest(PallasSCTest):
 
   def test_addupdate(self):
     @self.vector_subcore_kernel(
-        out_shape=jax.ShapeDtypeStruct(shape=(8,), dtype=jnp.int32)
+        out_shape=openarchx.ShapeDtypeStruct(shape=(8,), dtype=jnp.int32)
     )
     def kernel(o_ref):
       o_ref[...] = jnp.zeros_like(o_ref)
@@ -833,7 +833,7 @@ class VectorSubcoreTest(PallasSCTest):
   @parameterized.parameters(*MASK_FNS)
   def test_addupdate_compressed(self, mask_fn):
     @self.vector_subcore_kernel(
-        out_shape=jax.ShapeDtypeStruct(shape=(8,), dtype=jnp.int32)
+        out_shape=openarchx.ShapeDtypeStruct(shape=(8,), dtype=jnp.int32)
     )
     def kernel(x_ref, o_ref):
       o_ref[...] = jnp.zeros_like(o_ref)
@@ -860,7 +860,7 @@ class VectorSubcoreTest(PallasSCTest):
     )
 
     @self.vector_subcore_kernel(
-        out_shape=jax.ShapeDtypeStruct(shape=new_shape, dtype=new_dtype)
+        out_shape=openarchx.ShapeDtypeStruct(shape=new_shape, dtype=new_dtype)
     )
     def kernel(x_ref, o_ref):
       o_ref[...] = plsc.bitcast(x_ref[...], o_ref.dtype)
@@ -870,7 +870,7 @@ class VectorSubcoreTest(PallasSCTest):
 
   def test_bitcast_invalid(self):
     @self.vector_subcore_kernel(
-        out_shape=jax.ShapeDtypeStruct(shape=[1], dtype=jnp.int32)
+        out_shape=openarchx.ShapeDtypeStruct(shape=[1], dtype=jnp.int32)
     )
     def kernel(x_ref, o_ref):
       o_ref[...] = plsc.bitcast(x_ref[...], o_ref.dtype)
@@ -881,7 +881,7 @@ class VectorSubcoreTest(PallasSCTest):
 
   def test_lax_bitcast(self):
     @self.vector_subcore_kernel(
-        out_shape=jax.ShapeDtypeStruct((8,), jnp.uint32),
+        out_shape=openarchx.ShapeDtypeStruct((8,), jnp.uint32),
     )
     def kernel(x_ref, o_ref):
       o_ref[...] = x_ref[...].view(o_ref.dtype)
@@ -894,7 +894,7 @@ class VectorSubcoreTest(PallasSCTest):
     self.skipTest("Ref bitcast is not supported yet")
 
     @self.vector_subcore_kernel(
-        out_shape=jax.ShapeDtypeStruct((8,), jnp.uint32),
+        out_shape=openarchx.ShapeDtypeStruct((8,), jnp.uint32),
     )
     def kernel(x_ref, o_ref):
       o_ref[...] = x_ref.bitcast(o_ref.dtype)[...]
@@ -910,7 +910,7 @@ class VectorSubcoreTest(PallasSCTest):
     shape = (8,)
 
     @self.vector_subcore_kernel(
-        out_shape=(jax.ShapeDtypeStruct((8,), dtype),) * 2
+        out_shape=(openarchx.ShapeDtypeStruct((8,), dtype),) * 2
     )
     def kernel(a_ref, b_ref, oa_ref, ob_ref):
       ab = plsc.pack(a_ref[...], b_ref[...], format=pack_format)
@@ -928,16 +928,16 @@ class VectorSubcoreTest(PallasSCTest):
 
     @self.vector_subcore_kernel(
         out_shape=(
-            jax.ShapeDtypeStruct(shape, jnp.int32),
-            jax.ShapeDtypeStruct(shape, jnp.int32),
+            openarchx.ShapeDtypeStruct(shape, jnp.int32),
+            openarchx.ShapeDtypeStruct(shape, jnp.int32),
         ),
     )
     def kernel(x_ref, counts_ref, mask_ref):
       counts_ref[...], mask = plsc.scan_count(x_ref[...])
       mask_ref[...] = mask.astype(jnp.int32)
 
-    key = jax.random.key(42)
-    x = jax.random.randint(key, shape, 0, 10, dtype=jnp.int32).astype(dtype)
+    key = openarchx.random.key(42)
+    x = openarchx.random.randint(key, shape, 0, 10, dtype=jnp.int32).astype(dtype)
     counts, mask = kernel(x)
     expected_counts = []
     expected_mask = []
@@ -954,8 +954,8 @@ class VectorSubcoreTest(PallasSCTest):
     np.testing.assert_array_equal(mask, expected_mask)
 
   def test_population_count(self):
-    key = jax.random.key(42)
-    x = jax.random.randint(key, [8], 0, 100)
+    key = openarchx.random.key(42)
+    x = openarchx.random.randint(key, [8], 0, 100)
 
     @self.vector_subcore_kernel(out_shape=x)
     def kernel(x_ref, o_ref):
@@ -968,8 +968,8 @@ class VectorSubcoreTest(PallasSCTest):
     )
 
   def test_iota(self):
-    key = jax.random.key(42)
-    x = jax.random.randint(key, [8], 0, 100)
+    key = openarchx.random.key(42)
+    x = openarchx.random.randint(key, [8], 0, 100)
 
     @self.vector_subcore_kernel(out_shape=x)
     def kernel(x_ref, o_ref):
@@ -1003,7 +1003,7 @@ class VectorSubcoreTest(PallasSCTest):
     @self.vector_subcore_kernel(
         in_specs=(pl.BlockSpec(memory_space=pltpu.HBM),),
         out_specs=pl.BlockSpec(memory_space=pltpu.VMEM),
-        out_shape=jax.ShapeDtypeStruct((8,), jnp.int32),
+        out_shape=openarchx.ShapeDtypeStruct((8,), jnp.int32),
         scratch_shapes=(pltpu.VMEM((1,), jnp.int32),),
     )
     def kernel(x_ref, o_ref, tmp_ref):
@@ -1019,7 +1019,7 @@ class VectorSubcoreTest(PallasSCTest):
     @self.vector_subcore_kernel(
         in_specs=(pl.BlockSpec(memory_space=pltpu.HBM),),
         out_specs=pl.BlockSpec(memory_space=pltpu.VMEM),
-        out_shape=jax.ShapeDtypeStruct((8,), jnp.int32),
+        out_shape=openarchx.ShapeDtypeStruct((8,), jnp.int32),
     )
     def kernel(x_ref, o_ref):
       o_ref[...] = lax.broadcast(x_ref[0], o_ref.shape)
@@ -1116,7 +1116,7 @@ class VectorSubcoreTest(PallasSCTest):
     num_subcores = 16
 
     @self.kernel(
-        out_shape=jax.ShapeDtypeStruct(
+        out_shape=openarchx.ShapeDtypeStruct(
             shape=(num_subcores, 8), dtype=jnp.int32
         ),
         mesh=plsc.VectorSubcoreMesh(
@@ -1137,7 +1137,7 @@ class VectorSubcoreTest(PallasSCTest):
     num_subcores = 16
 
     @self.kernel(
-        out_shape=jax.ShapeDtypeStruct(
+        out_shape=openarchx.ShapeDtypeStruct(
             shape=(num_subcores, 8), dtype=jnp.float32
         ),
         mesh=plsc.VectorSubcoreMesh(
@@ -1179,7 +1179,7 @@ class VectorSubcoreTest(PallasSCTest):
         pl.run_scoped(with_scratch, pltpu.VMEM(x.shape, x.dtype))
       pl.core_map(mesh)(lambda: body(*refs))
 
-    _, out = jax.jit(state_discharge.run_state(stateful))(
+    _, out = openarchx.jit(state_discharge.run_state(stateful))(
         (x, jnp.empty_like(x)))
     np.testing.assert_array_equal(out, x + 1)
 
@@ -1209,7 +1209,7 @@ class VectorSubcoreTest(PallasSCTest):
     shape = (8,)
     dtype = jnp.int32
 
-    @self.vector_subcore_kernel(out_shape=jax.ShapeDtypeStruct(shape, dtype))
+    @self.vector_subcore_kernel(out_shape=openarchx.ShapeDtypeStruct(shape, dtype))
     def kernel(x_ref, o_ref):
       o_ref[...] = x_ref[...].reshape(2, 4).reshape(8)
 
@@ -1384,7 +1384,7 @@ class VectorSubcoreTest(PallasSCTest):
     )
     vec_dim = self.sc_info.num_lanes
     @self.kernel(
-        out_shape=jax.ShapeDtypeStruct(
+        out_shape=openarchx.ShapeDtypeStruct(
             shape=(mesh.num_subcores, vec_dim), dtype=jnp.uint32
         ),
         mesh=mesh,
@@ -1419,7 +1419,7 @@ class VectorSubcoreTest(PallasSCTest):
             dimension_semantics=["subcore_parallel"],
             use_tc_tiling_on_sc=self.USE_TC_TILING,
         ),
-        out_shape=jax.ShapeDtypeStruct(
+        out_shape=openarchx.ShapeDtypeStruct(
             shape=(mesh.num_subcores, vec_dim), dtype=jnp.uint32
         ),
         out_specs=pl.BlockSpec((1, vec_dim), lambda i: (i, 0)),
@@ -1496,7 +1496,7 @@ class VectorSubcoreTest(PallasSCTest):
             dimension_semantics=["subcore_parallel"],
             use_tc_tiling_on_sc=self.USE_TC_TILING,
         ),
-        out_shape=jax.ShapeDtypeStruct(shape[1:], dtype),
+        out_shape=openarchx.ShapeDtypeStruct(shape[1:], dtype),
         out_specs=pl.BlockSpec(
             shape[1:], lambda i: (0,), memory_space=pltpu.HBM
         ),
@@ -1561,27 +1561,27 @@ class VectorSubcoreTest(PallasSCTest):
 
   def test_copy_in_shard_map(self):
     self.skip_if_tc_tiling()
-    num_devices = len(jax.devices())
+    num_devices = len(openarchx.devices())
     mesh = jtu.create_mesh((num_devices,), ("x",))
 
     rng = np.random.default_rng(0)
     x = rng.integers(512, size=(num_devices * 1024, 16), dtype=np.int32)
 
-    # The test ensures that JAX-level memory space for ``x`` is not propagated
+    # The test ensures that OPENARCHX-level memory space for ``x`` is not propagated
     # into Pallas, since Pallas cannot use it.
-    x = jax.device_put(x, jax.sharding.NamedSharding(mesh, jax.P("x", None)))
-    self.assertEqual(jax.typeof(x).memory_space, jax.memory.Space.Device)
+    x = openarchx.device_put(x, openarchx.sharding.NamedSharding(mesh, openarchx.P("x", None)))
+    self.assertEqual(openarchx.typeof(x).memory_space, openarchx.memory.Space.Device)
 
     @functools.partial(
-        jax.shard_map,
-        in_specs=(jax.P("x", None),),
-        out_specs=jax.P("x", None),
+        openarchx.shard_map,
+        in_specs=(openarchx.P("x", None),),
+        out_specs=openarchx.P("x", None),
         mesh=mesh,
         check_vma=True,
     )
     def f(x):
       @self.kernel(
-          out_shape=jax.ShapeDtypeStruct(x.shape, x.dtype, vma={"x"}),
+          out_shape=openarchx.ShapeDtypeStruct(x.shape, x.dtype, vma={"x"}),
           mesh=plsc.VectorSubcoreMesh(
               core_axis_name="core", subcore_axis_name="subcore", num_cores=1
           ),
@@ -1659,8 +1659,8 @@ class VectorSubcoreTest(PallasSCTest):
       keys_arg = -keys_arg
     if use_mask:
       keys_arg = jnp.where(mask, keys_arg, 100)
-    _, gt_keys = jax.lax.sort_key_val(keys_arg, keys)
-    _, gt_values = jax.lax.sort_key_val(keys_arg, values)
+    _, gt_keys = openarchx.lax.sort_key_val(keys_arg, keys)
+    _, gt_values = openarchx.lax.sort_key_val(keys_arg, values)
     if use_mask:
       [out_mask] = maybe_out_mask
       gt_out_mask = jnp.arange(vec_dim) < mask.sum()
@@ -1698,7 +1698,7 @@ class VectorSubcoreTest(PallasSCTest):
     @self.vector_subcore_kernel(out_shape=(keys, *values))
     def kernel(*args):
       keys_ref, *values_refs = args[: len(args) // 2]
-      keys_out, *all_values_out = jax.lax.sort(
+      keys_out, *all_values_out = openarchx.lax.sort(
           (keys_ref[...], *(ref[...] for ref in values_refs))
       )
       keys_out_ref, *values_out_refs = args[len(args) // 2 :]
@@ -1964,7 +1964,7 @@ class PallasSparsecoreAsyncTest(PallasSCTest):
   def test_basic_async_kernel(self, shape, dtype):
     x = jnp.arange(shape[0] * shape[1], dtype=dtype).reshape(shape)
 
-    @jax.jit
+    @openarchx.jit
     def foo(x):
       sc_mesh = plsc.ScalarSubcoreMesh(axis_name="core", num_cores=1)
 
@@ -1979,9 +1979,9 @@ class PallasSparsecoreAsyncTest(PallasSCTest):
           ),
       )()
 
-      sem_ref = jax.new_ref(sem, memory_space=pltpu.SEMAPHORE)
+      sem_ref = openarchx.new_ref(sem, memory_space=pltpu.SEMAPHORE)
       y_ref = pl.empty_ref_like(pltpu.HBM(x.shape, x.dtype))
-      x_ref = jax.new_ref(x)
+      x_ref = openarchx.new_ref(x)
 
       run_kernel = pl.core_map(mesh=sc_mesh)
 
@@ -1995,7 +1995,7 @@ class PallasSparsecoreAsyncTest(PallasSCTest):
 
       return y_ref[...]
 
-    o = jax.block_until_ready(foo(x))
+    o = openarchx.block_until_ready(foo(x))
     np.testing.assert_array_equal(o, x)
 
 

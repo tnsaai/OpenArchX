@@ -1,4 +1,4 @@
-# Copyright 2023 The JAX Authors.
+# Copyright 2023 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -24,9 +24,9 @@ import tempfile
 import textwrap
 import unittest
 
-import jax
-import jax._src.test_util as jtu
-from jax._src import xla_bridge
+import openarchx
+import openarchx._src.test_util as jtu
+from openarchx._src import xla_bridge
 
 # Note: importing absltest causes an extra absl root log handler to be
 # registered, which causes extra debug log messages. We don't expect users to
@@ -35,7 +35,7 @@ from jax._src import xla_bridge
 # parsing to work correctly with bazel (otherwise we could avoid importing
 # absltest/absl logging altogether).
 from absl.testing import absltest
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 
 @contextlib.contextmanager
@@ -43,24 +43,24 @@ def jax_debug_log_modules(value):
   # jax_debug_log_modules doesn't have a context manager, because it's
   # not thread-safe. But since tests are always single-threaded, we
   # can define one here.
-  original_value = jax.config.jax_debug_log_modules
-  jax.config.update("jax_debug_log_modules", value)
+  original_value = openarchx.config.jax_debug_log_modules
+  openarchx.config.update("jax_debug_log_modules", value)
   try:
     yield
   finally:
-    jax.config.update("jax_debug_log_modules", original_value)
+    openarchx.config.update("jax_debug_log_modules", original_value)
 
 @contextlib.contextmanager
 def jax_logging_level(value):
   # jax_logging_level doesn't have a context manager, because it's
   # not thread-safe. But since tests are always single-threaded, we
   # can define one here.
-  original_value = jax.config.jax_logging_level
-  jax.config.update("jax_logging_level", value)
+  original_value = openarchx.config.jax_logging_level
+  openarchx.config.update("jax_logging_level", value)
   try:
     yield
   finally:
-    jax.config.update("jax_logging_level", original_value)
+    openarchx.config.update("jax_logging_level", original_value)
 
 
 @contextlib.contextmanager
@@ -68,7 +68,7 @@ def capture_jax_logs():
   log_output = io.StringIO()
 
   handler = logging.StreamHandler(log_output)
-  logger = logging.getLogger("jax")
+  logger = logging.getLogger("openarchx")
 
   logger.addHandler(handler)
   try:
@@ -115,12 +115,12 @@ class LoggingTest(jtu.JaxTestCase):
       raise self.skipTest("test requires access to python binary")
 
     o = _run("""
-        import jax
-        jax.device_count()
-        f = jax.jit(lambda x: x + 1)
+        import openarchx
+        openarchx.device_count()
+        f = openarchx.jit(lambda x: x + 1)
         f(1)
         f(2)
-        jax.numpy.add(1, 1)
+        openarchx.numpy.add(1, 1)
     """)
 
     lines = o.stdout.split("\n")
@@ -128,7 +128,7 @@ class LoggingTest(jtu.JaxTestCase):
     allowlist = [
         (
             "An NVIDIA GPU may be present on this machine, but a"
-            " CUDA-enabled jaxlib is not installed. Falling back to cpu."
+            " CUDA-enabled openarchxlib is not installed. Falling back to cpu."
         ),
     ]
     lines = [l for l in lines if l in allowlist]
@@ -136,38 +136,38 @@ class LoggingTest(jtu.JaxTestCase):
 
   def test_debug_logging(self):
     # Warmup so we don't get "No GPU/TPU" warning later.
-    jax.jit(lambda x: x + 1)(1)
+    openarchx.jit(lambda x: x + 1)(1)
 
     # Nothing logged by default (except warning messages, which we don't expect
     # here).
     with capture_jax_logs() as log_output:
-      jax.jit(lambda x: x + 1)(1)
+      openarchx.jit(lambda x: x + 1)(1)
     self.assertEmpty(log_output.getvalue())
 
     # Turn on all debug logging.
-    with jax_debug_log_modules("jax"):
+    with jax_debug_log_modules("openarchx"):
       with capture_jax_logs() as log_output:
-        jax.jit(lambda x: x + 1)(1)
+        openarchx.jit(lambda x: x + 1)(1)
       self.assertIn("Finished tracing + transforming", log_output.getvalue())
       self.assertIn("Compiling jit(<lambda>)", log_output.getvalue())
 
     # Turn off all debug logging.
     with jax_debug_log_modules(""):
       with capture_jax_logs() as log_output:
-        jax.jit(lambda x: x + 1)(1)
+        openarchx.jit(lambda x: x + 1)(1)
       self.assertEmpty(log_output.getvalue())
 
     # Turn on one module.
-    with jax_debug_log_modules("jax._src.dispatch"):
+    with jax_debug_log_modules("openarchx._src.dispatch"):
       with capture_jax_logs() as log_output:
-        jax.jit(lambda x: x + 1)(1)
+        openarchx.jit(lambda x: x + 1)(1)
       self.assertIn("Finished tracing + transforming", log_output.getvalue())
       self.assertNotIn("Compiling jit(<lambda>)", log_output.getvalue())
 
     # Turn everything off again.
     with jax_debug_log_modules(""):
       with capture_jax_logs() as log_output:
-        jax.jit(lambda x: x + 1)(1)
+        openarchx.jit(lambda x: x + 1)(1)
       self.assertEmpty(log_output.getvalue())
 
   @jtu.skip_on_devices("tpu")
@@ -178,8 +178,8 @@ class LoggingTest(jtu.JaxTestCase):
       raise self.skipTest("test requires access to python binary")
 
     o = _run("""
-        import jax  # this prints INFO logging from backend imports
-        jax.jit(lambda x: x)(1)  # this prints logs to DEBUG (from compilation)
+        import openarchx  # this prints INFO logging from backend imports
+        openarchx.jit(lambda x: x)(1)  # this prints logs to DEBUG (from compilation)
     """, { "JAX_LOGGING_LEVEL": "INFO" })
 
     log_output = o.stderr
@@ -196,8 +196,8 @@ class LoggingTest(jtu.JaxTestCase):
       raise self.skipTest("test requires access to python binary")
 
     program = """
-    import jax  # this prints INFO logging from backend imports
-    jax.jit(lambda x: x)(1)  # this prints logs to DEBUG (from compilation)
+    import openarchx  # this prints INFO logging from backend imports
+    openarchx.jit(lambda x: x)(1)  # this prints logs to DEBUG (from compilation)
     """
 
     o = _run(program, { "JAX_LOGGING_LEVEL": "DEBUG" })
@@ -206,7 +206,7 @@ class LoggingTest(jtu.JaxTestCase):
     self.assertIn("INFO", log_output)
     self.assertIn("DEBUG", log_output)
 
-    o = _run(program, { "JAX_DEBUG_LOG_MODULES": "jax" })
+    o = _run(program, { "JAX_DEBUG_LOG_MODULES": "openarchx" })
     log_output = o.stderr
     self.assertIn("DEBUG", log_output)
 
@@ -220,11 +220,11 @@ class LoggingTest(jtu.JaxTestCase):
     _separator = "---------------------------"
     o = _run(f"""
     import sys
-    import jax  # this prints INFO logging from backend imports
-    jax.jit(lambda x: x)(1)  # this prints logs to DEBUG (from compilation)
-    jax.config.update("jax_logging_level", None)
+    import openarchx  # this prints INFO logging from backend imports
+    openarchx.jit(lambda x: x)(1)  # this prints logs to DEBUG (from compilation)
+    openarchx.config.update("jax_logging_level", None)
     sys.stderr.write("{_separator}")
-    jax.jit(lambda x: x)(1)  # should not log anything now
+    openarchx.jit(lambda x: x)(1)  # should not log anything now
     """, {"JAX_LOGGING_LEVEL": "DEBUG"})
     log_output = o.stderr
     m = re.search(_separator, log_output)
@@ -244,9 +244,9 @@ class LoggingTest(jtu.JaxTestCase):
       raise self.skipTest("test requires access to python binary")
 
     o = _run("""
-    import jax  # this prints INFO logging from backend imports
-    jax.config.update("jax_debug_log_modules", "jax._src.compiler,jax._src.dispatch")
-    jax.jit(lambda x: x)(1)  # this prints logs to DEBUG (from compilation)
+    import openarchx  # this prints INFO logging from backend imports
+    openarchx.config.update("jax_debug_log_modules", "openarchx._src.compiler,openarchx._src.dispatch")
+    openarchx.jit(lambda x: x)(1)  # this prints logs to DEBUG (from compilation)
     """, { "JAX_LOGGING_LEVEL": "DEBUG" })
 
     log_output = o.stderr
@@ -266,8 +266,8 @@ class LoggingTest(jtu.JaxTestCase):
 
     program = """
     import sys
-    import jax  # this prints INFO logging from backend imports
-    jax.distributed.initialize("127.0.0.1:12345", num_processes=1, process_id=0)
+    import openarchx  # this prints INFO logging from backend imports
+    openarchx.distributed.initialize("127.0.0.1:12345", num_processes=1, process_id=0)
     """
 
     o = _run(program, { "JAX_LOGGING_LEVEL": "DEBUG" })

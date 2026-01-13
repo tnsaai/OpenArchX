@@ -1,4 +1,4 @@
-# Copyright 2021 The JAX Authors.
+# Copyright 2021 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -12,20 +12,20 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# Tests for lowering of JAX shapes and types into MLIR.
+# Tests for lowering of OPENARCHX shapes and types into MLIR.
 
 # RUN: %PYTHON %s | FileCheck %s
 
 from absl import app
 
-import jax
-from jax import lax
-from jax import numpy as jnp
+import openarchx
+from openarchx import lax
+from openarchx import numpy as jnp
 import numpy as np
 
-from jax.tests.filecheck.jax_filecheck_helpers import print_ir
+from openarchx.tests.filecheck.jax_filecheck_helpers import print_ir
 
-jax.config.update("jax_enable_x64", True)
+openarchx.config.update("jax_enable_x64", True)
 
 
 def main(_):
@@ -96,13 +96,13 @@ def main(_):
 
   # CHECK-LABEL: TEST: cos complex64[]
   # CHECK: hlo.cosine
-  # TODO: when the accuracy of lax.cos is fixed upstream, undo relevant parts of jax PR 19823
+  # TODO: when the accuracy of lax.cos is fixed upstream, undo relevant parts of openarchx PR 19823
   # CHECK-SAME: tensor<f32>
   print_ir(np.complex64(0))(lax.cos)
 
   # CHECK-LABEL: TEST: cos complex128[]
   # CHECK: hlo.cosine
-  # TODO: when the accuracy of lax.cos is fixed upstream, undo relevant parts of jax PR 19823
+  # TODO: when the accuracy of lax.cos is fixed upstream, undo relevant parts of openarchx PR 19823
   # CHECK-SAME: tensor<f64>
   print_ir(np.complex128(0))(lax.cos)
 

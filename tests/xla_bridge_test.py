@@ -1,4 +1,4 @@
-# Copyright 2019 The JAX Authors.
+# Copyright 2019 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -17,13 +17,13 @@ import platform
 
 from absl import logging
 from absl.testing import absltest
-from jax import version
-from jax._src import compiler
-from jax._src import config
-from jax._src import test_util as jtu
-from jax._src import xla_bridge as xb
-from jax._src.lib import _profiler
-from jax._src.lib import xla_client as xc
+from openarchx import version
+from openarchx._src import compiler
+from openarchx._src import config
+from openarchx._src import test_util as jtu
+from openarchx._src import xla_bridge as xb
+from openarchx._src.lib import _profiler
+from openarchx._src.lib import xla_client as xc
 
 config.parse_flags_with_absl()
 
@@ -157,7 +157,7 @@ class XlaBridgeTest(jtu.JaxTestCase):
 
     options = {}
     if xb.get_backend().platform == 'tpu':
-      options["ml_framework_name"] = "JAX"
+      options["ml_framework_name"] = "OPENARCHX"
       options["ml_framework_version"] = version.__version__
     mock_make.assert_called_once_with("name1", options, None)
 
@@ -197,7 +197,7 @@ class XlaBridgeTest(jtu.JaxTestCase):
         "float_option": 1.0,
         }
     if xb.get_backend().platform == 'tpu':
-      options["ml_framework_name"] = "JAX"
+      options["ml_framework_name"] = "OPENARCHX"
       options["ml_framework_version"] = version.__version__
 
     mock_make.assert_called_once_with("name1", options, None)
@@ -388,11 +388,11 @@ class GetBackendTest(jtu.JaxTestCase):
   def test_experimental_warning(self):
     self._register_factory("platform_A", 20, experimental=True)
 
-    with self.assertLogs("jax._src.xla_bridge", level="WARNING") as logs:
+    with self.assertLogs("openarchx._src.xla_bridge", level="WARNING") as logs:
       _ = xb.get_backend()
     self.assertIn(
-      "WARNING:jax._src.xla_bridge:Platform 'platform_A' is experimental and "
-      "not all JAX functionality may be correctly supported!",
+      "WARNING:openarchx._src.xla_bridge:Platform 'platform_A' is experimental and "
+      "not all OPENARCHX functionality may be correctly supported!",
       logs.output
     )
 

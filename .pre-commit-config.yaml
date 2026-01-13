@@ -39,8 +39,8 @@ repos:
   rev: 9f70dc58c23dfcca1b97af99eaeee3140a807c7e  # frozen: v1.18.2
   hooks:
   - id: mypy
-    files: (jax/|tests/typing_test\.py)
-    exclude: jax/_src/basearray.py|jax/numpy/__init__.py|jax/nn/__init__.py|jaxlib/_jax/.*  # Use pyi instead
+    files: (openarchx/|tests/typing_test\.py)
+    exclude: openarchx/_src/basearray.py|openarchx/numpy/__init__.py|openarchx/nn/__init__.py|openarchxlib/_jax/.*  # Use pyi instead
     additional_dependencies: [types-requests==2.31.0, numpy~=2.3.0, scipy-stubs]
     args: [--config=pyproject.toml]
 

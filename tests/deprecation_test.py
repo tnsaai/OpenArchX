@@ -1,4 +1,4 @@
-# Copyright 2022 The JAX Authors.
+# Copyright 2022 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -15,10 +15,10 @@
 import contextlib
 
 from absl.testing import absltest
-from jax._src import deprecations
-from jax._src import test_util as jtu
-from jax._src import test_warning_util
-from jax._src.internal_test_util import deprecation_module as m
+from openarchx._src import deprecations
+from openarchx._src import test_util as jtu
+from openarchx._src import test_warning_util
+from openarchx._src.internal_test_util import deprecation_module as m
 
 class DeprecationTest(absltest.TestCase):
 

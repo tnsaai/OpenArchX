@@ -1,4 +1,4 @@
-# Copyright 2020 The JAX Authors.
+# Copyright 2020 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -19,14 +19,14 @@ from absl.testing import absltest
 from absl.testing import parameterized
 
 import numpy as np
-import jax
-from jax import lax
+import openarchx
+from openarchx import lax
 
-from jax._src import test_util as jtu
-from jax._src.internal_test_util import lax_test_util
-from jax._src import util
+from openarchx._src import test_util as jtu
+from openarchx._src.internal_test_util import lax_test_util
+from openarchx._src import util
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 map, unsafe_map = util.safe_map, map
 zip, unsafe_zip = util.safe_zip, zip
@@ -40,7 +40,7 @@ class LaxVmapOpTest(jtu.JaxTestCase):
                          bdims, shapes)
     args = [rng(shape, dtype) for shape, dtype in zip(batched_shapes, dtypes)]
     args_slice = lax_test_util.args_slicer(args, bdims)
-    ans = jax.vmap(op, bdims)(*args)
+    ans = openarchx.vmap(op, bdims)(*args)
     if bdim_size == 0:
       args = [rng(shape, dtype) for shape, dtype in zip(shapes, dtypes)]
       out = op(*args)

@@ -1,4 +1,4 @@
-# Copyright 2023 The JAX Authors.
+# Copyright 2023 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -16,22 +16,22 @@
 from __future__ import annotations
 
 from absl.testing import absltest
-import jax
-from jax import random
-from jax._src import test_util as jtu
-from jax.experimental import mesh_utils
-from jax.experimental import pallas as pl
-from jax.experimental.pallas import tpu as pltpu
-from jax.experimental.pallas.ops.tpu import all_gather
-import jax.numpy as jnp
+import openarchx
+from openarchx import random
+from openarchx._src import test_util as jtu
+from openarchx.experimental import mesh_utils
+from openarchx.experimental import pallas as pl
+from openarchx.experimental.pallas import tpu as pltpu
+from openarchx.experimental.pallas.ops.tpu import all_gather
+import openarchx.numpy as jnp
 import numpy as np
 
 import hypothesis as hp
 import hypothesis.strategies as hps
 
 
-jax.config.parse_flags_with_absl()
-P = jax.sharding.PartitionSpec
+openarchx.config.parse_flags_with_absl()
+P = openarchx.sharding.PartitionSpec
 
 hp.settings.register_profile(
     "deterministic",
@@ -90,17 +90,17 @@ class AllGatherTest(jtu.JaxTestCase):
 
   @hp.given(hps.booleans(), _array_shapes(), _array_dtypes())
   def test_all_gather_1d_mesh(self, is_vmem, shape, dtype):
-    if jax.device_count() < 2:
+    if openarchx.device_count() < 2:
       self.skipTest("Need more devices")
     memory_space = pltpu.VMEM if is_vmem else pl.ANY
-    mesh_shape = (jax.device_count(),)
-    mesh = jax.sharding.Mesh(
-        mesh_utils.create_device_mesh(mesh_shape, jax.devices()), ["x"]
+    mesh_shape = (openarchx.device_count(),)
+    mesh = openarchx.sharding.Mesh(
+        mesh_utils.create_device_mesh(mesh_shape, openarchx.devices()), ["x"]
     )
     leading, *rest = shape
     shape = (mesh.shape["x"] * leading, *rest)
     x = random.normal(random.key(0), shape, dtype=jnp.float32).astype(dtype)
-    x_sharded = jax.device_put(x, jax.sharding.NamedSharding(mesh, P("x")))
+    x_sharded = openarchx.device_put(x, openarchx.sharding.NamedSharding(mesh, P("x")))
     y = all_gather.all_gather(x_sharded, mesh=mesh, axis_name="x",
                               memory_space=memory_space)
     np.testing.assert_array_equal(y, x)
@@ -109,23 +109,23 @@ class AllGatherTest(jtu.JaxTestCase):
             hps.sampled_from(["x", "y"]))
   def test_all_gather_2d_mesh(self, is_vmem, shape, dtype,
                               axis_name):
-    if jax.device_count() < 2:
+    if openarchx.device_count() < 2:
       self.skipTest("Need more devices")
-    if jax.device_count() % 2:
+    if openarchx.device_count() % 2:
       self.skipTest("Need an even number of devices")
     memory_space = pltpu.VMEM if is_vmem else pl.ANY
-    mesh_shape = (2, jax.device_count() // 2)
-    mesh = jax.sharding.Mesh(
-        mesh_utils.create_device_mesh(mesh_shape, jax.devices()), ["x", "y"]
+    mesh_shape = (2, openarchx.device_count() // 2)
+    mesh = openarchx.sharding.Mesh(
+        mesh_utils.create_device_mesh(mesh_shape, openarchx.devices()), ["x", "y"]
     )
     if axis_name == "x":
-      sharding = jax.sharding.NamedSharding(mesh, P("x", None))
+      sharding = openarchx.sharding.NamedSharding(mesh, P("x", None))
     else:
-      sharding = jax.sharding.NamedSharding(mesh, P("y", None))
+      sharding = openarchx.sharding.NamedSharding(mesh, P("y", None))
     leading, *rest = shape
     shape = (mesh.shape[axis_name] * leading, *rest)
     x = random.normal(random.key(0), shape, dtype=jnp.float32).astype(dtype)
-    x_sharded = jax.device_put(x, sharding)
+    x_sharded = openarchx.device_put(x, sharding)
     y = all_gather.all_gather(x_sharded, mesh=mesh, axis_name=axis_name,
                               memory_space=memory_space)
     np.testing.assert_array_equal(y, x)

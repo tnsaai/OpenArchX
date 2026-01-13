@@ -1,4 +1,4 @@
-# Copyright 2021 The JAX Authors.
+# Copyright 2021 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -19,11 +19,11 @@ from absl.testing import absltest
 
 import numpy as np
 
-import jax
-from jax import lax
-from jax._src import test_util as jtu
+import openarchx
+from openarchx import lax
+from openarchx._src import test_util as jtu
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 ignore_jit_of_pmap_warning = partial(
     jtu.ignore_warning,message=".*jit-of-pmap.*")
@@ -118,7 +118,7 @@ class AnnTest(jtu.JaxTestCase):
     recall=[0.9, 0.95],
   )
   def test_pmap(self, qy_shape, db_shape, dtype, k, recall):
-    num_devices = jax.device_count()
+    num_devices = openarchx.device_count()
     rng = jtu.rand_default(self.rng())
     qy = rng(qy_shape, dtype)
     db = rng(db_shape, dtype)
@@ -139,7 +139,7 @@ class AnnTest(jtu.JaxTestCase):
           aggregate_to_topk=False)
       return (ann_vals, ann_args + db_offset)
     # shape = qy_size, num_devices, approx_dp
-    ann_vals, ann_args = jax.pmap(
+    ann_vals, ann_args = openarchx.pmap(
         parallel_topk,
         in_axes=(None, 0, 0),
         out_axes=(1, 1))(qy, sharded_db, db_offsets)
@@ -172,7 +172,7 @@ class AnnTest(jtu.JaxTestCase):
     def approx_max_k(qy, db):
       scores = qy @ db.transpose()
       return lax.approx_max_k(scores, k)
-    _, ann_args = jax.vmap(approx_max_k, (0, 0))(qy, db)
+    _, ann_args = openarchx.vmap(approx_max_k, (0, 0))(qy, db)
     ann_args = lax.reshape(ann_args, [qy_size * batch, k])
     ann_recall = compute_recall(np.asarray(ann_args), np.asarray(gt_args))
     self.assertGreater(ann_recall, recall)
@@ -199,7 +199,7 @@ class AnnTest(jtu.JaxTestCase):
     def approx_max_k(qy, db):
       scores = qy @ db.transpose()
       return lax.approx_max_k(scores, k)
-    _, ann_args = jax.vmap(approx_max_k, (2, 2))(qy, db)
+    _, ann_args = openarchx.vmap(approx_max_k, (2, 2))(qy, db)
     ann_args = lax.transpose(ann_args, [2, 0, 1])
     ann_args = lax.reshape(ann_args, [qy_size * batch, k])
     ann_recall = compute_recall(np.asarray(ann_args), np.asarray(gt_args))

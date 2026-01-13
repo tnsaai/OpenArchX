@@ -15,11 +15,11 @@ kernelspec:
 (tracing-tutorial)=
 # Tracing
 
-`jax.jit` and other JAX transforms work by *tracing* a function to determine its effect on inputs of a specific shape and type. For a window into tracing, let's put a few `print()` statements within a JIT-compiled function and then call the function:
+`openarchx.jit` and other OPENARCHX transforms work by *tracing* a function to determine its effect on inputs of a specific shape and type. For a window into tracing, let's put a few `print()` statements within a JIT-compiled function and then call the function:
 
 ```{code-cell}
-from jax import jit
-import jax.numpy as jnp
+from openarchx import jit
+import openarchx.numpy as jnp
 import numpy as np
 
 @jit
@@ -40,7 +40,7 @@ Notice that the print statements execute, but rather than printing the data we
 passed to the function, though, it prints *tracer* objects that stand-in for
 them (something like `Traced<ShapedArray(float32[])>`).
 
-These tracer objects are what `jax.jit` uses to extract the sequence of
+These tracer objects are what `openarchx.jit` uses to extract the sequence of
 operations specified by the function. Basic tracers are stand-ins that encode
 the **shape** and **dtype** of the arrays, but are agnostic to the values. This
 recorded sequence of computations can then be efficiently applied within XLA to
@@ -57,12 +57,12 @@ y2 = np.random.randn(4)
 f(x2, y2)
 ```
 
-The extracted sequence of operations is encoded in a JAX expression, or
+The extracted sequence of operations is encoded in a OPENARCHX expression, or
 [*jaxpr*](key-concepts-jaxprs) for short. You can view the jaxpr using the
-`jax.make_jaxpr` transformation:
+`openarchx.make_jaxpr` transformation:
 
 ```{code-cell}
-from jax import make_jaxpr
+from openarchx import make_jaxpr
 
 def f(x, y):
   return jnp.dot(x + 1, y + 1)
@@ -116,8 +116,8 @@ about how to keep a static value static. Consider this function:
 ```{code-cell}
 :tags: [raises-exception]
 
-import jax.numpy as jnp
-from jax import jit
+import openarchx.numpy as jnp
+from openarchx import jit
 
 @jit
 def f(x):
@@ -149,13 +149,13 @@ value, at which point it cannot be used in a function like `reshape()` that
 requires a static input (recall: array shapes must be static).
 
 A useful pattern is to use `numpy` for operations that should be static (i.e.
-done at compile-time), and use `jax.numpy` for operations that should be traced
+done at compile-time), and use `openarchx.numpy` for operations that should be traced
 (i.e. compiled and executed at run-time). For this function, it might look like
 this:
 
 ```{code-cell}
-from jax import jit
-import jax.numpy as jnp
+from openarchx import jit
+import openarchx.numpy as jnp
 import numpy as np
 
 @jit
@@ -165,17 +165,17 @@ def f(x):
 f(x)
 ```
 
-For this reason, a standard convention in JAX programs is to
-`import numpy as np` and `import jax.numpy as jnp` so that both interfaces are
+For this reason, a standard convention in OPENARCHX programs is to
+`import numpy as np` and `import openarchx.numpy as jnp` so that both interfaces are
 available for finer control over whether operations are performed in a static
 manner (with `numpy`, once at compile-time) or a traced manner (with
-`jax.numpy`, optimized at run-time).
+`openarchx.numpy`, optimized at run-time).
 
 Understanding which values and operations will be static and which will be
-traced is a key part of using `jax.jit` effectively.
+traced is a key part of using `openarchx.jit` effectively.
 
-(faq-different-kinds-of-jax-values)=
-## Different kinds of JAX values
+(faq-different-kinds-of-openarchx-values)=
+## Different kinds of OPENARCHX values
 
 A tracer value carries an **abstract** value, e.g., `ShapedArray` with
 information about the shape and dtype of an array. We will refer here to such
@@ -199,14 +199,14 @@ because of how often it arises in control flow.
 
 Here is how the transformations introduce abstract or concrete tracers:
 
-* {func}`jax.jit`: introduces **abstract tracers** for all positional arguments
+* {func}`openarchx.jit`: introduces **abstract tracers** for all positional arguments
   except those denoted by `static_argnums`, which remain regular
   values.
-* {func}`jax.pmap`: introduces **abstract tracers** for all positional arguments
+* {func}`openarchx.pmap`: introduces **abstract tracers** for all positional arguments
   except those denoted by `static_broadcasted_argnums`.
-* {func}`jax.vmap`, {func}`jax.make_jaxpr`, {func}`xla_computation`:
+* {func}`openarchx.vmap`, {func}`openarchx.make_jaxpr`, {func}`xla_computation`:
   introduce **abstract tracers** for all positional arguments.
-* {func}`jax.jvp` and {func}`jax.grad` introduce **concrete tracers**
+* {func}`openarchx.jvp` and {func}`openarchx.grad` introduce **concrete tracers**
   for all positional arguments. An exception is when these transformations
   are within an outer transformation and the actual arguments are
   themselves abstract tracers; in that case, the tracers introduced
@@ -214,7 +214,7 @@ Here is how the transformations introduce abstract or concrete tracers:
 * All higher-order control-flow primitives ({func}`lax.cond`,
   {func}`lax.while_loop`, {func}`lax.fori_loop`, {func}`lax.scan`) when they
   process the functionals introduce **abstract tracers**, whether or not there
-  is a JAX transformation in progress.
+  is a OPENARCHX transformation in progress.
 
 All of this is relevant when you have code that can operate
 only on regular Python values, such as code that has conditional
@@ -225,12 +225,12 @@ def divide(x, y):
   return x / y if y >= 1. else 0.
 ```
 
-If we want to apply {func}`jax.jit`, we must ensure to specify `static_argnums=1`
+If we want to apply {func}`openarchx.jit`, we must ensure to specify `static_argnums=1`
 to ensure `y` stays a regular value. This is due to the boolean expression
 `y >= 1.`, which requires concrete values (regular or tracers). The
 same would happen if we write explicitly `bool(y >= 1.)`, or `int(y)`,
 or `float(y)`.
 
-Interestingly, `jax.grad(divide)(3., 2.)`, works because {func}`jax.grad`
+Interestingly, `openarchx.grad(divide)(3., 2.)`, works because {func}`openarchx.grad`
 uses concrete tracers, and resolves the conditional using the concrete
 value of `y`.

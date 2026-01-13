@@ -3,12 +3,12 @@
 Asynchronous dispatch
 =====================
 
-JAX uses asynchronous dispatch to hide Python overheads. Consider the following
+OPENARCHX uses asynchronous dispatch to hide Python overheads. Consider the following
 program:
 
 >>> import numpy as np
->>> import jax.numpy as jnp
->>> from jax import random
+>>> import openarchx.numpy as jnp
+>>> from openarchx import random
 >>> x = random.uniform(random.key(0), (1000, 1000))
 >>> # Printing the result (i.e. evaluating `repr(result)` or `str(result)`)
 >>> # will block until the value is ready.
@@ -27,16 +27,16 @@ Array([[258.01971436, 249.64862061, 257.13372803, ...,
         [257.16134644, 254.7543335, 259.08300781, ..., 241.59848022,
         248.62597656, 243.22348022]], dtype=float32)
 
-When an operation such as :code:`jnp.dot(x, x)` is executed, JAX does not wait
+When an operation such as :code:`jnp.dot(x, x)` is executed, OPENARCHX does not wait
 for the operation to complete before returning control to the Python program.
-Instead, JAX returns a :class:`jax.Array` value, which is a future,
+Instead, OPENARCHX returns a :class:`openarchx.Array` value, which is a future,
 i.e., a value that will be produced in the future on an accelerator device but
 isn't necessarily available immediately. We can inspect the shape or type of a
-:class:`jax.Array` without waiting for the computation that produced it to
-complete, and we can even pass it to another JAX computation, as we do with the
+:class:`openarchx.Array` without waiting for the computation that produced it to
+complete, and we can even pass it to another OPENARCHX computation, as we do with the
 addition operation here. Only if we actually inspect the value of the array from
 the host, for example by printing it or by converting it into a plain old
-:class:`numpy.ndarray` will JAX force the Python code to wait for the
+:class:`numpy.ndarray` will OPENARCHX force the Python code to wait for the
 computation to complete.
 
 Asynchronous dispatch is useful since it allows Python code to "run ahead" of
@@ -70,8 +70,8 @@ However it turns out that asynchronous dispatch is misleading us and we are not
 timing the execution of the matrix multiplication, only the time to dispatch
 the work. To measure the true cost of the operation we must either read the
 value on the host (e.g., convert it to a plain old host-side numpy array), or
-use the :meth:`~jax.Array.block_until_ready` method on a
-:class:`jax.Array` value to wait for the computation that produced it to
+use the :meth:`~openarchx.Array.block_until_ready` method on a
+:class:`openarchx.Array` value to wait for the computation that produced it to
 complete.
 
 >>> %time np.asarray(jnp.dot(x, x))  # doctest: +SKIP

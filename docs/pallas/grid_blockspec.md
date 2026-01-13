@@ -7,7 +7,7 @@
 (pallas_grid)=
 ## `grid`, a.k.a. kernels in a loop
 
-When using {func}`jax.experimental.pallas.pallas_call` the kernel function
+When using {func}`openarchx.experimental.pallas.pallas_call` the kernel function
 is executed multiple times on different inputs, as specified via the `grid` argument
 to `pallas_call`. Conceptually:
 ```python
@@ -38,10 +38,10 @@ The default grid value `()` results in one
 kernel invocation.
 Each of these invocations is referred to as a "program".
 To access which program (i.e. which element of the grid) the kernel is currently
-executing, we use {func}`jax.experimental.pallas.program_id`.
+executing, we use {func}`openarchx.experimental.pallas.program_id`.
 For example, for invocation `(1, 2)`, `program_id(axis=0)` returns `1` and
 `program_id(axis=1)` returns `2`.
-You can also use {func}`jax.experimental.pallas.num_programs` to get the
+You can also use {func}`openarchx.experimental.pallas.num_programs` to get the
 grid size for a given axis.
 
 See {ref}`grids_by_example` for a simple kernel that uses this API.
@@ -54,7 +54,7 @@ In conjunction with the `grid` argument, we need to provide Pallas
 the information on how to slice up the input for each invocation.
 Specifically, we need to provide a mapping between *the iteration of the loop*
 to *which block of our inputs and outputs to be operated on*.
-This is provided via {class}`jax.experimental.pallas.BlockSpec` objects.
+This is provided via {class}`openarchx.experimental.pallas.BlockSpec` objects.
 
 Before we get into the details of `BlockSpec`s, you may want
 to revisit {ref}`pallas_block_specs_by_example` in Pallas Quickstart.
@@ -105,8 +105,8 @@ shape `x_shape` are computed as in the function `slice_for_invocation`
 below:
 
 ```python
->>> import jax
->>> from jax.experimental import pallas as pl
+>>> import openarchx
+>>> from openarchx.experimental import pallas as pl
 >>> def slices_for_invocation(x_shape: tuple[int, ...],
 ...                           x_spec: pl.BlockSpec,
 ...                           grid: tuple[int, ...],
@@ -164,7 +164,7 @@ over the second axis:
 ...       axes += pl.program_id(axis) * 10**(len(grid) - 1 - axis)
 ...     o_ref[...] = jnp.full(o_ref.shape, axes)
 ...   res = pl.pallas_call(program_ids_kernel,
-...                        out_shape=jax.ShapeDtypeStruct(x_shape, dtype=np.int32),
+...                        out_shape=openarchx.ShapeDtypeStruct(x_shape, dtype=np.int32),
 ...                        grid=grid,
 ...                        in_specs=[],
 ...                        out_specs=pl.BlockSpec(block_shape, index_map),
@@ -242,7 +242,7 @@ shape of the `o_ref` is (2,) when the block shape was specified as
 ...   assert o_ref.shape == (2,)
 ...   o_ref[...] = jnp.full((2,), 10 * pl.program_id(1) + pl.program_id(0))
 >>> pl.pallas_call(kernel,
-...                jax.ShapeDtypeStruct((3, 4), dtype=np.int32),
+...                openarchx.ShapeDtypeStruct((3, 4), dtype=np.int32),
 ...                out_specs=pl.BlockSpec((None, 2), lambda i, j: (i, j)),
 ...                grid=(3, 2), interpret=True)()
 Array([[ 0,  0, 10, 10],

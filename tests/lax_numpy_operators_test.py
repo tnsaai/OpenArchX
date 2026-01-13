@@ -1,4 +1,4 @@
-# Copyright 2018 The JAX Authors.
+# Copyright 2018 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -26,13 +26,13 @@ from absl.testing import parameterized
 
 import numpy as np
 
-import jax
-from jax import lax
-from jax import numpy as jnp
+import openarchx
+from openarchx import lax
+from openarchx import numpy as jnp
 
-from jax._src import config
-from jax._src import dtypes
-from jax._src import test_util as jtu
+from openarchx._src import config
+from openarchx._src import dtypes
+from openarchx._src import test_util as jtu
 
 config.parse_flags_with_absl()
 
@@ -458,7 +458,7 @@ class JaxNumpyOperatorTests(jtu.JaxTestCase):
     )
     for rec in itertools.chain(JAX_ONE_TO_ONE_OP_RECORDS,
                               JAX_COMPOUND_OP_RECORDS))))
-  @jax.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
+  @openarchx.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
   def testOp(self, op_name, rng_factory, shapes, dtypes, check_dtypes,
              tolerance, inexact, kwargs, alias):
     np_op = partial(getattr(np, op_name) if hasattr(np, op_name) else getattr(np, alias), **kwargs)
@@ -496,7 +496,7 @@ class JaxNumpyOperatorTests(jtu.JaxTestCase):
           *(_valid_dtypes_for_shape(s, rec.dtypes) for s in shapes))],
     )
     for rec in JAX_OPERATOR_OVERLOADS)))
-  @jax.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
+  @openarchx.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
   def testOperatorOverload(self, name, rng_factory, shapes, dtypes, tol):
     rng = rng_factory(self.rng())
     # np and jnp arrays have different type promotion rules; force the use of
@@ -518,7 +518,7 @@ class JaxNumpyOperatorTests(jtu.JaxTestCase):
           *(_valid_dtypes_for_shape(s, rec.dtypes) for s in shapes))],
     )
     for rec in JAX_RIGHT_OPERATOR_OVERLOADS)))
-  @jax.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
+  @openarchx.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
   def testRightOperatorOverload(self, name, rng_factory, shapes, dtypes,
                                 op_tolerance):
     if shapes[1] is jtu.PYTHON_SCALAR_SHAPE:
@@ -567,7 +567,7 @@ class JaxNumpyOperatorTests(jtu.JaxTestCase):
   )
   def testBinaryOperatorDefers(self, op_name, rng_factory, dtype):
     rng = rng_factory(self.rng())
-    arg = jax.device_put(rng((), dtype))
+    arg = openarchx.device_put(rng((), dtype))
     op = getattr(operator, op_name)
 
     other = _OverrideEverything()
@@ -598,7 +598,7 @@ class JaxNumpyOperatorTests(jtu.JaxTestCase):
         itertools.combinations_with_replacement(rec.dtypes, rec.nargs)),
     )
     for rec in JAX_BITWISE_OP_RECORDS)))
-  @jax.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
+  @openarchx.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
   def testBitwiseOp(self, name, rng_factory, shapes, dtypes, alias):
     np_op = getattr(np, name) if hasattr(np, name) else getattr(np, alias)
     jnp_op = getattr(jnp, name)
@@ -629,7 +629,7 @@ class JaxNumpyOperatorTests(jtu.JaxTestCase):
     ],
     op=[jnp.left_shift, jnp.bitwise_left_shift, jnp.right_shift, jnp.bitwise_right_shift],
   )
-  @jax.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
+  @openarchx.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
   def testShiftOpAgainstNumpy(self, op, dtypes, shapes):
     dtype, shift_dtype = dtypes
     signed_mix = np.issubdtype(dtype, np.signedinteger) != \
@@ -666,7 +666,7 @@ class JaxNumpyOperatorTests(jtu.JaxTestCase):
 
   def testDeferToNamedTuple(self):
     class MyArray(NamedTuple):
-      arr: jax.Array
+      arr: openarchx.Array
       def __mul__(self, other):
         return MyArray(self.arr * other)
       def __rmul__(self, other):
@@ -674,13 +674,13 @@ class JaxNumpyOperatorTests(jtu.JaxTestCase):
     a = MyArray(jnp.ones(4))
     b = jnp.ones(4)
     self.assertIsInstance(a * b, MyArray)
-    self.assertIsInstance(jax.jit(operator.mul)(a, b), MyArray)
+    self.assertIsInstance(openarchx.jit(operator.mul)(a, b), MyArray)
     self.assertIsInstance(b * a, MyArray)
-    self.assertIsInstance(jax.jit(operator.mul)(b, a), MyArray)
+    self.assertIsInstance(openarchx.jit(operator.mul)(b, a), MyArray)
 
   def testI0Grad(self):
-    # Regression test for https://github.com/jax-ml/jax/issues/11479
-    dx = jax.grad(jax.numpy.i0)(0.0)
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/11479
+    dx = openarchx.grad(openarchx.numpy.i0)(0.0)
     self.assertArraysEqual(dx, 0.0)
 
   @jtu.sample_product(

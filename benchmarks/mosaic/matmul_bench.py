@@ -1,4 +1,4 @@
-# Copyright 2024 The JAX Authors.
+# Copyright 2024 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -18,10 +18,10 @@ import sys
 
 from absl import app
 import google_benchmark as benchmark
-from jax._src import config
-from jax.experimental.mosaic.gpu.examples import matmul
-from jax._src import test_util as jtu
-import jax.numpy as jnp
+from openarchx._src import config
+from openarchx.experimental.mosaic.gpu.examples import matmul
+from openarchx._src import test_util as jtu
+import openarchx.numpy as jnp
 
 config.update("jax_traceback_filtering", "off")
 config.parse_flags_with_absl()

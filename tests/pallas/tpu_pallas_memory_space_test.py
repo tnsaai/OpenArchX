@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors.
+# Copyright 2025 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -17,16 +17,16 @@
 import functools
 from absl.testing import absltest
 from absl.testing import parameterized
-import jax
-from jax._src import test_util as jtu
-from jax.experimental import pallas as pl
-from jax.experimental.pallas import tpu as pltpu
-import jax.numpy as jnp
+import openarchx
+from openarchx._src import test_util as jtu
+from openarchx.experimental import pallas as pl
+from openarchx.experimental.pallas import tpu as pltpu
+import openarchx.numpy as jnp
 import numpy as np
 
 
-jax.config.parse_flags_with_absl()
-P = jax.sharding.PartitionSpec
+openarchx.config.parse_flags_with_absl()
+P = openarchx.sharding.PartitionSpec
 partial = functools.partial
 
 
@@ -55,18 +55,18 @@ class TPUPallasCallMemorySpaceTest(jtu.JaxTestCase):
           out_specs=pl.BlockSpec(memory_space=pl.ANY),
       )(x)
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       x = pltpu.with_memory_space_constraint(x, memory_space=memory_space)
       if color is not None:
-        self.assertEqual(jax.typeof(x).memory_space, memory_space)
+        self.assertEqual(openarchx.typeof(x).memory_space, memory_space)
       x = g(x)
       return x
 
     x = jnp.ones((8, 128), dtype=jnp.float32)
     y = f(x)
     np.testing.assert_array_equal(y, x)
-    hlo = jax.jit(f).lower(x).compile().as_text()
+    hlo = openarchx.jit(f).lower(x).compile().as_text()
     if color is None or memory_space == pltpu.SMEM:
       self.assertIn('"input_memory_space_colors":[]', hlo)
     else:
@@ -85,7 +85,7 @@ class TPUPallasCallMemorySpaceTest(jtu.JaxTestCase):
   def test_basic_output_memory_space_constraint(self, memory_space, color):
     out_shape_ctor = memory_space
     if color is None:
-      out_shape_ctor = jax.ShapeDtypeStruct
+      out_shape_ctor = openarchx.ShapeDtypeStruct
 
     def kernel(x_ref, y_ref):
       pltpu.sync_copy(x_ref, y_ref)
@@ -99,17 +99,17 @@ class TPUPallasCallMemorySpaceTest(jtu.JaxTestCase):
       )(x)
 
     if memory_space == pltpu.HOST:
-      if jax.device_count() > 1:
+      if openarchx.device_count() > 1:
         self.skipTest('Test only works with a single device.')
-      out_sharding = jax.sharding.NamedSharding(
-          jax.sharding.Mesh(jax.devices(), 'x'),
-          jax.sharding.PartitionSpec(),
+      out_sharding = openarchx.sharding.NamedSharding(
+          openarchx.sharding.Mesh(openarchx.devices(), 'x'),
+          openarchx.sharding.PartitionSpec(),
           memory_kind='pinned_host',
       )
     else:
       out_sharding = None
 
-    @functools.partial(jax.jit, out_shardings=out_sharding)
+    @functools.partial(openarchx.jit, out_shardings=out_sharding)
     def f(x):
       x = g(x)
       return x
@@ -117,7 +117,7 @@ class TPUPallasCallMemorySpaceTest(jtu.JaxTestCase):
     x = jnp.ones((8, 128), dtype=jnp.float32)
     y = f(x)
     np.testing.assert_array_equal(y, x)
-    hlo = jax.jit(f, out_shardings=out_sharding).lower(x).compile().as_text()
+    hlo = openarchx.jit(f, out_shardings=out_sharding).lower(x).compile().as_text()
     if color is None:
       self.assertIn('"output_memory_colors":[]', hlo)
     else:
@@ -141,17 +141,17 @@ class TPUCoreMapMemorySpaceTest(jtu.JaxTestCase):
       (pl.ANY, None),
   )
   def test_basic_ref_memory_space_constraint(self, memory_space, color):
-    @jax.jit
+    @openarchx.jit
     def f(x):
-      x_ref = jax.new_ref(x, memory_space=memory_space)
-      y_ref = jax.new_ref(pl.empty_like(x), memory_space=memory_space)
+      x_ref = openarchx.new_ref(x, memory_space=memory_space)
+      y_ref = openarchx.new_ref(pl.empty_like(x), memory_space=memory_space)
 
-      self.assertEqual(jax.typeof(x_ref).memory_space, memory_space)
-      self.assertEqual(jax.typeof(y_ref).memory_space, memory_space)
+      self.assertEqual(openarchx.typeof(x_ref).memory_space, memory_space)
+      self.assertEqual(openarchx.typeof(y_ref).memory_space, memory_space)
 
       @pl.core_map(mesh=pltpu.create_tensorcore_mesh('core'))
       def _():
-        if jax.typeof(x_ref).memory_space is pltpu.VMEM:
+        if openarchx.typeof(x_ref).memory_space is pltpu.VMEM:
           y_ref[...] = x_ref[...]
         else:
           pltpu.sync_copy(x_ref, y_ref)
@@ -159,7 +159,7 @@ class TPUCoreMapMemorySpaceTest(jtu.JaxTestCase):
       return y_ref[...]
 
     x = jnp.arange(1024, dtype=jnp.float32).reshape((8, 128))
-    num_cores = jax.devices()[0].num_cores
+    num_cores = openarchx.devices()[0].num_cores
     if num_cores > 1 and memory_space == pltpu.VMEM:
       with self.assertRaisesRegex(
           NotImplementedError,
@@ -188,7 +188,7 @@ class TPUCoreMapMemorySpaceTest(jtu.JaxTestCase):
 
     kernel = pl.core_map(mesh=mesh)
 
-    @jax.jit
+    @openarchx.jit
     def f():
       y_ref = pl.empty_ref_like(pltpu.SMEM((8,), jnp.int32))
 
@@ -213,7 +213,7 @@ class TPUCoreMapMemorySpaceTest(jtu.JaxTestCase):
 
     kernel = pl.core_map(mesh=mesh)
 
-    @jax.jit
+    @openarchx.jit
     def f():
       y_ref = pl.empty_ref_like(pltpu.SMEM((8,), jnp.int32))
 
@@ -252,13 +252,13 @@ class TPUCoreMapMemorySpaceTest(jtu.JaxTestCase):
     kernel = pl.core_map(mesh=mesh)
     n = 256
 
-    @jax.jit
+    @openarchx.jit
     def f():
       y_ref = pl.empty_ref_like(pltpu.SMEM((1, n), jnp.int32))
 
       @kernel
       def _():
-        core_i = jax.lax.axis_index('core')
+        core_i = openarchx.lax.axis_index('core')
         for i in range(n):
           y_ref[0, i] = i + core_i * n
 
@@ -273,12 +273,12 @@ class TPUCoreMapMemorySpaceTest(jtu.JaxTestCase):
 
       @kernel
       def _():
-        core_i = jax.lax.axis_index('core')
+        core_i = openarchx.lax.axis_index('core')
         pltpu.make_async_copy(y_ref, y_out_ref.at[core_i, ...], sem).start()
 
       @kernel
       def _():
-        core_i = jax.lax.axis_index('core')
+        core_i = openarchx.lax.axis_index('core')
         pltpu.make_async_copy(y_ref, y_out_ref.at[core_i, ...], sem).wait()
 
       return y_out_ref[...]

@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors.
+# Copyright 2025 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -14,17 +14,17 @@
 
 from absl.testing import absltest
 from absl.testing import parameterized
-import jax
-from jax import lax
-from jax._src import config
-from jax._src import test_util as jtu
-from jax._src.pallas.fuser import block_spec as block_spec_lib
-from jax._src.pallas.fuser import custom_fusion_lib
-from jax.experimental import pallas as pl
-import jax.numpy as jnp
+import openarchx
+from openarchx import lax
+from openarchx._src import config
+from openarchx._src import test_util as jtu
+from openarchx._src.pallas.fuser import block_spec as block_spec_lib
+from openarchx._src.pallas.fuser import custom_fusion_lib
+from openarchx.experimental import pallas as pl
+import openarchx.numpy as jnp
 import numpy as np
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 
 class PullBlockSpecTest(jtu.JaxTestCase):
@@ -39,7 +39,7 @@ class PullBlockSpecTest(jtu.JaxTestCase):
     def f(x):
       return x
 
-    in_type = jax.ShapeDtypeStruct((512, 512), jnp.float32)
+    in_type = openarchx.ShapeDtypeStruct((512, 512), jnp.float32)
     f2, new_values, scalar_prefetch_values = block_spec_lib.get_fusion_values(
         f, in_type
     )
@@ -106,7 +106,7 @@ class PullBlockSpecTest(jtu.JaxTestCase):
     def f(x):
       return fn(x)
 
-    in_type = jax.ShapeDtypeStruct((512, 512), jnp.float32)
+    in_type = openarchx.ShapeDtypeStruct((512, 512), jnp.float32)
     f2, new_values, scalar_prefetch_values = block_spec_lib.get_fusion_values(
         f, in_type
     )
@@ -142,7 +142,7 @@ class PullBlockSpecTest(jtu.JaxTestCase):
     def f(x):
       return fn(x) + b
 
-    in_type = jax.ShapeDtypeStruct((512, 512), jnp.float32)
+    in_type = openarchx.ShapeDtypeStruct((512, 512), jnp.float32)
     f2, new_values, scalar_prefetch_values = block_spec_lib.get_fusion_values(
         f, in_type
     )
@@ -181,8 +181,8 @@ class PullBlockSpecTest(jtu.JaxTestCase):
     fn.def_eval_rule(lambda _, x, y: (fn(x, y),))
 
     in_type = (
-        jax.ShapeDtypeStruct((512, 512), jnp.float32),
-        jax.ShapeDtypeStruct((512, 512), jnp.float32),
+        openarchx.ShapeDtypeStruct((512, 512), jnp.float32),
+        openarchx.ShapeDtypeStruct((512, 512), jnp.float32),
     )
     f2, new_values, scalar_prefetch_values = block_spec_lib.get_fusion_values(
         fn, *in_type
@@ -222,8 +222,8 @@ class PullBlockSpecTest(jtu.JaxTestCase):
   )
   def test_binop(self, fn):
     in_type = (
-        jax.ShapeDtypeStruct((512, 512), jnp.float32),
-        jax.ShapeDtypeStruct((512, 512), jnp.float32),
+        openarchx.ShapeDtypeStruct((512, 512), jnp.float32),
+        openarchx.ShapeDtypeStruct((512, 512), jnp.float32),
     )
     f2, new_values, scalar_prefetch_values = block_spec_lib.get_fusion_values(
         fn, *in_type
@@ -261,8 +261,8 @@ class PullBlockSpecTest(jtu.JaxTestCase):
 
   def test_binop_bcast_mapped_dim(self):
     in_type = (
-        jax.ShapeDtypeStruct((128, 512), jnp.float32),
-        jax.ShapeDtypeStruct((1, 512), jnp.float32),
+        openarchx.ShapeDtypeStruct((128, 512), jnp.float32),
+        openarchx.ShapeDtypeStruct((1, 512), jnp.float32),
     )
     f2, new_values, scalar_prefetch_values = block_spec_lib.get_fusion_values(
         lax.add, *in_type
@@ -293,10 +293,10 @@ class PullBlockSpecTest(jtu.JaxTestCase):
     )
 
   def test_slice(self):
-    x = jax.random.normal(jax.random.key(0), (4, 512, 512), dtype=np.float32)
+    x = openarchx.random.normal(openarchx.random.key(0), (4, 512, 512), dtype=np.float32)
 
     def f():
-      return jax.lax.slice(x, (1, 0, 0), (2, 512, 512))
+      return openarchx.lax.slice(x, (1, 0, 0), (2, 512, 512))
 
     f2, new_values, scalar_prefetch_values = block_spec_lib.get_fusion_values(f)
     self.assertLen(new_values, 1)
@@ -325,7 +325,7 @@ class PullBlockSpecTest(jtu.JaxTestCase):
 
   def test_squeeze(self):
 
-    x = jax.random.normal(jax.random.key(0), (1, 512, 512), dtype=np.float32)
+    x = openarchx.random.normal(openarchx.random.key(0), (1, 512, 512), dtype=np.float32)
 
     def f():
       return jnp.squeeze(x, axis=0)
@@ -357,12 +357,12 @@ class PullBlockSpecTest(jtu.JaxTestCase):
 
   def test_dynamic_slice_only(self):
 
-    x = jax.random.normal(jax.random.key(0), (3, 4, 512, 512), dtype=np.float32)
+    x = openarchx.random.normal(openarchx.random.key(0), (3, 4, 512, 512), dtype=np.float32)
     i = jnp.array(1, dtype=jnp.int32)
     j = jnp.array(2, dtype=jnp.int32)
 
     def f():
-      return jax.lax.dynamic_slice(x, (i, j, 0, 0), (1, 1, 512, 512))
+      return openarchx.lax.dynamic_slice(x, (i, j, 0, 0), (1, 1, 512, 512))
 
     f2, new_values, scalar_prefetch_values = block_spec_lib.get_fusion_values(f)
     self.assertLen(new_values, 1)
@@ -377,7 +377,7 @@ class PullBlockSpecTest(jtu.JaxTestCase):
         grid=(1, 1, 1),
         scalar_prefetch_handler=block_spec_lib.make_scalar_prefetch_handler(),
     )(new_values)
-    scalar_prefetch_values = jax.tree.map(
+    scalar_prefetch_values = openarchx.tree.map(
         lambda x: x[None], scalar_prefetch_values
     )
     self.assertLen(value_block_specs, 1)
@@ -393,19 +393,19 @@ class PullBlockSpecTest(jtu.JaxTestCase):
     )
 
   def test_dynamic_slice_squeeze(self):
-    x = jax.random.normal(jax.random.key(0), (3, 4, 512, 512), dtype=np.float32)
+    x = openarchx.random.normal(openarchx.random.key(0), (3, 4, 512, 512), dtype=np.float32)
     i = jnp.array(1, dtype=jnp.int32)
     j = jnp.array(2, dtype=jnp.int32)
 
     def f():
       return jnp.squeeze(
-          jax.lax.dynamic_slice(x, (i, j, 0, 0), (1, 1, 512, 512)), axis=(0, 1)
+          openarchx.lax.dynamic_slice(x, (i, j, 0, 0), (1, 1, 512, 512)), axis=(0, 1)
       )
 
     f2, new_values, scalar_prefetch_values = block_spec_lib.get_fusion_values(f)
     self.assertLen(new_values, 1)
     self.assertLen(scalar_prefetch_values, 2)
-    scalar_prefetch_values = jax.tree.map(
+    scalar_prefetch_values = openarchx.tree.map(
         lambda x: x[None], scalar_prefetch_values
     )
 
@@ -429,8 +429,8 @@ class PullBlockSpecTest(jtu.JaxTestCase):
     )
 
   def test_concatenate_spanning_blocks(self):
-    x = jax.random.normal(jax.random.key(0), (256, 256), dtype=np.float32)
-    y = jax.random.normal(jax.random.key(1), (256, 256), dtype=np.float32)
+    x = openarchx.random.normal(openarchx.random.key(0), (256, 256), dtype=np.float32)
+    y = openarchx.random.normal(openarchx.random.key(1), (256, 256), dtype=np.float32)
 
     def f(x, y):
       return jnp.concatenate([x, y], axis=0)
@@ -484,8 +484,8 @@ class PullBlockSpecTest(jtu.JaxTestCase):
         y_block_spec.index_map(3, 0, scalar_prefetch_values), (1, 0)
     )
 
-    x = jax.random.normal(jax.random.key(0), (128, 128), dtype=np.float32)
-    y = jax.random.normal(jax.random.key(1), (128, 128), dtype=np.float32)
+    x = openarchx.random.normal(openarchx.random.key(0), (128, 128), dtype=np.float32)
+    y = openarchx.random.normal(openarchx.random.key(1), (128, 128), dtype=np.float32)
     # Evaluating should just select the valid block.
     np.testing.assert_array_equal(
         kernel_fn((0, 0), scalar_prefetch_values, (), x, y), x
@@ -501,8 +501,8 @@ class PullBlockSpecTest(jtu.JaxTestCase):
     )
 
   def test_concatenate_full_blocks(self):
-    x = jax.random.normal(jax.random.key(0), (256, 256), dtype=np.float32)
-    y = jax.random.normal(jax.random.key(1), (256, 256), dtype=np.float32)
+    x = openarchx.random.normal(openarchx.random.key(0), (256, 256), dtype=np.float32)
+    y = openarchx.random.normal(openarchx.random.key(1), (256, 256), dtype=np.float32)
 
     def f(x, y):
       return jnp.concatenate([x, y], axis=0)
@@ -544,8 +544,8 @@ class PullBlockSpecTest(jtu.JaxTestCase):
         y_block_spec.index_map(0, 1, scalar_prefetch_values), (0, 1)
     )
 
-    x = jax.random.normal(jax.random.key(0), (256, 128), dtype=np.float32)
-    y = jax.random.normal(jax.random.key(1), (256, 128), dtype=np.float32)
+    x = openarchx.random.normal(openarchx.random.key(0), (256, 128), dtype=np.float32)
+    y = openarchx.random.normal(openarchx.random.key(1), (256, 128), dtype=np.float32)
     xy = jnp.concatenate([x, y], axis=0)
     # Evaluating should just select the valid block.
     np.testing.assert_array_equal(
@@ -556,10 +556,10 @@ class PullBlockSpecTest(jtu.JaxTestCase):
     )
 
   def test_transpose_minor(self):
-    x = jax.random.normal(jax.random.key(0), (512, 256), dtype=np.float32)
+    x = openarchx.random.normal(openarchx.random.key(0), (512, 256), dtype=np.float32)
 
     def f():
-      return jax.lax.transpose(x, (1, 0))
+      return openarchx.lax.transpose(x, (1, 0))
 
     f2, new_values, scalar_prefetch_values = block_spec_lib.get_fusion_values(f)
     self.assertLen(new_values, 1)
@@ -579,16 +579,16 @@ class PullBlockSpecTest(jtu.JaxTestCase):
         x_block_spec.index_map(0, 1, 2, *scalar_prefetch_values), (1, 0)
     )
 
-    x = jax.random.normal(jax.random.key(0), (128, 128), dtype=np.float32)
+    x = openarchx.random.normal(openarchx.random.key(0), (128, 128), dtype=np.float32)
     np.testing.assert_array_equal(
         kernel_fn((0, 0, 0), scalar_prefetch_values, (x,)), x.T
     )
 
   def test_transpose_major(self):
-    x = jax.random.normal(jax.random.key(0), (2, 3, 512, 256), dtype=np.float32)
+    x = openarchx.random.normal(openarchx.random.key(0), (2, 3, 512, 256), dtype=np.float32)
 
     def f():
-      return jax.lax.transpose(x, (1, 0, 2, 3))
+      return openarchx.lax.transpose(x, (1, 0, 2, 3))
 
     f2, new_values, scalar_prefetch_values = block_spec_lib.get_fusion_values(f)
     self.assertLen(new_values, 1)
@@ -611,7 +611,7 @@ class PullBlockSpecTest(jtu.JaxTestCase):
         (1, 0, 2, 3),
     )
 
-    x = jax.random.normal(jax.random.key(0), (128, 128), dtype=np.float32)
+    x = openarchx.random.normal(openarchx.random.key(0), (128, 128), dtype=np.float32)
     np.testing.assert_array_equal(
         kernel_fn((0, 0, 0, 0), scalar_prefetch_values, (x,)), x
     )
@@ -619,7 +619,7 @@ class PullBlockSpecTest(jtu.JaxTestCase):
   def test_iota(self):
 
     def f():
-      return jax.lax.broadcasted_iota(jnp.int32, (2, 2, 512, 512), 2)
+      return openarchx.lax.broadcasted_iota(jnp.int32, (2, 2, 512, 512), 2)
 
     f2, new_values, scalar_prefetch_values = block_spec_lib.get_fusion_values(f)
     self.assertEmpty(new_values)
@@ -635,7 +635,7 @@ class PullBlockSpecTest(jtu.JaxTestCase):
         scalar_prefetch_handler=block_spec_lib.make_scalar_prefetch_handler(),
     )(new_values)
 
-    x = jax.lax.broadcasted_iota(jnp.int32, (128, 128), 0)
+    x = openarchx.lax.broadcasted_iota(jnp.int32, (128, 128), 0)
     np.testing.assert_array_equal(
         kernel_fn((0, 0, 0, 0), scalar_prefetch_values, ()), x
     )
@@ -708,7 +708,7 @@ class PullBlockSpecTest(jtu.JaxTestCase):
         grid=(2, 2, 4, 4),
         scalar_prefetch_handler=block_spec_lib.make_scalar_prefetch_handler(),
     )(new_values)
-    scalar_prefetch_values = jax.tree.map(
+    scalar_prefetch_values = openarchx.tree.map(
         lambda x: x[None], scalar_prefetch_values
     )
 
@@ -737,7 +737,7 @@ class PullBlockSpecTest(jtu.JaxTestCase):
     x = jnp.ones((1 if bcast0 else 512, 1 if bcast1 else 512))
 
     def f():
-      return jax.lax.broadcast_in_dim(x, (2, 2, 512, 512), (2, 3))
+      return openarchx.lax.broadcast_in_dim(x, (2, 2, 512, 512), (2, 3))
 
     f2, new_values, scalar_prefetch_values = block_spec_lib.get_fusion_values(f)
     self.assertLen(new_values, 1)
@@ -763,7 +763,7 @@ class PullBlockSpecTest(jtu.JaxTestCase):
     block_shape = (1 if bcast0 else 128, 1 if bcast1 else 128)
     self.assertEqual(block_shape, value_block_specs[0].block_shape)
     x = jnp.full(block_shape, fill_value=1.2345, dtype=jnp.float32)
-    y = jax.lax.broadcast_in_dim(x, (1, 128, 128), (1, 2))
+    y = openarchx.lax.broadcast_in_dim(x, (1, 128, 128), (1, 2))
     np.testing.assert_array_equal(kernel_fn((0, 0, 0, 0), (), (x,)), y)
     np.testing.assert_array_equal(kernel_fn((1, 1, 0, 0), (), (x,)), y)
     np.testing.assert_array_equal(kernel_fn((0, 0, 0, 1), (), (x,)), y)
@@ -776,7 +776,7 @@ class PullBlockSpecTest(jtu.JaxTestCase):
     x = jnp.ones((full_shape[bcast_dim],))
 
     def f():
-      return jax.lax.broadcast_in_dim(x, full_shape, (bcast_dim,))
+      return openarchx.lax.broadcast_in_dim(x, full_shape, (bcast_dim,))
 
     f2, new_values, scalar_prefetch_values = block_spec_lib.get_fusion_values(f)
     self.assertLen(new_values, 1)
@@ -797,10 +797,10 @@ class PullBlockSpecTest(jtu.JaxTestCase):
 
     if block_shape[bcast_dim] is None:
       x = jnp.ones(())
-      y = jax.lax.broadcast_in_dim(x, (1, 128, 128), ())
+      y = openarchx.lax.broadcast_in_dim(x, (1, 128, 128), ())
     else:
       x = jnp.arange(block_shape[bcast_dim] or 1, dtype=jnp.float32)
-      y = jax.lax.broadcast_in_dim(x, (1, 128, 128), (bcast_dim - 1,))
+      y = openarchx.lax.broadcast_in_dim(x, (1, 128, 128), (bcast_dim - 1,))
 
     np.testing.assert_array_equal(kernel_fn((0, 0, 0, 0), (), (x,)), y)
     np.testing.assert_array_equal(kernel_fn((1, 1, 0, 0), (), (x,)), y)
@@ -872,7 +872,7 @@ class PullBlockSpecTest(jtu.JaxTestCase):
       self, shape, block_shape, expected_x_block_shape, expected_x_index
   ):
     f = lambda x: x.reshape(shape)
-    in_type = jax.ShapeDtypeStruct((2, 4, 8, 128), jnp.float32)
+    in_type = openarchx.ShapeDtypeStruct((2, 4, 8, 128), jnp.float32)
     f2, new_values, scalar_prefetch_values = block_spec_lib.get_fusion_values(
         f, in_type
     )
@@ -916,7 +916,7 @@ class PullBlockSpecTest(jtu.JaxTestCase):
     def f(x):
       return x.reshape((512, 4096))
 
-    in_type = jax.ShapeDtypeStruct((512, 32, 128), jnp.float32)
+    in_type = openarchx.ShapeDtypeStruct((512, 32, 128), jnp.float32)
     f2, new_values, scalar_prefetch_values = block_spec_lib.get_fusion_values(
         f, in_type
     )
@@ -946,7 +946,7 @@ class PullBlockSpecTest(jtu.JaxTestCase):
     def f(x):
       return x.reshape((512, 32, 128))
 
-    in_type = jax.ShapeDtypeStruct((512, 4096), jnp.float32)
+    in_type = openarchx.ShapeDtypeStruct((512, 4096), jnp.float32)
     f2, new_values, scalar_prefetch_values = block_spec_lib.get_fusion_values(
         f, in_type
     )
@@ -989,7 +989,7 @@ class PullBlockSpecTest(jtu.JaxTestCase):
       def f(x):
         return ref.swap(x)
 
-      in_type = jax.ShapeDtypeStruct((512, 1024), jnp.int32)
+      in_type = openarchx.ShapeDtypeStruct((512, 1024), jnp.int32)
       f2, new_values, scalar_prefetch_values = block_spec_lib.get_fusion_values(
           f, in_type
       )
@@ -1090,10 +1090,10 @@ class PullBlockSpecTest(jtu.JaxTestCase):
     np.testing.assert_array_equal(y, value[3, :256, 512:1024])
 
   def test_random_noise(self):
-    key = jax.random.key(0, impl='threefry2x32')
+    key = openarchx.random.key(0, impl='threefry2x32')
 
     def f(key):
-      return jax.random.uniform(key, (512, 512), dtype=jnp.float32)
+      return openarchx.random.uniform(key, (512, 512), dtype=jnp.float32)
 
     f2, new_values, scalar_prefetch_values = block_spec_lib.get_fusion_values(
         f, key
@@ -1114,12 +1114,12 @@ class PullBlockSpecTest(jtu.JaxTestCase):
     self.assertEqual(key_block_spec.memory_space, pl.MemorySpace.KEY)
     self.assertIsNone(key_block_spec.block_shape)
 
-    @jax.jit
+    @openarchx.jit
     def gen(idx):
       k = key
       for i in idx:
-        k = jax.random.fold_in(k, i)
-      return jax.random.uniform(k, (128, 256), dtype=jnp.float32)
+        k = openarchx.random.fold_in(k, i)
+      return openarchx.random.uniform(k, (128, 256), dtype=jnp.float32)
 
     for i in range(4):
       for j in range(2):
@@ -1160,9 +1160,9 @@ class PullBlockSpecHOPTest(jtu.JaxTestCase):
 
   def test_jit(self):
     def f(x):
-      return jax.jit(jnp.sin)(x)
+      return openarchx.jit(jnp.sin)(x)
 
-    in_type = jax.ShapeDtypeStruct((512, 512), jnp.float32)
+    in_type = openarchx.ShapeDtypeStruct((512, 512), jnp.float32)
     f2, new_values, scalar_prefetch_values = block_spec_lib.get_fusion_values(
         f, in_type
     )
@@ -1185,7 +1185,7 @@ class PullBlockSpecHOPTest(jtu.JaxTestCase):
     self.assertEqual(x_block_spec.index_map(0, 0, 1, 2, ()), (0, 0, 1, 2))
     self.assertEqual(x_block_spec.index_map(1, 2, 3, 3, ()), (1, 2, 3, 3))
 
-    x = jax.random.normal(jax.random.key(0), (1, 128, 128), dtype=np.float32)
+    x = openarchx.random.normal(openarchx.random.key(0), (1, 128, 128), dtype=np.float32)
     sin_x = jnp.sin(x)
     np.testing.assert_array_equal(
         kernel_fn((0, 0, 0, 0), scalar_prefetch_values, (), x), sin_x
@@ -1193,9 +1193,9 @@ class PullBlockSpecHOPTest(jtu.JaxTestCase):
 
   def test_custom_jvp(self):
     def f(x):
-      return jax.nn.relu(x)
+      return openarchx.nn.relu(x)
 
-    in_type = jax.ShapeDtypeStruct((512, 512), jnp.float32)
+    in_type = openarchx.ShapeDtypeStruct((512, 512), jnp.float32)
     f2, new_values, scalar_prefetch_values = block_spec_lib.get_fusion_values(
         f, in_type
     )
@@ -1218,19 +1218,19 @@ class PullBlockSpecHOPTest(jtu.JaxTestCase):
     self.assertEqual(x_block_spec.index_map(0, 0, 1, 2, ()), (0, 0, 1, 2))
     self.assertEqual(x_block_spec.index_map(1, 2, 3, 3, ()), (1, 2, 3, 3))
 
-    x = jax.random.normal(jax.random.key(0), (1, 128, 128), dtype=np.float32)
-    relu_x = jax.nn.relu(x)
+    x = openarchx.random.normal(openarchx.random.key(0), (1, 128, 128), dtype=np.float32)
+    relu_x = openarchx.nn.relu(x)
     np.testing.assert_array_equal(
         kernel_fn((0, 0, 0, 0), scalar_prefetch_values, (), x), relu_x
     )
 
   def test_custom_vjp(self):
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def act(x):
-      return jax.nn.relu(x) * x
+      return openarchx.nn.relu(x) * x
 
     def act_fwd(x):
-      return jax.nn.relu(x) * x, (x,)
+      return openarchx.nn.relu(x) * x, (x,)
 
     def act_bwd(res, dy):
       (x,) = res
@@ -1241,7 +1241,7 @@ class PullBlockSpecHOPTest(jtu.JaxTestCase):
     def f(x):
       return act(x)
 
-    in_type = jax.ShapeDtypeStruct((512, 512), jnp.float32)
+    in_type = openarchx.ShapeDtypeStruct((512, 512), jnp.float32)
     f2, new_values, scalar_prefetch_values = block_spec_lib.get_fusion_values(
         f, in_type
     )
@@ -1264,8 +1264,8 @@ class PullBlockSpecHOPTest(jtu.JaxTestCase):
     self.assertEqual(x_block_spec.index_map(0, 0, 1, 2, ()), (0, 0, 1, 2))
     self.assertEqual(x_block_spec.index_map(1, 2, 3, 3, ()), (1, 2, 3, 3))
 
-    x = jax.random.normal(jax.random.key(0), (1, 128, 128), dtype=np.float32)
-    relu_x_x = jax.nn.relu(x) * x
+    x = openarchx.random.normal(openarchx.random.key(0), (1, 128, 128), dtype=np.float32)
+    relu_x_x = openarchx.nn.relu(x) * x
     np.testing.assert_array_equal(
         kernel_fn((0, 0, 0, 0), scalar_prefetch_values, (), x), relu_x_x
     )
@@ -1291,11 +1291,11 @@ class PullBlockSpecHOPTest(jtu.JaxTestCase):
         scalar_prefetch_handler=block_spec_lib.make_scalar_prefetch_handler(),
     )(new_values)
     self.assertLen(value_block_specs, 1)
-    scalar_prefetch_values = jax.tree.map(
+    scalar_prefetch_values = openarchx.tree.map(
         lambda x: x[None], scalar_prefetch_values
     )
     fn = lambda x: kernel_fn((0, 0, 0, 0), scalar_prefetch_values, x)
-    new_values_type = (jax.ShapeDtypeStruct((1, 128, 128), jnp.float32),)
+    new_values_type = (openarchx.ShapeDtypeStruct((1, 128, 128), jnp.float32),)
     # Try pulling again
     # This should not raise an error.
     _ = block_spec_lib.pull_block_spec(
@@ -1319,7 +1319,7 @@ class PushBlockSpecTest(parameterized.TestCase):
       return x + jnp.ones_like(x)
 
     block_spec = pl.BlockSpec((128, 128), lambda i, j: (i, j))
-    x_type = jax.ShapeDtypeStruct((512, 512), jnp.float32)
+    x_type = openarchx.ShapeDtypeStruct((512, 512), jnp.float32)
     out_block_spec = block_spec_lib.push_block_spec(f, block_spec)(x_type)
     self.assertEqual(out_block_spec.block_shape, block_spec.block_shape)
 
@@ -1328,8 +1328,8 @@ class PushBlockSpecTest(parameterized.TestCase):
 
     x_block_spec = pl.BlockSpec((128, 128), lambda i, j: (i, j))
     y_block_spec = pl.BlockSpec((128, 1), lambda i, j: (i, 0))
-    x_type = jax.ShapeDtypeStruct((512, 512), jnp.float32)
-    y_type = jax.ShapeDtypeStruct((512, 1), jnp.float32)
+    x_type = openarchx.ShapeDtypeStruct((512, 512), jnp.float32)
+    y_type = openarchx.ShapeDtypeStruct((512, 1), jnp.float32)
     with self.assertRaisesRegex(
         ValueError, 'Cannot propagate block spec through RHS broadcast.'
     ):
@@ -1343,8 +1343,8 @@ class PushBlockSpecTest(parameterized.TestCase):
 
     x_block_spec = pl.BlockSpec((1, 128), lambda i, j: (0, j))
     y_block_spec = pl.BlockSpec((128, 128), lambda i, j: (i, j))
-    x_type = jax.ShapeDtypeStruct((1, 512), jnp.float32)
-    y_type = jax.ShapeDtypeStruct((512, 512), jnp.float32)
+    x_type = openarchx.ShapeDtypeStruct((1, 512), jnp.float32)
+    y_type = openarchx.ShapeDtypeStruct((512, 512), jnp.float32)
     with self.assertRaisesRegex(
         ValueError, 'Cannot propagate block spec through LHS broadcast.'
     ):
@@ -1359,20 +1359,20 @@ class PushBlockSpecTest(parameterized.TestCase):
   def test_jit(self):
 
     def f(x):
-      return jax.jit(jnp.sin)(x)
+      return openarchx.jit(jnp.sin)(x)
 
     block_spec = pl.BlockSpec(
         (None, 1, 128, 128), lambda i, j, k, l, _: (i, l, k, j)
     )
-    x_type = jax.ShapeDtypeStruct((1, 1, 512, 512), jnp.float32)
+    x_type = openarchx.ShapeDtypeStruct((1, 1, 512, 512), jnp.float32)
     out_block_spec = block_spec_lib.push_block_spec(f, block_spec)(x_type)
     self.assertEqual(out_block_spec.block_shape, block_spec.block_shape)
 
   def test_custom_jvp(self):
     def f(x):
-      return jax.nn.relu(x)
+      return openarchx.nn.relu(x)
 
-    x_type = jax.ShapeDtypeStruct((1, 1, 512, 512), jnp.float32)
+    x_type = openarchx.ShapeDtypeStruct((1, 1, 512, 512), jnp.float32)
     block_spec = pl.BlockSpec(
         (None, 1, 128, 128), lambda i, j, k, l, _: (i, l, k, j)
     )
@@ -1383,7 +1383,7 @@ class PushBlockSpecTest(parameterized.TestCase):
     def f(x):
       return x.reshape((512, 32, 128))
 
-    x_type = jax.ShapeDtypeStruct((512, 4096), jnp.float32)
+    x_type = openarchx.ShapeDtypeStruct((512, 4096), jnp.float32)
     block_spec = pl.BlockSpec((256, 1024), lambda i, j, k: (i, k))
     out_block_spec = block_spec_lib.push_block_spec(f, block_spec)(x_type)
     self.assertEqual(out_block_spec.block_shape, (256, 8, 128))
@@ -1393,7 +1393,7 @@ class PushBlockSpecTest(parameterized.TestCase):
     def f(x):
       return x.reshape((512, 16, 256))
 
-    x_type = jax.ShapeDtypeStruct((512, 4096), jnp.float32)
+    x_type = openarchx.ShapeDtypeStruct((512, 4096), jnp.float32)
     block_spec = pl.BlockSpec((256, 1024), lambda i, j, k: (i, k))
     out_block_spec = block_spec_lib.push_block_spec(f, block_spec)(x_type)
     self.assertEqual(out_block_spec.block_shape, (256, 4, 256))
@@ -1401,12 +1401,12 @@ class PushBlockSpecTest(parameterized.TestCase):
     self.assertEqual(out_block_spec.index_map(3, 2, 1), (3, 1, 0))
 
   def test_custom_vjp(self):
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def act(x):
-      return jax.nn.relu(x) * x
+      return openarchx.nn.relu(x) * x
 
     def act_fwd(x):
-      return jax.nn.relu(x) * x, (x,)
+      return openarchx.nn.relu(x) * x, (x,)
 
     def act_bwd(res, dy):
       (x,) = res
@@ -1417,7 +1417,7 @@ class PushBlockSpecTest(parameterized.TestCase):
     def f(x):
       return act(x)
 
-    x_type = jax.ShapeDtypeStruct((1, 1, 512, 512), jnp.float32)
+    x_type = openarchx.ShapeDtypeStruct((1, 1, 512, 512), jnp.float32)
     block_spec = pl.BlockSpec(
         (None, 1, 128, 128), lambda i, j, k, l, _: (i, l, k, j)
     )
@@ -1428,7 +1428,7 @@ class PushBlockSpecTest(parameterized.TestCase):
     def f(x):
       return x.sum(axis=0)
 
-    x_type = jax.ShapeDtypeStruct((256, 512), jnp.float32)
+    x_type = openarchx.ShapeDtypeStruct((256, 512), jnp.float32)
     block_spec = pl.BlockSpec((256, 256), lambda i, j: (i, j))
     out_block_spec = block_spec_lib.push_block_spec(f, block_spec)(x_type)
     self.assertEqual(out_block_spec.block_shape, (256,))
@@ -1437,7 +1437,7 @@ class PushBlockSpecTest(parameterized.TestCase):
     def f(x):
       return x.sum(axis=1)
 
-    x_type = jax.ShapeDtypeStruct((128, 512), jnp.float32)
+    x_type = openarchx.ShapeDtypeStruct((128, 512), jnp.float32)
     block_spec = pl.BlockSpec((64, 512), lambda i, j: (i, j))
     out_block_spec = block_spec_lib.push_block_spec(f, block_spec)(x_type)
     self.assertEqual(out_block_spec.block_shape, (64,))
@@ -1447,7 +1447,7 @@ class PushBlockSpecTest(parameterized.TestCase):
     def f(x):
       return jnp.broadcast_to(x, (128, 512))
 
-    x_type = jax.ShapeDtypeStruct((512,), jnp.float32)
+    x_type = openarchx.ShapeDtypeStruct((512,), jnp.float32)
     block_spec = pl.BlockSpec((128,), lambda i: (i,))
     out_block_spec = block_spec_lib.push_block_spec(f, block_spec)(x_type)
     self.assertEqual(out_block_spec.block_shape, (128, 128))
@@ -1456,7 +1456,7 @@ class PushBlockSpecTest(parameterized.TestCase):
     def f(x):
       return jnp.broadcast_to(x, (128, 512))
 
-    x_type = jax.ShapeDtypeStruct((1, 512), jnp.float32)
+    x_type = openarchx.ShapeDtypeStruct((1, 512), jnp.float32)
     block_spec = pl.BlockSpec((1, 128), lambda i, j: (i, j))
     out_block_spec = block_spec_lib.push_block_spec(f, block_spec)(x_type)
     self.assertEqual(out_block_spec.block_shape, (128, 128))
@@ -1466,7 +1466,7 @@ class PushBlockSpecTest(parameterized.TestCase):
       x = jnp.expand_dims(x, axis=1)
       return jnp.broadcast_to(x, (128, 512))
 
-    x_type = jax.ShapeDtypeStruct((128,), jnp.float32)
+    x_type = openarchx.ShapeDtypeStruct((128,), jnp.float32)
     block_spec = pl.BlockSpec((64,), lambda i: (i,))
     out_block_spec = block_spec_lib.push_block_spec(f, block_spec)(x_type)
     self.assertEqual(out_block_spec.block_shape, (64, 512))
@@ -1476,7 +1476,7 @@ class PushBlockSpecTest(parameterized.TestCase):
       x = jnp.expand_dims(x, axis=0)
       return jnp.broadcast_to(x, (128, 512))
 
-    x_type = jax.ShapeDtypeStruct((512,), jnp.float32)
+    x_type = openarchx.ShapeDtypeStruct((512,), jnp.float32)
     block_spec = pl.BlockSpec((256,), lambda i: (i,))
     out_block_spec = block_spec_lib.push_block_spec(f, block_spec)(x_type)
     self.assertEqual(out_block_spec.block_shape, (128, 256))
@@ -1486,13 +1486,13 @@ class PushBlockSpecTest(parameterized.TestCase):
     def f(x1, x2):
       return jnp.concatenate((x1, x2), axis=0)
 
-    x_type = jax.ShapeDtypeStruct((512,), jnp.float32)
+    x_type = openarchx.ShapeDtypeStruct((512,), jnp.float32)
     block_spec = pl.BlockSpec((128,), lambda i: (i,))
     with self.assertRaisesRegex(
         NotImplementedError, 'concatenate not supported yet'
     ):
       block_spec_lib.push_block_spec(f, block_spec, block_spec)(x_type, x_type)
-    x_type = jax.ShapeDtypeStruct((512,), jnp.float32)
+    x_type = openarchx.ShapeDtypeStruct((512,), jnp.float32)
     block_spec = pl.BlockSpec((512,), lambda i: (i,))
     out_block_spec = block_spec_lib.push_block_spec(f, block_spec, block_spec)(
         x_type, x_type
@@ -1503,7 +1503,7 @@ class PushBlockSpecTest(parameterized.TestCase):
     def f(x1, x2):
       return jnp.stack([x1, x2], axis=0)
 
-    x_type = jax.ShapeDtypeStruct((512,), jnp.float32)
+    x_type = openarchx.ShapeDtypeStruct((512,), jnp.float32)
     block_spec = pl.BlockSpec((128,), lambda i: (i,))
     out_block_spec = block_spec_lib.push_block_spec(f, block_spec, block_spec)(
         x_type, x_type
@@ -1514,7 +1514,7 @@ class PushBlockSpecTest(parameterized.TestCase):
     def f(x1, x2):
       return jnp.stack([x1, x2], axis=1)
 
-    x_type = jax.ShapeDtypeStruct((512,), jnp.float32)
+    x_type = openarchx.ShapeDtypeStruct((512,), jnp.float32)
     block_spec = pl.BlockSpec((128,), lambda i: (i,))
     out_block_spec = block_spec_lib.push_block_spec(f, block_spec, block_spec)(
         x_type, x_type

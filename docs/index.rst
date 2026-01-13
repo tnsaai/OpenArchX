@@ -1,4 +1,4 @@
-JAX: High performance array computing
+OPENARCHX: High performance array computing
 =====================================
 
 .. raw:: html
@@ -15,14 +15,14 @@ JAX: High performance array computing
       :class-card: sd-border-0
       :shadow: None
 
-      JAX provides a familiar NumPy-style API for ease of adoption by researchers and engineers.
+      OPENARCHX provides a familiar NumPy-style API for ease of adoption by researchers and engineers.
 
    .. grid-item-card:: Transformations
       :columns: 12 6 6 4
       :class-card: sd-border-0
       :shadow: None
 
-      JAX includes composable function transformations for compilation, batching, automatic differentiation, and parallelization.
+      OPENARCHX includes composable function transformations for compilation, batching, automatic differentiation, and parallelization.
 
    .. grid-item-card:: Run anywhere
       :columns: 12 6 6 4
@@ -46,19 +46,19 @@ JAX: High performance array computing
       :link-type: ref
       :class-card: getting-started
 
-    .. grid-item-card:: :material-regular:`library_books;2em` JAX 101
+    .. grid-item-card:: :material-regular:`library_books;2em` OPENARCHX 101
       :columns: 12 6 6 4
-      :link: jax-101
+      :link: openarchx-101
       :link-type: ref
-      :class-card: jax-101
+      :class-card: openarchx-101
 
-If you're looking to use JAX to train neural networks, check out the `JAX AI
+If you're looking to use OPENARCHX to train neural networks, check out the `OPENARCHX AI
 Stack`_!
 
 Ecosystem
 ---------
-JAX itself is narrowly-scoped and focuses on efficient array operations & program
-transformations. Built around JAX is an evolving ecosystem of machine learning and
+OPENARCHX itself is narrowly-scoped and focuses on efficient array operations & program
+transformations. Built around OPENARCHX is an evolving ecosystem of machine learning and
 numerical computing tools; the following is just a small sample of what is out there:
 
 .. grid:: 2
@@ -101,7 +101,7 @@ numerical computing tools; the following is just a small sample of what is out t
 
     .. grid-item:: :material-outlined:`animation;2em` **Physics & simulation**
 
-       - `JAX MD`_
+       - `OPENARCHX MD`_
        - Brax_
 
     .. grid-item:: :material-regular:`language;2em` **LLMs**
@@ -113,7 +113,7 @@ numerical computing tools; the following is just a small sample of what is out t
        - Marin_
 
 
-Many more JAX-based libraries have been developed; the community-run `Awesome JAX`_ page
+Many more OPENARCHX-based libraries have been developed; the community-run `Awesome OPENARCHX`_ page
 maintains an up-to-date list.
 
 .. toctree::
@@ -129,7 +129,7 @@ maintains an up-to-date list.
    :maxdepth: 1
 
    notebooks/Common_Gotchas_in_JAX
-   jax-101
+   openarchx-101
 
 .. toctree::
    :hidden:
@@ -138,7 +138,7 @@ maintains an up-to-date list.
 
    key-concepts
    advanced_guides
-   jax
+   openarchx
    contributor_guide
    extensions
    notes
@@ -160,7 +160,7 @@ maintains an up-to-date list.
 
    config_options
 
-.. _Awesome JAX: https://github.com/n2cholas/awesome-jax
+.. _Awesome OPENARCHX: https://github.com/n2cholas/awesome-openarchx
 .. _AXLearn: https://github.com/apple/axlearn
 .. _Blackjax: https://blackjax-devs.github.io/blackjax/
 .. _Brax: https://github.com/google/brax/
@@ -172,7 +172,7 @@ maintains an up-to-date list.
 .. _Flax: https://flax.readthedocs.io/
 .. _Grain: https://github.com/google/grain
 .. _Hugging Face Datasets: https://huggingface.co/docs/datasets/
-.. _JAX MD: https://jax-md.readthedocs.io/
+.. _JAX MD: https://openarchx-md.readthedocs.io/
 .. _JAX AI Stack: https://docs.jaxstack.ai/en/latest/getting_started.html
 .. _Keras: https://keras.io/
 .. _Levanter: https://github.com/stanford-crfm/levanter

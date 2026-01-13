@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors. All Rights Reserved.
+# Copyright 2025 The OPENARCHX Authors. All Rights Reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -17,15 +17,15 @@
 import os
 
 from absl.testing import absltest, parameterized  # pylint: disable=g-multiple-import
-import jax
-from jax import random
-from jax._src import config
-from jax._src import test_util as jtu
-from jax._src.pallas import pallas_call
-from jax.experimental.pallas.ops.gpu import blackwell_ragged_dot_mgpu
-from jax.experimental.pallas.ops.gpu import ragged_dot_mgpu
-from jax.experimental.pallas.ops.gpu import transposed_ragged_dot_mgpu
-import jax.numpy as jnp
+import openarchx
+from openarchx import random
+from openarchx._src import config
+from openarchx._src import test_util as jtu
+from openarchx._src.pallas import pallas_call
+from openarchx.experimental.pallas.ops.gpu import blackwell_ragged_dot_mgpu
+from openarchx.experimental.pallas.ops.gpu import ragged_dot_mgpu
+from openarchx.experimental.pallas.ops.gpu import transposed_ragged_dot_mgpu
+import openarchx.numpy as jnp
 import numpy as np
 
 
@@ -38,20 +38,20 @@ def sample_inputs(
 ):
   kx, ky, kz = random.split(key, num=3)
   if transposed:
-    lhs = jax.random.normal(kx, (k, m), dtype)
-    rhs = jax.random.normal(ky, (k, n), dtype)
+    lhs = openarchx.random.normal(kx, (k, m), dtype)
+    rhs = openarchx.random.normal(ky, (k, n), dtype)
     batch_size = k
   else:
-    lhs = jax.random.normal(kx, (m, k), dtype)
-    rhs = jax.random.normal(ky, (num_groups, k, n), dtype)
+    lhs = openarchx.random.normal(kx, (m, k), dtype)
+    rhs = openarchx.random.normal(ky, (num_groups, k, n), dtype)
     batch_size = m
-  group_boundaries = jax.lax.sort(
-      jax.random.randint(kz, (num_groups - 1,), 0, batch_size, jnp.int32)
+  group_boundaries = openarchx.lax.sort(
+      openarchx.random.randint(kz, (num_groups - 1,), 0, batch_size, jnp.int32)
   )
-  group_starts = jax.lax.concatenate(
+  group_starts = openarchx.lax.concatenate(
       [jnp.array([0], dtype=jnp.int32), group_boundaries], 0
   )
-  group_ends = jax.lax.concatenate(
+  group_ends = openarchx.lax.concatenate(
       [group_boundaries, jnp.array([batch_size], dtype=jnp.int32)], 0
   )
   group_sizes = group_ends - group_starts
@@ -113,7 +113,7 @@ class RaggedDotTestCase(jtu.JaxTestCase):
         grid_block_n=grid_block_n,
         transpose_rhs=transpose_rhs,
     )
-    out_ref = jax.lax.ragged_dot(lhs, rhs, group_sizes=group_sizes)
+    out_ref = openarchx.lax.ragged_dot(lhs, rhs, group_sizes=group_sizes)
     np.testing.assert_allclose(out, out_ref, atol=1e-3, rtol=1e-3)
 
   @parameterized.product(
@@ -132,7 +132,7 @@ class RaggedDotTestCase(jtu.JaxTestCase):
       max_concurrent_steps,
   ):
     # See log at
-    # https://github.com/jax-ml/jax/actions/runs/20821451405/job/59813460647.
+    # https://github.com/openarchx-ml/openarchx/actions/runs/20821451405/job/59813460647.
     self.skipTest("TODO(bchetioui): this test has broken in CI. Investigate.")
     dtype = jnp.float16
     lhs_smem_size = block_m * block_k * max_concurrent_steps * 2
@@ -147,7 +147,7 @@ class RaggedDotTestCase(jtu.JaxTestCase):
         dtype=dtype, transposed=True,
     )
 
-    with jax.numpy_dtype_promotion("standard"):
+    with openarchx.numpy_dtype_promotion("standard"):
       # We need standard dtype promotion for dynamic grid size to work, because
       # python integers are treated as int64, and some of the dtypes inside
       # emit_pipeline are hardcoded to use int32.
@@ -161,9 +161,9 @@ class RaggedDotTestCase(jtu.JaxTestCase):
           max_concurrent_steps=max_concurrent_steps,
           grid_block_n=grid_block_n,
       )
-    out_ref = jax.lax.ragged_dot_general(
+    out_ref = openarchx.lax.ragged_dot_general(
         lhs, rhs, group_sizes,
-        ragged_dot_dimension_numbers=jax.lax.RaggedDotDimensionNumbers(
+        ragged_dot_dimension_numbers=openarchx.lax.RaggedDotDimensionNumbers(
             dot_dimension_numbers=(((0,), (0,)), ((), ())),
             lhs_ragged_dimensions=[0],
             rhs_group_dimensions=[],
@@ -229,7 +229,7 @@ class RaggedDotSm100aTestCase(jtu.JaxTestCase):
         group_sizes=group_sizes,
         config=tuning_config,
     )
-    out_ref = jax.lax.ragged_dot(lhs, rhs, group_sizes=group_sizes,
+    out_ref = openarchx.lax.ragged_dot(lhs, rhs, group_sizes=group_sizes,
                                  preferred_element_type=dtype)
     np.testing.assert_allclose(out, out_ref, atol=1e-3, rtol=1e-3)
 

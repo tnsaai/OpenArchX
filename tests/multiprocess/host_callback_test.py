@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors.
+# Copyright 2025 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -16,15 +16,15 @@
 
 import unittest
 
-import jax
-from jax import lax
-from jax import numpy as jnp
-from jax._src import pjit
-from jax._src import test_multiprocess as jt_multiprocess
-from jax._src import test_util as jtu
-from jax.experimental import io_callback
-from jax.experimental import multihost_utils
-from jax.sharding import PartitionSpec as P
+import openarchx
+from openarchx import lax
+from openarchx import numpy as jnp
+from openarchx._src import pjit
+from openarchx._src import test_multiprocess as jt_multiprocess
+from openarchx._src import test_util as jtu
+from openarchx.experimental import io_callback
+from openarchx.experimental import multihost_utils
+from openarchx.sharding import PartitionSpec as P
 import numpy as np
 
 
@@ -49,12 +49,12 @@ NR_DEVICES = NR_PROCESSES * NR_LOCAL_DEVICES
 
 def sorted_devices():
   devices = sorted(
-      jax.devices(),
+      openarchx.devices(),
       key=lambda d: (d.process_index, getattr(d, "core_on_chip", 0)),
   )
   if len(devices) != NR_DEVICES:
     raise unittest.SkipTest("Test assumes that it runs on 8 devices.")
-  if jax.process_count() != NR_PROCESSES:
+  if openarchx.process_count() != NR_PROCESSES:
     raise unittest.SkipTest(f"Test assumes we have {NR_PROCESSES} processes.")
   return devices
 
@@ -69,20 +69,20 @@ class IoCallbackMultiProcessTest(jtu.JaxTestCase,
 
   def tearDown(self):
     super(jtu.JaxTestCase, self).tearDown()
-    jax.effects_barrier()
+    openarchx.effects_barrier()
 
   def test_pure_callback_pmap(self):
     # x_global: i32[D, 2] = [[0, 1], [10, 11], [20, 21], ...]
     # x_local: i32[L, 2]
     x_global = np.arange(100, dtype=np.int32).reshape((10, 10))[:NR_DEVICES, :2]
 
-    process_idx = jax.process_index()
+    process_idx = openarchx.process_index()
     local_device_idx = process_idx * NR_LOCAL_DEVICES
     x_local = x_global[local_device_idx:local_device_idx + NR_LOCAL_DEVICES]
 
     def func(x):  # Runs on each device.
-      sum_global = jax.lax.psum(x, "d")
-      return jax.pure_callback(callback_func,
+      sum_global = openarchx.lax.psum(x, "d")
+      return openarchx.pure_callback(callback_func,
                                x,  # result_shapes_dtype
                                lax.axis_index("d"), x, sum_global)
 
@@ -90,14 +90,14 @@ class IoCallbackMultiProcessTest(jtu.JaxTestCase,
       callback_collector.collect((axis_index, x, sum_global))
       return x * np.array(3, np.int32) + sum_global
 
-    pmap_func = jax.pmap(func, axis_name="d", devices=sorted_devices())
+    pmap_func = openarchx.pmap(func, axis_name="d", devices=sorted_devices())
     res = pmap_func(x_local)
     expected_sum_global = np.sum(x_global, axis=0, dtype=np.int32)
     # On each host we only get the local result.
     self.assertAllClose(x_local * np.array(3, np.int32) + expected_sum_global,
                         res)
 
-    jax.effects_barrier()
+    openarchx.effects_barrier()
 
     # Each process gets only the callbacks for its local devices.
     self.assertAllClose(
@@ -115,7 +115,7 @@ class IoCallbackMultiProcessTest(jtu.JaxTestCase,
   def test_io_callback_pjit(self):
     devices = np.array(sorted_devices()).reshape(
         (NR_PROCESSES, NR_LOCAL_DEVICES))
-    mesh = jax.sharding.Mesh(devices, ["p", "l"])
+    mesh = openarchx.sharding.Mesh(devices, ["p", "l"])
 
     # x_global: i32[P, L, 3] = [[[0, 1, 2], [10, 11, 12]],
     #                           [[100, 101, 102], [110, 111, 112]],
@@ -125,7 +125,7 @@ class IoCallbackMultiProcessTest(jtu.JaxTestCase,
     x_global = jnp.arange(
         1000, dtype=jnp.int32).reshape(
             (10, 10, 10))[:NR_PROCESSES, :NR_LOCAL_DEVICES, :3]
-    process_id = jax.process_index()
+    process_id = openarchx.process_index()
     x_local = x_global[process_id:process_id + 1]
 
     def callback_times5_func(x):
@@ -150,9 +150,9 @@ class IoCallbackMultiProcessTest(jtu.JaxTestCase,
           global_res, mesh, P("p", "l"))
 
     self.assertAllClose(expected_res, res)
-    jax.effects_barrier()
+    openarchx.effects_barrier()
 
-    if jax.process_index() == 0:
+    if openarchx.process_index() == 0:
       # All calls are on the process 0; the 100s digit specifies the device
       self.assertAllClose(callback_collector.collected,
                           [np.array([[[0, 1, 2],

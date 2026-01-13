@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors. All Rights Reserved.
+# Copyright 2025 The OPENARCHX Authors. All Rights Reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -17,13 +17,13 @@ import functools
 
 from absl.testing import absltest
 
-import jax
-from jax._src import config
-from jax._src import test_util as jtu
-from jax._src.pallas import pallas_call
-from jax.experimental import pallas as pl
-from jax.experimental.pallas import mosaic_gpu as plgpu
-import jax.numpy as jnp
+import openarchx
+from openarchx._src import config
+from openarchx._src import test_util as jtu
+from openarchx._src.pallas import pallas_call
+from openarchx.experimental import pallas as pl
+from openarchx.experimental.pallas import mosaic_gpu as plgpu
+import openarchx.numpy as jnp
 import numpy as np
 
 try:
@@ -34,11 +34,11 @@ except ImportError:
 # pylint: disable=g-import-not-at-top
 try:
   # We only import this to see if Mosaic is available.
-  import jax.experimental.mosaic.gpu  # noqa: F401
+  import openarchx.experimental.mosaic.gpu  # noqa: F401
 except ImportError:
   attention_mgpu = None
 else:
-  from jax.experimental.pallas.ops.gpu import attention_mgpu
+  from openarchx.experimental.pallas.ops.gpu import attention_mgpu
 
 
 config.parse_flags_with_absl()
@@ -60,7 +60,7 @@ class TorchTest(jtu.JaxTestCase):
   def test_simple_pallas_call(self):
     @plgpu.as_torch_kernel
     @functools.partial(
-        pl.pallas_call, out_shape=jax.ShapeDtypeStruct([128], jnp.int32)
+        pl.pallas_call, out_shape=openarchx.ShapeDtypeStruct([128], jnp.int32)
     )
     def kernel(x_ref, y_ref, o_ref):
       o_ref[...] = x_ref[...] + y_ref[0]
@@ -72,7 +72,7 @@ class TorchTest(jtu.JaxTestCase):
   def test_simple_plgpu_kernel(self):
     @plgpu.as_torch_kernel
     @functools.partial(
-        plgpu.kernel, out_shape=jax.ShapeDtypeStruct([128], jnp.int32)
+        plgpu.kernel, out_shape=openarchx.ShapeDtypeStruct([128], jnp.int32)
     )
     def kernel(x_ref, y_ref, o_ref):
       o_ref[...] = x_ref[...] + y_ref[0]
@@ -83,7 +83,7 @@ class TorchTest(jtu.JaxTestCase):
 
   def test_flip(self):
     @functools.partial(
-        pl.pallas_call, out_shape=(jax.ShapeDtypeStruct([128], jnp.int32),) * 2
+        pl.pallas_call, out_shape=(openarchx.ShapeDtypeStruct([128], jnp.int32),) * 2
     )
     def kernel(x_ref, y_ref, x_o_ref, y_o_ref):
       x_o_ref[...] = x_ref[...]
@@ -97,7 +97,7 @@ class TorchTest(jtu.JaxTestCase):
 
   def test_not_all_returned(self):
     @functools.partial(
-        pl.pallas_call, out_shape=(jax.ShapeDtypeStruct([128], jnp.int32),) * 2
+        pl.pallas_call, out_shape=(openarchx.ShapeDtypeStruct([128], jnp.int32),) * 2
     )
     def kernel(x_ref, y_ref, x_o_ref, y_o_ref):
       x_o_ref[...] = x_ref[...]
@@ -110,7 +110,7 @@ class TorchTest(jtu.JaxTestCase):
 
   def test_invalid(self):
     @functools.partial(
-        pl.pallas_call, out_shape=(jax.ShapeDtypeStruct([128], jnp.int32),) * 2
+        pl.pallas_call, out_shape=(openarchx.ShapeDtypeStruct([128], jnp.int32),) * 2
     )
     def kernel(x_ref, y_ref, x_o_ref, y_o_ref):
       x_o_ref[...] = x_ref[...]

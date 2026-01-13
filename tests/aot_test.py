@@ -1,4 +1,4 @@
-# Copyright 2021 The JAX Authors.
+# Copyright 2021 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -15,23 +15,23 @@
 import contextlib
 import unittest
 from absl.testing import absltest
-import jax
-from jax import lax
-from jax._src import config
-from jax._src import core
-from jax._src import test_util as jtu
-from jax._src.lib import jaxlib_extension_version
-from jax._src.lib import xla_client as xc
-from jax.experimental import topologies
-from jax.experimental.serialize_executable import (
+import openarchx
+from openarchx import lax
+from openarchx._src import config
+from openarchx._src import core
+from openarchx._src import test_util as jtu
+from openarchx._src.lib import openarchxlib_extension_version
+from openarchx._src.lib import xla_client as xc
+from openarchx.experimental import topologies
+from openarchx.experimental.serialize_executable import (
     deserialize_and_load,
     serialize,
 )
-import jax.numpy as jnp
-from jax.sharding import PartitionSpec as P
+import openarchx.numpy as jnp
+from openarchx.sharding import PartitionSpec as P
 import numpy as np
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 prev_xla_flags = None
 
@@ -47,8 +47,8 @@ class JaxAotTest(jtu.JaxTestCase):
     def fun(x):
       return x * x
 
-    with jax.set_mesh(jax.sharding.Mesh(np.array(jax.devices()), ('data',))):
-      lowered = jax.jit(
+    with openarchx.set_mesh(openarchx.sharding.Mesh(np.array(openarchx.devices()), ('data',))):
+      lowered = openarchx.jit(
           fun, in_shardings=P('data'), out_shardings=P(None, 'data')
       ).lower(core.ShapedArray(shape=(8, 8), dtype=np.float32))
 
@@ -58,16 +58,16 @@ class JaxAotTest(jtu.JaxTestCase):
       self.assertEqual(compiled.as_text(), lowered.compile().as_text())
 
     verify_serialization(lowered)
-    verify_serialization(jax.jit(lambda x: x * x).lower(np.arange(100)))
+    verify_serialization(openarchx.jit(lambda x: x * x).lower(np.arange(100)))
     verify_serialization(
-        jax.pmap(lambda x: x * x).lower(
-            np.zeros((len(jax.devices()), 4), dtype=np.float32)))
+        openarchx.pmap(lambda x: x * x).lower(
+            np.zeros((len(openarchx.devices()), 4), dtype=np.float32)))
 
   @jtu.skip_on_devices("tpu")  # TODO(phawkins): This test is segfaulting on TPU
   def test_topology_jit_serialize(self):
     try:
       aot_topo = topologies.get_topology_desc(
-          platform=jax.devices()[0].platform
+          platform=openarchx.devices()[0].platform
       )
     except (ValueError, NotImplementedError) as e:
       assert ('topology_name is not specified' in str(e) or
@@ -79,13 +79,13 @@ class JaxAotTest(jtu.JaxTestCase):
     if jtu.is_device_cuda():
       raise unittest.SkipTest('Broken on GPU: b/442353988')
 
-    @jax.jit
+    @openarchx.jit
     def fn(x):
       return x * x
 
     def lower_and_load(mesh):
-      s = jax.sharding.NamedSharding(mesh, P('x', 'y'))
-      x_shape = jax.ShapeDtypeStruct(
+      s = openarchx.sharding.NamedSharding(mesh, P('x', 'y'))
+      x_shape = openarchx.ShapeDtypeStruct(
           shape=(16, 16),
           dtype=jnp.dtype('float32'),
           sharding=s)
@@ -107,7 +107,7 @@ class JaxAotTest(jtu.JaxTestCase):
   def test_get_topology_from_devices(self):
     try:
       aot_topo = topologies.get_topology_desc(
-          platform=jax.devices()[0].platform
+          platform=openarchx.devices()[0].platform
       )
     except (ValueError, NotImplementedError) as e:
       assert ('topology_name is not specified' in str(e) or
@@ -123,7 +123,7 @@ class JaxAotTest(jtu.JaxTestCase):
     def my_function(x):
       return jnp.sin(x)
 
-    lowered = jax.jit(my_function).lower(42.)
+    lowered = openarchx.jit(my_function).lower(42.)
     stablehlo = lowered.as_text("stablehlo", debug_info=True)
     self.assertRegex(stablehlo, r"sine.* loc")
     stablehlo = lowered.as_text("stablehlo")
@@ -138,13 +138,13 @@ class JaxAotTest(jtu.JaxTestCase):
 
   def test_constants_in_lowering_in_aot(self):
     const_size = 100
-    const = jax.random.uniform(jax.random.key(0), (const_size,),
+    const = openarchx.random.uniform(openarchx.random.key(0), (const_size,),
                                dtype=np.float32)
 
     def my_function(x):
       return jnp.sin(x) + const
 
-    lowered = jax.jit(my_function).lower(np.full_like(const, 42., dtype=const.dtype))
+    lowered = openarchx.jit(my_function).lower(np.full_like(const, 42., dtype=const.dtype))
     stablehlo = lowered.as_text("stablehlo")
     if config.use_simplified_jaxpr_constants.value:
       self.assertNotRegex(stablehlo, rf"stablehlo.constant dense.*tensor<{const_size}x")
@@ -157,7 +157,7 @@ class JaxAotTest(jtu.JaxTestCase):
   def test_with_constants(self):
     const = jnp.arange(16.) + 42.  # A distinctive shape and value
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       return const[0:8] + x
 
@@ -188,7 +188,7 @@ class JaxAotTest(jtu.JaxTestCase):
       arange = np.arange if use_np else jnp.arange
       const = arange(8, dtype=np.int64) + 42
 
-      @jax.jit
+      @openarchx.jit
       def f(x):
         return lax.convert_element_type(const, np.float32) + x
 
@@ -240,7 +240,7 @@ class JaxAotTest(jtu.JaxTestCase):
   def test_with_ref_constants(self):
     x_ref = core.new_ref(0)
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       x_ref[...] += x
 
@@ -250,7 +250,7 @@ class JaxAotTest(jtu.JaxTestCase):
 
   @jtu.run_on_devices('gpu', 'tpu')
   def test_mismatched_backends_raises(self):
-    @jax.jit
+    @openarchx.jit
     def f(x):
       return x * 2
 
@@ -261,13 +261,13 @@ class JaxAotTest(jtu.JaxTestCase):
         ValueError,
         'Execution devices belong to a client other than `backend`'):
       deserialize_and_load(serialized, in_tree, out_tree, backend='cpu',
-                           execution_devices=jax.devices()[:1])
+                           execution_devices=openarchx.devices()[:1])
 
   @jtu.run_on_devices('gpu')
   def test_deviceless_aot_compile(self):
-    if jaxlib_extension_version < 393:
-      raise unittest.SkipTest('Test requires jaxlib extension version 393 or higher')
-    target_config = xc.get_topology_for_devices(jax.devices()).target_config
+    if openarchxlib_extension_version < 393:
+      raise unittest.SkipTest('Test requires openarchxlib extension version 393 or higher')
+    target_config = xc.get_topology_for_devices(openarchx.devices()).target_config
     with jtu.global_config_context(jax_platforms="cpu"):
       topology = topologies.get_topology_desc(
         platform="cuda",
@@ -276,24 +276,24 @@ class JaxAotTest(jtu.JaxTestCase):
       )
       assert topology.devices[0].client.runtime_type == "compile_only_runtime"
       mesh = topologies.make_mesh(topo=topology, mesh_shape=(1,), axis_names=("x",))
-      x = jax.ShapeDtypeStruct(
+      x = openarchx.ShapeDtypeStruct(
         shape=(2, 2),
         dtype=jnp.float32,
-        sharding=jax.sharding.NamedSharding(mesh, jax.sharding.PartitionSpec("x"))
+        sharding=openarchx.sharding.NamedSharding(mesh, openarchx.sharding.PartitionSpec("x"))
       )
-      compiled = jax.jit(lambda x: jnp.sum(x * x)).lower(x).compile()
+      compiled = openarchx.jit(lambda x: jnp.sum(x * x)).lower(x).compile()
       serialized_executable, _, _ = serialize(compiled)
 
-    _, in_tree = jax.tree.flatten(((0,), {}))
-    _, out_tree = jax.tree.flatten(0)
+    _, in_tree = openarchx.tree.flatten(((0,), {}))
+    _, out_tree = openarchx.tree.flatten(0)
     compiled = deserialize_and_load(
         serialized_executable,
         in_tree,
         out_tree,
         backend="cuda",
-        execution_devices=jax.devices()[:1]
+        execution_devices=openarchx.devices()[:1]
     )
-    input = jnp.array([[0., 1.], [2., 3.]], dtype=jnp.float32, device=jax.devices()[0])
+    input = jnp.array([[0., 1.], [2., 3.]], dtype=jnp.float32, device=openarchx.devices()[0])
     result = compiled(input)
     self.assertEqual(result, 14.)
 

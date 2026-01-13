@@ -1,4 +1,4 @@
-# Copyright 2024 The JAX Authors.
+# Copyright 2024 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -13,14 +13,14 @@
 # limitations under the License.
 
 from absl.testing import absltest
-import jax
-from jax._src import config
-from jax._src import test_util as jtu
-import jax.numpy as jnp
-from jax.sharding import NamedSharding
-from jax.sharding import PartitionSpec as P
+import openarchx
+from openarchx._src import config
+from openarchx._src import test_util as jtu
+import openarchx.numpy as jnp
+from openarchx.sharding import NamedSharding
+from openarchx.sharding import PartitionSpec as P
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 NUM_SLICES = 2
 NUM_HOSTS_PER_SLICE = 4
@@ -39,12 +39,12 @@ class MockGPUTopologyTest(jtu.JaxTestCase):
 
   @jtu.skip_under_pytest("Test must run in an isolated process")
   def testMockDeviceCount(self):
-    self.assertEqual(jax.device_count(), NUM_SLICES * NUM_HOSTS_PER_SLICE)
+    self.assertEqual(openarchx.device_count(), NUM_SLICES * NUM_HOSTS_PER_SLICE)
 
   @jtu.skip_under_pytest("Test must run in an isolated process")
   def testMockWithSharding(self):
-    mesh = jax.sharding.Mesh(jax.devices(), ('x',))
-    f = jax.jit(jnp.sum,
+    mesh = openarchx.sharding.Mesh(openarchx.devices(), ('x',))
+    f = openarchx.jit(jnp.sum,
                 in_shardings=NamedSharding(mesh, P('x')),
                 out_shardings=NamedSharding(mesh, P()))
 

@@ -19,13 +19,13 @@ kernelspec:
 
 <!--* freshness: { reviewed: '2024-11-11' } *-->
 
-When executing eagerly (outside of `jit`), JAX code works with Python control flow and logical operators just like Numpy code. Using control flow and logical operators with `jit` is more complicated. 
+When executing eagerly (outside of `jit`), OPENARCHX code works with Python control flow and logical operators just like Numpy code. Using control flow and logical operators with `jit` is more complicated. 
 
 In a nutshell, Python control flow and logical operators are evaluated at JIT compile time, such that the compiled function represents a single path through the [control flow graph](https://en.wikipedia.org/wiki/Control-flow_graph) (logical operators affect the path via short-circuiting). If the path depends on the values of the inputs, the function (by default) cannot be JIT compiled. The path may depend on the shape or dtype of the inputs, and the function is re-compiled every time it is called on an input with a new shape or dtype.
 
 ```{code-cell}
-from jax import grad, jit
-import jax.numpy as jnp
+from openarchx import grad, jit
+import openarchx.numpy as jnp
 ```
 
 For example, this works:
@@ -102,7 +102,7 @@ When we `jit`-compile a function, we usually want to compile a version of the fu
 
 For example, if we evaluate an `@jit` function on the array `jnp.array([1., 2., 3.], jnp.float32)`, we might want to compile code that we can reuse to evaluate the function on `jnp.array([4., 5., 6.], jnp.float32)` to save on compile time.
 
-To get a view of your Python code that is valid for many different argument values, JAX traces it with the `ShapedArray` abstraction as input, where each abstract value represents the set of all array values with a fixed shape and dtype. For example, if we trace using the abstract value `ShapedArray((3,), jnp.float32)`, we get a view of the function that can be reused for any concrete value in the corresponding set of arrays. That means we can save on compile time.
+To get a view of your Python code that is valid for many different argument values, OPENARCHX traces it with the `ShapedArray` abstraction as input, where each abstract value represents the set of all array values with a fixed shape and dtype. For example, if we trace using the abstract value `ShapedArray((3,), jnp.float32)`, we get a view of the function that can be reused for any concrete value in the corresponding set of arrays. That means we can save on compile time.
 
 But there's a tradeoff here: if we trace a Python function on a `ShapedArray((), jnp.float32)` that isn't committed to a specific concrete value, when we hit a line like `if x < 3`, the expression `x < 3` evaluates to an abstract `ShapedArray((), jnp.bool_)` that represents the set `{True, False}`. When Python attempts to coerce that to a concrete `True` or `False`, we get an error: we don't know which branch to take, and can't continue tracing! The tradeoff is that with higher levels of abstraction we gain a more general view of the Python code (and thus save on re-compilations), but we require more constraints on the Python code to complete the trace.
 
@@ -144,7 +144,7 @@ f(jnp.array([2., 3., 4.]), 2)
 
 +++ {"id": "nSPTOX8DvOeO"}
 
-In effect, the loop gets statically unrolled.  JAX can also trace at _higher_ levels of abstraction, like `Unshaped`, but that's not currently the default for any transformation
+In effect, the loop gets statically unrolled.  OPENARCHX can also trace at _higher_ levels of abstraction, like `Unshaped`, but that's not currently the default for any transformation
 
 +++ {"id": "wWdg8LTYwCW3"}
 
@@ -176,7 +176,7 @@ bad_example_jit(10, 4)
 :id: kH0lOD4GgFyI
 :outputId: d009fcf5-c9f9-4ce6-fc60-22dc2cf21ade
 
-# static_argnames tells JAX to recompile on changes at these argument positions:
+# static_argnames tells OPENARCHX to recompile on changes at these argument positions:
 good_example_jit = jit(example_fun, static_argnames='length')
 # first compile
 print(good_example_jit(10, 4))
@@ -188,7 +188,7 @@ print(good_example_jit(5, 4))
 
 `static_argnames` can be handy if `length` in our example rarely changes, but it would be disastrous if it changed a lot!
 
-Lastly, if your function has global side-effects, JAX's tracer can cause weird things to happen. A common gotcha is trying to print arrays inside __jit__'d functions:
+Lastly, if your function has global side-effects, OPENARCHX's tracer can cause weird things to happen. A common gotcha is trying to print arrays inside __jit__'d functions:
 
 ```{code-cell}
 :id: m2ABpRd8K094
@@ -207,7 +207,7 @@ f(2)
 
 ## Structured control flow primitives
 
-There are more options for control flow in JAX. Say you want to avoid re-compilations but still want to use control flow that's traceable, and that avoids un-rolling large loops. Then you can use these 4 structured control flow primitives:
+There are more options for control flow in OPENARCHX. Say you want to avoid re-compilations but still want to use control flow that's traceable, and that avoids un-rolling large loops. Then you can use these 4 structured control flow primitives:
 
  - `lax.cond`  _differentiable_
  - `lax.while_loop` __fwd-mode-differentiable__
@@ -231,7 +231,7 @@ def cond(pred, true_fun, false_fun, operand):
 :id: SGxz9JOWeiyH
 :outputId: 942a8d0e-5ff6-4702-c499-b3941f529ca3
 
-from jax import lax
+from openarchx import lax
 
 operand = jnp.array([0.])
 lax.cond(True, lambda x: x+1, lambda x: x-1, operand)
@@ -242,21 +242,21 @@ lax.cond(False, lambda x: x+1, lambda x: x-1, operand)
 
 +++ {"id": "lIYdn1woOS1n"}
 
-`jax.lax` provides two other functions that allow branching on dynamic predicates:
+`openarchx.lax` provides two other functions that allow branching on dynamic predicates:
 
-- [`lax.select`](https://docs.jax.dev/en/latest/_autosummary/jax.lax.select.html) is
+- [`lax.select`](https://docs.openarchx.dev/en/latest/_autosummary/openarchx.lax.select.html) is
   like a batched version of `lax.cond`, with the choices expressed as pre-computed arrays
   rather than as functions.
-- [`lax.switch`](https://docs.jax.dev/en/latest/_autosummary/jax.lax.switch.html) is
+- [`lax.switch`](https://docs.openarchx.dev/en/latest/_autosummary/openarchx.lax.switch.html) is
   like `lax.cond`, but allows switching between any number of callable choices.
 
-In addition, `jax.numpy` provides several numpy-style interfaces to these functions:
+In addition, `openarchx.numpy` provides several numpy-style interfaces to these functions:
 
-- [`jnp.where`](https://docs.jax.dev/en/latest/_autosummary/jax.numpy.where.html) with
+- [`jnp.where`](https://docs.openarchx.dev/en/latest/_autosummary/openarchx.numpy.where.html) with
   three arguments is the numpy-style wrapper of `lax.select`.
-- [`jnp.piecewise`](https://docs.jax.dev/en/latest/_autosummary/jax.numpy.piecewise.html)
+- [`jnp.piecewise`](https://docs.openarchx.dev/en/latest/_autosummary/openarchx.numpy.piecewise.html)
   is a numpy-style wrapper of `lax.switch`, but switches on a list of boolean conditions rather than a single scalar index.
-- [`jnp.select`](https://docs.jax.dev/en/latest/_autosummary/jax.numpy.select.html) has
+- [`jnp.select`](https://docs.openarchx.dev/en/latest/_autosummary/openarchx.numpy.select.html) has
   an API similar to `jnp.piecewise`, but the choices are given as pre-computed arrays rather
   than as functions. It is implemented in terms of multiple calls to `lax.select`.
 
@@ -338,9 +338,9 @@ $\ast$ = argument-<b>value</b>-independent loop condition - unrolls the loop
 
 ## Logical operators
 
-`jax.numpy` provides `logical_and`, `logical_or`, and `logical_not`, which operate element-wise on arrays and can be evaluated under `jit` without recompiling. Like their Numpy counterparts, the binary operators do not short circuit. Bitwise operators (`&`, `|`, `~`) can also be used with `jit`.
+`openarchx.numpy` provides `logical_and`, `logical_or`, and `logical_not`, which operate element-wise on arrays and can be evaluated under `jit` without recompiling. Like their Numpy counterparts, the binary operators do not short circuit. Bitwise operators (`&`, `|`, `~`) can also be used with `jit`.
 
-For example, consider a function that checks if its input is a positive even integer. The pure Python and JAX versions give the same answer when the input is scalar.
+For example, consider a function that checks if its input is a positive even integer. The pure Python and OPENARCHX versions give the same answer when the input is scalar.
 
 ```{code-cell}
 def python_check_positive_even(x):
@@ -358,14 +358,14 @@ print(python_check_positive_even(24))
 print(jax_check_positive_even(24))
 ```
 
-When the JAX version with `logical_and` is applied to an array, it returns elementwise values.
+When the OPENARCHX version with `logical_and` is applied to an array, it returns elementwise values.
 
 ```{code-cell}
 x = jnp.array([-1, 2, 5])
 print(jax_check_positive_even(x))
 ```
 
-Python logical operators error when applied to JAX arrays of more than one element, even without `jit`. This replicates NumPy's behavior.
+Python logical operators error when applied to OPENARCHX arrays of more than one element, even without `jit`. This replicates NumPy's behavior.
 
 ```{code-cell}
 :tags: [raises-exception]

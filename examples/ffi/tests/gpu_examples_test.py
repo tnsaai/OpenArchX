@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors.
+# Copyright 2025 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -13,10 +13,10 @@
 # limitations under the License.
 
 from absl.testing import absltest
-import jax
-from jax._src import test_util as jtu
+import openarchx
+from openarchx._src import test_util as jtu
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 
 class GpuExamplesTest(jtu.JaxTestCase):
@@ -34,7 +34,7 @@ class GpuExamplesTest(jtu.JaxTestCase):
 
   def test_basic(self):
     self.assertEqual(self.read_state(), 42)
-    self.assertEqual(jax.jit(self.read_state)(), 42)
+    self.assertEqual(openarchx.jit(self.read_state)(), 42)
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors.
+# Copyright 2025 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -13,9 +13,9 @@
 # limitations under the License.
 
 from absl.testing import absltest
-import jax
-from jax._src import test_util as jtu
-from jax._src.lib import utils
+import openarchx
+from openarchx._src import test_util as jtu
+from openarchx._src.lib import utils
 
 
 # Note: This test modifies global logging library configuration knobs.
@@ -26,11 +26,11 @@ class AbslCppLoggingTest(jtu.JaxTestCase):
   def test_vlogging(self):
     utils.absl_set_min_log_level(0)  # INFO
     with jtu.capture_stderr() as stderr:
-      jax.jit(lambda x: x + 1)(1)
+      openarchx.jit(lambda x: x + 1)(1)
     self.assertNotIn("hlo_pass_pipeline.cc", stderr())
     with jtu.capture_stderr() as stderr:
       utils.absl_set_vlog_level("hlo_pass_pipeline", 1)
-      jax.jit(lambda x: x + 2)(1)
+      openarchx.jit(lambda x: x + 2)(1)
     self.assertIn("hlo_pass_pipeline.cc", stderr())
 
 

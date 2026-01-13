@@ -14,26 +14,26 @@ kernelspec:
 
 +++ {"id": "TVT_MVvc02AA"}
 
-# Generalized convolutions in JAX
+# Generalized convolutions in OPENARCHX
 
 <!--* freshness: { reviewed: '2024-04-08' } *-->
 
-[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/jax-ml/jax/blob/main/docs/notebooks/convolutions.ipynb) [![Open in Kaggle](https://kaggle.com/static/images/open-in-kaggle.svg)](https://kaggle.com/kernels/welcome?src=https://github.com/jax-ml/jax/blob/main/docs/notebooks/convolutions.ipynb)
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/openarchx-ml/openarchx/blob/main/docs/notebooks/convolutions.ipynb) [![Open in Kaggle](https://kaggle.com/static/images/open-in-kaggle.svg)](https://kaggle.com/kernels/welcome?src=https://github.com/openarchx-ml/openarchx/blob/main/docs/notebooks/convolutions.ipynb)
 
-JAX provides a number of interfaces to compute convolutions across data, including:
+OPENARCHX provides a number of interfaces to compute convolutions across data, including:
 
-- {func}`jax.numpy.convolve` (also {func}`jax.numpy.correlate`)
-- {func}`jax.scipy.signal.convolve` (also {func}`~jax.scipy.signal.correlate`)
-- {func}`jax.scipy.signal.convolve2d` (also {func}`~jax.scipy.signal.correlate2d`)
-- {func}`jax.lax.conv_general_dilated`
+- {func}`openarchx.numpy.convolve` (also {func}`openarchx.numpy.correlate`)
+- {func}`openarchx.scipy.signal.convolve` (also {func}`~openarchx.scipy.signal.correlate`)
+- {func}`openarchx.scipy.signal.convolve2d` (also {func}`~openarchx.scipy.signal.correlate2d`)
+- {func}`openarchx.lax.conv_general_dilated`
 
-For basic convolution operations, the `jax.numpy` and `jax.scipy` operations are usually sufficient. If you want to do more general batched multi-dimensional convolution, the `jax.lax` function is where you should start.
+For basic convolution operations, the `openarchx.numpy` and `openarchx.scipy` operations are usually sufficient. If you want to do more general batched multi-dimensional convolution, the `openarchx.lax` function is where you should start.
 
 +++ {"id": "ewZEn2X12-Ng"}
 
 ## Basic one-dimensional convolution
 
-Basic one-dimensional convolution is implemented by {func}`jax.numpy.convolve`, which provides a JAX interface for {func}`numpy.convolve`. Here is a simple example of 1D smoothing implemented via a convolution:
+Basic one-dimensional convolution is implemented by {func}`openarchx.numpy.convolve`, which provides a OPENARCHX interface for {func}`numpy.convolve`. Here is a simple example of 1D smoothing implemented via a convolution:
 
 ```{code-cell} ipython3
 :id: 0qYLpeZO3Z9-
@@ -41,8 +41,8 @@ Basic one-dimensional convolution is implemented by {func}`jax.numpy.convolve`, 
 
 import matplotlib.pyplot as plt
 
-from jax import random
-import jax.numpy as jnp
+from openarchx import random
+import openarchx.numpy as jnp
 import numpy as np
 
 key = random.key(1701)
@@ -61,13 +61,13 @@ plt.plot(x, y_smooth, 'black');
 
 The `mode` parameter controls how boundary conditions are treated; here we use `mode='same'` to ensure that the output is the same size as the input.
 
-For more information, see the {func}`jax.numpy.convolve` documentation, or the documentation associated with the original {func}`numpy.convolve` function.
+For more information, see the {func}`openarchx.numpy.convolve` documentation, or the documentation associated with the original {func}`numpy.convolve` function.
 
 +++ {"id": "5ndvLDIH4rv6"}
 
 ## Basic N-dimensional convolution
 
-For *N*-dimensional convolution, {func}`jax.scipy.signal.convolve` provides a similar interface to that of {func}`jax.numpy.convolve`, generalized to *N* dimensions.
+For *N*-dimensional convolution, {func}`openarchx.scipy.signal.convolve` provides a similar interface to that of {func}`openarchx.numpy.convolve`, generalized to *N* dimensions.
 
 For example, here is a simple approach to de-noising an image based on convolution with a Gaussian filter:
 
@@ -76,7 +76,7 @@ For example, here is a simple approach to de-noising an image based on convoluti
 :outputId: 292205eb-aa09-446f-eec2-af8c23cfc718
 
 from scipy import datasets
-import jax.scipy as jsp
+import openarchx.scipy as jsp
 
 fig, ax = plt.subplots(1, 3, figsize=(12, 5))
 
@@ -101,7 +101,7 @@ ax[2].set_title('smoothed');
 
 +++ {"id": "Op-NhXy39z2U"}
 
-Like in the one-dimensional case, we use `mode='same'` to specify how we would like edges to be handled. For more information on available options in *N*-dimensional convolutions, see the {func}`jax.scipy.signal.convolve` documentation.
+Like in the one-dimensional case, we use `mode='same'` to specify how we would like edges to be handled. For more information on available options in *N*-dimensional convolutions, see the {func}`openarchx.scipy.signal.convolve` documentation.
 
 +++ {"id": "bxuUjFVG-v1h"}
 
@@ -109,7 +109,7 @@ Like in the one-dimensional case, we use `mode='same'` to specify how we would l
 
 +++ {"id": "0pcn2LeS-03b"}
 
-For the more general types of batched convolutions often useful in the context of building deep neural networks, JAX and XLA offer the very general N-dimensional __conv_general_dilated__ function, but it's not very obvious how to use it.  We'll give some examples of the common use-cases.
+For the more general types of batched convolutions often useful in the context of building deep neural networks, OPENARCHX and XLA offer the very general N-dimensional __conv_general_dilated__ function, but it's not very obvious how to use it.  We'll give some examples of the common use-cases.
 
 A survey of the family of convolutional operators, [a guide to convolutional arithmetic](https://arxiv.org/abs/1603.07285), is highly recommended reading!
 
@@ -162,7 +162,7 @@ These are the simple convenience functions for convolutions
 :id: kppxbxpZW0nb
 :outputId: 9fc5494c-b443-4e74-fe48-fac09e12378c
 
-from jax import lax
+from openarchx import lax
 out = lax.conv(jnp.transpose(img,[0,3,1,2]),    # lhs = NCHW image tensor
                jnp.transpose(kernel,[3,2,0,1]), # rhs = OIHW conv kernel tensor
                (1, 1),  # window strides

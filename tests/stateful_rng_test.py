@@ -1,4 +1,4 @@
-# Copyright 2026 The JAX Authors.
+# Copyright 2026 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -16,11 +16,11 @@ from absl.testing import absltest
 
 import numpy as np
 
-import jax
-import jax.numpy as jnp
-from jax.experimental import random as exp_random
-from jax._src import config
-from jax._src import test_util as jtu
+import openarchx
+import openarchx.numpy as jnp
+from openarchx.experimental import random as exp_random
+from openarchx._src import config
+from openarchx._src import test_util as jtu
 
 
 config.parse_flags_with_absl()
@@ -29,7 +29,7 @@ class StatefulRNGTest(jtu.JaxTestCase):
 
   def test_stateful_rng_instantiation(self, seed=547389):
     rng = exp_random.stateful_rng(seed)
-    key = jax.random.key(seed)
+    key = openarchx.random.key(seed)
 
     self.assertEqual(key, rng._base_key)
     self.assertEqual(rng._counter.shape, ())
@@ -40,15 +40,15 @@ class StatefulRNGTest(jtu.JaxTestCase):
     original_key = rng._base_key
     self.assertEqual(0, rng._counter[...])
 
-    _ = jax.jit(rng.key)()  # implicit update
+    _ = openarchx.jit(rng.key)()  # implicit update
 
     self.assertEqual(original_key, rng._base_key)  # base key does not change
     self.assertEqual(1, rng._counter[...])  # counter is incremented
 
   def test_stateful_rng_invalid_instantiation(self):
-    valid_key = jax.random.key(0)
-    valid_counter = jax.new_ref(0)
-    invalid_key = jax.numpy.array([0, 1], dtype='uint32')
+    valid_key = openarchx.random.key(0)
+    valid_counter = openarchx.new_ref(0)
+    invalid_key = openarchx.numpy.array([0, 1], dtype='uint32')
     invalid_counter = 0
     with self.assertRaisesRegex(ValueError, "Expected base_key to be a typed PRNG key"):
       exp_random.StatefulPRNG(invalid_key, valid_counter)
@@ -64,11 +64,11 @@ class StatefulRNGTest(jtu.JaxTestCase):
 
     keys1 = prng.key(10)
     self.assertEqual(keys1.shape, (10,))
-    self.assertTrue(jax.dtypes.issubdtype(keys1.dtype, jax.dtypes.prng_key))
+    self.assertTrue(openarchx.dtypes.issubdtype(keys1.dtype, openarchx.dtypes.prng_key))
 
     keys2 = prng.key(10)
     self.assertEqual(keys1.shape, (10,))
-    self.assertTrue(jax.dtypes.issubdtype(keys2.dtype, jax.dtypes.prng_key))
+    self.assertTrue(openarchx.dtypes.issubdtype(keys2.dtype, openarchx.dtypes.prng_key))
 
     self.assertFalse((keys1 == keys2).any())
 
@@ -80,7 +80,7 @@ class StatefulRNGTest(jtu.JaxTestCase):
 
   def testRepeatedDrawsJIT(self, seed=328090):
     prng = exp_random.stateful_rng(seed)
-    @jax.jit
+    @openarchx.jit
     def get_values(prng):
       return prng.uniform(size=10)
     vals1 = get_values(prng)
@@ -107,8 +107,8 @@ class StatefulRNGTest(jtu.JaxTestCase):
       size=[None, 2, (5, 2)],
       dtype=jtu.dtypes.floating,
   )
-  @jax.numpy_dtype_promotion('standard')
-  @jax.numpy_rank_promotion('allow')
+  @openarchx.numpy_dtype_promotion('standard')
+  @openarchx.numpy_rank_promotion('allow')
   def testUniform(self, low, high, size, dtype):
     rng = exp_random.stateful_rng(473289)
     vals = rng.uniform(low, high, size, dtype=dtype)
@@ -125,8 +125,8 @@ class StatefulRNGTest(jtu.JaxTestCase):
       size=[None, 2, (5, 2)],
       dtype=jtu.dtypes.floating,
   )
-  @jax.numpy_dtype_promotion('standard')
-  @jax.numpy_rank_promotion('allow')
+  @openarchx.numpy_dtype_promotion('standard')
+  @openarchx.numpy_rank_promotion('allow')
   def testNormal(self, loc, scale, size, dtype):
     rng = exp_random.stateful_rng(473289)
     vals = rng.normal(loc, scale, size, dtype=dtype)
@@ -141,8 +141,8 @@ class StatefulRNGTest(jtu.JaxTestCase):
       size=[None, 2, (5, 2)],
       dtype=jtu.dtypes.integer,
   )
-  @jax.numpy_dtype_promotion('standard')
-  @jax.numpy_rank_promotion('allow')
+  @openarchx.numpy_dtype_promotion('standard')
+  @openarchx.numpy_rank_promotion('allow')
   def testIntegers(self, low, high, size, dtype):
     rng = exp_random.stateful_rng(473289)
     vals = rng.integers(low, high, size, dtype=dtype)
@@ -171,7 +171,7 @@ class StatefulRNGTest(jtu.JaxTestCase):
     self.assertEqual(rng_split._base_key.dtype, rng._base_key.dtype)
     self.assertEqual(rng_split._base_key.shape, expected_shape)
 
-    self.assertIsInstance(rng_split._counter, jax.Ref)
+    self.assertIsInstance(rng_split._counter, openarchx.Ref)
     self.assertEqual(rng_split._counter.shape, expected_shape)
 
   def testVmapMapped(self):
@@ -185,7 +185,7 @@ class StatefulRNGTest(jtu.JaxTestCase):
     expected = x + jnp.array([rng.uniform() for rng in rng.spawn(N)])
 
     rng = exp_random.stateful_rng(seed)
-    actual = jax.vmap(f)(rng.split(N), x)
+    actual = openarchx.vmap(f)(rng.split(N), x)
 
     self.assertArraysEqual(actual, expected)
 
@@ -196,7 +196,7 @@ class StatefulRNGTest(jtu.JaxTestCase):
     def f(rng, x):
       return x + rng.uniform()
     with self.assertRaisesRegex(Exception, "performing an addupdate operation with vmapped value"):
-      jax.vmap(f, in_axes=(None, 0))(rng, x)
+      openarchx.vmap(f, in_axes=(None, 0))(rng, x)
 
   def testScanClosure(self):
     seed = 432932
@@ -204,11 +204,11 @@ class StatefulRNGTest(jtu.JaxTestCase):
       rng = exp_random.stateful_rng(seed)
       def scan_f(_, __):
         return None, rng.uniform()
-      return jax.lax.scan(scan_f, None, length=10)[1]
+      return openarchx.lax.scan(scan_f, None, length=10)[1]
 
     def f2(seed):
       rng = exp_random.stateful_rng(seed)
-      return jax.numpy.array([rng.uniform() for i in range(10)])
+      return openarchx.numpy.array([rng.uniform() for i in range(10)])
 
     self.assertArraysAllClose(f1(seed), f2(seed))
 
@@ -221,19 +221,19 @@ class StatefulRNGTest(jtu.JaxTestCase):
     def f():
       return exp_random.stateful_rng().uniform(size=10)
     with self.assertRaisesRegex(TypeError, "When used within transformed code"):
-      jax.jit(f)()
+      openarchx.jit(f)()
 
   def testDefaultSeedErrorUnderGrad(self):
     def f(x):
       return x + exp_random.stateful_rng().uniform()
     with self.assertRaisesRegex(TypeError, "When used within transformed code"):
-      jax.grad(f)(1.0)
+      openarchx.grad(f)(1.0)
 
   def testDefaultSeedErrorUnderVmap(self):
     def f(x):
       return x + exp_random.stateful_rng().uniform()
     with self.assertRaisesRegex(TypeError, "When used within transformed code"):
-      jax.vmap(f)(jnp.arange(5.0))
+      openarchx.vmap(f)(jnp.arange(5.0))
 
 
 if __name__ == "__main__":

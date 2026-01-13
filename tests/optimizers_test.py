@@ -1,4 +1,4 @@
-# Copyright 2018 The JAX Authors.
+# Copyright 2018 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -17,14 +17,14 @@ import functools
 from absl.testing import absltest
 import numpy as np
 
-import jax
-import jax.numpy as jnp
-import jax._src.test_util as jtu
-from jax import jit, grad, jacfwd, jacrev
-from jax import lax
-from jax.example_libraries import optimizers
+import openarchx
+import openarchx.numpy as jnp
+import openarchx._src.test_util as jtu
+from openarchx import jit, grad, jacfwd, jacrev
+from openarchx import lax
+from openarchx.example_libraries import optimizers
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 
 class OptimizerTests(jtu.JaxTestCase):
@@ -38,8 +38,8 @@ class OptimizerTests(jtu.JaxTestCase):
     opt_state = init_fun(x0)
     self.assertAllClose(x0, get_params(opt_state))
     opt_state2 = update_fun(0, grad(loss)(x0), opt_state)  # doesn't crash
-    self.assertEqual(jax.tree.structure(opt_state),
-                     jax.tree.structure(opt_state2))
+    self.assertEqual(openarchx.tree.structure(opt_state),
+                     openarchx.tree.structure(opt_state2))
 
   @jtu.skip_on_devices('gpu')
   def _CheckRun(self, optimizer, loss, x0, num_steps, *args, **kwargs):
@@ -258,7 +258,7 @@ class OptimizerTests(jtu.JaxTestCase):
     self.assertAllClose(ans, expected, check_dtypes=False)
 
   def testIssue758(self):
-    # code from https://github.com/jax-ml/jax/issues/758
+    # code from https://github.com/openarchx-ml/openarchx/issues/758
     # this is more of a scan + jacfwd/jacrev test, but it lives here to use the
     # optimizers.py code
 

@@ -1,4 +1,4 @@
-# Copyright 2023 The JAX Authors.
+# Copyright 2023 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -16,15 +16,15 @@ from functools import partial
 import math
 
 from absl.testing import absltest
-import jax
-from jax._src import config
-from jax._src import test_util as jtu
-import jax.numpy as jnp
-from jax.sharding import NamedSharding
-from jax.sharding import PartitionSpec as P
+import openarchx
+from openarchx._src import config
+from openarchx._src import test_util as jtu
+import openarchx.numpy as jnp
+from openarchx.sharding import NamedSharding
+from openarchx.sharding import PartitionSpec as P
 import numpy as np
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 NUM_SHARDS = 4
 
 
@@ -39,13 +39,13 @@ class MockGPUTest(jtu.JaxTestCase):
 
   @jtu.skip_under_pytest("Test must run in an isolated process")
   def testMockDeviceCount(self):
-    self.assertEqual(jax.device_count(), jax.local_device_count() * NUM_SHARDS)
+    self.assertEqual(openarchx.device_count(), openarchx.local_device_count() * NUM_SHARDS)
 
   @jtu.skip_under_pytest("Test must run in an isolated process")
   def testMockWithSharding(self):
-    mesh = jax.sharding.Mesh(jax.devices(), ('x',))
+    mesh = openarchx.sharding.Mesh(openarchx.devices(), ('x',))
     @partial(
-        jax.jit,
+        openarchx.jit,
         in_shardings=NamedSharding(mesh, P('x',)),
         out_shardings=NamedSharding(mesh, P('x',)),
     )
@@ -59,7 +59,7 @@ class MockGPUTest(jtu.JaxTestCase):
     f_lowered = f.lower(x, y)
     hlo = f_lowered.compiler_ir()
 
-    mocked_count = NUM_SHARDS * jax.local_device_count()
+    mocked_count = NUM_SHARDS * openarchx.local_device_count()
     if config.use_shardy_partitioner.value:
       self.assertIn(
           'sharding = #sdy.sharding<@mesh, [{"x"}, {}]>}',

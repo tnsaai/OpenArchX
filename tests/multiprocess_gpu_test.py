@@ -1,4 +1,4 @@
-# Copyright 2022 The JAX Authors.
+# Copyright 2022 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -22,12 +22,12 @@ import unittest
 from absl.testing import absltest
 import numpy as np
 
-import jax
-from jax._src import core
-from jax._src import test_util as jtu
-from jax._src import util
-from jax.experimental import pjit
-import jax.numpy as jnp
+import openarchx
+from openarchx._src import core
+from openarchx._src import test_util as jtu
+from openarchx._src import util
+from openarchx.experimental import pjit
+import openarchx.numpy as jnp
 
 # Used to test for mpi4py installation and skip tests if not installed
 import importlib.util
@@ -37,7 +37,7 @@ try:
 except ImportError:
   portpicker = None
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 
 @unittest.skipIf(not portpicker, "Test requires portpicker")
@@ -52,9 +52,9 @@ class MultiProcessGpuTest(jtu.JaxTestCase):
     num_gpus_per_task = 1
     num_tasks = num_gpus // num_gpus_per_task
 
-    if jax.device_count() < num_gpus:
+    if openarchx.device_count() < num_gpus:
       raise unittest.SkipTest(
-          f"Test requires >={num_gpus} GPUs; got {jax.device_count()}."
+          f"Test requires >={num_gpus} GPUs; got {openarchx.device_count()}."
       )
 
     subprocesses = []
@@ -72,11 +72,11 @@ class MultiProcessGpuTest(jtu.JaxTestCase):
       args = [
           sys.executable,
           "-c",
-          ('import jax, os; '
-          'jax.distributed.initialize('
+          ('import openarchx, os; '
+          'openarchx.distributed.initialize('
               'f\'localhost:{os.environ["JAX_PORT"]}\', '
               'int(os.environ["NUM_TASKS"]), int(os.environ["TASK"])); '
-          'print(f\'{jax.local_device_count()},{jax.device_count()}\', end="")'
+          'print(f\'{openarchx.local_device_count()},{openarchx.device_count()}\', end="")'
           )
       ]
       proc = subprocess.Popen(args, env=env, stdout=subprocess.PIPE,
@@ -114,12 +114,12 @@ class MultiProcessGpuTest(jtu.JaxTestCase):
           (task * num_gpus_per_task) + i for i in range(num_gpus_per_task)
       ]
       program = (
-        'import jax, os; '
-        'jax.distributed.initialize('
+        'import openarchx, os; '
+        'openarchx.distributed.initialize('
         'f\'localhost:{os.environ["JAX_PORT"]}\', '
         f'int(os.environ["NUM_TASKS"]), int(os.environ["TASK"]), {visible_devices}); '
-        's = jax.pmap(lambda x: jax.lax.psum(x, "i"), axis_name="i")(jax.numpy.ones(jax.local_device_count())); '
-        'print(f\'{jax.local_device_count()},{jax.device_count()},{s}\', end=""); '
+        's = openarchx.pmap(lambda x: openarchx.lax.psum(x, "i"), axis_name="i")(openarchx.numpy.ones(openarchx.local_device_count())); '
+        'print(f\'{openarchx.local_device_count()},{openarchx.device_count()},{s}\', end=""); '
       )
       args = [sys.executable, "-c", program]
       proc = subprocess.Popen(args, env=env, stdout=subprocess.PIPE,
@@ -152,9 +152,9 @@ class MultiProcessGpuTest(jtu.JaxTestCase):
         str(num_gpus),
         sys.executable,
         '-c',
-        ('import jax, os; '
-        'jax.distributed.initialize(); '
-        'print(f\'{jax.local_device_count()},{jax.device_count()}\' if jax.process_index() == 0 else \'\', end="")'
+        ('import openarchx, os; '
+        'openarchx.distributed.initialize(); '
+        'print(f\'{openarchx.local_device_count()},{openarchx.device_count()}\' if openarchx.process_index() == 0 else \'\', end="")'
         )
     ]
     env = os.environ.copy()
@@ -191,9 +191,9 @@ class MultiProcessGpuTest(jtu.JaxTestCase):
         str(num_gpus),
         sys.executable,
         '-c',
-        ('import jax, os; '
-        'jax.distributed.initialize(spec_detection_method="mpi4py"); '
-        'print(f\'{jax.local_device_count()},{jax.device_count()}\' if jax.process_index() == 0 else \'\', end="")'
+        ('import openarchx, os; '
+        'openarchx.distributed.initialize(spec_detection_method="mpi4py"); '
+        'print(f\'{openarchx.local_device_count()},{openarchx.device_count()}\' if openarchx.process_index() == 0 else \'\', end="")'
         )
     ]
     env = os.environ.copy()
@@ -219,7 +219,7 @@ class MultiProcessGpuTest(jtu.JaxTestCase):
 class SlurmMultiNodeGpuTest(jtu.JaxTestCase):
 
   def sorted_devices(self):
-    devices = sorted(jax.devices(), key=lambda d: (d.id, d.host_id))
+    devices = sorted(openarchx.devices(), key=lambda d: (d.id, d.host_id))
     if len(devices) != 16:
       raise unittest.SkipTest(
           "Test assumes that it runs on 16 devices (2 nodes)")
@@ -246,7 +246,7 @@ class SlurmMultiNodeGpuTest(jtu.JaxTestCase):
     #   13 15
     assert [d.id for d in device_mesh.flat
            ] == [0, 2, 4, 6, 1, 3, 5, 7, 8, 10, 12, 14, 9, 11, 13, 15]
-    return jax.sharding.Mesh(device_mesh, ("x", "y"))
+    return openarchx.sharding.Mesh(device_mesh, ("x", "y"))
 
   def test_gpu_multi_node_initialize_and_psum(self):
 
@@ -270,40 +270,40 @@ class SlurmMultiNodeGpuTest(jtu.JaxTestCase):
         False)
 
     # os.environ["CUDA_VISIBLE_DEVICES"] = localid #WAR for Bug:12119
-    jax.config.update("jax_cuda_visible_devices", localid)
+    openarchx.config.update("jax_cuda_visible_devices", localid)
 
-    jax.distributed.initialize(coordinator_address=f'{coordinator_address}:{port}',
+    openarchx.distributed.initialize(coordinator_address=f'{coordinator_address}:{port}',
                                num_processes=int(num_tasks),
                                process_id=int(taskid))
 
-    print(f"Total devices: {jax.device_count()}, Total tasks: {int(num_tasks)}, "
-          f"Devices per task: {jax.local_device_count()}")
+    print(f"Total devices: {openarchx.device_count()}, Total tasks: {int(num_tasks)}, "
+          f"Devices per task: {openarchx.local_device_count()}")
 
-    self.assertEqual(jax.device_count(),
-                     int(num_tasks) * jax.local_device_count())
+    self.assertEqual(openarchx.device_count(),
+                     int(num_tasks) * openarchx.local_device_count())
 
-    x = jnp.ones(jax.local_device_count())
-    y = jax.pmap(lambda x: jax.lax.psum(x, "i"), axis_name="i")(x)
-    self.assertEqual(y[0], jax.device_count())
+    x = jnp.ones(openarchx.local_device_count())
+    y = openarchx.pmap(lambda x: openarchx.lax.psum(x, "i"), axis_name="i")(x)
+    self.assertEqual(y[0], openarchx.device_count())
     print(y)
 
   def test_gpu_multi_node_transparent_initialize_and_psum(self):
 
-    jax.distributed.initialize()
+    openarchx.distributed.initialize()
 
-    print(f"Total devices: {jax.device_count()}, "
-          f"Devices per task: {jax.local_device_count()}")
+    print(f"Total devices: {openarchx.device_count()}, "
+          f"Devices per task: {openarchx.local_device_count()}")
 
-    self.assertEqual(jax.device_count(), int(os.environ['SLURM_NTASKS']))
-    self.assertEqual(jax.local_device_count(), 1)
+    self.assertEqual(openarchx.device_count(), int(os.environ['SLURM_NTASKS']))
+    self.assertEqual(openarchx.local_device_count(), 1)
 
-    x = jnp.ones(jax.local_device_count())
-    y = jax.pmap(lambda x: jax.lax.psum(x, "i"), axis_name="i")(x)
-    self.assertEqual(y[0], jax.device_count())
+    x = jnp.ones(openarchx.local_device_count())
+    y = openarchx.pmap(lambda x: openarchx.lax.psum(x, "i"), axis_name="i")(x)
+    self.assertEqual(y[0], openarchx.device_count())
     print(y)
 
   def test_pjit_gda_multi_input_multi_output(self):
-    jax.distributed.initialize()
+    openarchx.distributed.initialize()
     global_mesh = jtu.create_mesh((8, 2), ("x", "y"))
     global_input_shape = (16, 2)
     global_input_data = np.arange(
@@ -312,17 +312,17 @@ class SlurmMultiNodeGpuTest(jtu.JaxTestCase):
     def cb(index):
       return global_input_data[index]
 
-    mesh_axes1 = jax.sharding.PartitionSpec("x", "y")
-    gda1 = jax.make_array_from_callback(
-        global_input_shape, jax.sharding.NamedSharding(global_mesh, mesh_axes1), cb)
-    mesh_axes2 = jax.sharding.PartitionSpec("x")
-    gda2 = jax.make_array_from_callback(
-        global_input_shape, jax.sharding.NamedSharding(global_mesh, mesh_axes2), cb)
-    mesh_axes3 = jax.sharding.PartitionSpec(("x", "y"))
-    gda3 = jax.make_array_from_callback(
-        global_input_shape, jax.sharding.NamedSharding(global_mesh, mesh_axes3), cb)
+    mesh_axes1 = openarchx.sharding.PartitionSpec("x", "y")
+    gda1 = openarchx.make_array_from_callback(
+        global_input_shape, openarchx.sharding.NamedSharding(global_mesh, mesh_axes1), cb)
+    mesh_axes2 = openarchx.sharding.PartitionSpec("x")
+    gda2 = openarchx.make_array_from_callback(
+        global_input_shape, openarchx.sharding.NamedSharding(global_mesh, mesh_axes2), cb)
+    mesh_axes3 = openarchx.sharding.PartitionSpec(("x", "y"))
+    gda3 = openarchx.make_array_from_callback(
+        global_input_shape, openarchx.sharding.NamedSharding(global_mesh, mesh_axes3), cb)
 
-    with jax.sharding.Mesh(global_mesh.devices, global_mesh.axis_names):
+    with openarchx.sharding.Mesh(global_mesh.devices, global_mesh.axis_names):
 
       @functools.partial(
           pjit.pjit,
@@ -351,7 +351,7 @@ class SlurmMultiNodeGpuTest(jtu.JaxTestCase):
                                       global_input_data[s.index])
 
   def test_pjit_gda_non_contiguous_mesh(self):
-    jax.distributed.initialize()
+    openarchx.distributed.initialize()
     devices = self.sorted_devices()
     mesh_devices = np.array(devices[0:8:2] + devices[1:8:2] + devices[8:16:2] +
                             devices[9:16:2])
@@ -361,17 +361,17 @@ class SlurmMultiNodeGpuTest(jtu.JaxTestCase):
     #   The process-gpu mapping is random: @sudhakarsingh27 to figure out why so
     # and the data is:
     #   [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
-    global_mesh = jax.sharding.Mesh(mesh_devices, ("x",))
+    global_mesh = openarchx.sharding.Mesh(mesh_devices, ("x",))
     global_input_shape = (16,)
-    mesh_axes = jax.sharding.PartitionSpec("x")
+    mesh_axes = openarchx.sharding.PartitionSpec("x")
     global_input_data = np.arange(
         util.prod(global_input_shape)).reshape(global_input_shape)
 
     def cb(index):
       return global_input_data[index]
 
-    gda1 = jax.make_array_from_callback(
-        global_input_shape, jax.sharding.NamedSharding(global_mesh, mesh_axes), cb)
+    gda1 = openarchx.make_array_from_callback(
+        global_input_shape, openarchx.sharding.NamedSharding(global_mesh, mesh_axes), cb)
 
     # device_id -> (index, replica_id)
     expected_idx_rid = {
@@ -393,7 +393,7 @@ class SlurmMultiNodeGpuTest(jtu.JaxTestCase):
         15: ((slice(15, 16),), 0),
     }
 
-    with jax.sharding.Mesh(global_mesh.devices, global_mesh.axis_names):
+    with openarchx.sharding.Mesh(global_mesh.devices, global_mesh.axis_names):
       f = pjit.pjit(lambda x: x, out_shardings=mesh_axes)
       out = f(gda1)
       for s in out.addressable_shards:
@@ -407,18 +407,18 @@ class SlurmMultiNodeGpuTest(jtu.JaxTestCase):
                                       global_input_data[expected_index])
 
   def test_pjit_gda_non_contiguous_mesh_2d(self):
-    jax.distributed.initialize()
+    openarchx.distributed.initialize()
     global_mesh = self.create_2d_non_contiguous_mesh()
     global_input_shape = (16, 2)
-    mesh_axes = jax.sharding.PartitionSpec("x", "y")
+    mesh_axes = openarchx.sharding.PartitionSpec("x", "y")
     global_input_data = np.arange(
         util.prod(global_input_shape)).reshape(global_input_shape)
 
     def cb(index):
       return global_input_data[index]
 
-    gda1 = jax.make_array_from_callback(
-        global_input_shape, jax.sharding.NamedSharding(global_mesh, mesh_axes), cb)
+    gda1 = openarchx.make_array_from_callback(
+        global_input_shape, openarchx.sharding.NamedSharding(global_mesh, mesh_axes), cb)
 
     # device_id -> (index, replica_id)
     expected_idx_rid = {
@@ -457,7 +457,7 @@ class SlurmMultiNodeGpuTest(jtu.JaxTestCase):
     with global_mesh:
       f = pjit.pjit(
           lambda x: x,
-          in_shardings=jax.sharding.PartitionSpec(None),
+          in_shardings=openarchx.sharding.PartitionSpec(None),
           out_shardings=mesh_axes,
       )
       # Fully replicated values allows a non-contiguous mesh.
@@ -468,8 +468,8 @@ class SlurmMultiNodeGpuTest(jtu.JaxTestCase):
       # Fully replicated values allows a non-contiguous mesh.
       out = f(global_input_data)
 
-    gda2 = jax.make_array_from_callback(
-        global_input_shape, jax.sharding.NamedSharding(global_mesh, jax.sharding.PartitionSpec(None)), cb)
+    gda2 = openarchx.make_array_from_callback(
+        global_input_shape, openarchx.sharding.NamedSharding(global_mesh, openarchx.sharding.PartitionSpec(None)), cb)
 
     with global_mesh:
       f = pjit.pjit(
@@ -481,21 +481,21 @@ class SlurmMultiNodeGpuTest(jtu.JaxTestCase):
       out1, out2 = f(global_input_data, gda2)
 
   def test_pjit_gda_non_contiguous_mesh_2d_aot(self):
-    jax.distributed.initialize()
+    openarchx.distributed.initialize()
     global_mesh = self.create_2d_non_contiguous_mesh()
     global_input_shape = (8, 2)
-    mesh_axes = jax.sharding.PartitionSpec("x", "y")
+    mesh_axes = openarchx.sharding.PartitionSpec("x", "y")
     global_input_data = np.arange(
         util.prod(global_input_shape)).reshape(global_input_shape)
-    gda1 = jax.make_array_from_callback(
-        global_input_shape, jax.sharding.NamedSharding(global_mesh, mesh_axes),
+    gda1 = openarchx.make_array_from_callback(
+        global_input_shape, openarchx.sharding.NamedSharding(global_mesh, mesh_axes),
         lambda idx: global_input_data[idx])
 
     with global_mesh:
       f = pjit.pjit(
           lambda x, y: (x, y),
-          in_shardings=jax.sharding.PartitionSpec("x", "y"),
-          out_shardings=jax.sharding.PartitionSpec("x", "y"),
+          in_shardings=openarchx.sharding.PartitionSpec("x", "y"),
+          out_shardings=openarchx.sharding.PartitionSpec("x", "y"),
       )
       inp_aval = core.ShapedArray((8, 2), jnp.int32)
       # `ShapedArray` is considered global when lowered and compiled.
@@ -506,18 +506,18 @@ class SlurmMultiNodeGpuTest(jtu.JaxTestCase):
       self.assertEqual(out2.shape, (8, 2))
 
   def test_pjit_gda_eval_shape(self):
-    jax.distributed.initialize()
+    openarchx.distributed.initialize()
 
     with jtu.create_mesh((16,), ("x")):
 
       @functools.partial(pjit.pjit,
-                         in_shardings=jax.sharding.PartitionSpec(None),
-                         out_shardings=jax.sharding.PartitionSpec("x"))
+                         in_shardings=openarchx.sharding.PartitionSpec(None),
+                         out_shardings=openarchx.sharding.PartitionSpec("x"))
       def f():
         return jnp.zeros([32, 10])
 
       self.assertEqual(f().shape, (32, 10))
-      self.assertEqual(jax.eval_shape(f).shape, (32, 10))
+      self.assertEqual(openarchx.eval_shape(f).shape, (32, 10))
 
 if __name__ == "__main__":
   absltest.main(testLoader=jtu.JaxTestLoader())

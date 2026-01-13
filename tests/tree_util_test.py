@@ -1,4 +1,4 @@
-# Copyright 2019 The JAX Authors.
+# Copyright 2019 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -21,13 +21,13 @@ import re
 
 from absl.testing import absltest
 from absl.testing import parameterized
-import jax
-from jax import flatten_util
-from jax import tree_util
-from jax._src import test_util as jtu
-from jax._src.tree_util import (
+import openarchx
+from openarchx import flatten_util
+from openarchx import tree_util
+from openarchx._src import test_util as jtu
+from openarchx._src.tree_util import (
     flatten_one_level, prefix_errors, broadcast_flattened_prefix_with_treedef)
-import jax.numpy as jnp
+import openarchx.numpy as jnp
 
 # Easier to read.
 SequenceKey = tree_util.SequenceKey
@@ -216,13 +216,13 @@ TREE_STRINGS = (
     "PyTreeDef(CustomNode(StaticDict[{'foo': 4, 'bar': 5}], []))",
 )
 
-@jax.tree_util.register_dataclass
+@openarchx.tree_util.register_dataclass
 @dataclasses.dataclass
 class ADataclass:
   x: tuple[int, int]
   y: int
 
-@jax.tree_util.register_dataclass
+@openarchx.tree_util.register_dataclass
 @dataclasses.dataclass
 class ADataclassWithMeta:
   x: tuple[int, int]
@@ -330,7 +330,7 @@ class TreeTest(jtu.JaxTestCase):
     self.assertEqual(h.args, (3,))
 
   def testPartialFuncAttributeHasStableHash(self):
-    # https://github.com/jax-ml/jax/issues/9429
+    # https://github.com/openarchx-ml/openarchx/issues/9429
     fun = functools.partial(print, 1)
     p1 = tree_util.Partial(fun, 2)
     p2 = tree_util.Partial(fun, 2)
@@ -346,7 +346,7 @@ class TreeTest(jtu.JaxTestCase):
     self.assertEqual([c0, c1], tree.children())
 
   def testTreedefTupleFromChildren(self):
-    # https://github.com/jax-ml/jax/issues/7377
+    # https://github.com/openarchx-ml/openarchx/issues/7377
     tree = ((1, 2, (3, 4)), (5,))
     leaves, treedef1 = tree_util.tree_flatten(tree)
     treedef2 = tree_util.treedef_tuple(treedef1.children())
@@ -355,7 +355,7 @@ class TreeTest(jtu.JaxTestCase):
     self.assertEqual(treedef1.num_nodes, treedef2.num_nodes)
 
   def testTreedefTupleComparesEqual(self):
-    # https://github.com/jax-ml/jax/issues/9066
+    # https://github.com/openarchx-ml/openarchx/issues/9066
     self.assertEqual(tree_util.tree_structure((3,)),
                      tree_util.treedef_tuple((tree_util.tree_structure(3),)))
 
@@ -1068,13 +1068,13 @@ class TreeKeyTest(absltest.TestCase):
     ]
     for key in keys:
       match key:
-        case jax.tree_util.SequenceKey(idx=idx):
+        case openarchx.tree_util.SequenceKey(idx=idx):
           self.assertEqual(idx, 1)
-        case jax.tree_util.DictKey(key=key):
+        case openarchx.tree_util.DictKey(key=key):
           self.assertEqual(key, "foo")
-        case jax.tree_util.GetAttrKey(name=name):
+        case openarchx.tree_util.GetAttrKey(name=name):
           self.assertEqual(name, "bar")
-        case jax.tree_util.FlattenedIndexKey(key=idx_key):
+        case openarchx.tree_util.FlattenedIndexKey(key=idx_key):
           self.assertEqual(idx_key, 1)
         case _:
           raise ValueError(f"key not matched: {key}")
@@ -1098,13 +1098,13 @@ class TreeKeyTest(absltest.TestCase):
       self.assertEqual(key, unpickled)
 
   def testEqualityErrorWithArrayAsStaticArg(self):
-    # Regression test for https://github.com/jax-ml/jax/issues/28659
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/28659
     @tree_util.register_dataclass
     @dataclasses.dataclass
     class Tree:
       x : jnp.ndarray = dataclasses.field(metadata={'static': True})
 
-    f = jax.jit(lambda x: x)
+    f = openarchx.jit(lambda x: x)
 
     msg = "Exception raised while checking equality of metadata fields of pytree."
 
@@ -1126,7 +1126,7 @@ class StaticTest(parameterized.TestCase):
   def test_trace_just_once_with_same_static(self, y):
     num_called = 0
 
-    @jax.jit
+    @openarchx.jit
     def fn(x: int, static_y: StaticInt):
       nonlocal num_called
       num_called += 1
@@ -1150,7 +1150,7 @@ class StaticTest(parameterized.TestCase):
   def test_trace_twice_with_different_static(self, y1, y2):
     num_called = 0
 
-    @jax.jit
+    @openarchx.jit
     def fn(x: int, static_y: StaticInt):
       nonlocal num_called
       num_called += 1
@@ -1165,7 +1165,7 @@ class StaticTest(parameterized.TestCase):
   def test_trace_just_once_if_static_looks_constant(self):
     num_called = 0
 
-    @jax.jit
+    @openarchx.jit
     def fn(x: int, static_y: BlackBox):
       nonlocal num_called
       num_called += 1
@@ -1176,10 +1176,10 @@ class StaticTest(parameterized.TestCase):
     self.assertEqual(num_called, 1)
 
   def test_serialize_treedef(self):
-    tree_structure = jax.tree_util.tree_structure([1, [2], (3,), {'a': 4, 'b': 5}])
+    tree_structure = openarchx.tree_util.tree_structure([1, [2], (3,), {'a': 4, 'b': 5}])
     serialized = tree_structure.serialize_using_proto()
-    new_structure = jax.tree_util.PyTreeDef.deserialize_using_proto(
-      jax.tree_util.default_registry,
+    new_structure = openarchx.tree_util.PyTreeDef.deserialize_using_proto(
+      openarchx.tree_util.default_registry,
       serialized
     )
     self.assertEqual(tree_structure, new_structure)
@@ -1205,7 +1205,7 @@ class RavelUtilTest(jtu.JaxTestCase):
     tree_ = unravel(raveled)
     self.assertAllClose(tree, tree_, atol=0., rtol=0.)
 
-  @jax.numpy_dtype_promotion('standard')  # Explicitly exercises implicit dtype promotion.
+  @openarchx.numpy_dtype_promotion('standard')  # Explicitly exercises implicit dtype promotion.
   def testMixedFloatInt(self):
     tree = [jnp.array([3], jnp.int32),
             jnp.array([[1., 2.], [3., 4.]], jnp.float32)]
@@ -1214,7 +1214,7 @@ class RavelUtilTest(jtu.JaxTestCase):
     tree_ = unravel(raveled)
     self.assertAllClose(tree, tree_, atol=0., rtol=0.)
 
-  @jax.numpy_dtype_promotion('standard')  # Explicitly exercises implicit dtype promotion.
+  @openarchx.numpy_dtype_promotion('standard')  # Explicitly exercises implicit dtype promotion.
   def testMixedIntBool(self):
     tree = [jnp.array([0], jnp.bool_),
             jnp.array([[1, 2], [3, 4]], jnp.int32)]
@@ -1223,7 +1223,7 @@ class RavelUtilTest(jtu.JaxTestCase):
     tree_ = unravel(raveled)
     self.assertAllClose(tree, tree_, atol=0., rtol=0.)
 
-  @jax.numpy_dtype_promotion('standard')  # Explicitly exercises implicit dtype promotion.
+  @openarchx.numpy_dtype_promotion('standard')  # Explicitly exercises implicit dtype promotion.
   def testMixedFloatComplex(self):
     tree = [jnp.array([1.], jnp.float32),
             jnp.array([[1, 2 + 3j], [3, 4]], jnp.complex64)]
@@ -1240,16 +1240,16 @@ class RavelUtilTest(jtu.JaxTestCase):
     self.assertAllClose(tree, tree_, atol=0., rtol=0.)
 
   def testDtypePolymorphicUnravel(self):
-    # https://github.com/jax-ml/jax/issues/7809
+    # https://github.com/openarchx-ml/openarchx/issues/7809
     x = jnp.arange(10, dtype=jnp.float32)
     x_flat, unravel = flatten_util.ravel_pytree(x)
     y = x_flat < 5.3
     x_ = unravel(y)
     self.assertEqual(x_.dtype, y.dtype)
 
-  @jax.numpy_dtype_promotion('standard')  # Explicitly exercises implicit dtype promotion.
+  @openarchx.numpy_dtype_promotion('standard')  # Explicitly exercises implicit dtype promotion.
   def testDtypeMonomorphicUnravel(self):
-    # https://github.com/jax-ml/jax/issues/7809
+    # https://github.com/openarchx-ml/openarchx/issues/7809
     x1 = jnp.arange(10, dtype=jnp.float32)
     x2 = jnp.arange(10, dtype=jnp.int32)
     x_flat, unravel = flatten_util.ravel_pytree((x1, x2))
@@ -1270,7 +1270,7 @@ class RavelUtilTest(jtu.JaxTestCase):
       flat = flat + 1
       return unravel(flat)
 
-    run = jax.jit(run, static_argnums=1)
+    run = openarchx.jit(run, static_argnums=1)
 
     run(x_flat1, unravel1)
     run(x_flat2, unravel2)
@@ -1437,12 +1437,12 @@ class TreePrefixErrorsTest(jtu.JaxTestCase):
 
 
 class TreeAliasTest(jtu.JaxTestCase):
-  """Simple smoke-tests for tree_util aliases under jax.tree"""
+  """Simple smoke-tests for tree_util aliases under openarchx.tree"""
 
   def test_tree_all(self):
     obj = [True, True, (True, False)]
     self.assertEqual(
-      jax.tree.all(obj),
+      openarchx.tree.all(obj),
       tree_util.tree_all(obj),
     )
 
@@ -1450,14 +1450,14 @@ class TreeAliasTest(jtu.JaxTestCase):
     obj = [True, True, (True, False)]
     is_leaf = lambda x: isinstance(x, tuple)
     self.assertEqual(
-      jax.tree.all(obj, is_leaf=is_leaf),
+      openarchx.tree.all(obj, is_leaf=is_leaf),
       tree_util.tree_all(obj, is_leaf=is_leaf),
     )
 
   def test_tree_flatten(self):
     obj = [1, 2, (3, 4)]
     self.assertEqual(
-      jax.tree.flatten(obj),
+      openarchx.tree.flatten(obj),
       tree_util.tree_flatten(obj),
     )
 
@@ -1465,14 +1465,14 @@ class TreeAliasTest(jtu.JaxTestCase):
     obj = [1, 2, (3, 4)]
     is_leaf = lambda x: isinstance(x, tuple)
     self.assertEqual(
-      jax.tree.flatten(obj, is_leaf=is_leaf),
+      openarchx.tree.flatten(obj, is_leaf=is_leaf),
       tree_util.tree_flatten(obj, is_leaf=is_leaf),
     )
 
   def test_tree_leaves(self):
     obj = [1, 2, (3, 4)]
     self.assertEqual(
-      jax.tree.leaves(obj),
+      openarchx.tree.leaves(obj),
       tree_util.tree_leaves(obj),
     )
 
@@ -1480,7 +1480,7 @@ class TreeAliasTest(jtu.JaxTestCase):
     obj = [1, 2, (3, 4)]
     is_leaf = lambda x: isinstance(x, tuple)
     self.assertEqual(
-      jax.tree.leaves(obj, is_leaf=is_leaf),
+      openarchx.tree.leaves(obj, is_leaf=is_leaf),
       tree_util.tree_leaves(obj, is_leaf=is_leaf),
     )
 
@@ -1488,7 +1488,7 @@ class TreeAliasTest(jtu.JaxTestCase):
     func = lambda x: x * 2
     obj = [1, 2, (3, 4)]
     self.assertEqual(
-      jax.tree.map(func, obj),
+      openarchx.tree.map(func, obj),
       tree_util.tree_map(func, obj),
     )
 
@@ -1497,7 +1497,7 @@ class TreeAliasTest(jtu.JaxTestCase):
     obj = [1, 2, (3, 4)]
     is_leaf = lambda x: isinstance(x, tuple)
     self.assertEqual(
-      jax.tree.map(func, obj, is_leaf=is_leaf),
+      openarchx.tree.map(func, obj, is_leaf=is_leaf),
       tree_util.tree_map(func, obj, is_leaf=is_leaf),
     )
 
@@ -1505,7 +1505,7 @@ class TreeAliasTest(jtu.JaxTestCase):
     func = lambda a, b: a + b
     obj = [1, 2, (3, 4)]
     self.assertEqual(
-      jax.tree.reduce(func, obj),
+      openarchx.tree.reduce(func, obj),
       tree_util.tree_reduce(func, obj),
     )
 
@@ -1514,7 +1514,7 @@ class TreeAliasTest(jtu.JaxTestCase):
     obj = [(1, 2), (3, 4)]
     is_leaf = lambda x: isinstance(x, tuple)
     self.assertEqual(
-      jax.tree.reduce(func, obj, is_leaf=is_leaf),
+      openarchx.tree.reduce(func, obj, is_leaf=is_leaf),
       tree_util.tree_reduce(func, obj, is_leaf=is_leaf),
     )
 
@@ -1522,7 +1522,7 @@ class TreeAliasTest(jtu.JaxTestCase):
     func = lambda a, b: a + b
     obj = [1, 2, (3, 4)]
     self.assertEqual(
-      jax.tree.reduce_associative(func, obj),
+      openarchx.tree.reduce_associative(func, obj),
       tree_util.tree_reduce_associative(func, obj),
     )
 
@@ -1531,14 +1531,14 @@ class TreeAliasTest(jtu.JaxTestCase):
     obj = [(1, 2), (3, 4)]
     is_leaf = lambda x: isinstance(x, tuple)
     self.assertEqual(
-      jax.tree.reduce_associative(func, obj, is_leaf=is_leaf),
+      openarchx.tree.reduce_associative(func, obj, is_leaf=is_leaf),
       tree_util.tree_reduce_associative(func, obj, is_leaf=is_leaf),
     )
 
   def test_tree_structure(self):
     obj = [1, 2, (3, 4)]
     self.assertEqual(
-      jax.tree.structure(obj),
+      openarchx.tree.structure(obj),
       tree_util.tree_structure(obj),
     )
 
@@ -1546,7 +1546,7 @@ class TreeAliasTest(jtu.JaxTestCase):
     obj = [1, 2, (3, 4)]
     is_leaf = lambda x: isinstance(x, tuple)
     self.assertEqual(
-      jax.tree.structure(obj, is_leaf=is_leaf),
+      openarchx.tree.structure(obj, is_leaf=is_leaf),
       tree_util.tree_structure(obj, is_leaf=is_leaf),
     )
 
@@ -1555,28 +1555,28 @@ class TreeAliasTest(jtu.JaxTestCase):
     outer_treedef = tree_util.tree_structure(['*', '*', '*'])
     inner_treedef = tree_util.tree_structure(('*', '*'))
     self.assertEqual(
-      jax.tree.transpose(outer_treedef, inner_treedef, obj),
+      openarchx.tree.transpose(outer_treedef, inner_treedef, obj),
       tree_util.tree_transpose(outer_treedef, inner_treedef, obj)
     )
 
   def test_tree_broadcast(self):
     prefix = (1, 2, 3)
     full = (0, {'a': 0, 'b': 0}, (0, 0))
-    actual = jax.tree.broadcast(prefix, full)
+    actual = openarchx.tree.broadcast(prefix, full)
     expected = (1, {'a': 2, 'b': 2}, (3, 3))
     self.assertEqual(actual, expected)
 
   def test_tree_unflatten(self):
-    leaves, treedef = jax.tree.flatten([1, 2, (3, 4)])
+    leaves, treedef = openarchx.tree.flatten([1, 2, (3, 4)])
     self.assertEqual(
-      jax.tree.unflatten(treedef, leaves),
+      openarchx.tree.unflatten(treedef, leaves),
       tree_util.tree_unflatten(treedef, leaves)
     )
 
   def test_tree_flatten_with_path(self):
     obj = [1, 2, (3, 4)]
     self.assertEqual(
-        jax.tree.flatten_with_path(obj),
+        openarchx.tree.flatten_with_path(obj),
         tree_util.tree_flatten_with_path(obj),
     )
 
@@ -1585,14 +1585,14 @@ class TreeAliasTest(jtu.JaxTestCase):
     is_leaf = lambda x: isinstance(x, tuple)
     is_leaf = lambda kp, x: isinstance(x, tuple)
     self.assertEqual(
-        jax.tree.flatten_with_path(obj, is_leaf, is_leaf_takes_path=True),
+        openarchx.tree.flatten_with_path(obj, is_leaf, is_leaf_takes_path=True),
         tree_util.tree_flatten_with_path(obj, is_leaf, is_leaf_takes_path=True),
     )
 
   def test_tree_leaves_with_path(self):
     obj = [1, 2, (3, 4)]
     self.assertEqual(
-        jax.tree.leaves_with_path(obj),
+        openarchx.tree.leaves_with_path(obj),
         tree_util.tree_leaves_with_path(obj),
     )
 
@@ -1601,7 +1601,7 @@ class TreeAliasTest(jtu.JaxTestCase):
     is_leaf = lambda x: isinstance(x, tuple)
     is_leaf = lambda kp, x: isinstance(x, tuple)
     self.assertEqual(
-        jax.tree.leaves_with_path(
+        openarchx.tree.leaves_with_path(
             obj, is_leaf=is_leaf, is_leaf_takes_path=True
         ),
         tree_util.tree_leaves_with_path(
@@ -1614,7 +1614,7 @@ class TreeAliasTest(jtu.JaxTestCase):
     obj = [1, 2, (3, 4)]
     obj2 = [5, 6, (7, 8)]
     self.assertEqual(
-        jax.tree.map_with_path(func, obj, obj2),
+        openarchx.tree.map_with_path(func, obj, obj2),
         tree_util.tree_map_with_path(func, obj, obj2),
     )
 
@@ -1625,7 +1625,7 @@ class TreeAliasTest(jtu.JaxTestCase):
     is_leaf = lambda x: isinstance(x, tuple)
     is_leaf = lambda kp, x: isinstance(x, tuple)
     self.assertEqual(
-        jax.tree.map_with_path(
+        openarchx.tree.map_with_path(
             func, obj, obj2, is_leaf=is_leaf, is_leaf_takes_path=True
         ),
         tree_util.tree_map_with_path(
@@ -1644,7 +1644,7 @@ class RegistrationTest(jtu.JaxTestCase):
       y: int = dataclasses.field(metadata=dict(static=True))
 
     f = Foo(2, 3)
-    self.assertLen(jax.tree.leaves(f), 1)
+    self.assertLen(openarchx.tree.leaves(f), 1)
 
   def test_register_dataclass_field_errors(self):
     class Foo:  # not a dataclass

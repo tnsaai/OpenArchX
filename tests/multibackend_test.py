@@ -1,4 +1,4 @@
-# Copyright 2018 The JAX Authors.
+# Copyright 2018 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -19,11 +19,11 @@ import numpy as np
 import numpy.random as npr
 from unittest import SkipTest
 
-import jax
-from jax._src import test_util as jtu
-from jax import numpy as jnp
+import openarchx
+from openarchx._src import test_util as jtu
+from openarchx import numpy as jnp
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 npr.seed(0)
 
@@ -37,7 +37,7 @@ class MultiBackendTest(jtu.JaxTestCase):
   def testMultiBackend(self, backend):
     if backend not in ('cpu', jtu.device_under_test(), None):
       raise SkipTest("Backend is not CPU or the device under test")
-    @jax.jit(backend=backend)
+    @openarchx.jit(backend=backend)
     def fun(x, y):
       return jnp.matmul(x, y)
 
@@ -58,10 +58,10 @@ class MultiBackendTest(jtu.JaxTestCase):
     outer, inner = ordering
     if outer not in ('cpu', jtu.device_under_test(), None):
       raise SkipTest("Backend is not CPU or the device under test")
-    @jax.jit(backend=outer)
+    @openarchx.jit(backend=outer)
     def fun(x, y):
 
-      @jax.jit(backend=inner)
+      @openarchx.jit(backend=inner)
       def infun(x, y):
         return jnp.matmul(x, y)
 
@@ -95,10 +95,10 @@ class MultiBackendTest(jtu.JaxTestCase):
                      "the entire computation. So if inner is CPU and outer is "
                      "None, then the computation will be execute on CPU.")
 
-    @jax.jit(backend=outer)
+    @openarchx.jit(backend=outer)
     def fun(x, y):
 
-      @jax.jit(backend=inner)
+      @openarchx.jit(backend=inner)
       def infun(x, y):
         return jnp.matmul(x, y)
 
@@ -114,7 +114,7 @@ class MultiBackendTest(jtu.JaxTestCase):
   def testGpuMultiBackendOpByOpReturn(self, backend):
     if backend not in ('cpu', jtu.device_under_test()):
       raise SkipTest("Backend is not CPU or the device under test")
-    @jax.jit(backend=backend)
+    @openarchx.jit(backend=backend)
     def fun(x, y):
       return jnp.matmul(x, y)
     x = npr.uniform(size=(10,10))
@@ -128,7 +128,7 @@ class MultiBackendTest(jtu.JaxTestCase):
   @jtu.ignore_warning(category=DeprecationWarning,
                       message="backend and device argument")
   def testJitCpu(self):
-    @jax.jit(backend='cpu')
+    @openarchx.jit(backend='cpu')
     def get_arr(scale):
       return scale + jnp.ones((2, 2))
 
@@ -138,65 +138,65 @@ class MultiBackendTest(jtu.JaxTestCase):
     b = x + jnp.ones_like(x)
     c = x + jnp.eye(2)
 
-    self.assertEqual(a.devices(), {jax.devices('cpu')[0]})
-    self.assertEqual(b.devices(), {jax.devices('cpu')[0]})
-    self.assertEqual(c.devices(), {jax.devices('cpu')[0]})
+    self.assertEqual(a.devices(), {openarchx.devices('cpu')[0]})
+    self.assertEqual(b.devices(), {openarchx.devices('cpu')[0]})
+    self.assertEqual(c.devices(), {openarchx.devices('cpu')[0]})
 
   @jtu.skip_on_devices("cpu")  # test can only fail with non-cpu backends
   @jtu.ignore_warning(category=DeprecationWarning,
                       message="backend and device argument")
   def test_closed_over_values_device_placement(self):
-    # see https://github.com/jax-ml/jax/issues/1431
+    # see https://github.com/openarchx-ml/openarchx/issues/1431
     def f(): return jnp.add(3., 4.)
-    self.assertNotEqual(jax.jit(f)().devices(),
-                        {jax.devices('cpu')[0]})
-    self.assertEqual(jax.jit(f, backend='cpu')().devices(),
-                     {jax.devices('cpu')[0]})
+    self.assertNotEqual(openarchx.jit(f)().devices(),
+                        {openarchx.devices('cpu')[0]})
+    self.assertEqual(openarchx.jit(f, backend='cpu')().devices(),
+                     {openarchx.devices('cpu')[0]})
 
   @jtu.skip_on_devices("cpu")  # test only makes sense on non-cpu backends
   @jtu.ignore_warning(category=DeprecationWarning,
                       message="backend and device argument")
   def test_jit_on_nondefault_backend(self):
-    cpus = jax.devices("cpu")
+    cpus = openarchx.devices("cpu")
     self.assertNotEmpty(cpus)
 
     # Since we are not on CPU, some other backend will be the default
-    default_dev = jax.devices()[0]
+    default_dev = openarchx.devices()[0]
     self.assertNotEqual(default_dev.platform, "cpu")
 
-    data_on_cpu = jax.device_put(1, device=cpus[0])
+    data_on_cpu = openarchx.device_put(1, device=cpus[0])
     self.assertEqual(data_on_cpu.devices(), {cpus[0]})
 
     def my_sin(x): return jnp.sin(x)
     # jit without any device spec follows the data
-    result1 = jax.jit(my_sin)(2)
+    result1 = openarchx.jit(my_sin)(2)
     self.assertEqual(result1.devices(), {default_dev})
-    result2 = jax.jit(my_sin)(data_on_cpu)
+    result2 = openarchx.jit(my_sin)(data_on_cpu)
     self.assertEqual(result2.devices(), {cpus[0]})
 
     # jit with `device` spec places the data on the specified device
-    result3 = jax.jit(my_sin, device=cpus[0])(2)
+    result3 = openarchx.jit(my_sin, device=cpus[0])(2)
     self.assertEqual(result3.devices(), {cpus[0]})
 
     # jit with `backend` spec places the data on the specified backend
-    result4 = jax.jit(my_sin, backend="cpu")(2)
+    result4 = openarchx.jit(my_sin, backend="cpu")(2)
     self.assertEqual(result4.devices(), {cpus[0]})
 
   @jtu.skip_on_devices("cpu")  # test only makes sense on non-cpu backends
   def test_indexing(self):
-    # https://github.com/jax-ml/jax/issues/2905
-    cpus = jax.devices("cpu")
+    # https://github.com/openarchx-ml/openarchx/issues/2905
+    cpus = openarchx.devices("cpu")
 
-    x = jax.device_put(np.ones(2), cpus[0])
+    x = openarchx.device_put(np.ones(2), cpus[0])
     y = x[0]
     self.assertEqual(y.devices(), {cpus[0]})
 
   @jtu.skip_on_devices("cpu")  # test only makes sense on non-cpu backends
   def test_sum(self):
-    # https://github.com/jax-ml/jax/issues/2905
-    cpus = jax.devices("cpu")
+    # https://github.com/openarchx-ml/openarchx/issues/2905
+    cpus = openarchx.devices("cpu")
 
-    x = jax.device_put(np.ones(2), cpus[0])
+    x = openarchx.device_put(np.ones(2), cpus[0])
     y = x.sum()
     self.assertEqual(y.devices(), {cpus[0]})
 

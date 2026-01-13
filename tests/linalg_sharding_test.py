@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors.
+# Copyright 2025 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -17,12 +17,12 @@ import functools
 from absl.testing import absltest, parameterized
 import numpy as np
 
-import jax
-import jax.numpy as jnp
-from jax import lax
-from jax._src import config
-from jax._src import test_util as jtu
-from jax.sharding import PartitionSpec as P
+import openarchx
+import openarchx.numpy as jnp
+from openarchx import lax
+from openarchx._src import config
+from openarchx._src import test_util as jtu
+from openarchx.sharding import PartitionSpec as P
 
 config.parse_flags_with_absl()
 jtu.request_cpu_devices(8)
@@ -56,7 +56,7 @@ class LinalgShardingTest(jtu.JaxTestCase):
 
   def setUp(self):
     super().setUp()
-    if jax.device_count() < 2:
+    if openarchx.device_count() < 2:
       self.skipTest("Requires multiple devices")
 
   def get_fun_and_shapes(self, fun_and_shapes, grad=False):
@@ -72,7 +72,7 @@ class LinalgShardingTest(jtu.JaxTestCase):
       if fun_and_shapes[0] == lax.linalg.tridiagonal_solve:
         self.skipTest(
             f"Partitioning {fun_and_shapes[0].__name__} on GPU, requires a "
-            "more recent jaxlib version.")
+            "more recent openarchxlib version.")
     if not grad:
       return fun_and_shapes
 
@@ -118,17 +118,17 @@ class LinalgShardingTest(jtu.JaxTestCase):
     args = self.get_args(shapes, dtype, batch_size=8)
 
     mesh = jtu.create_mesh((2,), ("i",))
-    sharding = jax.NamedSharding(mesh, P("i"))
-    args_sharded = jax.device_put(args, sharding)
+    sharding = openarchx.NamedSharding(mesh, P("i"))
+    args_sharded = openarchx.device_put(args, sharding)
 
-    fun_jit = jax.jit(fun)
+    fun_jit = openarchx.jit(fun)
     expected = fun(*args)
     actual = fun_jit(*args_sharded)
     self.assertAllClose(actual, expected)
     self.assertNotIn("all-", fun_jit.lower(*args_sharded).compile().as_text())
 
-    vmap_fun = jax.vmap(fun)
-    vmap_fun_jit = jax.jit(vmap_fun)
+    vmap_fun = openarchx.vmap(fun)
+    vmap_fun_jit = openarchx.jit(vmap_fun)
     actual = vmap_fun_jit(*args_sharded)
     self.assertAllClose(actual, expected)
     self.assertNotIn(
@@ -143,10 +143,10 @@ class LinalgShardingTest(jtu.JaxTestCase):
     args = self.get_args(shapes, dtype)
 
     mesh = jtu.create_mesh((2,), ("i",))
-    sharding = jax.NamedSharding(mesh, P("i"))
-    args_sharded = jax.device_put(args, sharding)
+    sharding = openarchx.NamedSharding(mesh, P("i"))
+    args_sharded = openarchx.device_put(args, sharding)
 
-    fun_jit = jax.jit(fun)
+    fun_jit = openarchx.jit(fun)
     expected = fun(*args)
     actual = fun_jit(*args_sharded)
     self.assertAllClose(actual, expected)
@@ -163,14 +163,14 @@ class LinalgShardingTest(jtu.JaxTestCase):
     tangents = tuple(map(jnp.ones_like, primals))
 
     def jvp_fun(primals, tangents):
-      return jax.jvp(fun, primals, tangents)
+      return openarchx.jvp(fun, primals, tangents)
 
     mesh = jtu.create_mesh((2,), ("i",))
-    sharding = jax.NamedSharding(mesh, P("i"))
-    primals_sharded = jax.device_put(primals, sharding)
-    tangents_sharded = jax.device_put(tangents, sharding)
+    sharding = openarchx.NamedSharding(mesh, P("i"))
+    primals_sharded = openarchx.device_put(primals, sharding)
+    tangents_sharded = openarchx.device_put(tangents, sharding)
 
-    jvp_fun_jit = jax.jit(jvp_fun)
+    jvp_fun_jit = openarchx.jit(jvp_fun)
     _, expected = jvp_fun(primals, tangents)
     for args in [
         (primals_sharded, tangents_sharded),
@@ -191,14 +191,14 @@ class LinalgShardingTest(jtu.JaxTestCase):
   def test_batch_axis_sharding_vjp(self, fun_and_shapes, dtype):
     fun, shapes = self.get_fun_and_shapes(fun_and_shapes, grad=True)
     primals = self.get_args(shapes, dtype, batch_size=8)
-    out, vjp_fun = jax.vjp(fun, *primals)
-    tangents = jax.tree.map(jnp.ones_like, out)
+    out, vjp_fun = openarchx.vjp(fun, *primals)
+    tangents = openarchx.tree.map(jnp.ones_like, out)
 
     mesh = jtu.create_mesh((2,), ("i",))
-    sharding = jax.NamedSharding(mesh, P("i"))
-    tangents_sharded = jax.device_put(tangents, sharding)
+    sharding = openarchx.NamedSharding(mesh, P("i"))
+    tangents_sharded = openarchx.device_put(tangents, sharding)
 
-    vjp_fun_jit = jax.jit(vjp_fun)
+    vjp_fun_jit = openarchx.jit(vjp_fun)
     expected = vjp_fun(tangents)
     actual = vjp_fun_jit(tangents_sharded)
     self.assertAllClose(actual, expected, rtol={

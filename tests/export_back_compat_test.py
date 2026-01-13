@@ -1,4 +1,4 @@
-# Copyright 2023 The JAX Authors.
+# Copyright 2023 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -25,54 +25,54 @@ from absl.testing import absltest, parameterized
 
 import numpy as np
 
-import jax
-from jax import lax
-from jax._src.export import _export
+import openarchx
+from openarchx import lax
+from openarchx._src.export import _export
 
-from jax._src.internal_test_util import export_back_compat_test_util as bctu
+from openarchx._src.internal_test_util import export_back_compat_test_util as bctu
 
-from jax._src.internal_test_util.export_back_compat_test_data import annotate_data_placement
-from jax._src.internal_test_util.export_back_compat_test_data import cpu_cholesky_lapack_potrf
-from jax._src.internal_test_util.export_back_compat_test_data import cuda_cholesky_solver_potrf
-from jax._src.internal_test_util.export_back_compat_test_data import cpu_eig_lapack_geev
-from jax._src.internal_test_util.export_back_compat_test_data import cuda_eigh_cusolver_syev
-from jax._src.internal_test_util.export_back_compat_test_data import rocm_eigh_hipsolver_syev
-from jax._src.internal_test_util.export_back_compat_test_data import cpu_eigh_lapack_syev
-from jax._src.internal_test_util.export_back_compat_test_data import cpu_lu_lapack_getrf
-from jax._src.internal_test_util.export_back_compat_test_data import cuda_qr_cusolver_geqrf
-from jax._src.internal_test_util.export_back_compat_test_data import cpu_qr_lapack_geqrf
-from jax._src.internal_test_util.export_back_compat_test_data import cpu_schur_lapack_gees
-from jax._src.internal_test_util.export_back_compat_test_data import cpu_svd_lapack_gesdd
-from jax._src.internal_test_util.export_back_compat_test_data import cpu_triangular_solve_blas_trsm
-from jax._src.internal_test_util.export_back_compat_test_data import cpu_hessenberg_lapack_gehrd
-from jax._src.internal_test_util.export_back_compat_test_data import cpu_tridiagonal_lapack_sytrd_hetrd
-from jax._src.internal_test_util.export_back_compat_test_data import cpu_tridiagonal_solve_lapack_gtsv
-from jax._src.internal_test_util.export_back_compat_test_data import cuda_threefry2x32
-from jax._src.internal_test_util.export_back_compat_test_data import cuda_lu_pivots_to_permutation
-from jax._src.internal_test_util.export_back_compat_test_data import cuda_lu_cusolver_getrf
-from jax._src.internal_test_util.export_back_compat_test_data import cuda_svd_cusolver_gesvd
-from jax._src.internal_test_util.export_back_compat_test_data import cuda_tridiagonal_cusolver_sytrd
-from jax._src.internal_test_util.export_back_compat_test_data import cuda_tridiagonal_solve
-from jax._src.internal_test_util.export_back_compat_test_data import tpu_Eigh
-from jax._src.internal_test_util.export_back_compat_test_data import tpu_Lu
-from jax._src.internal_test_util.export_back_compat_test_data import tpu_ApproxTopK
-from jax._src.internal_test_util.export_back_compat_test_data import tpu_Qr
-from jax._src.internal_test_util.export_back_compat_test_data import tpu_Sharding
-from jax._src.internal_test_util.export_back_compat_test_data import tpu_stablehlo_dynamic_reduce_window
-from jax._src.internal_test_util.export_back_compat_test_data import shardy_sharding_ops_with_different_meshes
-from jax._src.internal_test_util.export_back_compat_test_data import stablehlo_dynamic_rng_bit_generator
-from jax._src.internal_test_util.export_back_compat_test_data import stablehlo_dynamic_top_k
-from jax._src.internal_test_util.export_back_compat_test_data import stablehlo_dynamic_approx_top_k
+from openarchx._src.internal_test_util.export_back_compat_test_data import annotate_data_placement
+from openarchx._src.internal_test_util.export_back_compat_test_data import cpu_cholesky_lapack_potrf
+from openarchx._src.internal_test_util.export_back_compat_test_data import cuda_cholesky_solver_potrf
+from openarchx._src.internal_test_util.export_back_compat_test_data import cpu_eig_lapack_geev
+from openarchx._src.internal_test_util.export_back_compat_test_data import cuda_eigh_cusolver_syev
+from openarchx._src.internal_test_util.export_back_compat_test_data import rocm_eigh_hipsolver_syev
+from openarchx._src.internal_test_util.export_back_compat_test_data import cpu_eigh_lapack_syev
+from openarchx._src.internal_test_util.export_back_compat_test_data import cpu_lu_lapack_getrf
+from openarchx._src.internal_test_util.export_back_compat_test_data import cuda_qr_cusolver_geqrf
+from openarchx._src.internal_test_util.export_back_compat_test_data import cpu_qr_lapack_geqrf
+from openarchx._src.internal_test_util.export_back_compat_test_data import cpu_schur_lapack_gees
+from openarchx._src.internal_test_util.export_back_compat_test_data import cpu_svd_lapack_gesdd
+from openarchx._src.internal_test_util.export_back_compat_test_data import cpu_triangular_solve_blas_trsm
+from openarchx._src.internal_test_util.export_back_compat_test_data import cpu_hessenberg_lapack_gehrd
+from openarchx._src.internal_test_util.export_back_compat_test_data import cpu_tridiagonal_lapack_sytrd_hetrd
+from openarchx._src.internal_test_util.export_back_compat_test_data import cpu_tridiagonal_solve_lapack_gtsv
+from openarchx._src.internal_test_util.export_back_compat_test_data import cuda_threefry2x32
+from openarchx._src.internal_test_util.export_back_compat_test_data import cuda_lu_pivots_to_permutation
+from openarchx._src.internal_test_util.export_back_compat_test_data import cuda_lu_cusolver_getrf
+from openarchx._src.internal_test_util.export_back_compat_test_data import cuda_svd_cusolver_gesvd
+from openarchx._src.internal_test_util.export_back_compat_test_data import cuda_tridiagonal_cusolver_sytrd
+from openarchx._src.internal_test_util.export_back_compat_test_data import cuda_tridiagonal_solve
+from openarchx._src.internal_test_util.export_back_compat_test_data import tpu_Eigh
+from openarchx._src.internal_test_util.export_back_compat_test_data import tpu_Lu
+from openarchx._src.internal_test_util.export_back_compat_test_data import tpu_ApproxTopK
+from openarchx._src.internal_test_util.export_back_compat_test_data import tpu_Qr
+from openarchx._src.internal_test_util.export_back_compat_test_data import tpu_Sharding
+from openarchx._src.internal_test_util.export_back_compat_test_data import tpu_stablehlo_dynamic_reduce_window
+from openarchx._src.internal_test_util.export_back_compat_test_data import shardy_sharding_ops_with_different_meshes
+from openarchx._src.internal_test_util.export_back_compat_test_data import stablehlo_dynamic_rng_bit_generator
+from openarchx._src.internal_test_util.export_back_compat_test_data import stablehlo_dynamic_top_k
+from openarchx._src.internal_test_util.export_back_compat_test_data import stablehlo_dynamic_approx_top_k
 
-from jax._src.shard_map import shard_map
-import jax.numpy as jnp
+from openarchx._src.shard_map import shard_map
+import openarchx.numpy as jnp
 
-from jax.sharding import Mesh
-from jax.sharding import PartitionSpec as P
-from jax.sharding import NamedSharding as NS
+from openarchx.sharding import Mesh
+from openarchx.sharding import PartitionSpec as P
+from openarchx.sharding import NamedSharding as NS
 
-from jax._src import config
-from jax._src import test_util as jtu
+from openarchx._src import config
+from openarchx._src import test_util as jtu
 
 config.parse_flags_with_absl()
 
@@ -161,7 +161,7 @@ class CompatTest(bctu.CompatTestBase):
 
     # Note: add names of custom calls here only if you are sure that they are
     # covered by tests that are somewhere else, or if have a good reason
-    # to believe that they are not going to be broken by JAX changes.
+    # to believe that they are not going to be broken by OPENARCHX changes.
     covered_targets = covered_targets.union({
       "tf.call_tf_function",  # tested in jax2tf/tests/back_compat_tf_test.py
       "tpu_custom_call",  # tested separately
@@ -559,7 +559,7 @@ class CompatTest(bctu.CompatTestBase):
       dict(testcase_name=f"_dtype={dtype_name}",
            dtype_name=dtype_name)
       for dtype_name in ("f32", "f64", "c64", "c128"))
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def test_cpu_schur_lapack_gees(self, dtype_name="f32"):
     if not config.enable_x64.value and dtype_name in ["f64", "c128"]:
       self.skipTest("Test disabled for x32 mode")
@@ -588,7 +588,7 @@ class CompatTest(bctu.CompatTestBase):
   @parameterized.named_parameters(
       dict(testcase_name=f"_dtype={dtype_name}", dtype_name=dtype_name)
       for dtype_name in ("f32", "f64", "c64", "c128"))
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def test_cpu_svd_lapack_gesdd(self, dtype_name="f32"):
     if not config.enable_x64.value and dtype_name in ["f64", "c128"]:
       self.skipTest("Test disabled for x32 mode")
@@ -610,7 +610,7 @@ class CompatTest(bctu.CompatTestBase):
            dtype_name=dtype_name, algorithm_name=algorithm_name)
       for dtype_name in ("f32", "f64", "c64", "c128")
       for algorithm_name in ("qr", "jacobi"))
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def test_gpu_svd_solver_gesvd(self, dtype_name, algorithm_name):
     if not config.enable_x64.value and dtype_name in ["f64", "c128"]:
       self.skipTest("Test disabled for x32 mode")
@@ -634,7 +634,7 @@ class CompatTest(bctu.CompatTestBase):
     kwargs=[
       dict(testcase_name=f"_dtype={dtype_name}", dtype_name=dtype_name)
       for dtype_name in ("f32", "f64", "c64", "c128")])
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def test_cpu_triangular_solve_blas_trsm(self, dtype_name="f32"):
     if not config.enable_x64.value and dtype_name in ["f64", "c128"]:
       self.skipTest("Test disabled for x32 mode")
@@ -670,7 +670,7 @@ class CompatTest(bctu.CompatTestBase):
   @parameterized.named_parameters(
       dict(testcase_name=f"_dtype={dtype_name}", dtype_name=dtype_name)
       for dtype_name in ("f32", "f64", "c64", "c128"))
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def test_cpu_hessenberg_lapack_gehrd(self, dtype_name="f32"):
     if not config.enable_x64.value and dtype_name in ["f64", "c128"]:
       self.skipTest("Test disabled for x32 mode")
@@ -693,7 +693,7 @@ class CompatTest(bctu.CompatTestBase):
   @parameterized.named_parameters(
       dict(testcase_name=f"_dtype={dtype_name}", dtype_name=dtype_name)
       for dtype_name in ("f32", "f64", "c64", "c128"))
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def test_cpu_tridiagonal_lapack_sytrd_hetrd(self, dtype_name="f32"):
     if not config.enable_x64.value and dtype_name in ["f64", "c128"]:
       self.skipTest("Test disabled for x32 mode")
@@ -716,7 +716,7 @@ class CompatTest(bctu.CompatTestBase):
   @parameterized.named_parameters(
       dict(testcase_name=f"_dtype={dtype_name}", dtype_name=dtype_name)
       for dtype_name in ("f32", "f64", "c64", "c128"))
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def test_cpu_tridiagonal_solve_lapack_gtsv(self, dtype_name):
     if not config.enable_x64.value and dtype_name in ["f64", "c128"]:
       self.skipTest("Test disabled for x32 mode")
@@ -731,7 +731,7 @@ class CompatTest(bctu.CompatTestBase):
   @parameterized.named_parameters(
       dict(testcase_name=f"_dtype={dtype_name}", dtype_name=dtype_name)
       for dtype_name in ("f32", "f64", "c64", "c128"))
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def test_gpu_tridiagonal_sytrd(self, dtype_name):
     if not config.enable_x64.value and dtype_name in ["f64", "c128"]:
       self.skipTest("Test disabled for x32 mode")
@@ -750,7 +750,7 @@ class CompatTest(bctu.CompatTestBase):
   @parameterized.named_parameters(
       dict(testcase_name=f"_dtype={dtype_name}", dtype_name=dtype_name)
       for dtype_name in ("f32", "f64"))
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def test_gpu_tridiagonal_solve(self, dtype_name):
     if not config.enable_x64.value and dtype_name == "f64":
       self.skipTest("Test disabled for x32 mode")
@@ -779,21 +779,21 @@ class CompatTest(bctu.CompatTestBase):
   def test_cuda_threefry2x32(self):
     with config.threefry_partitionable(False):
       def func(x):
-        return jax.random.uniform(x, (2, 4), dtype=np.float32)
+        return openarchx.random.uniform(x, (2, 4), dtype=np.float32)
 
       data = self.load_testdata(cuda_threefry2x32.data_2024_07_30)
       self.run_one_test(func, data)
 
   def test_tpu_sharding(self):
     # Tests "Sharding", "SPMDShardToFullShape", "SPMDFullToShardShape" on TPU
-    if not jtu.test_device_matches(["tpu"]) or len(jax.devices()) < 2:
+    if not jtu.test_device_matches(["tpu"]) or len(openarchx.devices()) < 2:
       self.skipTest("Test runs only on TPU with at least 2 devices")
 
     # Must use exactly 2 devices for expected outputs from ppermute
-    devices = jax.devices()[:2]
+    devices = openarchx.devices()[:2]
     mesh = Mesh(devices, axis_names=("a"))
 
-    @partial(jax.jit,
+    @partial(openarchx.jit,
             in_shardings=(NS(mesh, P("a", None)),),
             out_shardings=NS(mesh, P("a", None)))
     @partial(shard_map, mesh=mesh,
@@ -814,7 +814,7 @@ class CompatTest(bctu.CompatTestBase):
     # with custom calls.
     for data, custom_call_targets_override in data:
       with mesh:
-        if jax.config.jax_use_shardy_partitioner:
+        if openarchx.config.jax_use_shardy_partitioner:
           self.run_one_test(
               func, self.load_testdata(data["shardy"]),
               expect_current_custom_calls=custom_call_targets_override)
@@ -829,12 +829,12 @@ class CompatTest(bctu.CompatTestBase):
     if not jtu.test_device_matches([platform]):
       self.skipTest(f"Test enabled only for {platform}")
 
-    mesh = Mesh(jax.local_devices()[0:1], axis_names=("a"))
+    mesh = Mesh(openarchx.local_devices()[0:1], axis_names=("a"))
 
     dev_sharding = NS(mesh, P("a"))
     host_sharding = NS(mesh, P("a"), memory_kind="pinned_host")
 
-    @partial(jax.jit,
+    @partial(openarchx.jit,
              in_shardings=(dev_sharding, host_sharding),
              out_shardings=host_sharding)
     def func(x, y):
@@ -854,7 +854,7 @@ class CompatTest(bctu.CompatTestBase):
     # the expected custom call targets for old test data that was serialized
     # with custom calls.
     for data, custom_call_targets_override in data:
-      if jax.config.jax_use_shardy_partitioner:
+      if openarchx.config.jax_use_shardy_partitioner:
         self.run_one_test(
             func, self.load_testdata(data["shardy"]),
             expect_current_custom_calls=custom_call_targets_override)
@@ -904,7 +904,7 @@ class CompatTest(bctu.CompatTestBase):
 
   @jtu.ignore_warning(
       category=FutureWarning,
-      message="Raw arrays as random keys to jax.random functions are deprecated")
+      message="Raw arrays as random keys to openarchx.random functions are deprecated")
   def test_stablehlo_dynamic_rbg_bit_generator(self):
     # stablehlo.dynamic_rbg_bit_generator is used temporarily for a
     # rbg_bit_generator with dynamic shapes.
@@ -916,7 +916,7 @@ class CompatTest(bctu.CompatTestBase):
     del inputs  # already in the test data, here only for readability.
 
     def func(key, a):  # a is only used for its shape
-      return jax.random.key_data(jax.random.split(key, a.shape[0] * a.shape[1]))
+      return openarchx.random.key_data(openarchx.random.split(key, a.shape[0] * a.shape[1]))
 
     # Note that the test currently checks that the generated sequence is the
     # same. According to the StableHLO spec: "The output is guaranteed to be
@@ -1013,11 +1013,11 @@ class ShardyCompatTest(bctu.CompatTestBase):
     # same axis sizes (and same order) but different axis names.
     # Also tests "Sharding", "xla.sdy.GlobalToLocalShape",
     # "xla.sdy.LocalToGlobalShape".
-    if not jtu.test_device_matches(["tpu"]) or len(jax.devices()) < 2:
+    if not jtu.test_device_matches(["tpu"]) or len(openarchx.devices()) < 2:
       self.skipTest("Test runs only on TPU with at least 2 devices")
 
     # Must use exactly 2 devices for expected outputs from ppermute.
-    devices = jax.devices()[:2]
+    devices = openarchx.devices()[:2]
     old_mesh = Mesh(devices, axis_names=('a'))
 
     def func(x):  # x: f32[4, 4]
@@ -1027,7 +1027,7 @@ class ShardyCompatTest(bctu.CompatTestBase):
         axis_size = lax.axis_size('a')
         perm = [(j, (j + 1) % axis_size) for j in range(axis_size)]
         return lax.ppermute(x, 'a', perm=perm)
-      x = jax.lax.with_sharding_constraint(x, NS(old_mesh, P('a', None)))
+      x = openarchx.lax.with_sharding_constraint(x, NS(old_mesh, P('a', None)))
       return shard_map_func(x)
 
     data = [

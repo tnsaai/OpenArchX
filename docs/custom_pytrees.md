@@ -15,42 +15,42 @@ kernelspec:
 (pytrees-custom-pytree-nodes)=
 # Custom pytree nodes
 
-This section explains how in JAX you can extend the set of Python types that will be considered _internal nodes_ in pytrees (pytree nodes) by using {func}`jax.tree_util.register_pytree_node` with {func}`jax.tree.map`.
+This section explains how in OPENARCHX you can extend the set of Python types that will be considered _internal nodes_ in pytrees (pytree nodes) by using {func}`openarchx.tree_util.register_pytree_node` with {func}`openarchx.tree.map`.
 
-Why would you need this? In the previous examples, pytrees were shown as lists, tuples, and dicts, with everything else as pytree leaves. This is because if you define your own container class, it will be considered to be a pytree leaf unless you _register_ it with JAX. This is also the case even if your container class has trees inside it. For example:
+Why would you need this? In the previous examples, pytrees were shown as lists, tuples, and dicts, with everything else as pytree leaves. This is because if you define your own container class, it will be considered to be a pytree leaf unless you _register_ it with OPENARCHX. This is also the case even if your container class has trees inside it. For example:
 
 ```{code-cell}
-import jax
+import openarchx
 
 class Special(object):
   def __init__(self, x, y):
     self.x = x
     self.y = y
 
-jax.tree.leaves([
+openarchx.tree.leaves([
     Special(0, 1),
     Special(2, 4),
 ])
 ```
 
-Accordingly, if you try to use a {func}`jax.tree.map` expecting the leaves to be elements inside the container, you will get an error:
+Accordingly, if you try to use a {func}`openarchx.tree.map` expecting the leaves to be elements inside the container, you will get an error:
 
 ```{code-cell}
 :tags: [raises-exception]
 
-jax.tree.map(lambda x: x + 1,
+openarchx.tree.map(lambda x: x + 1,
   [
     Special(0, 1),
     Special(2, 4)
   ])
 ```
 
-As a solution, JAX allows to extend the set of types to be considered internal pytree nodes through a global registry of types. Additionally, the values of registered types are traversed recursively.
+As a solution, OPENARCHX allows to extend the set of types to be considered internal pytree nodes through a global registry of types. Additionally, the values of registered types are traversed recursively.
 
-First, register a new type using {func}`jax.tree_util.register_pytree_node`:
+First, register a new type using {func}`openarchx.tree_util.register_pytree_node`:
 
 ```{code-cell}
-from jax.tree_util import register_pytree_node
+from openarchx.tree_util import register_pytree_node
 
 class RegisteredSpecial(Special):
   def __repr__(self):
@@ -88,15 +88,15 @@ def special_unflatten(aux_data, children):
 # Global registration
 register_pytree_node(
     RegisteredSpecial,
-    special_flatten,    # Instruct JAX what are the children nodes.
-    special_unflatten   # Instruct JAX how to pack back into a `RegisteredSpecial`.
+    special_flatten,    # Instruct OPENARCHX what are the children nodes.
+    special_unflatten   # Instruct OPENARCHX how to pack back into a `RegisteredSpecial`.
 )
 ```
 
 Now you can traverse the special container structure:
 
 ```{code-cell}
-jax.tree.map(lambda x: x + 1,
+openarchx.tree.map(lambda x: x + 1,
   [
    RegisteredSpecial(0, 1),
    RegisteredSpecial(2, 4),
@@ -104,10 +104,10 @@ jax.tree.map(lambda x: x + 1,
 ```
 
 Alternatively, you can define appropriate `tree_flatten` and `tree_unflatten` methods
-on your class and decorate it with {func}`~jax.tree_util.register_pytree_node_class`:
+on your class and decorate it with {func}`~openarchx.tree_util.register_pytree_node_class`:
 
 ```{code-cell}
-from jax.tree_util import register_pytree_node_class
+from openarchx.tree_util import register_pytree_node_class
 
 @register_pytree_node_class
 class RegisteredSpecial2(Special):
@@ -133,7 +133,7 @@ def show_example(structured):
 show_example(RegisteredSpecial2(1., 2.))
 ```
 
-Modern Python comes equipped with helpful tools to make defining containers easier. Some will work with JAX out-of-the-box, but others require more care.
+Modern Python comes equipped with helpful tools to make defining containers easier. Some will work with OPENARCHX out-of-the-box, but others require more care.
 
 For instance, a Python `NamedTuple` subclass doesn't need to be registered to be considered a pytree node type:
 
@@ -148,7 +148,7 @@ class MyOtherContainer(NamedTuple):
 
 # NamedTuple subclasses are handled as pytree nodes, so
 # this will work out-of-the-box.
-jax.tree.leaves([
+openarchx.tree.leaves([
     MyOtherContainer('Alice', 1, 2, 3),
     MyOtherContainer('Bob', 4, 5, 6)
 ])
@@ -159,19 +159,19 @@ Notice that the `name` field now appears as a leaf, because all tuple elements a
 When defining unflattening functions, in general `children` should contain all the
 dynamic elements of the data structure (arrays, dynamic scalars, and pytrees), while
 `aux_data` should contain all the static elements that will be rolled into the `treedef`
-structure. JAX sometimes needs to compare `treedef` for equality, or compute its hash
+structure. OPENARCHX sometimes needs to compare `treedef` for equality, or compute its hash
 for use in the JIT cache, and so care must be taken to ensure that the auxiliary data
 specified in the flattening recipe supports meaningful hashing and equality comparisons.
 
-Unlike `NamedTuple` subclasses, classes decorated with `@dataclass` are not automatically pytrees. However, they can be registered as pytrees using the {func}`jax.tree_util.register_dataclass` decorator:
+Unlike `NamedTuple` subclasses, classes decorated with `@dataclass` are not automatically pytrees. However, they can be registered as pytrees using the {func}`openarchx.tree_util.register_dataclass` decorator:
 
 ```{code-cell}
 from dataclasses import dataclass
-import jax.numpy as jnp
+import openarchx.numpy as jnp
 import numpy as np
 import functools
 
-@functools.partial(jax.tree_util.register_dataclass,
+@functools.partial(openarchx.tree_util.register_dataclass,
                    data_fields=['a', 'b', 'c'],
                    meta_fields=['name'])
 @dataclass
@@ -182,16 +182,16 @@ class MyDataclassContainer(object):
   c: Any
 
 # MyDataclassContainer is now a pytree node.
-jax.tree.leaves([
+openarchx.tree.leaves([
   MyDataclassContainer('apple', 5.3, 1.2, jnp.zeros([4])),
   MyDataclassContainer('banana', np.array([3, 4]), -1., 0.)
 ])
 ```
 
-Notice that the `name` field does not appear as a leaf. This is because we included it in the `meta_fields` argument to {func}`jax.tree_util.register_dataclass`, indicating that it should be treated as metadata/auxiliary data, just like `aux_data` in `RegisteredSpecial` above. Now instances of `MyDataclassContainer` can be passed into JIT-ed functions, and `name` will be treated as static (see {ref}`jit-marking-arguments-as-static` for more information on static args):
+Notice that the `name` field does not appear as a leaf. This is because we included it in the `meta_fields` argument to {func}`openarchx.tree_util.register_dataclass`, indicating that it should be treated as metadata/auxiliary data, just like `aux_data` in `RegisteredSpecial` above. Now instances of `MyDataclassContainer` can be passed into JIT-ed functions, and `name` will be treated as static (see {ref}`jit-marking-arguments-as-static` for more information on static args):
 
 ```{code-cell}
-@jax.jit
+@openarchx.jit
 def f(x: MyDataclassContainer | MyOtherContainer):
   return x.a + x.b
 
@@ -200,7 +200,7 @@ mdc = MyDataclassContainer('mdc', 1, 2, 3)
 y = f(mdc)
 ```
 
-Contrast this with `MyOtherContainer`, the `NamedTuple` subclass. Since the `name` field is a pytree leaf, JIT expects it to be convertible to {class}`jax.Array`, and the following raises an error:
+Contrast this with `MyOtherContainer`, the `NamedTuple` subclass. Since the `name` field is a pytree leaf, JIT expects it to be convertible to {class}`openarchx.Array`, and the following raises an error:
 
 ```{code-cell}
 :tags: [raises-exception]
@@ -209,11 +209,11 @@ moc = MyOtherContainer('moc', 1, 2, 3)
 y = f(moc)
 ```
 
-The whole set of functions for operating on pytrees are in {mod}`jax.tree_util`.
+The whole set of functions for operating on pytrees are in {mod}`openarchx.tree_util`.
 
 ## Custom pytrees and initialization with unexpected values
 
-Another common gotcha with user-defined pytree objects is that JAX transformations occasionally initialize them with unexpected values, so that any input validation done at initialization may fail. For example:
+Another common gotcha with user-defined pytree objects is that OPENARCHX transformations occasionally initialize them with unexpected values, so that any input validation done at initialization may fail. For example:
 
 ```{code-cell}
 :tags: [raises-exception]
@@ -227,17 +227,17 @@ register_pytree_node(MyTree, lambda tree: ((tree.a,), None),
 
 tree = MyTree(jnp.arange(5.0))
 
-jax.vmap(lambda x: x)(tree)      # Error because object() is passed to `MyTree`.
+openarchx.vmap(lambda x: x)(tree)      # Error because object() is passed to `MyTree`.
 ```
 
 ```{code-cell}
 :tags: [raises-exception]
 
-jax.jacobian(lambda x: x)(tree)  # Error because MyTree(...) is passed to `MyTree`.
+openarchx.jacobian(lambda x: x)(tree)  # Error because MyTree(...) is passed to `MyTree`.
 ```
 
-- In the first case with `jax.vmap(...)(tree)`, JAX’s internals use arrays of `object()` values to infer the structure of the tree
-- In the second case with `jax.jacobian(...)(tree)`, the Jacobian of a function mapping a tree to a tree is defined as a tree of trees.
+- In the first case with `openarchx.vmap(...)(tree)`, OPENARCHX’s internals use arrays of `object()` values to infer the structure of the tree
+- In the second case with `openarchx.jacobian(...)(tree)`, the Jacobian of a function mapping a tree to a tree is defined as a tree of trees.
 
 **Potential solution 1:**
 
@@ -265,14 +265,14 @@ def tree_unflatten(aux_data, children):
 
 ## Internal pytree handling
 
-JAX flattens pytrees into lists of leaves at the `api.py` boundary (and also
-in control flow primitives). This keeps downstream JAX internals simpler:
-transformations like {func}`~jax.grad`, {func}`~jax.jit`, and {func}`~jax.vmap`
+OPENARCHX flattens pytrees into lists of leaves at the `api.py` boundary (and also
+in control flow primitives). This keeps downstream OPENARCHX internals simpler:
+transformations like {func}`~openarchx.grad`, {func}`~openarchx.jit`, and {func}`~openarchx.vmap`
 can handle user functions that accept and return the myriad different Python
 containers, while all the other parts of the system can operate on functions
 that only take (multiple) array arguments and always return a flat list of arrays.
 
-When JAX flattens a pytree it will produce a list of leaves and a `treedef`
+When OPENARCHX flattens a pytree it will produce a list of leaves and a `treedef`
 object that encodes the structure of the original value. The `treedef` can
 then be used to construct a matching structured value after transforming the
 leaves. Pytrees are tree-like, rather than DAG-like or graph-like, in that we
@@ -285,13 +285,13 @@ Here is a simple example:
 :tags: [remove-cell]
 
 # Execute this to consume & hide the GPU warning.
-import jax.numpy as _jnp
+import openarchx.numpy as _jnp
 _jnp.arange(10)
 ```
 
 ```{code-cell}
-from jax.tree_util import tree_flatten, tree_unflatten
-import jax.numpy as jnp
+from openarchx.tree_util import tree_flatten, tree_unflatten
+import openarchx.numpy as jnp
 
 # The structured value to be transformed
 value_structured = [1., (2., 3.)]

@@ -12,14 +12,14 @@ spec:
         backoffLimit: 0
         template:
           spec:
-            serviceAccountName: jax-job-sa  # kubectl apply -f svc-acct.yaml
+            serviceAccountName: openarchx-job-sa  # kubectl apply -f svc-acct.yaml
             restartPolicy: Never
             imagePullSecrets:
               # https://k8s.io/docs/tasks/configure-pod-container/pull-image-private-registry/
             - name: null
             containers:
             - name: main
-              image: null  # e.g. ghcr.io/nvidia/jax:jax
+              image: null  # e.g. ghcr.io/nvidia/openarchx:openarchx
               imagePullPolicy: Always
               resources:
                 limits:
@@ -31,9 +31,9 @@ spec:
               args:
                 - -c
                 - |
-                  import jax
-                  jax.distributed.initialize()
-                  print(jax.devices())
-                  print(jax.local_devices())
-                  assert jax.process_count() > 1
-                  assert len(jax.devices()) > len(jax.local_devices())
+                  import openarchx
+                  openarchx.distributed.initialize()
+                  print(openarchx.devices())
+                  print(openarchx.local_devices())
+                  assert openarchx.process_count() > 1
+                  assert len(openarchx.devices()) > len(openarchx.local_devices())

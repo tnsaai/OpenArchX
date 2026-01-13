@@ -1,4 +1,4 @@
-# Copyright 2022 The JAX Authors.
+# Copyright 2022 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -15,8 +15,8 @@
 import sys
 
 from absl.testing import absltest
-from jax._src import test_util as jtu
-from jax._src.internal_test_util import lazy_loader_module as l
+from openarchx._src import test_util as jtu
+from openarchx._src.internal_test_util import lazy_loader_module as l
 
 
 class LazyLoaderTest(absltest.TestCase):

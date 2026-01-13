@@ -1,4 +1,4 @@
-# Copyright 2018 The JAX Authors.
+# Copyright 2018 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -21,14 +21,14 @@ from absl.testing import parameterized
 
 import numpy as np
 
-import jax
-from jax import lax
-from jax import checkpoint
-from jax._src import test_util as jtu
-import jax.numpy as jnp  # scan tests use numpy
-import jax.scipy as jsp
+import openarchx
+from openarchx import lax
+from openarchx import checkpoint
+from openarchx._src import test_util as jtu
+import openarchx.numpy as jnp  # scan tests use numpy
+import openarchx.scipy as jsp
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 
 def high_precision_dot(a, b):
@@ -64,7 +64,7 @@ def newton_raphson(func, x0):
   tol = 1e-16
   max_it = 20
 
-  fx0, dfx0 = func(x0), jax.jacobian(func)(x0)
+  fx0, dfx0 = func(x0), openarchx.jacobian(func)(x0)
   initial_state = (0, x0, fx0, dfx0)  # (iteration, x, f(x), grad(f)(x))
 
   def cond(state):
@@ -77,7 +77,7 @@ def newton_raphson(func, x0):
       dfx.reshape((-1, fx.size)), fx.ravel()
     ).reshape(fx.shape)
     x_next = x - step
-    fx, dfx = func(x_next), jax.jacobian(func)(x_next)
+    fx, dfx = func(x_next), openarchx.jacobian(func)(x_next)
     return (it + 1, x_next, fx, dfx)
 
   _, x, _, _ = lax.while_loop(cond, body, initial_state)
@@ -95,7 +95,7 @@ class CustomLinearSolveTest(jtu.JaxTestCase):
   def test_custom_linear_solve(self, symmetric):
 
     def explicit_jacobian_solve(matvec, b):
-      return lax.stop_gradient(jnp.linalg.solve(jax.jacobian(matvec)(b), b))
+      return lax.stop_gradient(jnp.linalg.solve(openarchx.jacobian(matvec)(b), b))
 
     def matrix_free_solve(matvec, b):
       return lax.custom_linear_solve(
@@ -113,18 +113,18 @@ class CustomLinearSolveTest(jtu.JaxTestCase):
     jtu.check_grads(linear_solve, (a, b), order=2, rtol=3e-3)
 
     expected = jnp.linalg.solve(a, b)
-    actual = jax.jit(linear_solve)(a, b)
+    actual = openarchx.jit(linear_solve)(a, b)
     self.assertAllClose(expected, actual)
 
     c = rng.randn(3, 2)
     expected = jnp.linalg.solve(a, c)
-    actual = jax.vmap(linear_solve, (None, 1), 1)(a, c)
+    actual = openarchx.vmap(linear_solve, (None, 1), 1)(a, c)
     self.assertAllClose(expected, actual)
 
   @jtu.skip_on_flag("jax_skip_slow_tests", True)
   def test_custom_linear_solve_aux(self):
     def explicit_jacobian_solve_aux(matvec, b):
-      x = lax.stop_gradient(jnp.linalg.solve(jax.jacobian(matvec)(b), b))
+      x = lax.stop_gradient(jnp.linalg.solve(openarchx.jacobian(matvec)(b), b))
       return x, array_aux
 
     def matrix_free_solve_aux(matvec, b):
@@ -144,7 +144,7 @@ class CustomLinearSolveTest(jtu.JaxTestCase):
 
     expected = jnp.linalg.solve(a, b)
     actual_nojit, nojit_aux = linear_solve_aux(a, b)
-    actual_jit, jit_aux = jax.jit(linear_solve_aux)(a, b)
+    actual_jit, jit_aux = openarchx.jit(linear_solve_aux)(a, b)
 
     self.assertAllClose(expected, actual_nojit)
     self.assertAllClose(expected, actual_jit)
@@ -158,8 +158,8 @@ class CustomLinearSolveTest(jtu.JaxTestCase):
     # vmap test
     c = rng.randn(3, 2)
     expected = jnp.linalg.solve(a, c)
-    expected_aux = jax.tree.map(partial(np.repeat, repeats=2), array_aux)
-    actual_vmap, vmap_aux = jax.vmap(linear_solve_aux, (None, 1), -1)(a, c)
+    expected_aux = openarchx.tree.map(partial(np.repeat, repeats=2), array_aux)
+    actual_vmap, vmap_aux = openarchx.vmap(linear_solve_aux, (None, 1), -1)(a, c)
 
     self.assertAllClose(expected, actual_vmap)
     jtu.check_eq(expected_aux, vmap_aux)
@@ -169,7 +169,7 @@ class CustomLinearSolveTest(jtu.JaxTestCase):
   @unittest.skip("Test is too slow (> 1 minute at time of writing)")
   def test_custom_linear_solve_zeros(self):
     def explicit_jacobian_solve(matvec, b):
-      return lax.stop_gradient(jnp.linalg.solve(jax.jacobian(matvec)(b), b))
+      return lax.stop_gradient(jnp.linalg.solve(openarchx.jacobian(matvec)(b), b))
 
     def matrix_free_solve(matvec, b):
       return lax.custom_linear_solve(matvec, b, explicit_jacobian_solve,
@@ -220,7 +220,7 @@ class CustomLinearSolveTest(jtu.JaxTestCase):
 
     # vmap across an empty dimension
     jtu.check_grads(
-        jax.vmap(build_and_solve), (a[None, :, :], b[None, :]),
+        openarchx.vmap(build_and_solve), (a[None, :, :], b[None, :]),
         atol=1e-5,
         order=2,
         rtol={jnp.float32: 6e-2, jnp.float64: 2e-3})
@@ -244,7 +244,7 @@ class CustomLinearSolveTest(jtu.JaxTestCase):
     actual = positive_definite_solve(posify(a), b)
     self.assertAllClose(expected, actual, rtol=tol, atol=tol)
 
-    actual = jax.jit(positive_definite_solve)(posify(a), b)
+    actual = openarchx.jit(positive_definite_solve)(posify(a), b)
     self.assertAllClose(expected, actual, rtol=tol, atol=tol)
 
     # numerical gradients are only well defined if ``a`` is guaranteed to be
@@ -291,15 +291,15 @@ class CustomLinearSolveTest(jtu.JaxTestCase):
 
     jtu.check_grads(linear_solve, (a, b), order=2, rtol=2e-3)
 
-    # regression test for https://github.com/jax-ml/jax/issues/1536
-    jtu.check_grads(jax.jit(linear_solve), (a, b), order=2,
+    # regression test for https://github.com/openarchx-ml/openarchx/issues/1536
+    jtu.check_grads(openarchx.jit(linear_solve), (a, b), order=2,
                     rtol={np.float32: 2e-3})
 
   @jtu.skip_on_flag("jax_skip_slow_tests", True)
   def test_custom_linear_solve_without_transpose_solve(self):
 
     def explicit_jacobian_solve(matvec, b):
-      return lax.stop_gradient(jnp.linalg.solve(jax.jacobian(matvec)(b), b))
+      return lax.stop_gradient(jnp.linalg.solve(openarchx.jacobian(matvec)(b), b))
 
     def loss(a, b):
       matvec = partial(high_precision_dot, a)
@@ -312,11 +312,11 @@ class CustomLinearSolveTest(jtu.JaxTestCase):
 
     jtu.check_grads(loss, (a, b), order=2, modes=['fwd'],
                     atol={np.float32: 2e-3, np.float64: 1e-11})
-    jtu.check_grads(jax.vmap(loss), (a[None,:,:], b[None,:]), order=2,
+    jtu.check_grads(openarchx.vmap(loss), (a[None,:,:], b[None,:]), order=2,
                     modes=['fwd'], atol={np.float32: 2e-3, np.float64: 1e-11})
 
     with self.assertRaisesRegex(TypeError, "transpose_solve required"):
-      jax.grad(loss)(a, b)
+      openarchx.grad(loss)(a, b)
 
   @jtu.skip_on_flag("jax_skip_slow_tests", True)
   @unittest.skip("Test is too slow (> 2 minutes at time of writing)")
@@ -372,7 +372,7 @@ class CustomLinearSolveTest(jtu.JaxTestCase):
     b_bat = list(b)
     b_bat[3] = rng.randn(3)
     jtu.check_grads(
-        jax.vmap(
+        openarchx.vmap(
             custom_unrolled_lower_tri_solve,
             in_axes=(None, [None, None, None, 0, None, None, None]),
             out_axes=[0, 0, 0, 0, 0, None, None]), (mat, b_bat),
@@ -385,7 +385,7 @@ class CustomLinearSolveTest(jtu.JaxTestCase):
         [0 if i == 2 and j == 1 else None for j in range(7)] for i in range(7)
     ]
     jtu.check_grads(
-        jax.vmap(
+        openarchx.vmap(
             custom_unrolled_lower_tri_solve,
             in_axes=(mat_axis_tree, None),
             out_axes=[0, 0, 0, 0, 0, None, None]), (mat, b),
@@ -396,7 +396,7 @@ class CustomLinearSolveTest(jtu.JaxTestCase):
   def test_custom_linear_solve_pytree_with_aux(self):
     # Check that lax.custom_linear_solve handles
     # pytree inputs + has_aux=True
-    # https://github.com/jax-ml/jax/pull/13093
+    # https://github.com/openarchx-ml/openarchx/pull/13093
 
     aux_orig = {'a': 1, 'b': 2}
     b = {'c': jnp.ones(2), 'd': jnp.ones(3)}
@@ -437,12 +437,12 @@ class CustomLinearSolveTest(jtu.JaxTestCase):
       return lax.custom_linear_solve(
           lambda x: a * jnp.ones(2), 1.0, solve, solve)
     with self.assertRaisesRegex(ValueError, re.escape("matvec() output shapes")):
-      jax.jvp(bad_matvec_usage, (1.0,), (1.0,))
+      openarchx.jvp(bad_matvec_usage, (1.0,), (1.0,))
 
   def test_custom_linear_solve_new_remat(self):
 
     def explicit_jacobian_solve(matvec, b):
-      return lax.stop_gradient(jnp.linalg.solve(jax.jacobian(matvec)(b), b))
+      return lax.stop_gradient(jnp.linalg.solve(openarchx.jacobian(matvec)(b), b))
 
     def matrix_free_solve(matvec, b):
       return lax.custom_linear_solve(
@@ -471,7 +471,7 @@ class CustomLinearSolveTest(jtu.JaxTestCase):
       return mv(b), aux
 
     def solve_aux(x):
-      matvec = lambda y: jax.tree.map(partial(jnp.dot, A), y)
+      matvec = lambda y: openarchx.tree.map(partial(jnp.dot, A), y)
       return lax.custom_linear_solve(matvec, (x, x), solve, solve, symmetric=True, has_aux=True)
 
     rng = self.rng()
@@ -480,12 +480,12 @@ class CustomLinearSolveTest(jtu.JaxTestCase):
     b = rng.randn(3, 3)
 
     # doesn't crash
-    jax.vmap(solve_aux)(b)
+    openarchx.vmap(solve_aux)(b)
 
   def test_custom_linear_solve_ordered_effects(self):
-    # See https://github.com/jax-ml/jax/issues/26087
+    # See https://github.com/openarchx-ml/openarchx/issues/26087
     def mat_vec(v):
-      jax.debug.callback(lambda: print("mat_vec"), ordered=True)
+      openarchx.debug.callback(lambda: print("mat_vec"), ordered=True)
       return v
 
     def solve(b):
@@ -494,28 +494,28 @@ class CustomLinearSolveTest(jtu.JaxTestCase):
     b = self.rng().randn(24)
     with jtu.capture_stdout() as output:
       expected = solve(b)
-      jax.effects_barrier()
+      openarchx.effects_barrier()
     self.assertEqual(output(), "mat_vec\n")
     with jtu.capture_stdout() as output:
-      computed = jax.jit(solve)(b)
-      jax.effects_barrier()
+      computed = openarchx.jit(solve)(b)
+      openarchx.effects_barrier()
     self.assertEqual(output(), "mat_vec\n")
     self.assertAllClose(computed, expected)
 
   def test_symbolic_zero_cotangents(self):
-    # https://github.com/jax-ml/jax/issues/29342
+    # https://github.com/openarchx-ml/openarchx/issues/29342
     def g(x):
       def p(z):
         return jnp.linalg.solve(z.sum()*jnp.eye(3), jnp.array([1., 0., 0.]))[0]
-      h = lambda y: jax.jvp(jax.vmap(p), (x,), (y,))[1]
+      h = lambda y: openarchx.jvp(openarchx.vmap(p), (x,), (y,))[1]
       return h
 
     def f(x):
-      return jax.vjp(g(x), jnp.ones_like(x))[1](x)[0]
+      return openarchx.vjp(g(x), jnp.ones_like(x))[1](x)[0]
 
     x = jnp.array([200.0])
     f_x = f(x)
-    grad_f_x = jax.jacrev(f)(x)  # don't crash
+    grad_f_x = openarchx.jacrev(f)(x)  # don't crash
 
 
 if __name__ == '__main__':

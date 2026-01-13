@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors.
+# Copyright 2025 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -14,23 +14,23 @@
 import dataclasses
 
 from absl.testing import absltest
-import jax
-from jax import lax
-from jax._src import core as jax_core
-from jax._src import hijax
-from jax._src import test_util as jtu
-from jax.experimental.pallas import fuser
-import jax.numpy as jnp
+import openarchx
+from openarchx import lax
+from openarchx._src import core as jax_core
+from openarchx._src import hijax
+from openarchx._src import test_util as jtu
+from openarchx.experimental.pallas import fuser
+import openarchx.numpy as jnp
 import numpy as np
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 
 class FusionTest(jtu.JaxTestCase):
 
   def test_basic_fusion(self):
 
-    @jax.jit
+    @openarchx.jit
     @fuser.fuse
     @fuser.fusible
     def f(x_fn, y_fn):
@@ -39,7 +39,7 @@ class FusionTest(jtu.JaxTestCase):
         y_fn = lambda x: x
       return y_fn(x)
 
-    x = jax.random.normal(jax.random.key(0), (128, 128), dtype=jnp.float32)
+    x = openarchx.random.normal(openarchx.random.key(0), (128, 128), dtype=jnp.float32)
     np.testing.assert_array_equal(f(x), x)
 
   def test_separate_output_fusions_trivial(self):
@@ -53,14 +53,14 @@ class FusionTest(jtu.JaxTestCase):
       z_fn1, z_fn2 = z_fns
       return z_fn1(x), z_fn2(y)
 
-    @jax.jit
+    @openarchx.jit
     @fuser.fuse
     def g(x, y):
       x, y = f(x, y)
       return x, y * 2
 
-    x = jax.random.normal(jax.random.key(0), (128, 128), dtype=jnp.float32)
-    y = jax.random.normal(jax.random.key(1), (1, 128), dtype=jnp.float32)
+    x = openarchx.random.normal(openarchx.random.key(0), (128, 128), dtype=jnp.float32)
+    y = openarchx.random.normal(openarchx.random.key(1), (1, 128), dtype=jnp.float32)
     x_out, y_out = g(x, y)
     np.testing.assert_array_equal(x_out, x)
     np.testing.assert_array_equal(y_out, y * 2)
@@ -92,14 +92,14 @@ class FusionTest(jtu.JaxTestCase):
       x, y = f(x, c(y, z))
       return c(x, z), y * 2
 
-    x = jax.random.normal(jax.random.key(0), (4, 4), dtype=jnp.float32)
-    y = jax.random.normal(jax.random.key(1), (1, 4), dtype=jnp.float32)
-    z = jax.random.normal(jax.random.key(2), (1, 4), dtype=jnp.float32)
+    x = openarchx.random.normal(openarchx.random.key(0), (4, 4), dtype=jnp.float32)
+    y = openarchx.random.normal(openarchx.random.key(1), (1, 4), dtype=jnp.float32)
+    z = openarchx.random.normal(openarchx.random.key(2), (1, 4), dtype=jnp.float32)
     x_out, y_out = g(x, y, z)
     np.testing.assert_array_equal(x_out, (x + z + 1.0))
     np.testing.assert_array_equal(y_out, (y + z + 1.0) * 2)
 
-    g_fused = jax.jit(fuser.fuse(g))
+    g_fused = openarchx.jit(fuser.fuse(g))
     x_out, y_out = g_fused(x, y, z)
     np.testing.assert_allclose(x_out, (x + z + 1.0))
     np.testing.assert_allclose(y_out, (y + z + 1.0) * 2)
@@ -115,14 +115,14 @@ class FusionTest(jtu.JaxTestCase):
       z_fn1, z_fn2 = z_fns
       return z_fn1(x), z_fn2(y)
 
-    @jax.jit
+    @openarchx.jit
     @fuser.fuse
     def g(x, y):
       x_res, y_res = f(x, y)
       return x_res + y_res
 
-    x = jax.random.normal(jax.random.key(0), (128, 128), dtype=jnp.float32)
-    y = jax.random.normal(jax.random.key(1), (128, 128), dtype=jnp.float32)
+    x = openarchx.random.normal(openarchx.random.key(0), (128, 128), dtype=jnp.float32)
+    y = openarchx.random.normal(openarchx.random.key(1), (128, 128), dtype=jnp.float32)
 
     with self.assertRaisesRegex(
         ValueError,
@@ -141,14 +141,14 @@ class FusionTest(jtu.JaxTestCase):
       z_fn1, z_fn2 = z_fns
       return z_fn1(x), z_fn2(y)
 
-    @jax.jit
+    @openarchx.jit
     @fuser.fuse
     def g(x, y):
       x_res, y_res = f(x, y)
       return y_res * 2, x_res
 
-    x = jax.random.normal(jax.random.key(0), (128, 128), dtype=jnp.float32)
-    y = jax.random.normal(jax.random.key(1), (1, 128), dtype=jnp.float32)
+    x = openarchx.random.normal(openarchx.random.key(0), (128, 128), dtype=jnp.float32)
+    y = openarchx.random.normal(openarchx.random.key(1), (1, 128), dtype=jnp.float32)
     y_out, x_out = g(x, y)
     np.testing.assert_array_equal(x_out, x)
     np.testing.assert_array_equal(y_out, y * 2)
@@ -164,14 +164,14 @@ class FusionTest(jtu.JaxTestCase):
       z_fn1, z_fn2 = z_fns
       return z_fn1(x), z_fn2(y)
 
-    @jax.jit
+    @openarchx.jit
     @fuser.fuse
     def g(x, y):
       x_res, y_res = f(x, y)
       return (x_res * 2, x_res + x_res), y_res
 
-    x = jax.random.normal(jax.random.key(0), (128, 128), dtype=jnp.float32)
-    y = jax.random.normal(jax.random.key(1), (1, 128), dtype=jnp.float32)
+    x = openarchx.random.normal(openarchx.random.key(0), (128, 128), dtype=jnp.float32)
+    y = openarchx.random.normal(openarchx.random.key(1), (1, 128), dtype=jnp.float32)
     (x1_out, x2_out), y_out = g(x, y)
     np.testing.assert_array_equal(x1_out, x * 2)
     np.testing.assert_array_equal(x2_out, x + x)
@@ -188,14 +188,14 @@ class FusionTest(jtu.JaxTestCase):
       z_fn1, z_fn2 = z_fns
       return z_fn1(x), z_fn2(y)
 
-    @jax.jit
+    @openarchx.jit
     @fuser.fuse
     def g(x, y):
       x_res, y_res = f(x, y)
       return y_res, (x_res * 2, x_res + x_res)
 
-    x = jax.random.normal(jax.random.key(0), (128, 128), dtype=jnp.float32)
-    y = jax.random.normal(jax.random.key(1), (1, 128), dtype=jnp.float32)
+    x = openarchx.random.normal(openarchx.random.key(0), (128, 128), dtype=jnp.float32)
+    y = openarchx.random.normal(openarchx.random.key(1), (1, 128), dtype=jnp.float32)
     y_out, (x1_out, x2_out) = g(x, y)
     np.testing.assert_array_equal(x1_out, x * 2)
     np.testing.assert_array_equal(x2_out, x + x)
@@ -213,15 +213,15 @@ class FusionTest(jtu.JaxTestCase):
       o_fn1, (o_fn2, o_fn3) = o_fns
       return o_fn1(x), (o_fn2(y), o_fn3(z))
 
-    @jax.jit
+    @openarchx.jit
     @fuser.fuse
     def g(x, y, z):
       x_res, (y_res, z_res) = f(x, y, z)
       return (x_res * 2, (y_res, z_res + z_res))
 
-    x = jax.random.normal(jax.random.key(0), (128, 128), dtype=jnp.float32)
-    y = jax.random.normal(jax.random.key(1), (1, 128), dtype=jnp.float32)
-    z = jax.random.normal(jax.random.key(1), (128, 1), dtype=jnp.float32)
+    x = openarchx.random.normal(openarchx.random.key(0), (128, 128), dtype=jnp.float32)
+    y = openarchx.random.normal(openarchx.random.key(1), (1, 128), dtype=jnp.float32)
+    z = openarchx.random.normal(openarchx.random.key(1), (128, 1), dtype=jnp.float32)
     x_out, (y_out, z_out) = g(x, y, z)
     np.testing.assert_array_equal(x_out, x * 2)
     np.testing.assert_array_equal(y_out, y)
@@ -238,15 +238,15 @@ class FusionTest(jtu.JaxTestCase):
       z_fn1, z_fn2 = z_fns
       return z_fn1(x), z_fn2(y)
 
-    @jax.jit
+    @openarchx.jit
     @fuser.fuse
     def g(x, y, a):
       x_res, y_res = f(x, y)
       return y_res + a, (x_res * 2, x_res + x_res + a)
 
-    x = jax.random.normal(jax.random.key(0), (128, 128), dtype=jnp.float32)
-    y = jax.random.normal(jax.random.key(1), (1, 128), dtype=jnp.float32)
-    a = jax.random.normal(jax.random.key(1), (1, 128), dtype=jnp.float32)
+    x = openarchx.random.normal(openarchx.random.key(0), (128, 128), dtype=jnp.float32)
+    y = openarchx.random.normal(openarchx.random.key(1), (1, 128), dtype=jnp.float32)
+    a = openarchx.random.normal(openarchx.random.key(1), (1, 128), dtype=jnp.float32)
     y_out, (x1_out, x2_out) = g(x, y, a)
     np.testing.assert_array_equal(x1_out, x * 2)
     np.testing.assert_array_equal(x2_out, x + x + a)
@@ -261,22 +261,22 @@ class FusionTest(jtu.JaxTestCase):
         y_fn = lambda x: x
       return y_fn(x)
 
-    @jax.jit
+    @openarchx.jit
     @fuser.fuse
     def g(x, a):
       _ = lax.dce_sink(f(x))
       return a
 
-    x = jax.random.normal(jax.random.key(0), (128, 128), dtype=jnp.float32)
-    a = jax.random.normal(jax.random.key(1), (128, 128), dtype=jnp.float32)
+    x = openarchx.random.normal(openarchx.random.key(0), (128, 128), dtype=jnp.float32)
+    a = openarchx.random.normal(openarchx.random.key(1), (128, 128), dtype=jnp.float32)
     y_out = g(x, a)
     np.testing.assert_array_equal(y_out, a)
 
 
 @dataclasses.dataclass(frozen=True)
 class ArrayTuple:
-  x0: jax.Array
-  x1: jax.Array
+  x0: openarchx.Array
+  x1: openarchx.Array
 
 
 @dataclasses.dataclass(frozen=True)
@@ -287,7 +287,7 @@ class ArrayTupleTy(hijax.HiType):
   def lo_ty(self) -> list[jax_core.ShapedArray]:
     return [self.x0, self.x1]
 
-  def lower_val(self, hi_val: ArrayTuple) -> list[jax.Array]:
+  def lower_val(self, hi_val: ArrayTuple) -> list[openarchx.Array]:
     return [hi_val.x0, hi_val.x1]
 
   def raise_val(self, x0, x1) -> ArrayTuple:
@@ -295,7 +295,7 @@ class ArrayTupleTy(hijax.HiType):
 
 
 hijax.register_hitype(
-    ArrayTuple, lambda t: ArrayTupleTy(jax.typeof(t.x0), jax.typeof(t.x1))
+    ArrayTuple, lambda t: ArrayTupleTy(openarchx.typeof(t.x0), openarchx.typeof(t.x1))
 )
 
 
@@ -303,7 +303,7 @@ class FusionHijaxTest(jtu.JaxTestCase):
 
   def test_basic_fusion(self):
 
-    @jax.jit
+    @openarchx.jit
     @fuser.fuse
     @fuser.fusible
     def f(x_fn, y_fn):

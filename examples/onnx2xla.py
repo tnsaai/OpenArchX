@@ -1,4 +1,4 @@
-# Copyright 2018 The JAX Authors.
+# Copyright 2018 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""An ONNX to XLA compiler by JAX-tracing a Numpy-backed ONNX interpreter."""
+"""An ONNX to XLA compiler by OPENARCHX-tracing a Numpy-backed ONNX interpreter."""
 
 from io import BytesIO
 import hashlib
@@ -23,9 +23,9 @@ import numpy as np
 import onnx
 from onnx import numpy_helper
 
-import jax.numpy as jnp
-from jax import jit, grad
-from jax import lax
+import openarchx.numpy as jnp
+from openarchx import jit, grad
+from openarchx import lax
 
 
 def _asarray(proto):

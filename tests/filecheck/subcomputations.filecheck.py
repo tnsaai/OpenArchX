@@ -1,4 +1,4 @@
-# Copyright 2021 The JAX Authors.
+# Copyright 2021 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -18,14 +18,14 @@
 
 from absl import app
 
-import jax
-from jax.interpreters import mlir
-from jax._src.lib.mlir import ir
+import openarchx
+from openarchx.interpreters import mlir
+from openarchx._src.lib.mlir import ir
 import numpy as np
 
-from jax.tests.filecheck.jax_filecheck_helpers import print_ir
+from openarchx.tests.filecheck.jax_filecheck_helpers import print_ir
 
-jax.config.update("jax_enable_x64", True)
+openarchx.config.update("jax_enable_x64", True)
 
 
 def main(_):
@@ -38,7 +38,7 @@ def main(_):
   # CHECK-NOT: func private @cumsum
   @print_ir(np.empty([2, 7], np.int32), np.empty([2, 7], np.int32))
   def cumsum_only_once(x, y):
-    return jax.lax.cumsum(x) + jax.lax.cumsum(y)
+    return openarchx.lax.cumsum(x) + openarchx.lax.cumsum(y)
 
   # Test merging modules
   # CHECK-LABEL: TEST: merge_modules
@@ -48,11 +48,11 @@ def main(_):
   # CHECK: func private @m2_main_renamed(
   # CHECK: func private @f_0(
   def make_module(c):
-    @jax.jit
+    @openarchx.jit
     def f(x):
       return x + c
 
-    @jax.jit
+    @openarchx.jit
     def g(x):
       return f(x * 2)
 

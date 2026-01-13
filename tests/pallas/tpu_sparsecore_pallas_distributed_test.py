@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors.
+# Copyright 2025 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -16,25 +16,25 @@ import math
 
 from absl.testing import absltest
 from absl.testing import parameterized
-import jax
-from jax import lax
-from jax._src import test_util as jtu
-from jax.experimental import mesh_utils
-from jax.experimental import pallas as pl
-from jax.experimental.pallas import tpu as pltpu
-from jax.experimental.pallas import tpu_sc as plsc
-import jax.numpy as jnp
+import openarchx
+from openarchx import lax
+from openarchx._src import test_util as jtu
+from openarchx.experimental import mesh_utils
+from openarchx.experimental import pallas as pl
+from openarchx.experimental.pallas import tpu as pltpu
+from openarchx.experimental.pallas import tpu_sc as plsc
+import openarchx.numpy as jnp
 import numpy as np
 
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 
 class PallasCallRemoteDMATest(parameterized.TestCase):
 
   def setUp(self):
     super().setUp()
-    if jax.device_count() < 2:
+    if openarchx.device_count() < 2:
       self.skipTest('Only >=2 devices are supported.')
     if not jtu.is_device_tpu_at_least(5):
       self.skipTest('SparseCore only supported on TPU v5+')
@@ -45,7 +45,7 @@ class PallasCallRemoteDMATest(parameterized.TestCase):
 
     # Implements a very simple collective permute.
     @pl.kernel(
-        out_shape=jax.ShapeDtypeStruct(shape, jnp.int32),
+        out_shape=openarchx.ShapeDtypeStruct(shape, jnp.int32),
         mesh=plsc.ScalarSubcoreMesh(axis_name='core', num_cores=1),
         scratch_shapes=(
             pltpu.SemaphoreType.REGULAR,
@@ -67,20 +67,20 @@ class PallasCallRemoteDMATest(parameterized.TestCase):
           x_ref, y_ref, send_sem, recv_sem, device_id=neighbor
       ).wait()
 
-    num_devices = num_devices or jax.device_count()
+    num_devices = num_devices or openarchx.device_count()
     x = jnp.arange(num_devices * math.prod(shape), dtype=jnp.int32).reshape(
         (-1, shape[-1])
     )
     device_mesh = mesh_utils.create_device_mesh(
-        (num_devices,), jax.devices()[:num_devices]
+        (num_devices,), openarchx.devices()[:num_devices]
     )
-    mesh = jax.sharding.Mesh(device_mesh, ['x'])
-    f = jax.jit(
-        jax.shard_map(
+    mesh = openarchx.sharding.Mesh(device_mesh, ['x'])
+    f = openarchx.jit(
+        openarchx.shard_map(
             kernel,
             mesh=mesh,
-            in_specs=jax.P('x'),
-            out_specs=jax.P('x'),
+            in_specs=openarchx.P('x'),
+            out_specs=openarchx.P('x'),
             check_vma=False,
         )
     )
@@ -95,7 +95,7 @@ class PallasCallRemoteDMATest(parameterized.TestCase):
     shape = (8, 128)
 
     @pl.kernel(
-        out_shape=jax.ShapeDtypeStruct(shape, jnp.int32),
+        out_shape=openarchx.ShapeDtypeStruct(shape, jnp.int32),
         mesh=plsc.ScalarSubcoreMesh(axis_name='core', num_cores=1),
         scratch_shapes=(
             pltpu.SemaphoreType.REGULAR,
@@ -117,17 +117,17 @@ class PallasCallRemoteDMATest(parameterized.TestCase):
             x_ref, y_ref, send_sem, recv_sem, device_id=(my_other_id, neighbor)
         ).wait()
 
-    axis_size = jax.device_count() // 2
+    axis_size = openarchx.device_count() // 2
     x = jnp.arange(axis_size * 8 * 128).reshape((axis_size * 8, 128))
 
-    device_mesh = mesh_utils.create_device_mesh((2, axis_size), jax.devices())
-    mesh = jax.sharding.Mesh(device_mesh, ['y', 'x'])
-    y = jax.jit(
-        jax.shard_map(
+    device_mesh = mesh_utils.create_device_mesh((2, axis_size), openarchx.devices())
+    mesh = openarchx.sharding.Mesh(device_mesh, ['y', 'x'])
+    y = openarchx.jit(
+        openarchx.shard_map(
             kernel,
             mesh=mesh,
-            in_specs=jax.P('x', None),
-            out_specs=jax.P('x', None),
+            in_specs=openarchx.P('x', None),
+            out_specs=openarchx.P('x', None),
             check_vma=False,
         )
     )(x)

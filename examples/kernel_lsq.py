@@ -1,4 +1,4 @@
-# Copyright 2018 The JAX Authors.
+# Copyright 2018 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -17,9 +17,9 @@ from functools import partial
 
 import numpy.random as npr
 
-import jax.numpy as jnp
-from jax.example_libraries import optimizers
-from jax import grad, jit, make_jaxpr, vmap, lax
+import openarchx.numpy as jnp
+from openarchx.example_libraries import optimizers
+from openarchx import grad, jit, make_jaxpr, vmap, lax
 
 
 def gram(kernel, xs):

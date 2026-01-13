@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors.
+# Copyright 2025 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -18,15 +18,15 @@ import unittest
 from absl.testing import absltest
 from absl.testing import parameterized
 
-import jax
-from jax import lax
-from jax import vmap
-from jax.sharding import PartitionSpec as P
-from jax._src import config
-from jax._src import test_util as jtu
-import jax.numpy as jnp
+import openarchx
+from openarchx import lax
+from openarchx import vmap
+from openarchx.sharding import PartitionSpec as P
+from openarchx._src import config
+from openarchx._src import test_util as jtu
+import openarchx.numpy as jnp
 
-from jax._src.shard_map import shard_map
+from openarchx._src.shard_map import shard_map
 
 
 config.parse_flags_with_absl()
@@ -44,39 +44,39 @@ class RaggedCollectiveTest(jtu.JaxTestCase):
       ),
   )
   def test_ragged_all_to_all(self, axis_name, mesh_axes):
-    device_type = jax.devices()[0].platform
+    device_type = openarchx.devices()[0].platform
     if device_type == 'tpu' and jtu.get_tpu_version() < 4:
       raise unittest.SkipTest(
           'UNSUPPORTED: HLO opcode `ragged-all-to-all` is not supported by TPU'
           f' v{jtu.get_tpu_version()}'
       )
     mesh = jtu.create_mesh(tuple(mesh_axes.values()), tuple(mesh_axes.keys()))
-    operand = jax.device_put(
+    operand = openarchx.device_put(
         jnp.array([[1, 2, 2], [3, 4, 0]], dtype=jnp.int32),
-        jax.sharding.NamedSharding(mesh, P(axis_name, None)),
+        openarchx.sharding.NamedSharding(mesh, P(axis_name, None)),
     )
-    output = jax.device_put(
+    output = openarchx.device_put(
         jnp.zeros((2, 4), dtype=jnp.int32),
-        jax.sharding.NamedSharding(mesh, P(axis_name, None)),
+        openarchx.sharding.NamedSharding(mesh, P(axis_name, None)),
     )
-    input_offsets = jax.device_put(
+    input_offsets = openarchx.device_put(
         jnp.array([[0, 1], [0, 1]], dtype=jnp.int32),
-        jax.sharding.NamedSharding(mesh, P(axis_name, None)),
+        openarchx.sharding.NamedSharding(mesh, P(axis_name, None)),
     )
-    send_sizes = jax.device_put(
+    send_sizes = openarchx.device_put(
         jnp.array([[1, 2], [1, 1]], dtype=jnp.int32),
-        jax.sharding.NamedSharding(mesh, P(axis_name, None)),
+        openarchx.sharding.NamedSharding(mesh, P(axis_name, None)),
     )
-    output_offsets = jax.device_put(
+    output_offsets = openarchx.device_put(
         jnp.array([[0, 0], [1, 2]], dtype=jnp.int32),
-        jax.sharding.NamedSharding(mesh, P(axis_name, None)),
+        openarchx.sharding.NamedSharding(mesh, P(axis_name, None)),
     )
-    recv_sizes = jax.device_put(
+    recv_sizes = openarchx.device_put(
         jnp.array([[1, 1], [2, 1]], dtype=jnp.int32),
-        jax.sharding.NamedSharding(mesh, P(axis_name, None)),
+        openarchx.sharding.NamedSharding(mesh, P(axis_name, None)),
     )
 
-    @jax.jit
+    @openarchx.jit
     @partial(
         shard_map,
         mesh=mesh,
@@ -131,36 +131,36 @@ class RaggedCollectiveTest(jtu.JaxTestCase):
       ),
   )
   def test_ragged_all_to_all_grad(self, axis_name, mesh_axes):
-    device_type = jax.devices()[0].platform
+    device_type = openarchx.devices()[0].platform
     if device_type == 'tpu' and jtu.get_tpu_version() < 4:
       raise unittest.SkipTest(
           'UNSUPPORTED: HLO opcode `ragged-all-to-all` is not supported by TPU'
           f' v{jtu.get_tpu_version()}'
       )
     mesh = jtu.create_mesh(tuple(mesh_axes.values()), tuple(mesh_axes.keys()))
-    operand = jax.device_put(
+    operand = openarchx.device_put(
         jnp.array([[1, 2, 2], [3, 4, 0]], dtype=jnp.float32),
-        jax.sharding.NamedSharding(mesh, P(axis_name, None)),
+        openarchx.sharding.NamedSharding(mesh, P(axis_name, None)),
     )
-    output = jax.device_put(
+    output = openarchx.device_put(
         jnp.zeros((2, 4), dtype=jnp.float32),
-        jax.sharding.NamedSharding(mesh, P(axis_name, None)),
+        openarchx.sharding.NamedSharding(mesh, P(axis_name, None)),
     )
-    input_offsets = jax.device_put(
+    input_offsets = openarchx.device_put(
         jnp.array([[0, 1], [0, 1]], dtype=jnp.int32),
-        jax.sharding.NamedSharding(mesh, P(axis_name, None)),
+        openarchx.sharding.NamedSharding(mesh, P(axis_name, None)),
     )
-    send_sizes = jax.device_put(
+    send_sizes = openarchx.device_put(
         jnp.array([[1, 2], [1, 1]], dtype=jnp.int32),
-        jax.sharding.NamedSharding(mesh, P(axis_name, None)),
+        openarchx.sharding.NamedSharding(mesh, P(axis_name, None)),
     )
-    output_offsets = jax.device_put(
+    output_offsets = openarchx.device_put(
         jnp.array([[0, 0], [1, 2]], dtype=jnp.int32),
-        jax.sharding.NamedSharding(mesh, P(axis_name, None)),
+        openarchx.sharding.NamedSharding(mesh, P(axis_name, None)),
     )
-    recv_sizes = jax.device_put(
+    recv_sizes = openarchx.device_put(
         jnp.array([[1, 1], [2, 1]], dtype=jnp.int32),
-        jax.sharding.NamedSharding(mesh, P(axis_name, None)),
+        openarchx.sharding.NamedSharding(mesh, P(axis_name, None)),
     )
 
     @partial(
@@ -205,45 +205,45 @@ class RaggedCollectiveTest(jtu.JaxTestCase):
       ),
   )
   def test_ragged_all_to_all_axis_index_groups(self, axis_name, mesh_axes):
-    device_type = jax.devices()[0].platform
+    device_type = openarchx.devices()[0].platform
     if device_type == 'tpu' and jtu.get_tpu_version() < 4:
       raise unittest.SkipTest(
           'UNSUPPORTED: HLO opcode `ragged-all-to-all` is not supported by TPU'
           f' v{jtu.get_tpu_version()}'
       )
     mesh = jtu.create_mesh(tuple(mesh_axes.values()), tuple(mesh_axes.keys()))
-    operand = jax.device_put(
+    operand = openarchx.device_put(
         jnp.array([[1, 2, 2], [3, 4, 0],
                    [10, 20, 20], [30, 40, 0]], dtype=jnp.int32),
-        jax.sharding.NamedSharding(mesh, P(axis_name, None)),
+        openarchx.sharding.NamedSharding(mesh, P(axis_name, None)),
     )
-    output = jax.device_put(
+    output = openarchx.device_put(
         jnp.zeros((4, 4), dtype=jnp.int32),
-        jax.sharding.NamedSharding(mesh, P(axis_name, None)),
+        openarchx.sharding.NamedSharding(mesh, P(axis_name, None)),
     )
-    input_offsets = jax.device_put(
+    input_offsets = openarchx.device_put(
         jnp.array([[0, 1], [0, 1],
                    [0, 1], [0, 1]], dtype=jnp.int32),
-        jax.sharding.NamedSharding(mesh, P(axis_name, None)),
+        openarchx.sharding.NamedSharding(mesh, P(axis_name, None)),
     )
-    send_sizes = jax.device_put(
+    send_sizes = openarchx.device_put(
         jnp.array([[1, 2], [1, 1],
                    [1, 2], [1, 1]], dtype=jnp.int32),
-        jax.sharding.NamedSharding(mesh, P(axis_name, None)),
+        openarchx.sharding.NamedSharding(mesh, P(axis_name, None)),
     )
-    output_offsets = jax.device_put(
+    output_offsets = openarchx.device_put(
         jnp.array([[0, 0], [1, 2],
                    [0, 0], [1, 2]], dtype=jnp.int32),
-        jax.sharding.NamedSharding(mesh, P(axis_name, None)),
+        openarchx.sharding.NamedSharding(mesh, P(axis_name, None)),
     )
-    recv_sizes = jax.device_put(
+    recv_sizes = openarchx.device_put(
         jnp.array([[1, 1], [2, 1],
                    [1, 1], [2, 1]], dtype=jnp.int32),
-        jax.sharding.NamedSharding(mesh, P(axis_name, None)),
+        openarchx.sharding.NamedSharding(mesh, P(axis_name, None)),
     )
     axis_index_groups = ((0, 1), (2, 3))
 
-    @jax.jit
+    @openarchx.jit
     @partial(
         shard_map,
         mesh=mesh,
@@ -299,40 +299,40 @@ class RaggedCollectiveTest(jtu.JaxTestCase):
       ),
   )
   def test_ragged_all_to_all_degenerate_groups(self, axis_name, mesh_axes):
-    device_type = jax.devices()[0].platform
+    device_type = openarchx.devices()[0].platform
     if device_type == 'tpu':
       raise unittest.SkipTest(
           'UNSUPPORTED: HLO opcode `ragged-all-to-all` with singleton group is'
           ' not supported by TPU'
       )
     mesh = jtu.create_mesh(tuple(mesh_axes.values()), tuple(mesh_axes.keys()))
-    operand = jax.device_put(
+    operand = openarchx.device_put(
         jnp.array([[1, 0, 0, 0], [2, 3, 4, 0]], dtype=jnp.int32),
-        jax.sharding.NamedSharding(mesh, P(axis_name, None)),
+        openarchx.sharding.NamedSharding(mesh, P(axis_name, None)),
     )
-    output = jax.device_put(
+    output = openarchx.device_put(
         jnp.zeros((2, 4), dtype=jnp.int32),
-        jax.sharding.NamedSharding(mesh, P(axis_name, None)),
+        openarchx.sharding.NamedSharding(mesh, P(axis_name, None)),
     )
-    input_offsets = jax.device_put(
+    input_offsets = openarchx.device_put(
         jnp.array([[0], [0]], dtype=jnp.int32),
-        jax.sharding.NamedSharding(mesh, P(axis_name, None)),
+        openarchx.sharding.NamedSharding(mesh, P(axis_name, None)),
     )
-    send_sizes = jax.device_put(
+    send_sizes = openarchx.device_put(
         jnp.array([[1], [3]], dtype=jnp.int32),
-        jax.sharding.NamedSharding(mesh, P(axis_name, None)),
+        openarchx.sharding.NamedSharding(mesh, P(axis_name, None)),
     )
-    output_offsets = jax.device_put(
+    output_offsets = openarchx.device_put(
         jnp.array([[2], [1]], dtype=jnp.int32),
-        jax.sharding.NamedSharding(mesh, P(axis_name, None)),
+        openarchx.sharding.NamedSharding(mesh, P(axis_name, None)),
     )
-    recv_sizes = jax.device_put(
+    recv_sizes = openarchx.device_put(
         jnp.array([[1], [3]], dtype=jnp.int32),
-        jax.sharding.NamedSharding(mesh, P(axis_name, None)),
+        openarchx.sharding.NamedSharding(mesh, P(axis_name, None)),
     )
     axis_index_groups = ((0,), (1,))
 
-    @jax.jit
+    @openarchx.jit
     @partial(
         shard_map,
         mesh=mesh,
@@ -382,7 +382,7 @@ class RaggedCollectiveTest(jtu.JaxTestCase):
     )
 
   def test_ragged_all_to_all_vmap_multi_dim_operand(self):
-    device_type = jax.devices()[0].platform
+    device_type = openarchx.devices()[0].platform
     if device_type == 'tpu' and jtu.get_tpu_version() < 4:
       raise unittest.SkipTest(
           'UNSUPPORTED: HLO opcode `ragged-all-to-all` is not supported by TPU'
@@ -399,12 +399,12 @@ class RaggedCollectiveTest(jtu.JaxTestCase):
     output_offsets_data = jnp.zeros((2, 2, 2), dtype=jnp.int32)
     recv_sizes_data = jnp.zeros((2, 2, 2), dtype=jnp.int32)
 
-    operand = jax.device_put(operand_data, jax.sharding.NamedSharding(mesh, data_sharding))
-    output = jax.device_put(output_data, jax.sharding.NamedSharding(mesh, data_sharding))
-    input_offsets = jax.device_put(input_offsets_data, jax.sharding.NamedSharding(mesh, data_sharding))
-    send_sizes = jax.device_put(send_sizes_data, jax.sharding.NamedSharding(mesh, data_sharding))
-    output_offsets = jax.device_put(output_offsets_data, jax.sharding.NamedSharding(mesh, data_sharding))
-    recv_sizes = jax.device_put(recv_sizes_data, jax.sharding.NamedSharding(mesh, data_sharding))
+    operand = openarchx.device_put(operand_data, openarchx.sharding.NamedSharding(mesh, data_sharding))
+    output = openarchx.device_put(output_data, openarchx.sharding.NamedSharding(mesh, data_sharding))
+    input_offsets = openarchx.device_put(input_offsets_data, openarchx.sharding.NamedSharding(mesh, data_sharding))
+    send_sizes = openarchx.device_put(send_sizes_data, openarchx.sharding.NamedSharding(mesh, data_sharding))
+    output_offsets = openarchx.device_put(output_offsets_data, openarchx.sharding.NamedSharding(mesh, data_sharding))
+    recv_sizes = openarchx.device_put(recv_sizes_data, openarchx.sharding.NamedSharding(mesh, data_sharding))
 
     @partial(
         shard_map,
@@ -486,7 +486,7 @@ class RaggedCollectiveTest(jtu.JaxTestCase):
       data_shard_axis,
       input_config,
   ):
-    device_type = jax.devices()[0].platform
+    device_type = openarchx.devices()[0].platform
     if device_type == 'tpu' and jtu.get_tpu_version() < 4:
       raise unittest.SkipTest(
           'UNSUPPORTED: HLO opcode `ragged-all-to-all` is not supported by TPU'
@@ -529,12 +529,12 @@ class RaggedCollectiveTest(jtu.JaxTestCase):
     input_offsets_data = jnp.array([[[0, 1], [0, 1]],
                                     [[0, 1], [0, 1]]], dtype=jnp.int32)
 
-    operand = jax.device_put(operand_data, jax.sharding.NamedSharding(mesh, data_sharding))
-    output = jax.device_put(output_data, jax.sharding.NamedSharding(mesh, data_sharding))
-    input_offsets = jax.device_put(input_offsets_data, jax.sharding.NamedSharding(mesh, data_sharding))
-    send_sizes = jax.device_put(send_sizes_data, jax.sharding.NamedSharding(mesh, data_sharding))
-    output_offsets = jax.device_put(output_offsets_data, jax.sharding.NamedSharding(mesh, data_sharding))
-    recv_sizes = jax.device_put(recv_sizes_data, jax.sharding.NamedSharding(mesh, data_sharding))
+    operand = openarchx.device_put(operand_data, openarchx.sharding.NamedSharding(mesh, data_sharding))
+    output = openarchx.device_put(output_data, openarchx.sharding.NamedSharding(mesh, data_sharding))
+    input_offsets = openarchx.device_put(input_offsets_data, openarchx.sharding.NamedSharding(mesh, data_sharding))
+    send_sizes = openarchx.device_put(send_sizes_data, openarchx.sharding.NamedSharding(mesh, data_sharding))
+    output_offsets = openarchx.device_put(output_offsets_data, openarchx.sharding.NamedSharding(mesh, data_sharding))
+    recv_sizes = openarchx.device_put(recv_sizes_data, openarchx.sharding.NamedSharding(mesh, data_sharding))
 
     @partial(
         shard_map,
@@ -573,13 +573,13 @@ class RaggedCollectiveTest(jtu.JaxTestCase):
     vmap_size = output_data.shape[vmap_batch_axis]
     args = operand, output, input_offsets, send_sizes, output_offsets, recv_sizes
     for i in range(vmap_size):
-      args_ = [jax.lax.index_in_dim(x, i, vmap_batch_axis, False) for x in args]
+      args_ = [openarchx.lax.index_in_dim(x, i, vmap_batch_axis, False) for x in args]
       expected_res.append(fwd(*args_))
     expected_res = jnp.stack(expected_res)
     self.assertAllClose(res, expected_res)
 
   def test_ragged_all_to_all_vmap_unsupported_axis_index_groups(self):
-    device_type = jax.devices()[0].platform
+    device_type = openarchx.devices()[0].platform
     if device_type == 'tpu' and jtu.get_tpu_version() < 4:
       raise unittest.SkipTest(
           'UNSUPPORTED: HLO opcode `ragged-all-to-all` is not supported by TPU'
@@ -597,12 +597,12 @@ class RaggedCollectiveTest(jtu.JaxTestCase):
     output_offsets_data = jnp.zeros((2, 2, 2), dtype=jnp.int32)
     recv_sizes_data = jnp.zeros((2, 2, 2), dtype=jnp.int32)
 
-    operand = jax.device_put(operand_data, jax.sharding.NamedSharding(mesh, data_sharding))
-    output = jax.device_put(output_data, jax.sharding.NamedSharding(mesh, data_sharding))
-    input_offsets = jax.device_put(input_offsets_data, jax.sharding.NamedSharding(mesh, data_sharding))
-    send_sizes = jax.device_put(send_sizes_data, jax.sharding.NamedSharding(mesh, data_sharding))
-    output_offsets = jax.device_put(output_offsets_data, jax.sharding.NamedSharding(mesh, data_sharding))
-    recv_sizes = jax.device_put(recv_sizes_data, jax.sharding.NamedSharding(mesh, data_sharding))
+    operand = openarchx.device_put(operand_data, openarchx.sharding.NamedSharding(mesh, data_sharding))
+    output = openarchx.device_put(output_data, openarchx.sharding.NamedSharding(mesh, data_sharding))
+    input_offsets = openarchx.device_put(input_offsets_data, openarchx.sharding.NamedSharding(mesh, data_sharding))
+    send_sizes = openarchx.device_put(send_sizes_data, openarchx.sharding.NamedSharding(mesh, data_sharding))
+    output_offsets = openarchx.device_put(output_offsets_data, openarchx.sharding.NamedSharding(mesh, data_sharding))
+    recv_sizes = openarchx.device_put(recv_sizes_data, openarchx.sharding.NamedSharding(mesh, data_sharding))
 
     @partial(
         shard_map,
@@ -648,14 +648,14 @@ class RaggedCollectiveTest(jtu.JaxTestCase):
     with self.assertRaisesWithLiteralMatch(
         ValueError, 'ragged_all_to_all input_offsets must be integer type.'
     ):
-      jax.jit(lax.ragged_all_to_all, static_argnames='axis_name').lower(
+      openarchx.jit(lax.ragged_all_to_all, static_argnames='axis_name').lower(
           operand, output, jnp.array([0.0, 1.0, 3.0], dtype=jnp.float32),
           send_sizes, output_offsets, recv_sizes, axis_name=axis_name)
 
     with self.assertRaisesWithLiteralMatch(
         ValueError, 'ragged_all_to_all send_sizes must be integer type.'
     ):
-      jax.jit(lax.ragged_all_to_all, static_argnames='axis_name').lower(
+      openarchx.jit(lax.ragged_all_to_all, static_argnames='axis_name').lower(
           operand, output, input_offsets,
           jnp.array([1.0, 2.0, 3.0], dtype=jnp.float32), output_offsets,
           recv_sizes, axis_name=axis_name)
@@ -663,7 +663,7 @@ class RaggedCollectiveTest(jtu.JaxTestCase):
     with self.assertRaisesWithLiteralMatch(
         ValueError, 'ragged_all_to_all output_offsets must be integer type.'
     ):
-      jax.jit(lax.ragged_all_to_all, static_argnames='axis_name').lower(
+      openarchx.jit(lax.ragged_all_to_all, static_argnames='axis_name').lower(
           operand, output, input_offsets, send_sizes,
           jnp.array([0.0, 1.0, 3.0], dtype=jnp.float32), recv_sizes,
           axis_name=axis_name)
@@ -671,7 +671,7 @@ class RaggedCollectiveTest(jtu.JaxTestCase):
     with self.assertRaisesWithLiteralMatch(
         ValueError, 'ragged_all_to_all recv_sizes must be integer type.'
     ):
-      jax.jit(lax.ragged_all_to_all, static_argnames='axis_name').lower(
+      openarchx.jit(lax.ragged_all_to_all, static_argnames='axis_name').lower(
           operand, output, input_offsets, send_sizes, output_offsets,
           jnp.array([1.0, 2.0, 3.0], dtype=jnp.float32), axis_name=axis_name)
 
@@ -680,7 +680,7 @@ class RaggedCollectiveTest(jtu.JaxTestCase):
         'ragged_all_to_all input_offsets must be rank 1 with positive dimension'
         ' size, but got shape (1, 3)',
     ):
-      jax.jit(lax.ragged_all_to_all, static_argnames='axis_name').lower(
+      openarchx.jit(lax.ragged_all_to_all, static_argnames='axis_name').lower(
           operand, output, jnp.array([[0, 1, 3]], dtype=jnp.int32), send_sizes,
           output_offsets, recv_sizes, axis_name=axis_name)
 
@@ -689,7 +689,7 @@ class RaggedCollectiveTest(jtu.JaxTestCase):
         'ragged_all_to_all input_offsets must be rank 1 with positive dimension'
         ' size, but got shape (0,)',
     ):
-      jax.jit(lax.ragged_all_to_all, static_argnames='axis_name').lower(
+      openarchx.jit(lax.ragged_all_to_all, static_argnames='axis_name').lower(
           operand, output, jnp.array([], dtype=jnp.int32), send_sizes,
           output_offsets, recv_sizes, axis_name=axis_name)
 
@@ -698,7 +698,7 @@ class RaggedCollectiveTest(jtu.JaxTestCase):
         'ragged_all_to_all send_sizes must be rank 1 with positive dimension'
         ' size, but got shape (1, 3)',
     ):
-      jax.jit(lax.ragged_all_to_all, static_argnames='axis_name').lower(
+      openarchx.jit(lax.ragged_all_to_all, static_argnames='axis_name').lower(
           operand, output, input_offsets,
           jnp.array([[1, 2, 3]], dtype=jnp.int32), output_offsets, recv_sizes,
           axis_name=axis_name)
@@ -708,7 +708,7 @@ class RaggedCollectiveTest(jtu.JaxTestCase):
         'ragged_all_to_all send_sizes must be rank 1 with positive dimension'
         ' size, but got shape (0,)',
     ):
-      jax.jit(lax.ragged_all_to_all, static_argnames='axis_name').lower(
+      openarchx.jit(lax.ragged_all_to_all, static_argnames='axis_name').lower(
           operand, output, input_offsets, jnp.array([], dtype=jnp.int32),
           output_offsets, recv_sizes, axis_name=axis_name)
 
@@ -717,7 +717,7 @@ class RaggedCollectiveTest(jtu.JaxTestCase):
         'ragged_all_to_all output_offsets must be rank 1 with positive'
         ' dimension size, but got shape (1, 3)',
     ):
-      jax.jit(lax.ragged_all_to_all, static_argnames='axis_name').lower(
+      openarchx.jit(lax.ragged_all_to_all, static_argnames='axis_name').lower(
           operand, output, input_offsets, send_sizes,
           jnp.array([[0, 1, 3]], dtype=jnp.int32), recv_sizes,
           axis_name=axis_name)
@@ -727,7 +727,7 @@ class RaggedCollectiveTest(jtu.JaxTestCase):
         'ragged_all_to_all output_offsets must be rank 1 with positive'
         ' dimension size, but got shape (0,)',
     ):
-      jax.jit(lax.ragged_all_to_all, static_argnames='axis_name').lower(
+      openarchx.jit(lax.ragged_all_to_all, static_argnames='axis_name').lower(
           operand, output, input_offsets, send_sizes,
           jnp.array([], dtype=jnp.int32), recv_sizes, axis_name=axis_name)
 
@@ -736,7 +736,7 @@ class RaggedCollectiveTest(jtu.JaxTestCase):
         'ragged_all_to_all recv_sizes must be rank 1 with positive dimension'
         ' size, but got shape (1, 3)',
     ):
-      jax.jit(lax.ragged_all_to_all, static_argnames='axis_name').lower(
+      openarchx.jit(lax.ragged_all_to_all, static_argnames='axis_name').lower(
           operand, output, input_offsets, send_sizes, output_offsets,
           jnp.array([[1, 2, 3]], dtype=jnp.int32), axis_name=axis_name)
 
@@ -745,18 +745,18 @@ class RaggedCollectiveTest(jtu.JaxTestCase):
         'ragged_all_to_all recv_sizes must be rank 1 with positive dimension'
         ' size, but got shape (0,)',
     ):
-      jax.jit(lax.ragged_all_to_all, static_argnames='axis_name').lower(
+      openarchx.jit(lax.ragged_all_to_all, static_argnames='axis_name').lower(
           operand, output, input_offsets, send_sizes, output_offsets,
           jnp.array([], dtype=jnp.int32), axis_name=axis_name)
 
   def test_vmap_basic(self):
-    device_type = jax.devices()[0].platform
+    device_type = openarchx.devices()[0].platform
     if device_type == 'tpu' and jtu.get_tpu_version() < 4:
       raise unittest.SkipTest(
           'UNSUPPORTED: HLO opcode `ragged-all-to-all` is not supported by TPU'
           f' v{jtu.get_tpu_version()}'
       )
-    num_devices = len(jax.devices()) # we expect either 4 or 8 total devices
+    num_devices = len(openarchx.devices()) # we expect either 4 or 8 total devices
     if num_devices not in (4, 8):
       raise unittest.SkipTest("test requires 4 or 8 devices")
 
@@ -768,8 +768,8 @@ class RaggedCollectiveTest(jtu.JaxTestCase):
 
     # Define a mesh with PP + EP
     mesh = jtu.create_mesh((expert_parallelism, pipeline_parallelism), ('expert', 'pipeline'))
-    x_partition_spec = jax.sharding.PartitionSpec("expert", None)
-    x_sharding = jax.sharding.NamedSharding(mesh, x_partition_spec)
+    x_partition_spec = openarchx.sharding.PartitionSpec("expert", None)
+    x_sharding = openarchx.sharding.NamedSharding(mesh, x_partition_spec)
 
     @partial(
         shard_map,
@@ -790,7 +790,7 @@ class RaggedCollectiveTest(jtu.JaxTestCase):
         send_sizes = send_sizes.reshape(send_sizes.shape[1:])
         output_offsets = output_offsets.reshape(output_offsets.shape[1:])
         recv_sizes = recv_sizes.reshape(recv_sizes.shape[1:])
-        return jax.lax.ragged_all_to_all(
+        return openarchx.lax.ragged_all_to_all(
             x, output_shape, input_offsets, send_sizes, output_offsets,
             recv_sizes, axis_name=axis_name,)
 
@@ -801,43 +801,43 @@ class RaggedCollectiveTest(jtu.JaxTestCase):
     x = jnp.arange(0.0, batch)
     x = jnp.expand_dims(x, axis=1)
     x = jnp.tile(x, (1, model))
-    x = jax.device_put(x, x_sharding)
+    x = openarchx.device_put(x, x_sharding)
 
     output_shape = x.copy()
 
     input_offsets = jnp.array([[0, 2],[0,2]], dtype=jnp.int32)
-    input_offsets = jax.device_put(input_offsets, x_sharding)
+    input_offsets = openarchx.device_put(input_offsets, x_sharding)
 
     send_sizes = jnp.array([[2, 2],[2,2]], dtype=jnp.int32)
-    send_sizes = jax.device_put(send_sizes, x_sharding)
+    send_sizes = openarchx.device_put(send_sizes, x_sharding)
 
     output_offsets = jnp.array([[0, 0],[2,2]], dtype=jnp.int32)
-    output_offsets = jax.device_put(output_offsets, x_sharding)
+    output_offsets = openarchx.device_put(output_offsets, x_sharding)
 
     recv_sizes = jnp.array([[2, 2],[2,2]], dtype=jnp.int32)
-    recv_sizes = jax.device_put(recv_sizes, x_sharding)
+    recv_sizes = openarchx.device_put(recv_sizes, x_sharding)
 
     expected_array = jnp.array([[0,0,0],[1,1,1],[4,4,4],[5,5,5],[2,2,2],[3,3,3],[6,6,6],[7,7,7]], dtype=jnp.int32)
 
     ##### Non-vmap #####
-    jit_wrapper = jax.jit(ra2a_wrapper)
+    jit_wrapper = openarchx.jit(ra2a_wrapper)
     x_a2a = jit_wrapper(x, output_shape, input_offsets, send_sizes, output_offsets, recv_sizes)
     self.assertEqual(x_a2a.shape, (batch, model))
     self.assertAllClose(x_a2a, expected_array, check_dtypes=False)
 
 
     #### Vmap #####
-    vmap_func = jax.vmap(
+    vmap_func = openarchx.vmap(
         ra2a_wrapper,
     )
-    jit_vmap_func = jax.jit(vmap_func)
+    jit_vmap_func = openarchx.jit(vmap_func)
 
-    vmap_sharding = jax.sharding.NamedSharding(mesh, jax.P("pipeline", "expert", None))
+    vmap_sharding = openarchx.sharding.NamedSharding(mesh, openarchx.P("pipeline", "expert", None))
 
     def expand_array_for_vmap(arr):
       arr = jnp.expand_dims(arr, axis=0)
       arr = jnp.tile(arr, (pipeline_parallelism, 1, 1))
-      arr = jax.device_put(arr, vmap_sharding)
+      arr = openarchx.device_put(arr, vmap_sharding)
       return arr
 
     x_vmap = expand_array_for_vmap(x)

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright 2024 The JAX Authors.
+# Copyright 2024 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -13,10 +13,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
-# Set up the build environment for JAX CI jobs. This script depends on the
+# Set up the build environment for OPENARCHX CI jobs. This script depends on the
 # "JAXCI_" environment variables set or sourced in the build script.
 
-# Preemptively mark the JAX git directory as safe. This is necessary for JAX CI
+# Preemptively mark the OPENARCHX git directory as safe. This is necessary for OPENARCHX CI
 # jobs running on Linux runners in GitHub Actions. Without this, git complains
 # that the directory has dubious ownership and refuses to run any commands.
 # Avoid running on Windows runners as git runs into issues with not being able

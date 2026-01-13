@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors.
+# Copyright 2025 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -20,13 +20,13 @@ import os
 import tempfile
 
 from absl.testing import parameterized
-import jax
-from jax._src import config
-from jax._src import test_multiprocess as jt_multiprocess
-from jax._src import test_util as jtu
-import jax.numpy as jnp
-from jax.sharding import NamedSharding
-from jax.sharding import PartitionSpec
+import openarchx
+from openarchx._src import config
+from openarchx._src import test_multiprocess as jt_multiprocess
+from openarchx._src import test_util as jtu
+import openarchx.numpy as jnp
+from openarchx.sharding import NamedSharding
+from openarchx.sharding import PartitionSpec
 import numpy as np
 
 
@@ -42,14 +42,14 @@ class PgleTestMultiHost(jt_multiprocess.MultiProcessTest):
 
   @parameterized.parameters(True, False)
   def testAutoPGLE(self, use_compilation_cache: bool):
-    mesh = jtu.create_mesh((jax.device_count(),), ('x',))
+    mesh = jtu.create_mesh((openarchx.device_count(),), ('x',))
 
     its = 500
 
     with tempfile.TemporaryDirectory() as dump_dir:
 
       @functools.partial(
-          jax.jit,
+          openarchx.jit,
           in_shardings=NamedSharding(mesh, PartitionSpec('x')),
           out_shardings=NamedSharding(mesh, PartitionSpec('x')),
           compiler_options={

@@ -1,4 +1,4 @@
-# Copyright 2024 The JAX Authors. All Rights Reserved.
+# Copyright 2024 The OPENARCHX Authors. All Rights Reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -18,20 +18,20 @@ import os
 
 import numpy as np
 from absl.testing import absltest, parameterized
-from jax._src import config
-from jax._src import test_util as jtu
-from jax._src.lib import cuda_versions
-from jax._src.pallas import pallas_call
-import jax.numpy as jnp
+from openarchx._src import config
+from openarchx._src import test_util as jtu
+from openarchx._src.lib import cuda_versions
+from openarchx._src.pallas import pallas_call
+import openarchx.numpy as jnp
 
 # pylint: disable=g-import-not-at-top
 try:
   # We only import this to see if Mosaic is available.
-  import jax.experimental.mosaic.gpu  # noqa: F401
+  import openarchx.experimental.mosaic.gpu  # noqa: F401
 except ImportError:
   attention_mgpu = None
 else:
-  from jax.experimental.pallas.ops.gpu import attention_mgpu
+  from openarchx.experimental.pallas.ops.gpu import attention_mgpu
 
 
 config.parse_flags_with_absl()
@@ -95,10 +95,10 @@ class FlashAttentionTestCase(jtu.JaxTestCase):
 
     num_q_heads, num_kv_heads = num_q_and_kv_heads
     block_q, block_kv = blocks
-    k1, k2, k3 = jax.random.split(jax.random.key(42), 3)
-    q = jax.random.normal(k1, (batch_size, q_seq_len, num_q_heads, head_dim), jnp.float16)
-    k = jax.random.normal(k2, (batch_size, kv_seq_len, num_kv_heads, head_dim), jnp.float16)
-    v = jax.random.normal(k3, (batch_size, kv_seq_len, num_kv_heads, head_dim), jnp.float16)
+    k1, k2, k3 = openarchx.random.split(openarchx.random.key(42), 3)
+    q = openarchx.random.normal(k1, (batch_size, q_seq_len, num_q_heads, head_dim), jnp.float16)
+    k = openarchx.random.normal(k2, (batch_size, kv_seq_len, num_kv_heads, head_dim), jnp.float16)
+    v = openarchx.random.normal(k3, (batch_size, kv_seq_len, num_kv_heads, head_dim), jnp.float16)
     out, *res = attention_impl(
         q,
         k,
@@ -143,10 +143,10 @@ class FlashAttentionTestCase(jtu.JaxTestCase):
     kv_seq_len, q_seq_len = seq_lens
     block_q_dq, block_kv_dq, block_q_dkv, block_kv_dkv = bwd_blocks
     compute_wgs = 2 if head_dim <= 128 else 1
-    k1, k2, k3 = jax.random.split(jax.random.key(42), 3)
-    q = jax.random.normal(k1, (batch_size, q_seq_len, num_q_heads, head_dim), jnp.float16)
-    k = jax.random.normal(k2, (batch_size, kv_seq_len, num_kv_heads, head_dim), jnp.float16)
-    v = jax.random.normal(k3, (batch_size, kv_seq_len, num_kv_heads, head_dim), jnp.float16)
+    k1, k2, k3 = openarchx.random.split(openarchx.random.key(42), 3)
+    q = openarchx.random.normal(k1, (batch_size, q_seq_len, num_q_heads, head_dim), jnp.float16)
+    k = openarchx.random.normal(k2, (batch_size, kv_seq_len, num_kv_heads, head_dim), jnp.float16)
+    v = openarchx.random.normal(k3, (batch_size, kv_seq_len, num_kv_heads, head_dim), jnp.float16)
 
     def f(q, k, v):
       return attention_mgpu.attention(
@@ -166,8 +166,8 @@ class FlashAttentionTestCase(jtu.JaxTestCase):
 
     try:
       # TODO(pobudzey): Replace with `jtu.check_grads` when it's fixed.
-      dq, dk, dv = jax.grad(f, argnums=(0, 1, 2))(q, k, v)
-      dq_ref, dk_ref, dv_ref = jax.grad(f_ref, argnums=(0, 1, 2))(q, k, v)
+      dq, dk, dv = openarchx.grad(f, argnums=(0, 1, 2))(q, k, v)
+      dq_ref, dk_ref, dv_ref = openarchx.grad(f_ref, argnums=(0, 1, 2))(q, k, v)
 
       self.assertAllClose(dq, dq_ref, atol=7e-2)
       self.assertAllClose(dk, dk_ref, atol=7e-2)

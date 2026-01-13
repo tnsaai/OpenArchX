@@ -18,9 +18,9 @@ kernelspec:
 
 +++ {"id": "ATLBMlw3VcCJ"}
 
-JAX's traditional automatic sharding leaves sharding decisions to the compiler.
+OPENARCHX's traditional automatic sharding leaves sharding decisions to the compiler.
 You can provide hints to the compiler using
-`jax.lax.with_sharding_constraint` but for the most part you're supposed to be
+`openarchx.lax.with_sharding_constraint` but for the most part you're supposed to be
 focussed on the math while the compiler worries about sharding.
 
 But what if you have a strong opinion about how you want your program sharded?
@@ -37,7 +37,7 @@ inspect XLA's sharding choices to see what happened, and repeat.
 
 To fix this we've come up with a different style of sharding programming we
 call "explicit sharding" or "sharding in types". The idea is that sharding
-propagation happens at the JAX level at trace time. Each JAX operation has a
+propagation happens at the OPENARCHX level at trace time. Each OPENARCHX operation has a
 sharding rule that takes the shardings of the op's arguments and produces a
 sharding for the op's result. For most operations these rules are simple and
 obvious because there's only one reasonable choice. But for some operations it's
@@ -53,12 +53,12 @@ for a real-world machine learning training example that uses explicit sharding.
 ```{code-cell} ipython3
 :id: hVi6mApuVw3r
 
-import jax
+import openarchx
 import numpy as np
-import jax.numpy as jnp
-from jax.sharding import PartitionSpec as P, AxisType, get_abstract_mesh, reshard
+import openarchx.numpy as jnp
+from openarchx.sharding import PartitionSpec as P, AxisType, get_abstract_mesh, reshard
 
-jax.config.update('jax_num_cpu_devices', 8)
+openarchx.config.update('jax_num_cpu_devices', 8)
 ```
 
 +++ {"id": "oU5O6yOLWqbP"}
@@ -66,9 +66,9 @@ jax.config.update('jax_num_cpu_devices', 8)
 ## Setting up an explicit mesh
 
 The main idea behind explicit shardings, (a.k.a. sharding-in-types), is that
-the JAX-level _type_ of a value includes a description of how the value is sharded.
-We can query the JAX-level type of any JAX value (or Numpy array, or Python
-scalar) using `jax.typeof`:
+the OPENARCHX-level _type_ of a value includes a description of how the value is sharded.
+We can query the OPENARCHX-level type of any OPENARCHX value (or Numpy array, or Python
+scalar) using `openarchx.typeof`:
 
 ```{code-cell} ipython3
 ---
@@ -78,12 +78,12 @@ id: mzDIDvj7Vw0k
 outputId: 09ef049b-461f-47db-bf58-dc10b42fe40a
 ---
 some_array = np.arange(8)
-print(f"JAX-level type of some_array: {jax.typeof(some_array)}")
+print(f"OPENARCHX-level type of some_array: {openarchx.typeof(some_array)}")
 ```
 
 +++ {"id": "TZzp_1sXW061"}
 
-Importantly, we can query the type even while tracing under a `jit` (the JAX-level type
+Importantly, we can query the type even while tracing under a `jit` (the OPENARCHX-level type
 is almost _defined_ as "the information about a value we have access to while
 under a jit).
 
@@ -94,9 +94,9 @@ colab:
 id: IyPx_-IBVwxr
 outputId: 0cd3122f-e579-45d7-868d-e42bb0eacddb
 ---
-@jax.jit
+@openarchx.jit
 def foo(x):
-  print(f"JAX-level type of x during tracing: {jax.typeof(x)}")
+  print(f"OPENARCHX-level type of x during tracing: {openarchx.typeof(x)}")
   return x + x
 
 foo(some_array)
@@ -109,9 +109,9 @@ show sharding. (Actually, they _did_ show sharding, but the shardings were
 trivial. See "Concrete array shardings", below.) To start seeing some
 interesting shardings we need to set up an explicit-sharding mesh.
 
-`jax.set_mesh` can be used as a global setter or a context manager. We use
-`jax.set_mesh` in this notebook as a global setter. You can use it as a scoped
-context manager via `with jax.set_mesh(mesh)`.
+`openarchx.set_mesh` can be used as a global setter or a context manager. We use
+`openarchx.set_mesh` in this notebook as a global setter. You can use it as a scoped
+context manager via `with openarchx.set_mesh(mesh)`.
 
 ```{code-cell} ipython3
 ---
@@ -120,9 +120,9 @@ colab:
 id: NO2ulM_QW7a8
 outputId: d888371b-080e-4bff-be5d-ea56beda3aac
 ---
-mesh = jax.make_mesh((2, 4), ("X", "Y"),
+mesh = openarchx.make_mesh((2, 4), ("X", "Y"),
                      axis_types=(AxisType.Explicit, AxisType.Explicit))
-jax.set_mesh(mesh)
+openarchx.set_mesh(mesh)
 
 print(f"Current mesh is: {get_abstract_mesh()}")
 ```
@@ -141,8 +141,8 @@ outputId: 1c7cc3ac-4b0e-42b7-facc-c706af10d7d2
 replicated_array = np.arange(8).reshape(4, 2)
 sharded_array = reshard(replicated_array, P("X", None))
 
-print(f"replicated_array type: {jax.typeof(replicated_array)}")
-print(f"sharded_array type: {jax.typeof(sharded_array)}")
+print(f"replicated_array type: {openarchx.typeof(replicated_array)}")
+print(f"sharded_array type: {openarchx.typeof(sharded_array)}")
 ```
 
 +++ {"id": "B0jBBXtgXBxr"}
@@ -153,7 +153,7 @@ axes"
 
 +++ {"id": "N8yMauHAXKtX"}
 
-These shardings associated with JAX-level types propagate through operations. For example:
+These shardings associated with OPENARCHX-level types propagate through operations. For example:
 
 ```{code-cell} ipython3
 ---
@@ -167,9 +167,9 @@ arg1 = reshard(np.arange(8).reshape(1, 8), P(None, "Y"))
 
 result = arg0 + arg1
 
-print(f"arg0 sharding: {jax.typeof(arg0)}")
-print(f"arg1 sharding: {jax.typeof(arg1)}")
-print(f"result sharding: {jax.typeof(result)}")
+print(f"arg0 sharding: {openarchx.typeof(arg0)}")
+print(f"arg1 sharding: {openarchx.typeof(arg1)}")
+print(f"result sharding: {openarchx.typeof(result)}")
 ```
 
 +++ {"id": "lwsygUmVXPCk"}
@@ -183,12 +183,12 @@ colab:
 id: grCcotr-XQjY
 outputId: c2db656c-809f-49a6-c948-629d6420360c
 ---
-@jax.jit
+@openarchx.jit
 def add_arrays(x, y):
   ans = x + y
-  print(f"x sharding: {jax.typeof(x)}")
-  print(f"y sharding: {jax.typeof(y)}")
-  print(f"ans sharding: {jax.typeof(ans)}")
+  print(f"x sharding: {openarchx.typeof(x)}")
+  print(f"y sharding: {openarchx.typeof(y)}")
+  print(f"ans sharding: {openarchx.typeof(ans)}")
   return ans
 
 add_arrays(arg0, arg1)
@@ -244,16 +244,16 @@ Here are some example sharding rules:
 
 +++ {"id": "jZMp6w48Xmd7"}
 
-## JAX transformations and higher-order functions
+## OPENARCHX transformations and higher-order functions
 
-The staged-out representation of JAX programs is explicitly typed. (We call
+The staged-out representation of OPENARCHX programs is explicitly typed. (We call
 the types “avals” but that’s not important.) In explicit-sharding mode, the
 sharding is part of that type. This means that shardings need to match
 wherever types need to match. For example, the two sides of a `lax.cond` need to
 have results with matching shardings. And the carry of `lax.scan` needs to have the
 same sharding at the input and the output of the scan body. And when you
 construct a jaxpr without concrete arguments using `make_jaxpr` you need to
-provide shardings too. Certain JAX transformations perform type-level
+provide shardings too. Certain OPENARCHX transformations perform type-level
 operations. Automatic differentation constructs a tangent type for each primal
 type in the original computation (e.g. `TangentOf(float) == float`,
 `TangentOf(int) == float0`). With sharding in the types, this means that tangent
@@ -293,7 +293,7 @@ colab:
 id: fpFEaMBcXsJG
 outputId: 5b84b1d1-d7b2-4e9a-ba98-3dd34a5465ef
 ---
-from jax.sharding import auto_axes, explicit_axes
+from openarchx.sharding import auto_axes, explicit_axes
 
 some_x = reshard(np.arange(16).reshape(4, 4), P("X", None))
 some_y = reshard(np.arange(16).reshape(4, 4), P(None, "X"))
@@ -312,14 +312,14 @@ def add_with_out_sharding_kwarg(x, y):
   return x + y
 
 result = add_with_out_sharding_kwarg(some_x, some_y, out_sharding=P("X", None))
-print(f"Result type: {jax.typeof(result)}")
+print(f"Result type: {openarchx.typeof(result)}")
 ```
 
 +++ {"id": "8-_zDr-AXvb6"}
 
 ## Using a mixture of sharding modes
 
-JAX now has three styles of parallelism:
+OPENARCHX now has three styles of parallelism:
 
  * *Automatic sharding* is where you treat all the devices as a single logical
    machine and write a "global view" array program for that machine. The
@@ -328,8 +328,8 @@ JAX now has three styles of parallelism:
    `with_sharding_constraint`.
  * *Explicit Sharding* (\*new\*) is similar to automatic sharding in that
    you're writing a global-view program. The difference is that the sharding
-   of each array is part of the array's JAX-level type making it an explicit
-   part of the programming model. These shardings are propagated at the JAX
+   of each array is part of the array's OPENARCHX-level type making it an explicit
+   part of the programming model. These shardings are propagated at the OPENARCHX
    level and queryable at trace time. It's still the compiler's responsibility
    to turn the whole-array program into per-device programs (turning `jnp.sum`
    into `psum` for example) but the compiler is heavily constrained by the
@@ -364,7 +364,7 @@ print(f"Current mesh is: {get_abstract_mesh()}")
 Since `axis_types=(Explicit, Explicit)`, this means we're in fully-explicit
 mode. Notice that the sharding mode is associated with a mesh _axis_, not the
 mesh as a whole. We can actually mix sharding modes by having a different
-sharding mode for each mesh axis. Shardings (on JAX-level types) can only
+sharding mode for each mesh axis. Shardings (on OPENARCHX-level types) can only
 mention _explicit_ mesh axes and collective operations like `psum` can only
 mention _manual_ mesh axes.
 
@@ -384,18 +384,18 @@ import functools
 @functools.partial(auto_axes, axes='X')
 def g(y):
   print(f'mesh inside g: {get_abstract_mesh()}')
-  print(f'y.sharding inside g: {jax.typeof(y) = }', end='\n\n')
+  print(f'y.sharding inside g: {openarchx.typeof(y) = }', end='\n\n')
   return y * 2
 
-@jax.jit
+@openarchx.jit
 def f(arr1):
   print(f'mesh inside f: {get_abstract_mesh()}')
   x = jnp.sin(arr1)
-  print(f'x.sharding: {jax.typeof(x)}', end='\n\n')
+  print(f'x.sharding: {openarchx.typeof(x)}', end='\n\n')
 
   z = g(x, out_sharding=P("X", "Y"))
 
-  print(f'z.sharding: {jax.typeof(z)}', end="\n\n")
+  print(f'z.sharding: {openarchx.typeof(z)}', end="\n\n")
   return z + 1
 
 some_x = reshard(np.arange(16).reshape(4, 4), P("X", "Y"))
@@ -410,18 +410,18 @@ As you can see, inside `g`, the type of `arr1` is `ShapedArray(float32[4,4@Y])` 
 You can also use the `explicit_axes` API to drop into `Explicit` mode over some or all mesh axes.
 
 ```{code-cell} ipython3
-auto_mesh = jax.make_mesh((2, 4), ("X", "Y"),
+auto_mesh = openarchx.make_mesh((2, 4), ("X", "Y"),
                            axis_types=(AxisType.Auto, AxisType.Auto))
 
 @functools.partial(explicit_axes, axes=('X', 'Y'))
 def explicit_g(y):
   print(f'mesh inside g: {get_abstract_mesh()}')
-  print(f'y.sharding inside g: {jax.typeof(y) = }')
+  print(f'y.sharding inside g: {openarchx.typeof(y) = }')
   z = y * 2
-  print(f'z.sharding inside g: {jax.typeof(z) = }', end='\n\n')
+  print(f'z.sharding inside g: {openarchx.typeof(z) = }', end='\n\n')
   return z
 
-@jax.jit
+@openarchx.jit
 def f(arr1):
   print(f'mesh inside f: {get_abstract_mesh()}', end='\n\n')
   x = jnp.sin(arr1)
@@ -430,8 +430,8 @@ def f(arr1):
 
   return z + 1
 
-with jax.set_mesh(auto_mesh):
-  some_x = jax.device_put(np.arange(16).reshape(4, 4), P("X", "Y"))
+with openarchx.set_mesh(auto_mesh):
+  some_x = openarchx.device_put(np.arange(16).reshape(4, 4), P("X", "Y"))
   f(some_x)
 ```
 
@@ -444,10 +444,10 @@ Because of that, sharding is visible on the type of arrays inside `g`.
 
 You can query the sharding of a concrete array `x` with `x.sharding`. You
 might expect the result to be the same as the sharding associated with the
-value's type, `jax.typeof(x).sharding`. It might not be! The concrete array sharding, `x.sharding`, describes the sharding along
+value's type, `openarchx.typeof(x).sharding`. It might not be! The concrete array sharding, `x.sharding`, describes the sharding along
 both `Explicit` and `Auto` mesh axes. It's the sharding that the compiler
 eventually chose. Whereas the type-specificed sharding,
-`jax.typeof(x).sharding`, only describes the sharding along `Explicit` mesh
+`openarchx.typeof(x).sharding`, only describes the sharding along `Explicit` mesh
 axes. The `Auto` axes are deliberately hidden from the type because they're
 the purview of the compiler. We can think of the concrete array sharding being consistent with, but more specific than,
 the type-specified sharding. For example:
@@ -462,7 +462,7 @@ outputId: 6d7b7fce-68b6-47f1-b214-d62bda8d7b6e
 def compare_shardings(x):
   print(f"=== with mesh: {get_abstract_mesh()} ===")
   print(f"Concrete value sharding: {x.sharding.spec}")
-  print(f"Type-specified sharding: {jax.typeof(x).sharding.spec}")
+  print(f"Type-specified sharding: {openarchx.typeof(x).sharding.spec}")
 
 my_array = jnp.sin(reshard(np.arange(8), P("X")))
 compare_shardings(my_array)

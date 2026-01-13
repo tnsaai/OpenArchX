@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors. All Rights Reserved.
+# Copyright 2025 The OPENARCHX Authors. All Rights Reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -17,17 +17,17 @@ import unittest
 
 from absl.testing import absltest
 from absl.testing import parameterized
-import jax
-from jax._src import config
-from jax._src import test_util as jtu
-from jax._src.interpreters import mlir
-from jax._src.lib.mlir import ir
-from jax._src.lib.mlir.dialects import arith
-from jax._src.lib.mlir.dialects import gpu
-import jax.experimental.mosaic.gpu as mgpu
-from jax.experimental.mosaic.gpu import dialect as mgpu_dialect  # pylint: disable=g-importing-member
-from jax.experimental.mosaic.gpu.utils import *  # noqa: F403
-import jax.numpy as jnp
+import openarchx
+from openarchx._src import config
+from openarchx._src import test_util as jtu
+from openarchx._src.interpreters import mlir
+from openarchx._src.lib.mlir import ir
+from openarchx._src.lib.mlir.dialects import arith
+from openarchx._src.lib.mlir.dialects import gpu
+import openarchx.experimental.mosaic.gpu as mgpu
+from openarchx.experimental.mosaic.gpu import dialect as mgpu_dialect  # pylint: disable=g-importing-member
+from openarchx.experimental.mosaic.gpu.utils import *  # noqa: F403
+import openarchx.numpy as jnp
 import numpy as np
 
 try:
@@ -62,7 +62,7 @@ class TorchTest(parameterized.TestCase):
       x = mgpu.FragmentedArray.load_strided(i_gmem)
       (x + x).store_untiled(o_gmem)
 
-    ty = jax.ShapeDtypeStruct((128, 128), jnp.float32)
+    ty = openarchx.ShapeDtypeStruct((128, 128), jnp.float32)
     x = torch.randn((128, 128), dtype=torch.float, device='cuda')
     f = mgpu.as_torch_gpu_kernel(kernel, (1, 1, 1), (128, 1, 1), ty, ty, ())
     y = f(x)
@@ -79,8 +79,8 @@ class TorchTest(parameterized.TestCase):
       (x + val).store_untiled(dst)
     x = torch.arange(128, dtype=torch.int32, device='cuda')
     y = torch.tensor(2.0, dtype=torch.int32, device='cuda')
-    x_ty = jax.ShapeDtypeStruct((128,), jnp.int32)
-    y_ty = jax.ShapeDtypeStruct((), jnp.int32)
+    x_ty = openarchx.ShapeDtypeStruct((128,), jnp.int32)
+    y_ty = openarchx.ShapeDtypeStruct((), jnp.int32)
     kernel = mgpu.as_torch_gpu_kernel(
         kernel, (1, 1, 1), (128, 1, 1), x_ty, x_ty, (), inout_shape=y_ty,
     )

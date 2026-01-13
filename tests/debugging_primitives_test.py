@@ -1,4 +1,4 @@
-# Copyright 2022 The JAX Authors.
+# Copyright 2022 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -18,16 +18,16 @@ import textwrap
 import unittest
 
 from absl.testing import absltest, parameterized
-import jax
-from jax import lax
-from jax._src import ad_checkpoint
-from jax._src import config
-from jax._src import debugging
-from jax._src import dispatch
-from jax._src import test_util as jtu
-from jax._src.interpreters import pxla
-from jax.sharding import PartitionSpec as P
-import jax.numpy as jnp
+import openarchx
+from openarchx import lax
+from openarchx._src import ad_checkpoint
+from openarchx._src import config
+from openarchx._src import debugging
+from openarchx._src import dispatch
+from openarchx._src import test_util as jtu
+from openarchx._src.interpreters import pxla
+from openarchx.sharding import PartitionSpec as P
+import openarchx.numpy as jnp
 import numpy as np
 
 try:
@@ -35,7 +35,7 @@ try:
 except ModuleNotFoundError:
   rich = None
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 jtu.request_cpu_devices(2)
 
 debug_print = debugging.debug_print
@@ -58,16 +58,16 @@ class DebugCallbackTest(jtu.JaxTestCase):
 
   def test_error_with_non_callable(self):
     with self.assertRaisesRegex(TypeError, "callable"):
-      jax.debug.callback("this is not debug.print!")
+      openarchx.debug.callback("this is not debug.print!")
 
   @jtu.skip_on_flag("jax_skip_slow_tests", True)
   @jtu.run_on_devices("cpu")
   def test_async_deadlock(self):
-    # See https://github.com/jax-ml/jax/issues/25861
+    # See https://github.com/openarchx-ml/openarchx/issues/25861
     def print_it(i, maxiter):
-      self.assertIsInstance(i, jax.Array)
-      self.assertIsInstance(maxiter, jax.Array)
-      return i == maxiter  # Using JAX here causes deadlock with async dispatch
+      self.assertIsInstance(i, openarchx.Array)
+      self.assertIsInstance(maxiter, openarchx.Array)
+      return i == maxiter  # Using OPENARCHX here causes deadlock with async dispatch
 
     def run(pos):
       maxiter = 1000
@@ -77,16 +77,16 @@ class DebugCallbackTest(jtu.JaxTestCase):
 
       def step(v):
         i, pos = v
-        jax.debug.callback(print_it, i + 1, maxiter)
+        openarchx.debug.callback(print_it, i + 1, maxiter)
         return i + 1, pos + 1
 
       val = jnp.array(0), pos
-      val = jax.lax.while_loop(cond, step, val)
+      val = openarchx.lax.while_loop(cond, step, val)
       return val[1]
 
     n_samples = 30
-    inputs = 10 * jax.random.normal(
-        jax.random.key(42), shape=(n_samples, 128, 128)
+    inputs = 10 * openarchx.random.normal(
+        openarchx.random.key(42), shape=(n_samples, 128, 128)
     )
 
     def mean(forest):
@@ -94,7 +94,7 @@ class DebugCallbackTest(jtu.JaxTestCase):
       return norm * sum(forest)
 
     post_mean = mean(tuple(run(x) for x in inputs))
-    jax.block_until_ready(post_mean)  # This shouldn't deadlock.
+    openarchx.block_until_ready(post_mean)  # This shouldn't deadlock.
 
 
 @jtu.thread_unsafe_test_class()  # printing isn't thread-safe
@@ -109,18 +109,18 @@ class DebugPrintTest(jtu.JaxTestCase):
       debug_print('x: {}', x)
     with jtu.capture_stdout() as output:
       f(2)
-      jax.effects_barrier()
+      openarchx.effects_barrier()
     self.assertEqual(output(), "x: 2\n")
 
   def test_static_args(self):
-    @jax.jit
+    @openarchx.jit
     def f(arr):
-      jax.debug.print("arr {array}, dtype: {dtype}, arr {array2}",
+      openarchx.debug.print("arr {array}, dtype: {dtype}, arr {array2}",
                       array=arr, dtype=arr.dtype, array2=arr)
     arr = jnp.array([1, 2, 3], dtype=jnp.float32)
     with jtu.capture_stdout() as output:
       f(arr)
-      jax.effects_barrier()
+      openarchx.effects_barrier()
     self.assertEqual(
         output(), "arr [1. 2. 3.], dtype: float32, arr [1. 2. 3.]\n")
 
@@ -129,7 +129,7 @@ class DebugPrintTest(jtu.JaxTestCase):
       debug_print('x: {x}', x=x)
     with jtu.capture_stdout() as output:
       f(2)
-      jax.effects_barrier()
+      openarchx.effects_barrier()
     self.assertEqual(output(), "x: 2\n")
 
   def test_multiple_debug_prints_should_print_multiple_values(self):
@@ -138,26 +138,26 @@ class DebugPrintTest(jtu.JaxTestCase):
       debug_print('y: {y}', y=x + 1)
     with jtu.capture_stdout() as output:
       f(2)
-      jax.effects_barrier()
+      openarchx.effects_barrier()
     self.assertEqual(output(), "x: 2\ny: 3\n")
 
   def test_can_stage_out_debug_print(self):
-    @jax.jit
+    @openarchx.jit
     def f(x):
       debug_print('x: {x}', x=x)
     with jtu.capture_stdout() as output:
       f(2)
-      jax.effects_barrier()
+      openarchx.effects_barrier()
     self.assertEqual(output(), "x: 2\n")
 
   def test_can_stage_out_debug_print_with_formatting(self):
-    @jax.jit
+    @openarchx.jit
     def f(x):
       debug_print('x: {x:.2f}', x=x)
 
     with jtu.capture_stdout() as output:
       f(2)
-      jax.effects_barrier()
+      openarchx.effects_barrier()
     self.assertEqual(output(), "x: 2.00\n")
 
   @jtu.device_supports_buffer_donation()
@@ -165,19 +165,19 @@ class DebugPrintTest(jtu.JaxTestCase):
     def f(x, y):
       debug_print('x: {x}', x=x)
       return x + y
-    f = jax.jit(f, donate_argnums=0)
+    f = openarchx.jit(f, donate_argnums=0)
     with jtu.capture_stdout() as output:
       f(2, 3)
-      jax.effects_barrier()
+      openarchx.effects_barrier()
     self.assertEqual(output(), "x: 2\n")
 
   def test_can_stage_out_ordered_print(self):
-    @jax.jit
+    @openarchx.jit
     def f(x):
       debug_print('x: {x}', x=x, ordered=True)
     with jtu.capture_stdout() as output:
       f(2)
-      jax.effects_barrier()
+      openarchx.effects_barrier()
     self.assertEqual(output(), "x: 2\n")
 
   @jtu.device_supports_buffer_donation()
@@ -185,10 +185,10 @@ class DebugPrintTest(jtu.JaxTestCase):
     def f(x, y):
       debug_print('x: {x}', x=x, ordered=True)
       return x + y
-    f = jax.jit(f, donate_argnums=0)
+    f = openarchx.jit(f, donate_argnums=0)
     with jtu.capture_stdout() as output:
       f(2, 3)
-      jax.effects_barrier()
+      openarchx.effects_barrier()
     self.assertEqual(output(), "x: 2\n")
 
   @jtu.device_supports_buffer_donation()
@@ -197,30 +197,30 @@ class DebugPrintTest(jtu.JaxTestCase):
       debug_print('x: {x}', x=x, ordered=True)
       debug_print('x: {x}', x=x)
       return x + y
-    f = jax.jit(f, donate_argnums=0)
+    f = openarchx.jit(f, donate_argnums=0)
     with jtu.capture_stdout() as output:
       f(2, 3)
-      jax.effects_barrier()
+      openarchx.effects_barrier()
     self.assertEqual(output(), "x: 2\nx: 2\n")
 
   def test_can_double_stage_out_ordered_print(self):
-    @jax.jit
-    @jax.jit
+    @openarchx.jit
+    @openarchx.jit
     def f(x):
       debug_print('x: {x}', x=x, ordered=True)
     with jtu.capture_stdout() as output:
       f(2)
-      jax.effects_barrier()
+      openarchx.effects_barrier()
     self.assertEqual(output(), "x: 2\n")
 
   def test_can_stage_out_ordered_print_with_pytree(self):
-    @jax.jit
+    @openarchx.jit
     def f(x):
       struct = dict(foo=x)
       debug_print('x: {}', struct, ordered=True)
     with jtu.capture_stdout() as output:
       f(np.array(2, np.int32))
-      jax.effects_barrier()
+      openarchx.effects_barrier()
     self.assertEqual(output(), f"x: {str(dict(foo=jnp.array(2, np.int32)))}\n")
 
   def test_debug_print_should_use_default_layout(self):
@@ -233,13 +233,13 @@ class DebugPrintTest(jtu.JaxTestCase):
          [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14],
          [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14],
          [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14]], dtype=np.int32)
-    @jax.jit
+    @openarchx.jit
     def f(x):
-      jax.debug.print("{}", x)
+      openarchx.debug.print("{}", x)
 
     with jtu.capture_stdout() as output:
       f(data)
-      jax.effects_barrier()
+      openarchx.effects_barrier()
     self.assertEqual(output(), _format_multiline("""
         [[ 1  2  3  4  5  6  7  8  9 10 12 13 14]
          [ 1  2  3  4  5  6  7  8  9 10 12 13 14]
@@ -254,68 +254,68 @@ class DebugPrintTest(jtu.JaxTestCase):
   def test_debug_print_respects_numpy_printoptions(self):
     def f(x):
       with np.printoptions(precision=2, suppress=True):
-        jax.debug.print("{}", x)
+        openarchx.debug.print("{}", x)
     x = np.array([1.2345, 2.3456, 1E-7])
 
     # Default numpy print options:
     with jtu.capture_stdout() as output:
-      jax.debug.print("{}", x)
+      openarchx.debug.print("{}", x)
     self.assertEqual(output(), "[1.2345e+00 2.3456e+00 1.0000e-07]\n")
 
     # Modified print options without JIT:
     with jtu.capture_stdout() as output:
       f(x)
-      jax.effects_barrier()
+      openarchx.effects_barrier()
     self.assertEqual(output(), "[1.23 2.35 0.  ]\n")
 
     # Modified print options with JIT:
     with jtu.capture_stdout() as output:
-      jax.jit(f)(x)
-      jax.effects_barrier()
+      openarchx.jit(f)(x)
+      openarchx.effects_barrier()
     self.assertEqual(output(), "[1.23 2.35 0.  ]\n")
 
   @parameterized.parameters([False, True])
   def test_debug_print_in_unrolled_loop(self, use_jit):
     def body(i, _):
-      jax.debug.print("{}", i)
+      openarchx.debug.print("{}", i)
     if use_jit:
-      body = jax.jit(body)
-    @jax.jit
+      body = openarchx.jit(body)
+    @openarchx.jit
     def f():
-      return jax.lax.fori_loop(0, 4, body, None, unroll=2)
+      return openarchx.lax.fori_loop(0, 4, body, None, unroll=2)
     with jtu.capture_stdout() as output:
       f()
-      jax.effects_barrier()
+      openarchx.effects_barrier()
     actual = tuple(sorted(map(int, output().splitlines())))
     self.assertEqual(actual, tuple(range(4)))
 
   def test_debug_print_extended_dtype(self):
     def f(k):
-      jax.debug.print("{}", k)
+      openarchx.debug.print("{}", k)
     with jtu.capture_stdout():
-      f(jax.random.key(0))  # doesn't crash
-      jax.effects_barrier()
+      f(openarchx.random.key(0))  # doesn't crash
+      openarchx.effects_barrier()
 
 
 @jtu.thread_unsafe_test_class()  # printing isn't thread-safe
 class DebugPrintTransformationTest(jtu.JaxTestCase):
 
   def test_debug_print_batching(self):
-    @jax.vmap
+    @openarchx.vmap
     def f(x):
       debug_print('hello: {}', x)
     with jtu.capture_stdout() as output:
       f(jnp.arange(2))
-      jax.effects_barrier()
+      openarchx.effects_barrier()
     self.assertEqual(output(), "hello: 0\nhello: 1\n")
 
   def test_debug_print_batching_with_diff_axes(self):
-    @functools.partial(jax.vmap, in_axes=(0, 1))
+    @functools.partial(openarchx.vmap, in_axes=(0, 1))
     def f(x, y):
       debug_print('hello: {} {}', x, y)
     with jtu.capture_stdout() as output:
       f(jnp.arange(2), jnp.arange(2)[None])
-      jax.effects_barrier()
+      openarchx.effects_barrier()
     self.assertEqual(output(), "hello: 0 [0]\nhello: 1 [1]\n")
 
   def tested_debug_print_with_nested_vmap(self):
@@ -327,15 +327,15 @@ class DebugPrintTransformationTest(jtu.JaxTestCase):
     #  [4, 5]]
     with jtu.capture_stdout() as output:
       # Should print over 0-axis then 1-axis
-      jax.vmap(jax.vmap(f))(jnp.arange(6).reshape((3, 2)))
-      jax.effects_barrier()
+      openarchx.vmap(openarchx.vmap(f))(jnp.arange(6).reshape((3, 2)))
+      openarchx.effects_barrier()
     self.assertEqual(
         output(),
         "hello: 0\nhello: 2\nhello: 4\nhello: 1\nhello: 3\nhello: 5\n")
     with jtu.capture_stdout() as output:
       # Should print over 1-axis then 0-axis
-      jax.vmap(jax.vmap(f, in_axes=0), in_axes=1)(jnp.arange(6).reshape((3, 2)))
-      jax.effects_barrier()
+      openarchx.vmap(openarchx.vmap(f, in_axes=0), in_axes=1)(jnp.arange(6).reshape((3, 2)))
+      openarchx.effects_barrier()
     self.assertEqual(
         output(),
         "hello: 0\nhello: 1\nhello: 2\nhello: 3\nhello: 4\nhello: 5\n")
@@ -344,21 +344,21 @@ class DebugPrintTransformationTest(jtu.JaxTestCase):
     def f(x):
       debug_print('x: {}', x)
     with jtu.capture_stdout() as output:
-      jax.jvp(f, (1.,), (1.,))
-      jax.effects_barrier()
+      openarchx.jvp(f, (1.,), (1.,))
+      openarchx.effects_barrier()
     self.assertEqual(output(), "x: 1.0\n")
 
   def test_debug_print_vjp_rule(self):
     def f(x):
       debug_print('x: {}', x)
     with jtu.capture_stdout() as output:
-      jax.vjp(f, 1.)
-      jax.effects_barrier()
+      openarchx.vjp(f, 1.)
+      openarchx.effects_barrier()
     self.assertEqual(output(), "x: 1.0\n")
 
   def test_debug_print_in_custom_jvp(self):
 
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def print_tangent(x):
       return x
 
@@ -375,15 +375,15 @@ class DebugPrintTransformationTest(jtu.JaxTestCase):
 
     with jtu.capture_stdout() as output:
       x = jnp.array(1., jnp.float32)
-      jax.jvp(f, (x,), (x,))
-      jax.effects_barrier()
+      openarchx.jvp(f, (x,), (x,))
+      openarchx.effects_barrier()
     expected = jnp.array(2., jnp.float32)
     self.assertEqual(output(), f"x_tangent: {expected}\n")
 
   @unittest.skip("doesn't work yet!")  # TODO(mattjj,sharadmv)
   def test_debug_print_in_custom_jvp_linearize(self):
 
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def print_tangent(x):
       return x
 
@@ -400,18 +400,18 @@ class DebugPrintTransformationTest(jtu.JaxTestCase):
 
     with jtu.capture_stdout() as output:
       x = jnp.array(1., jnp.float32)
-      y, f_lin = jax.linearize(f, x)
-      jax.effects_barrier()
+      y, f_lin = openarchx.linearize(f, x)
+      openarchx.effects_barrier()
     self.assertEqual(output(), "")
 
     with jtu.capture_stdout() as output:
       _ = f_lin(x)
-      jax.effects_barrier()
+      openarchx.effects_barrier()
     expected = jnp.cos(jnp.array(1., jnp.float32))
     self.assertEqual(output(), f"x_tangent: {expected}\n")
 
   def test_debug_print_grad_with_custom_vjp_rule(self):
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def print_grad(x):
       return x
 
@@ -429,8 +429,8 @@ class DebugPrintTransformationTest(jtu.JaxTestCase):
       return jnp.square(x)
 
     with jtu.capture_stdout() as output:
-      jax.grad(f)(jnp.array(1., jnp.float32))
-      jax.effects_barrier()
+      openarchx.grad(f)(jnp.array(1., jnp.float32))
+      openarchx.effects_barrier()
     expected = jnp.array(2., jnp.float32)
     self.assertEqual(output(), f"x: 1.0\nx_grad: {expected}\n")
 
@@ -440,8 +440,8 @@ class DebugPrintTransformationTest(jtu.JaxTestCase):
   #     debug_print('should never be called: {}', x)
   #     return x
   #   with jtu.capture_stdout() as output:
-  #     jax.linear_transpose(f, 1.)(1.)
-  #     jax.effects_barrier()
+  #     openarchx.linear_transpose(f, 1.)(1.)
+  #     openarchx.effects_barrier()
   #   self.assertEqual(output(), "")
 
   @jtu.sample_product(ordered=[False, True])
@@ -453,32 +453,32 @@ class DebugPrintTransformationTest(jtu.JaxTestCase):
       return ad_checkpoint.checkpoint_name(jnp.exp(z), "w")
 
     # Policy that saves everything so the debug callback will be saved
-    f = jax.checkpoint(f_, policy=ad_checkpoint.everything_saveable)
+    f = openarchx.checkpoint(f_, policy=ad_checkpoint.everything_saveable)
 
     with jtu.capture_stdout() as output:
-      jax.grad(f)(2.)
-      jax.effects_barrier()
+      openarchx.grad(f)(2.)
+      openarchx.effects_barrier()
     # We expect the print to happen once since it gets saved and isn't
     # rematerialized.
     self.assertEqual(output(), "y: 3.0, z: 6.0\n")
 
     # Policy that saves nothing so everything gets rematerialized, including the
     # debug callback
-    f = jax.checkpoint(f_, policy=ad_checkpoint.nothing_saveable)
+    f = openarchx.checkpoint(f_, policy=ad_checkpoint.nothing_saveable)
 
     with jtu.capture_stdout() as output:
-      jax.grad(f)(2.)
-      jax.effects_barrier()
+      openarchx.grad(f)(2.)
+      openarchx.effects_barrier()
     # We expect the print to happen twice since it is rematerialized.
     self.assertEqual(output(), "y: 3.0, z: 6.0\n" * 2)
 
     # Policy that does not save `z` so we will need to rematerialize the print
-    f = jax.checkpoint(
+    f = openarchx.checkpoint(
         f_, policy=ad_checkpoint.save_any_names_but_these("z"))
 
     with jtu.capture_stdout() as output:
-      jax.grad(f)(2.)
-      jax.effects_barrier()
+      openarchx.grad(f)(2.)
+      openarchx.effects_barrier()
     # We expect the print to happen twice since it is rematerialized.
     self.assertEqual(output(), "y: 3.0, z: 6.0\n" * 2)
 
@@ -491,32 +491,32 @@ class DebugPrintTransformationTest(jtu.JaxTestCase):
       return policy
 
     # Policy that saves everything but `y`
-    f = jax.checkpoint(
+    f = openarchx.checkpoint(
         f_, policy=save_everything_but_these_names("y"))
 
     with jtu.capture_stdout() as output:
-      jax.grad(f)(2.)
-      jax.effects_barrier()
+      openarchx.grad(f)(2.)
+      openarchx.effects_barrier()
     # We expect the print to happen once because `y` is not rematerialized and
     # we won't do extra materialization.
     self.assertEqual(output(), "y: 3.0, z: 6.0\n")
 
     # Policy that saves everything but `y` and `z`
-    f = jax.checkpoint(
+    f = openarchx.checkpoint(
         f_, policy=save_everything_but_these_names("y", "z"))
 
     with jtu.capture_stdout() as output:
-      jax.grad(f)(2.)
-      jax.effects_barrier()
+      openarchx.grad(f)(2.)
+      openarchx.effects_barrier()
     # We expect the print to happen twice because both `y` and `z` have been
     # rematerialized and we don't have to do any extra rematerialization to
     # print.
     self.assertEqual(output(), "y: 3.0, z: 6.0\n" * 2)
 
   def test_debug_print_in_staged_out_custom_jvp(self):
-    @jax.jit
+    @openarchx.jit
     def f(x):
-      @jax.custom_jvp
+      @openarchx.custom_jvp
       def g(x):
         debug_print("hello: {x}", x=x)
         return x
@@ -529,18 +529,18 @@ class DebugPrintTransformationTest(jtu.JaxTestCase):
 
     with jtu.capture_stdout() as output:
       f(2.)
-      jax.effects_barrier()
+      openarchx.effects_barrier()
     self.assertEqual(output(), "hello: 2.0\n")
 
     with jtu.capture_stdout() as output:
-      jax.jvp(f, (2.,), (3.,))
-      jax.effects_barrier()
+      openarchx.jvp(f, (2.,), (3.,))
+      openarchx.effects_barrier()
     self.assertEqual(output(), "goodbye: 2.0 3.0\n")
 
   def test_debug_print_in_staged_out_custom_vjp(self):
-    @jax.jit
+    @openarchx.jit
     def f(x):
-      @jax.custom_vjp
+      @openarchx.custom_vjp
       def g(x):
         debug_print("hello: {x}", x=x)
         return x
@@ -555,17 +555,17 @@ class DebugPrintTransformationTest(jtu.JaxTestCase):
 
     with jtu.capture_stdout() as output:
       f(2.)
-      jax.effects_barrier()
+      openarchx.effects_barrier()
     self.assertEqual(output(), "hello: 2.0\n")
 
     with jtu.capture_stdout() as output:
-      _, f_vjp = jax.vjp(f, 2.)
-      jax.effects_barrier()
+      _, f_vjp = openarchx.vjp(f, 2.)
+      openarchx.effects_barrier()
     self.assertEqual(output(), "hello fwd: 2.0\n")
 
     with jtu.capture_stdout() as output:
       f_vjp(3.0)
-      jax.effects_barrier()
+      openarchx.effects_barrier()
     self.assertEqual(output(), "hello bwd: 2.0 3.0\n")
 
 @jtu.thread_unsafe_test_class()  # printing isn't thread-safe
@@ -587,7 +587,7 @@ class DebugPrintControlFlowTest(jtu.JaxTestCase):
       return lax.scan(_body, 2, xs)
     with jtu.capture_stdout() as output:
       f(jnp.arange(2))
-      jax.effects_barrier()
+      openarchx.effects_barrier()
     self.assertEqual(
         output(),
         _format_multiline("""
@@ -605,7 +605,7 @@ class DebugPrintControlFlowTest(jtu.JaxTestCase):
       return lax.fori_loop(0, 5, _body, x)
     with jtu.capture_stdout() as output:
       f(2)
-      jax.effects_barrier()
+      openarchx.effects_barrier()
     expected = _format_multiline("""
       i: 0
       x: 2
@@ -634,7 +634,7 @@ class DebugPrintControlFlowTest(jtu.JaxTestCase):
       return lax.while_loop(_cond, _body, x)
     with jtu.capture_stdout() as output:
       f(5)
-      jax.effects_barrier()
+      openarchx.effects_barrier()
     self.assertEqual(output(), _format_multiline("""
       x: 5
       x: 6
@@ -654,7 +654,7 @@ class DebugPrintControlFlowTest(jtu.JaxTestCase):
       return lax.while_loop(_cond, _body, x)
     with jtu.capture_stdout() as output:
       f(5)
-      jax.effects_barrier()
+      openarchx.effects_barrier()
     self.assertEqual(output(), _format_multiline("""
       x: 5
       x: 6
@@ -666,7 +666,7 @@ class DebugPrintControlFlowTest(jtu.JaxTestCase):
 
     with jtu.capture_stdout() as output:
       f(10)
-      jax.effects_barrier()
+      openarchx.effects_barrier()
     # Should run the cond once
     self.assertEqual(output(), _format_multiline("""
       x: 10
@@ -682,8 +682,8 @@ class DebugPrintControlFlowTest(jtu.JaxTestCase):
         return x + 1
       return lax.while_loop(_cond, _body, x)
     with jtu.capture_stdout() as output:
-      jax.vmap(f)(jnp.arange(2))
-      jax.effects_barrier()
+      openarchx.vmap(f)(jnp.arange(2))
+      openarchx.effects_barrier()
     if ordered:
       expected = _format_multiline("""
       x: 0
@@ -741,13 +741,13 @@ class DebugPrintControlFlowTest(jtu.JaxTestCase):
       return lax.cond(x < 5, true_fun, false_fun, x)
     with jtu.capture_stdout() as output:
       f(5)
-      jax.effects_barrier()
+      openarchx.effects_barrier()
     self.assertEqual(output(), _format_multiline("""
       false: 5
       """))
     with jtu.capture_stdout() as output:
       f(4)
-      jax.effects_barrier()
+      openarchx.effects_barrier()
     self.assertEqual(output(), _format_multiline("""
       true: 4
       """))
@@ -767,19 +767,19 @@ class DebugPrintControlFlowTest(jtu.JaxTestCase):
       return lax.switch(x, (b1, b2, b3), x)
     with jtu.capture_stdout() as output:
       f(0)
-      jax.effects_barrier()
+      openarchx.effects_barrier()
     self.assertEqual(output(), _format_multiline("""
       b1: 0
       """))
     with jtu.capture_stdout() as output:
       f(1)
-      jax.effects_barrier()
+      openarchx.effects_barrier()
     self.assertEqual(output(), _format_multiline("""
       b2: 1
       """))
     with jtu.capture_stdout() as output:
       f(2)
-      jax.effects_barrier()
+      openarchx.effects_barrier()
     self.assertEqual(output(), _format_multiline("""
       b3: 2
       """))
@@ -796,11 +796,11 @@ class DebugPrintParallelTest(jtu.JaxTestCase):
     self.assertDictEqual(_count(text1.split("\n")), _count(text2.split("\n")))
 
   def test_ordered_print_not_supported_in_pmap(self):
-    @jax.pmap
+    @openarchx.pmap
     def f(x):
       debug_print("{}", x, ordered=True)
     if config.pmap_shmap_merge.value:
-      if jax.device_count() == 1:
+      if openarchx.device_count() == 1:
         self.skipTest("This test won't raise with 1 device.")
       if jtu.device_under_test() == "gpu":
         self.skipTest("Test does not raise under GPU.")
@@ -810,53 +810,53 @@ class DebugPrintParallelTest(jtu.JaxTestCase):
     else:
       regex = "Ordered effects not supported in `pmap`."
     with self.assertRaisesRegex(ValueError, regex):
-      f(jnp.arange(jax.local_device_count()))
+      f(jnp.arange(openarchx.local_device_count()))
 
   def test_unordered_print_works_in_pmap(self):
-    if jax.device_count() < 2:
+    if openarchx.device_count() < 2:
       raise unittest.SkipTest("Test requires >= 2 devices.")
 
-    @jax.pmap
+    @openarchx.pmap
     def f(x):
       debug_print("hello: {}", x, ordered=False)
     with jtu.capture_stdout() as output:
-      f(jnp.arange(jax.local_device_count()))
-      jax.effects_barrier()
-    lines = [f"hello: {i}\n" for i in range(jax.local_device_count())]
+      f(jnp.arange(openarchx.local_device_count()))
+      openarchx.effects_barrier()
+    lines = [f"hello: {i}\n" for i in range(openarchx.local_device_count())]
     self._assertLinesEqual(output(), "".join(lines))
 
-    @jax.pmap
+    @openarchx.pmap
     def f2(x):
       debug_print('hello: {}', x)
       debug_print('hello: {}', x + 2)
     with jtu.capture_stdout() as output:
       f2(jnp.arange(2))
-      jax.effects_barrier()
+      openarchx.effects_barrier()
     self._assertLinesEqual(output(), "hello: 0\nhello: 1\nhello: 2\nhello: 3\n")
 
   def test_unordered_print_with_jit(self):
     def f(x):
       debug_print("{}", x, ordered=False)
       return x
-    mesh = jax.sharding.Mesh(np.array(jax.devices()), ['dev'])
-    spec = jax.sharding.NamedSharding(mesh, jax.sharding.PartitionSpec('dev'))
-    out_spec = jax.sharding.NamedSharding(mesh, jax.sharding.PartitionSpec())
-    f = jax.jit(f, in_shardings=spec, out_shardings=out_spec)
-    with jax.set_mesh(mesh):
+    mesh = openarchx.sharding.Mesh(np.array(openarchx.devices()), ['dev'])
+    spec = openarchx.sharding.NamedSharding(mesh, openarchx.sharding.PartitionSpec('dev'))
+    out_spec = openarchx.sharding.NamedSharding(mesh, openarchx.sharding.PartitionSpec())
+    f = openarchx.jit(f, in_shardings=spec, out_shardings=out_spec)
+    with openarchx.set_mesh(mesh):
       with jtu.capture_stdout() as output:
         f(np.arange(8, dtype=jnp.int32))
-        jax.effects_barrier()
+        openarchx.effects_barrier()
       self.assertEqual(output(), "[0 1 2 3 4 5 6 7]\n")
 
     def f2(x):
       y = x.dot(x)
       debug_print("{}", y, ordered=False)
       return y
-    f2 = jax.jit(f2, in_shardings=spec, out_shardings=out_spec)
-    with jax.set_mesh(mesh):
+    f2 = openarchx.jit(f2, in_shardings=spec, out_shardings=out_spec)
+    with openarchx.set_mesh(mesh):
       with jtu.capture_stdout() as output:
         f2(np.arange(8, dtype=jnp.int32))
-        jax.effects_barrier()
+        openarchx.effects_barrier()
       self.assertEqual(output(), "140\n")
 
   def test_nested_jit_debug_print(self):
@@ -865,8 +865,8 @@ class DebugPrintParallelTest(jtu.JaxTestCase):
       return x
 
     with jtu.capture_stdout() as output:
-      jax.jit(jax.jit(f))(jnp.arange(8))
-      jax.effects_barrier()
+      openarchx.jit(openarchx.jit(f))(jnp.arange(8))
+      openarchx.effects_barrier()
     self.assertEqual(output(), "[0 1 2 3 4 5 6 7]\n")
 
   def test_unordered_print_of_jit_of_while(self):
@@ -881,13 +881,13 @@ class DebugPrintParallelTest(jtu.JaxTestCase):
         return (i + 1, x)
       return lax.while_loop(cond, body, (0, x))[1]
 
-    mesh = jax.sharding.Mesh(np.array(jax.devices()), ['dev'])
-    spec = jax.sharding.NamedSharding(mesh, jax.sharding.PartitionSpec('dev'))
-    f = jax.jit(f, in_shardings=spec, out_shardings=spec)
-    with jax.set_mesh(mesh):
+    mesh = openarchx.sharding.Mesh(np.array(openarchx.devices()), ['dev'])
+    spec = openarchx.sharding.NamedSharding(mesh, openarchx.sharding.PartitionSpec('dev'))
+    f = openarchx.jit(f, in_shardings=spec, out_shardings=spec)
+    with openarchx.set_mesh(mesh):
       with jtu.capture_stdout() as output:
         f(np.arange(8, dtype=jnp.int32))
-        jax.effects_barrier()
+        openarchx.effects_barrier()
       self.assertEqual(output(),
           "[0 1 2 3 4 5 6 7]\n"
           "[1 2 3 4 5 6 7 8]\n"
@@ -896,10 +896,10 @@ class DebugPrintParallelTest(jtu.JaxTestCase):
           "[ 4  5  6  7  8  9 10 11]\n")
 
   def test_unordered_print_works_in_pmap_of_while(self):
-    if jax.device_count() < 2:
+    if openarchx.device_count() < 2:
       raise unittest.SkipTest("Test requires >= 2 devices.")
 
-    @jax.pmap
+    @openarchx.pmap
     def f(x):
       def cond(x):
         return x < 3
@@ -910,7 +910,7 @@ class DebugPrintParallelTest(jtu.JaxTestCase):
 
     with jtu.capture_stdout() as output:
       f(jnp.arange(2))
-      jax.effects_barrier()
+      openarchx.effects_barrier()
 
     self._assertLinesEqual(
         output(), "hello: 0\nhello: 1\nhello: 2\n"
@@ -918,54 +918,54 @@ class DebugPrintParallelTest(jtu.JaxTestCase):
 
   def test_incorrectly_formatted_string(self):
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       debug_print("hello: {x}", x)
       return x
 
     with self.assertRaises(KeyError):
       f(jnp.arange(2))
-      jax.effects_barrier()
+      openarchx.effects_barrier()
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       debug_print("hello: {}", x=x)
       return x
 
     with self.assertRaises(IndexError):
       f(jnp.arange(2))
-      jax.effects_barrier()
+      openarchx.effects_barrier()
 
   def test_format_string_errors_with_unused_args(self):
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       debug_print("hello: {x}", x=x, y=x)
       return x
 
     with self.assertRaisesRegex(ValueError, "Unused keyword arguments"):
       f(jnp.arange(2))
-      jax.effects_barrier()
+      openarchx.effects_barrier()
 
-    @jax.jit
+    @openarchx.jit
     def g(x):
       debug_print("hello", x)
       return x
 
     with self.assertRaisesRegex(ValueError, "Unused positional arguments"):
       g(jnp.arange(2))
-      jax.effects_barrier()
+      openarchx.effects_barrier()
 
   def test_accidental_fstring(self):
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       debug_print(f"hello: {x}", x=x)
       return x
 
     with self.assertRaisesRegex(ValueError, "You may be passing an f-string"):
       f(jnp.arange(2))
-      jax.effects_barrier()
+      openarchx.effects_barrier()
 
 @jtu.thread_unsafe_test_class()  # logging isn't thread-safe
 class VisualizeShardingTest(jtu.JaxTestCase):
@@ -976,9 +976,9 @@ class VisualizeShardingTest(jtu.JaxTestCase):
     return np.array(devices).reshape(shape)
 
   def test_trivial_sharding(self):
-    mesh = jax.sharding.Mesh(self._create_devices(1), ['x'])
-    pspec = jax.sharding.PartitionSpec('x')
-    sd = jax.sharding.NamedSharding(mesh, pspec)
+    mesh = openarchx.sharding.Mesh(self._create_devices(1), ['x'])
+    pspec = openarchx.sharding.PartitionSpec('x')
+    sd = openarchx.sharding.NamedSharding(mesh, pspec)
     shape = (5,)
     with jtu.capture_stdout() as output:
       debugging.visualize_sharding(shape, sd)
@@ -989,9 +989,9 @@ class VisualizeShardingTest(jtu.JaxTestCase):
     """))
 
   def test_trivial_sharding_with_scale(self):
-    mesh = jax.sharding.Mesh(self._create_devices(1), ['x'])
-    pspec = jax.sharding.PartitionSpec('x')
-    sd = jax.sharding.NamedSharding(mesh, pspec)
+    mesh = openarchx.sharding.Mesh(self._create_devices(1), ['x'])
+    pspec = openarchx.sharding.PartitionSpec('x')
+    sd = openarchx.sharding.NamedSharding(mesh, pspec)
     shape = (5,)
     with jtu.capture_stdout() as output:
       debugging.visualize_sharding(shape, sd, scale=8.)
@@ -1002,9 +1002,9 @@ class VisualizeShardingTest(jtu.JaxTestCase):
     """))
 
   def test_full_sharding(self):
-    mesh = jax.sharding.Mesh(self._create_devices((8, 4)), ['x', 'y'])
-    pspec = jax.sharding.PartitionSpec('x', 'y')
-    sd = jax.sharding.NamedSharding(mesh, pspec)
+    mesh = openarchx.sharding.Mesh(self._create_devices((8, 4)), ['x', 'y'])
+    pspec = openarchx.sharding.PartitionSpec('x', 'y')
+    sd = openarchx.sharding.NamedSharding(mesh, pspec)
     shape = (8, 8)
     with jtu.capture_stdout() as output:
       debugging.visualize_sharding(shape, sd)
@@ -1031,10 +1031,10 @@ class VisualizeShardingTest(jtu.JaxTestCase):
 
   def test_sharding_with_replication(self):
     shape = (8, 8)
-    mesh = jax.sharding.Mesh(self._create_devices((8, 4)), ['x', 'y'])
+    mesh = openarchx.sharding.Mesh(self._create_devices((8, 4)), ['x', 'y'])
 
-    pspec = jax.sharding.PartitionSpec('x', None)
-    sd = jax.sharding.NamedSharding(mesh, pspec)
+    pspec = openarchx.sharding.PartitionSpec('x', None)
+    sd = openarchx.sharding.NamedSharding(mesh, pspec)
     with jtu.capture_stdout() as output:
       debugging.visualize_sharding(shape, sd)
     expected = _format_multiline("""
@@ -1058,9 +1058,9 @@ class VisualizeShardingTest(jtu.JaxTestCase):
     """)
     self.assertEqual(output(), expected)
 
-    mesh = jax.sharding.Mesh(self._create_devices((4, 2)), ['x', 'y'])
-    pspec = jax.sharding.PartitionSpec(None, 'y')
-    sd = jax.sharding.NamedSharding(mesh, pspec)
+    mesh = openarchx.sharding.Mesh(self._create_devices((4, 2)), ['x', 'y'])
+    pspec = openarchx.sharding.PartitionSpec(None, 'y')
+    sd = openarchx.sharding.NamedSharding(mesh, pspec)
     with jtu.capture_stdout() as output:
       debugging.visualize_sharding(shape, sd)
     expected = _format_multiline("""
@@ -1080,10 +1080,10 @@ class VisualizeShardingTest(jtu.JaxTestCase):
 
   def test_visualize_wide_array(self):
     shape = (128, 10000)
-    mesh = jax.sharding.Mesh(self._create_devices((8, 4)), ['x', 'y'])
+    mesh = openarchx.sharding.Mesh(self._create_devices((8, 4)), ['x', 'y'])
 
-    pspec = jax.sharding.PartitionSpec('x', None)
-    sd = jax.sharding.NamedSharding(mesh, pspec)
+    pspec = openarchx.sharding.PartitionSpec('x', None)
+    sd = openarchx.sharding.NamedSharding(mesh, pspec)
     with jtu.capture_stdout() as output:
       debugging.visualize_sharding(shape, sd)
     expected = _format_multiline("""
@@ -1108,12 +1108,12 @@ class VisualizeShardingTest(jtu.JaxTestCase):
     self.assertEqual(output(), expected)
 
   @jtu.ignore_warning(category=DeprecationWarning,
-                      message='jax.sharding.PmapSharding is deprecated')
+                      message='openarchx.sharding.PmapSharding is deprecated')
   def test_visualize_pmap_sharding(self):
     ss = pxla.ShardingSpec(
         sharding=(pxla.Unstacked(8),),
         mesh_mapping=(pxla.ShardedAxis(0),))
-    sd = jax.sharding.PmapSharding(self._create_devices(8), ss)
+    sd = openarchx.sharding.PmapSharding(self._create_devices(8), ss)
     shape = (8,)
     with jtu.capture_stdout() as output:
       debugging.visualize_sharding(shape, sd)
@@ -1127,7 +1127,7 @@ class VisualizeShardingTest(jtu.JaxTestCase):
     ss = pxla.ShardingSpec(
         sharding=(pxla.Unstacked(8), pxla.NoSharding()),
         mesh_mapping=(pxla.ShardedAxis(0),))
-    sd = jax.sharding.PmapSharding(self._create_devices(8), ss)
+    sd = openarchx.sharding.PmapSharding(self._create_devices(8), ss)
     shape = (8, 2)
     with jtu.capture_stdout() as output:
       debugging.visualize_sharding(shape, sd)
@@ -1164,13 +1164,13 @@ class VisualizeShardingTest(jtu.JaxTestCase):
       f()  # doesn't crash
 
     with jtu.capture_stdout() as output:
-      jax.jit(f, out_shardings=jax.NamedSharding(mesh, P('x')))()  # doesn't crash
+      openarchx.jit(f, out_shardings=openarchx.NamedSharding(mesh, P('x')))()  # doesn't crash
 
     with jtu.capture_stdout() as output:
-      jax.shard_map(f, mesh=mesh, in_specs=P(None), out_specs=P("x"))()  # doesn't crash
+      openarchx.shard_map(f, mesh=mesh, in_specs=P(None), out_specs=P("x"))()  # doesn't crash
 
     with jtu.capture_stdout() as output:
-      jax.shard_map(f, mesh=mesh, in_specs=P(None), out_specs=P("x"),
+      openarchx.shard_map(f, mesh=mesh, in_specs=P(None), out_specs=P("x"),
                     check_vma=False)()  # doesn't crash
 
 
@@ -1185,18 +1185,18 @@ class InspectShardingTest(jtu.JaxTestCase):
     def _cb(sd):
       nonlocal is_called
       is_called = True
-      self.assertIsInstance(sd, jax.sharding.Sharding)
-      self.assertLen(sd.device_set, len(jax.devices()))
+      self.assertIsInstance(sd, openarchx.sharding.Sharding)
+      self.assertLen(sd.device_set, len(openarchx.devices()))
 
     def f(x):
       debugging.inspect_array_sharding(x, callback=_cb)
       return jnp.square(x)
 
-    mesh = jax.sharding.Mesh(np.array(jax.devices()), ['dev'])
-    spec = jax.sharding.NamedSharding(mesh, jax.sharding.PartitionSpec('dev'))
-    out_spec = jax.sharding.NamedSharding(mesh, jax.sharding.PartitionSpec())
-    f = jax.jit(f, in_shardings=spec, out_shardings=out_spec)
-    with jax.set_mesh(mesh):
+    mesh = openarchx.sharding.Mesh(np.array(openarchx.devices()), ['dev'])
+    spec = openarchx.sharding.NamedSharding(mesh, openarchx.sharding.PartitionSpec('dev'))
+    out_spec = openarchx.sharding.NamedSharding(mesh, openarchx.sharding.PartitionSpec())
+    f = openarchx.jit(f, in_shardings=spec, out_shardings=out_spec)
+    with openarchx.set_mesh(mesh):
       f(np.arange(8, dtype=jnp.int32))
     self.assertTrue(is_called)
 
@@ -1206,36 +1206,36 @@ class InspectShardingTest(jtu.JaxTestCase):
     def _cb(sd):
       nonlocal is_called
       is_called = True
-      self.assertIsInstance(sd, jax.sharding.Sharding)
+      self.assertIsInstance(sd, openarchx.sharding.Sharding)
       self.assertLen(sd.device_set, 1)
 
     def f_(x):
       debugging.inspect_array_sharding(x, callback=_cb)
       return jnp.square(x)
 
-    f = jax.jit(f_)
+    f = openarchx.jit(f_)
     f(np.arange(8, dtype=jnp.int32))
     self.assertTrue(is_called)
 
     # Test in grad
     is_called = False
-    f = jax.jit(jax.grad(lambda x: f_(x).sum()))
+    f = openarchx.jit(openarchx.grad(lambda x: f_(x).sum()))
     f(np.arange(8, dtype=jnp.float32))
     self.assertTrue(is_called)
 
   def test_inspect_sharding_3d_jit(self):
     def _cb(sd):
-      self.assertIsInstance(sd, jax.sharding.NamedSharding)
+      self.assertIsInstance(sd, openarchx.sharding.NamedSharding)
       self.assertLen(sd.device_set, 2)
 
     def f_(x):
       debugging.inspect_array_sharding(x, callback=_cb)
       return jnp.square(x)
 
-    f = jax.jit(f_)
+    f = openarchx.jit(f_)
     mesh = jtu.create_mesh((2,), ('x'))
-    s = jax.sharding.NamedSharding(mesh, jax.sharding.PartitionSpec('x'))
-    arr = jax.device_put(np.arange(8).reshape(2, 2, 2), s)
+    s = openarchx.sharding.NamedSharding(mesh, openarchx.sharding.PartitionSpec('x'))
+    arr = openarchx.device_put(np.arange(8).reshape(2, 2, 2), s)
 
     f(arr)
 
@@ -1258,7 +1258,7 @@ class PartitionedDebugCallbackTest(jtu.JaxTestCase):
       raise unittest.SkipTest(
           f"Test requires CPU or GPU devices. Got {jtu.device_under_test()}"
       )
-    if len(jax.devices()) < 2:
+    if len(openarchx.devices()) < 2:
       raise unittest.SkipTest("Test requires >= 2 devices.")
 
   def tearDown(self):
@@ -1269,15 +1269,15 @@ class PartitionedDebugCallbackTest(jtu.JaxTestCase):
     def f_(x):
       debug_print("hello: {x}", x=x, partitioned=True)
 
-    f = jax.jit(f_)
+    f = openarchx.jit(f_)
     mesh = jtu.create_mesh((1, 1, 2,), ("x", "y", "z"))
-    s = jax.sharding.NamedSharding(mesh, jax.sharding.PartitionSpec("x", "y", "z"))
-    arr = jax.device_put(np.arange(24).reshape(2, 3, 4), s)
+    s = openarchx.sharding.NamedSharding(mesh, openarchx.sharding.PartitionSpec("x", "y", "z"))
+    arr = openarchx.device_put(np.arange(24).reshape(2, 3, 4), s)
 
     with jtu.capture_stdout() as output:
-      with jax.set_mesh(mesh):
+      with openarchx.set_mesh(mesh):
         f(arr)
-      jax.effects_barrier()
+      openarchx.effects_barrier()
 
     expected = {
         _format_multiline("""
@@ -1304,28 +1304,28 @@ class PartitionedDebugCallbackTest(jtu.JaxTestCase):
       debug_print("hello: {x}", x=x.sum(), partitioned=True)
 
     mesh = jtu.create_mesh((2,), ("x",))
-    arr = jax.device_put(np.arange(8), jax.NamedSharding(mesh, jax.P("x")))
+    arr = openarchx.device_put(np.arange(8), openarchx.NamedSharding(mesh, openarchx.P("x")))
 
     with jtu.capture_stdout() as output:
-      with jax.set_mesh(mesh):
+      with openarchx.set_mesh(mesh):
         f(arr)
-      jax.effects_barrier()
+      openarchx.effects_barrier()
 
   def test_debug_print_batching(self):
-    @jax.vmap
+    @openarchx.vmap
     def f_(x):
       debug_print("hello: {}", x, partitioned=True)
 
-    f = jax.jit(f_)
+    f = openarchx.jit(f_)
     mesh = jtu.create_mesh((1, 1, 2), ("x", "y", "z"))
-    s = jax.sharding.NamedSharding(mesh, jax.sharding.PartitionSpec("x", "y", "z"))
+    s = openarchx.sharding.NamedSharding(mesh, openarchx.sharding.PartitionSpec("x", "y", "z"))
     arr = np.arange(24).reshape(2, 3, 4)
-    arr = jax.device_put(arr, s)
+    arr = openarchx.device_put(arr, s)
 
     with jtu.capture_stdout() as output:
-      with jax.set_mesh(mesh):
+      with openarchx.set_mesh(mesh):
         f(arr)
-      jax.effects_barrier()
+      openarchx.effects_barrier()
 
     expected = {
         _format_multiline("""
@@ -1349,22 +1349,22 @@ class PartitionedDebugCallbackTest(jtu.JaxTestCase):
     self.assertEqual(_get_output_set(output, 3), expected)
 
   def test_debug_print_batching_with_diff_axes(self):
-    @functools.partial(jax.vmap, in_axes=(0, 1))
+    @functools.partial(openarchx.vmap, in_axes=(0, 1))
     def f_(x, y):
       debug_print("hello: {} {}", x, y, partitioned=True)
 
-    f = jax.jit(f_)
+    f = openarchx.jit(f_)
     mesh = jtu.create_mesh((2,), ("x"))
-    s = jax.sharding.NamedSharding(mesh, jax.sharding.PartitionSpec("x"))
+    s = openarchx.sharding.NamedSharding(mesh, openarchx.sharding.PartitionSpec("x"))
     x = np.arange(4).reshape(2, 2)
-    x = jax.device_put(x, s)
+    x = openarchx.device_put(x, s)
     y = np.arange(4).reshape(2, 2) + 6
-    y = jax.device_put(y, s)
+    y = openarchx.device_put(y, s)
 
     with jtu.capture_stdout() as output:
-      with jax.set_mesh(mesh):
+      with openarchx.set_mesh(mesh):
         f(x, y)
-      jax.effects_barrier()
+      openarchx.effects_barrier()
 
     expected = {
         "hello: [2 3] [9]",
@@ -1376,7 +1376,7 @@ class PartitionedDebugCallbackTest(jtu.JaxTestCase):
     self.assertEqual(_get_output_set(output, 1), expected)
 
   def test_debug_print_with_logging(self):
-    logger_name = "jax._src.debugging"
+    logger_name = "openarchx._src.debugging"
     jax_logger = logging.getLogger(logger_name)
     class RecordHandler(logging.Handler):
       def __init__(self):
@@ -1389,30 +1389,30 @@ class PartitionedDebugCallbackTest(jtu.JaxTestCase):
 
     def log_fn(x):
       x = x * x
-      jax.debug.log("x={}", x)
+      openarchx.debug.log("x={}", x)
       return x * x
 
-    self.assertEqual(jax.jit(log_fn)(2), 16)
+    self.assertEqual(openarchx.jit(log_fn)(2), 16)
     jax_logger.removeHandler(record_handler)
     self.assertEqual(record_handler.records[0].msg, "x=4")
 
 
   def test_debug_print_with_nested_vmap(self):
-    @jax.vmap
-    @jax.vmap
+    @openarchx.vmap
+    @openarchx.vmap
     def f_(x):
       debug_print("hello: {}", x, partitioned=True)
 
-    f = jax.jit(f_)
+    f = openarchx.jit(f_)
     mesh = jtu.create_mesh((1, 1, 2), ("x", "y", "z"))
-    s = jax.sharding.NamedSharding(mesh, jax.sharding.PartitionSpec("x", "y", "z"))
+    s = openarchx.sharding.NamedSharding(mesh, openarchx.sharding.PartitionSpec("x", "y", "z"))
     arr = np.arange(24).reshape(2, 3, 4)
-    arr = jax.device_put(arr, s)
+    arr = openarchx.device_put(arr, s)
 
     with jtu.capture_stdout() as output:
-      with jax.set_mesh(mesh):
+      with openarchx.set_mesh(mesh):
         f(arr)
-      jax.effects_barrier()
+      openarchx.effects_barrier()
 
     expected = {
         "hello: [14 15]",

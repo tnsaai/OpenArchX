@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors.
+# Copyright 2025 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -22,14 +22,14 @@ import io
 import math
 import unittest
 
-import jax
-from jax import numpy as jnp
-from jax._src import array
-from jax._src import debugging
-from jax._src import pjit
-from jax._src import test_multiprocess as jt_multiprocess
-from jax._src import test_util as jtu
-from jax.sharding import PartitionSpec as P
+import openarchx
+from openarchx import numpy as jnp
+from openarchx._src import array
+from openarchx._src import debugging
+from openarchx._src import pjit
+from openarchx._src import test_multiprocess as jt_multiprocess
+from openarchx._src import test_util as jtu
+from openarchx.sharding import PartitionSpec as P
 import numpy as np
 
 X_SIZE = 2
@@ -40,7 +40,7 @@ ALL_AXES = ("x", "y", "chips")
 
 def sorted_devices():
   devices = sorted(
-      jax.devices(), key=lambda d: (d.host_id, getattr(d, "core_on_chip", 0))
+      openarchx.devices(), key=lambda d: (d.host_id, getattr(d, "core_on_chip", 0))
   )
   if len(devices) != 8:
     raise unittest.SkipTest("Test assumes that it runs on a TPU donut")
@@ -51,7 +51,7 @@ def sorted_devices():
 def use_default_mesh():
   devices = sorted_devices()
   mesh_devices = np.array(devices).reshape((X_SIZE, Y_SIZE, CHIPS_SIZE))
-  with jax.sharding.Mesh(mesh_devices, ("x", "y", "chips")):
+  with openarchx.sharding.Mesh(mesh_devices, ("x", "y", "chips")):
     yield
 
 
@@ -68,7 +68,7 @@ def create_2d_non_contiguous_mesh():
   #   1 0
   #   2 3
   #   3 2
-  return jax.sharding.Mesh(device_mesh, ("x", "y"))
+  return openarchx.sharding.Mesh(device_mesh, ("x", "y"))
 
 
 def create_2d_non_contiguous_mesh2():
@@ -84,7 +84,7 @@ def create_2d_non_contiguous_mesh2():
   #   0 1
   #   2 3
   #   2 3
-  return jax.sharding.Mesh(device_mesh, ("x", "y"))
+  return openarchx.sharding.Mesh(device_mesh, ("x", "y"))
 
 
 # TODO(apaszke): Test with mesh that has host-tiled axes (especially nesting!)
@@ -96,17 +96,17 @@ class PJitTestMultiHost(jt_multiprocess.MultiProcessTest):
     # the local mesh and so should be accepted.
     mesh = jtu.create_mesh((4, 2), ("x", "y"))
     elems_per_host = 4
-    x = jnp.arange(elems_per_host) + jax.process_index() * elems_per_host
-    iar = jax.sharding.PartitionSpec("x")
-    oar = jax.sharding.PartitionSpec("x")
+    x = jnp.arange(elems_per_host) + openarchx.process_index() * elems_per_host
+    iar = openarchx.sharding.PartitionSpec("x")
+    oar = openarchx.sharding.PartitionSpec("x")
     with mesh:
       f = pjit.pjit(lambda x, y: (x, y), in_shardings=iar, out_shardings=oar)
-      gx = jax.experimental.multihost_utils.host_local_array_to_global_array(
+      gx = openarchx.experimental.multihost_utils.host_local_array_to_global_array(
           (x, x), mesh, iar
       )
       global_out = f(*gx)
       out1, out2 = (
-          jax.experimental.multihost_utils.global_array_to_host_local_array(
+          openarchx.experimental.multihost_utils.global_array_to_host_local_array(
               global_out, mesh, oar
           )
       )
@@ -119,11 +119,11 @@ class ArrayPjitMultiHost(jt_multiprocess.MultiProcessTest):
   def test_pjit_array_single_output(self):
     global_mesh = jtu.create_mesh((4, 2), ("x", "y"))
     global_input_shape = (8, 2)
-    mesh_axes = jax.sharding.PartitionSpec("x", "y")
+    mesh_axes = openarchx.sharding.PartitionSpec("x", "y")
     global_input_data = np.arange(math.prod(global_input_shape)).reshape(
         global_input_shape
     )
-    s = jax.sharding.NamedSharding(global_mesh, mesh_axes)
+    s = openarchx.sharding.NamedSharding(global_mesh, mesh_axes)
 
     arr = array.make_array_from_callback(
         global_input_shape, s, lambda idx: global_input_data[idx]
@@ -149,12 +149,12 @@ class ArrayPjitMultiHost(jt_multiprocess.MultiProcessTest):
   def test_pjit_array_non_contiguous_mesh_2d(self):
     global_mesh = create_2d_non_contiguous_mesh()
     global_input_shape = (8, 2)
-    pspec = jax.sharding.PartitionSpec("x", "y")
+    pspec = openarchx.sharding.PartitionSpec("x", "y")
     input_data = np.arange(math.prod(global_input_shape)).reshape(
         global_input_shape
     )
-    in_sharding = jax.sharding.NamedSharding(global_mesh, pspec)
-    out_sharding = jax.sharding.NamedSharding(global_mesh, pspec)
+    in_sharding = openarchx.sharding.NamedSharding(global_mesh, pspec)
+    out_sharding = openarchx.sharding.NamedSharding(global_mesh, pspec)
 
     a1 = array.make_array_from_callback(
         global_input_shape, in_sharding, lambda idx: input_data[idx]
@@ -198,8 +198,8 @@ class ArrayPjitMultiHost(jt_multiprocess.MultiProcessTest):
         self.assertEqual(s.data.shape, (2, 1))
         np.testing.assert_array_equal(s.data._value, input_data[expected_index])
 
-    none_sharding = jax.sharding.NamedSharding(
-        global_mesh, jax.sharding.PartitionSpec(None)
+    none_sharding = openarchx.sharding.NamedSharding(
+        global_mesh, openarchx.sharding.PartitionSpec(None)
     )
 
     with global_mesh:
@@ -229,8 +229,8 @@ class ArrayPjitMultiHost(jt_multiprocess.MultiProcessTest):
     global_mesh = create_2d_non_contiguous_mesh()
     input_shape = (8, 2)
     input_data = np.arange(math.prod(input_shape)).reshape(input_shape)
-    a_s = jax.sharding.NamedSharding(global_mesh, P("x", "y"))
-    b_s = jax.sharding.NamedSharding(global_mesh, P("x"))
+    a_s = openarchx.sharding.NamedSharding(global_mesh, P("x", "y"))
+    b_s = openarchx.sharding.NamedSharding(global_mesh, P("x"))
 
     a = array.make_array_from_callback(
         input_shape, a_s, lambda idx: input_data[idx]
@@ -249,8 +249,8 @@ class ArrayPjitMultiHost(jt_multiprocess.MultiProcessTest):
     global_mesh = create_2d_non_contiguous_mesh()
     input_shape = (8, 2)
     input_data = np.arange(math.prod(input_shape)).reshape(input_shape)
-    a_s = jax.sharding.NamedSharding(global_mesh, P("x", "y"))
-    b_s = jax.sharding.NamedSharding(global_mesh, P("x"))
+    a_s = openarchx.sharding.NamedSharding(global_mesh, P("x", "y"))
+    b_s = openarchx.sharding.NamedSharding(global_mesh, P("x"))
 
     a = array.make_array_from_callback(
         input_shape, a_s, lambda idx: input_data[idx]
@@ -259,7 +259,7 @@ class ArrayPjitMultiHost(jt_multiprocess.MultiProcessTest):
         input_shape, b_s, lambda idx: input_data[idx]
     )
 
-    out = jax.jit(lambda x, y: x + y)(a, b)
+    out = openarchx.jit(lambda x, y: x + y)(a, b)
     for s in out.addressable_shards:
       np.testing.assert_array_equal(s.data, (input_data + input_data)[s.index])
 
@@ -267,7 +267,7 @@ class ArrayPjitMultiHost(jt_multiprocess.MultiProcessTest):
     global_mesh = create_2d_non_contiguous_mesh()
     input_shape = (8, 2)
     input_data = np.arange(math.prod(input_shape)).reshape(input_shape)
-    s = jax.sharding.NamedSharding(global_mesh, P("x", "y"))
+    s = openarchx.sharding.NamedSharding(global_mesh, P("x", "y"))
     arr = array.make_array_from_callback(
         input_shape, s, lambda idx: input_data[idx]
     )
@@ -287,7 +287,7 @@ class ArrayPjitMultiHost(jt_multiprocess.MultiProcessTest):
     global_mesh = create_2d_non_contiguous_mesh()
     input_shape = (8, 2)
     input_data = np.arange(math.prod(input_shape)).reshape(input_shape)
-    a_s = jax.sharding.NamedSharding(global_mesh, P("x", "y"))
+    a_s = openarchx.sharding.NamedSharding(global_mesh, P("x", "y"))
 
     a = array.make_array_from_callback(
         input_shape, a_s, lambda idx: input_data[idx]
@@ -304,14 +304,14 @@ class ArrayPjitMultiHost(jt_multiprocess.MultiProcessTest):
 
       @functools.partial(
           pjit.pjit,
-          in_shardings=jax.sharding.PartitionSpec(None),
-          out_shardings=jax.sharding.PartitionSpec("x"),
+          in_shardings=openarchx.sharding.PartitionSpec(None),
+          out_shardings=openarchx.sharding.PartitionSpec("x"),
       )
       def f():
         return jnp.zeros([32, 10])
 
       self.assertEqual(f().shape, (32, 10))
-      self.assertEqual(jax.eval_shape(f).shape, (32, 10))
+      self.assertEqual(openarchx.eval_shape(f).shape, (32, 10))
 
   def test_trace_with_global_avals(self):
     devices = sorted_devices()
@@ -322,7 +322,7 @@ class ArrayPjitMultiHost(jt_multiprocess.MultiProcessTest):
     #   (0, 1, 2, 3, 0, 1, 2, 3)
     # self.assertListEqual([d.process_index for d in mesh_devices],
     #                      [0, 1, 2, 3, 0, 1, 2, 3])
-    global_mesh = jax.sharding.Mesh(mesh_devices, ("x",))
+    global_mesh = openarchx.sharding.Mesh(mesh_devices, ("x",))
     x = jnp.arange(16)
 
     def check_shape(x):
@@ -332,7 +332,7 @@ class ArrayPjitMultiHost(jt_multiprocess.MultiProcessTest):
     with global_mesh:
       f = pjit.pjit(
           check_shape,
-          in_shardings=jax.sharding.PartitionSpec("x"),
+          in_shardings=openarchx.sharding.PartitionSpec("x"),
           out_shardings=None,
       )
       np.testing.assert_array_equal(f(x), jnp.arange(16))
@@ -347,8 +347,8 @@ class ArrayPjitMultiHost(jt_multiprocess.MultiProcessTest):
     def pjit_all(f):
       return pjit.pjit(
           f,
-          in_shardings=jax.sharding.PartitionSpec(ALL_AXES),
-          out_shardings=jax.sharding.PartitionSpec(ALL_AXES),
+          in_shardings=openarchx.sharding.PartitionSpec(ALL_AXES),
+          out_shardings=openarchx.sharding.PartitionSpec(ALL_AXES),
       )
 
     def check_shape(x):
@@ -367,7 +367,7 @@ class ArrayPjitMultiHost(jt_multiprocess.MultiProcessTest):
       with global_mesh:
         f = pjit.pjit(
             lambda x: x.sum(),
-            in_shardings=jax.sharding.PartitionSpec("x"),
+            in_shardings=openarchx.sharding.PartitionSpec("x"),
             out_shardings=None,
         )
         exe = f.lower(inp).compile()
@@ -382,16 +382,16 @@ class ArrayPjitMultiHost(jt_multiprocess.MultiProcessTest):
       np.testing.assert_array_equal(out(x), expected_out)
 
   def test_fully_sharded_on_all_devices(self):
-    if jax.local_device_count() > 1:
+    if openarchx.local_device_count() > 1:
       self.skipTest("This test only works with 1 process per device.")
-    num_devices = jax.device_count()
+    num_devices = openarchx.device_count()
     x = jnp.arange(num_devices)
     global_mesh = jtu.create_mesh((num_devices,), "x")
     with global_mesh:
       f = pjit.pjit(
           lambda x: x,
-          in_shardings=jax.sharding.PartitionSpec("x"),
-          out_shardings=jax.sharding.PartitionSpec("x"),
+          in_shardings=openarchx.sharding.PartitionSpec("x"),
+          out_shardings=openarchx.sharding.PartitionSpec("x"),
       )
       out = f(x)
       expected_out = np.arange(num_devices)
@@ -402,7 +402,7 @@ class ArrayPjitMultiHost(jt_multiprocess.MultiProcessTest):
     global_mesh = create_2d_non_contiguous_mesh()
     input_shape = (8, 2)
     input_data = np.arange(math.prod(input_shape)).reshape(input_shape)
-    a_s = jax.sharding.NamedSharding(global_mesh, P("x", "y"))
+    a_s = openarchx.sharding.NamedSharding(global_mesh, P("x", "y"))
 
     a = array.make_array_from_callback(
         input_shape, a_s, lambda idx: input_data[idx]
@@ -419,22 +419,22 @@ class ArrayPjitMultiHost(jt_multiprocess.MultiProcessTest):
     with global_mesh:
       f = pjit.pjit(
           lambda x: x,
-          in_shardings=jax.sharding.PartitionSpec(None),
-          out_shardings=jax.sharding.PartitionSpec(None),
+          in_shardings=openarchx.sharding.PartitionSpec(None),
+          out_shardings=openarchx.sharding.PartitionSpec(None),
       )
       out = f(inp)
       np.testing.assert_array_equal(out, inp)
 
       # If no in_axis_resources are specified, then pjit assumes that the
       # numpy input is fully replicated.
-      f = pjit.pjit(lambda x: x, out_shardings=jax.sharding.PartitionSpec(None))
+      f = pjit.pjit(lambda x: x, out_shardings=openarchx.sharding.PartitionSpec(None))
       out = f(inp)
       np.testing.assert_array_equal(out, inp)
 
       f = pjit.pjit(
           lambda x: x,
-          in_shardings=jax.sharding.PartitionSpec("x"),
-          out_shardings=jax.sharding.PartitionSpec("x"),
+          in_shardings=openarchx.sharding.PartitionSpec("x"),
+          out_shardings=openarchx.sharding.PartitionSpec("x"),
       )
       with self.assertRaisesRegex(
           ValueError,
@@ -443,12 +443,12 @@ class ArrayPjitMultiHost(jt_multiprocess.MultiProcessTest):
         f(inp)
 
   def test_non_contiguous_mesh_fetch_to_host(self):
-    if jax.local_device_count() != 2:
+    if openarchx.local_device_count() != 2:
       raise unittest.SkipTest("Test assumes 2 devices per process")
     global_mesh = create_2d_non_contiguous_mesh()
     input_shape = (8, 2)
     input_data = np.arange(math.prod(input_shape)).reshape(input_shape)
-    a_s = jax.sharding.NamedSharding(global_mesh, P(None, "y"))
+    a_s = openarchx.sharding.NamedSharding(global_mesh, P(None, "y"))
     a = array.make_array_from_callback(
         input_shape, a_s, lambda idx: input_data[idx]
     )
@@ -458,13 +458,13 @@ class ArrayPjitMultiHost(jt_multiprocess.MultiProcessTest):
     global_mesh = create_2d_non_contiguous_mesh2()
     input_shape = (8, 2)
     input_data = np.arange(math.prod(input_shape)).reshape(input_shape)
-    a_s = jax.sharding.NamedSharding(global_mesh, P(None, "y"))
+    a_s = openarchx.sharding.NamedSharding(global_mesh, P(None, "y"))
     a = array.make_array_from_callback(
         input_shape, a_s, lambda idx: input_data[idx]
     )
     with self.assertRaisesRegex(
         RuntimeError,
-        r"Fetching value for `jax.Array` that spans non-addressable \(non"
+        r"Fetching value for `openarchx.Array` that spans non-addressable \(non"
         r" process local\) devices is not possible",
     ):
       _ = a._value
@@ -473,11 +473,11 @@ class ArrayPjitMultiHost(jt_multiprocess.MultiProcessTest):
     global_mesh = jtu.create_mesh((4, 2), ("x", "y"))
     input_shape = (8, 2)
     input_data = np.arange(math.prod(input_shape)).reshape(input_shape)
-    a_s = jax.sharding.NamedSharding(global_mesh, P("x", "y"))
+    a_s = openarchx.sharding.NamedSharding(global_mesh, P("x", "y"))
     arr = array.make_array_from_callback(
         input_shape, a_s, lambda idx: input_data[idx])
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       return x * 2
 
@@ -515,31 +515,31 @@ class MultiHostDebuggingTest(jt_multiprocess.MultiProcessTest):
 
     f = pjit.pjit(
         f,
-        in_shardings=jax.sharding.PartitionSpec(ALL_AXES),
-        out_shardings=jax.sharding.PartitionSpec(ALL_AXES),
+        in_shardings=openarchx.sharding.PartitionSpec(ALL_AXES),
+        out_shardings=openarchx.sharding.PartitionSpec(ALL_AXES),
     )
     with capture_stdout() as output:
       f(x)
-      jax.effects_barrier()
-    if jax.process_index() == 0:
+      openarchx.effects_barrier()
+    if openarchx.process_index() == 0:
       self.assertEqual(output(), f"{np.arange(16, dtype=np.int32)}\n")
     else:
       self.assertEqual(output(), "")
 
   def test_print_in_multihost_shard_map(self):
-    devices = jax.devices()
-    mesh = jax.sharding.Mesh(devices, ("i",))
-    num_devices = jax.local_device_count()
+    devices = openarchx.devices()
+    mesh = openarchx.sharding.Mesh(devices, ("i",))
+    num_devices = openarchx.local_device_count()
     local_x = (
         jnp.arange(num_devices, dtype=jnp.int32)
-        + jax.process_index() * num_devices
+        + openarchx.process_index() * num_devices
     )
-    global_shape = (jax.device_count(),)
-    sharding = jax.NamedSharding(mesh, jax.P("i"))
-    global_x = jax.make_array_from_process_local_data(sharding, local_x, global_shape)
+    global_shape = (openarchx.device_count(),)
+    sharding = openarchx.NamedSharding(mesh, openarchx.P("i"))
+    global_x = openarchx.make_array_from_process_local_data(sharding, local_x, global_shape)
 
-    @jax.jit
-    @jax.shard_map(mesh=mesh, in_specs=jax.P("i"), out_specs=jax.P("i"))
+    @openarchx.jit
+    @openarchx.shard_map(mesh=mesh, in_specs=openarchx.P("i"), out_specs=openarchx.P("i"))
     def f(x):
       debugging.debug_print("{}", x[0], ordered=False)
       return x
@@ -547,7 +547,7 @@ class MultiHostDebuggingTest(jt_multiprocess.MultiProcessTest):
     with capture_stdout() as output:
       out = f(global_x)
       out.block_until_ready()
-      jax.effects_barrier()
+      openarchx.effects_barrier()
 
     lines = [f"{i}" for i in local_x] + [""]
     self._assert_lines_equal(output(), "\n".join(lines))

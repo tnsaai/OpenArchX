@@ -41,10 +41,10 @@ id: ejAVO6ikUUuF
 ---
 #@title Imports
 
-import jax
-from jax.experimental import pallas as pl
-from jax.experimental.pallas import tpu as pltpu
-import jax.numpy as jnp
+import openarchx
+from openarchx.experimental import pallas as pl
+from openarchx.experimental.pallas import tpu as pltpu
+import openarchx.numpy as jnp
 import numpy as np
 ```
 
@@ -127,10 +127,10 @@ def hbm_vmem_kernel(x_hbm_ref, out_vmem_ref, scratch_vmem_ref):
   pltpu.sync_copy(x_hbm_ref.at[0:1], scratch_vmem_ref)
   out_vmem_ref[...] = scratch_vmem_ref[...] + 1
 
-x = jax.random.uniform(jax.random.key(0), (8, 128), jnp.float32)
+x = openarchx.random.uniform(openarchx.random.key(0), (8, 128), jnp.float32)
 out = pl.pallas_call(hbm_vmem_kernel,
   in_specs=[pl.BlockSpec(memory_space=pl.ANY)],
-  out_shape=jax.ShapeDtypeStruct((1, 128), jnp.float32),
+  out_shape=openarchx.ShapeDtypeStruct((1, 128), jnp.float32),
   scratch_shapes=(pltpu.VMEM(shape=(1, 128), dtype=jnp.float32),)
 )(x)
 
@@ -226,14 +226,14 @@ def dynamic_block_example_kernel(x_hbm, slices_hbm, o_hbm, slices_smem):
         out_specs=block_spec
     )(x_hbm, o_hbm)
 
-x = jax.random.uniform(jax.random.key(0), (8, 128), jnp.float32)
+x = openarchx.random.uniform(openarchx.random.key(0), (8, 128), jnp.float32)
 slices = jnp.array([[0, 2], [2, 3], [3, 5], [5, 8]], dtype=jnp.int32)
 
 hbm_block_spec = pl.BlockSpec(memory_space=pl.ANY)
 out = pl.pallas_call(dynamic_block_example_kernel,
                in_specs=[hbm_block_spec, hbm_block_spec],
                out_specs=hbm_block_spec,
-               out_shape=jax.ShapeDtypeStruct((8, 128), jnp.float32),
+               out_shape=openarchx.ShapeDtypeStruct((8, 128), jnp.float32),
                scratch_shapes=(pltpu.SMEM(slices.shape, jnp.int32),)
               )(x, slices)
 
@@ -248,7 +248,7 @@ np.testing.assert_allclose(x, out)
 
 +++ {"id": "0f4HAVzQ8n71"}
 
-Some TPU chips have two TensorCores but appear as one device to JAX users.
+Some TPU chips have two TensorCores but appear as one device to OPENARCHX users.
 This is called "megacore".
 The separate TensorCores have their own separate VMEM, VREGs, SMEM, SREGs
 and compute units but *share HBM*.
@@ -286,11 +286,11 @@ def add_matrices_kernel(x_vmem_ref, y_vmem_ref, z_vmem_ref):
   # Store the output values in VREGs back into VMEM
   z_vmem_ref[:, :] = z_vregs
 
-def add_matrices_pipelined_megacore(x: jax.Array, y: jax.Array) -> jax.Array:
+def add_matrices_pipelined_megacore(x: openarchx.Array, y: openarchx.Array) -> openarchx.Array:
   block_spec = pl.BlockSpec((256, 512), lambda i: (i, 0))
   return pl.pallas_call(
       add_matrices_kernel,
-      out_shape=jax.ShapeDtypeStruct(x.shape, x.dtype),
+      out_shape=openarchx.ShapeDtypeStruct(x.shape, x.dtype),
       in_specs=[block_spec, block_spec],
       out_specs=block_spec,
       grid=(2,),

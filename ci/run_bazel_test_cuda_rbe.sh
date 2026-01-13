@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright 2024 The JAX Authors.
+# Copyright 2024 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -37,9 +37,9 @@ source "ci/utilities/setup_build_environment.sh"
 if [[ "$JAXCI_BUILD_JAXLIB" == "false" ]]; then
   WHEEL_SIZE_TESTS=""
 else
-  WHEEL_SIZE_TESTS="//jaxlib/tools:jax_cuda_plugin_wheel_size_test \
-      //jaxlib/tools:jax_cuda_pjrt_wheel_size_test \
-      //jaxlib/tools:jaxlib_wheel_size_test"
+  WHEEL_SIZE_TESTS="//openarchxlib/tools:jax_cuda_plugin_wheel_size_test \
+      //openarchxlib/tools:jax_cuda_pjrt_wheel_size_test \
+      //openarchxlib/tools:jaxlib_wheel_size_test"
 fi
 
 if [[ "$JAXCI_BUILD_JAX" != "false" ]]; then
@@ -68,8 +68,8 @@ bazel test --config=rbe_linux_x86_64_cuda${JAXCI_CUDA_VERSION} \
       --color=yes \
       $cuda_libs_flag \
       --config=hermetic_cuda_umd \
-      --//jax:build_jaxlib=$JAXCI_BUILD_JAXLIB \
-      --//jax:build_jax=$JAXCI_BUILD_JAX \
+      --//openarchx:build_jaxlib=$JAXCI_BUILD_JAXLIB \
+      --//openarchx:build_jax=$JAXCI_BUILD_JAX \
       //tests:gpu_tests //tests:backend_independent_tests \
       //tests/pallas:gpu_tests //tests/pallas:backend_independent_tests \
       $WHEEL_SIZE_TESTS

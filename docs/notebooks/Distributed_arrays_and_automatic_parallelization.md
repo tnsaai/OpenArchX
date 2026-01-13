@@ -19,9 +19,9 @@ kernelspec:
 
 +++ {"id": "pFtQjv4SzHRj"}
 
-[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/jax-ml/jax/blob/main/docs/notebooks/Distributed_arrays_and_automatic_parallelization.ipynb) [![Open in Kaggle](https://kaggle.com/static/images/open-in-kaggle.svg)](https://kaggle.com/kernels/welcome?src=https://github.com/jax-ml/jax/blob/main/docs/notebooks/Distributed_arrays_and_automatic_parallelization.ipynb)
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/openarchx-ml/openarchx/blob/main/docs/notebooks/Distributed_arrays_and_automatic_parallelization.ipynb) [![Open in Kaggle](https://kaggle.com/static/images/open-in-kaggle.svg)](https://kaggle.com/kernels/welcome?src=https://github.com/openarchx-ml/openarchx/blob/main/docs/notebooks/Distributed_arrays_and_automatic_parallelization.ipynb)
 
-This tutorial discusses parallelism via `jax.Array`, the unified array object model available in JAX v0.4.1 and newer. See {doc}`../the-training-cookbook` for a real-world machine learning training example that uses this API.
+This tutorial discusses parallelism via `openarchx.Array`, the unified array object model available in OPENARCHX v0.4.1 and newer. See {doc}`../the-training-cookbook` for a real-world machine learning training example that uses this API.
 
 ```{code-cell}
 :id: FNxScTfq3vGF
@@ -30,8 +30,8 @@ from typing import Optional
 
 import numpy as np
 
-import jax
-import jax.numpy as jnp
+import openarchx
+import openarchx.numpy as jnp
 ```
 
 +++ {"id": "eyHMwyEfQJcz"}
@@ -41,7 +41,7 @@ import jax.numpy as jnp
 ```{code-cell}
 :id: IZMLqOUV3vGG
 
-if len(jax.local_devices()) < 8:
+if len(openarchx.local_devices()) < 8:
   raise Exception("Notebook requires 8 devices to run")
 ```
 
@@ -49,25 +49,25 @@ if len(jax.local_devices()) < 8:
 
 ## Intro and a quick example
 
-By reading this tutorial notebook, you'll learn about `jax.Array`, a unified
+By reading this tutorial notebook, you'll learn about `openarchx.Array`, a unified
 datatype for representing arrays, even with physical storage spanning multiple
-devices. You'll also learn about how using `jax.Array`s together with `jax.jit`
+devices. You'll also learn about how using `openarchx.Array`s together with `openarchx.jit`
 can provide automatic compiler-based parallelization.
 
 Before we think step by step, here's a quick example.
-First, we'll create a `jax.Array` sharded across multiple devices:
+First, we'll create a `openarchx.Array` sharded across multiple devices:
 
 ```{code-cell}
 :id: Gf2lO4ii3vGG
 
-from jax.sharding import PartitionSpec as P, NamedSharding
+from openarchx.sharding import PartitionSpec as P, NamedSharding
 ```
 
 ```{code-cell}
 :id: q-XBTEoy3vGG
 
 # Create a Sharding object to distribute a value across devices:
-mesh = jax.make_mesh((4, 2), ('x', 'y'))
+mesh = openarchx.make_mesh((4, 2), ('x', 'y'))
 ```
 
 ```{code-cell}
@@ -79,10 +79,10 @@ id: vI39znW93vGH
 outputId: 4f702753-8add-4b65-a4af-0f18f098cc46
 ---
 # Create an array of random values:
-x = jax.random.normal(jax.random.key(0), (8192, 8192))
-# and use jax.device_put to distribute it across devices:
-y = jax.device_put(x, NamedSharding(mesh, P('x', 'y')))
-jax.debug.visualize_array_sharding(y)
+x = openarchx.random.normal(openarchx.random.key(0), (8192, 8192))
+# and use openarchx.device_put to distribute it across devices:
+y = openarchx.device_put(x, NamedSharding(mesh, P('x', 'y')))
+openarchx.debug.visualize_array_sharding(y)
 ```
 
 +++ {"id": "jZ0ZY9Um9Jg4"}
@@ -99,7 +99,7 @@ id: -qCnHZl83vGI
 outputId: 0e131c23-5765-43ae-f232-6417ae1acbb2
 ---
 z = jnp.sin(y)
-jax.debug.visualize_array_sharding(z)
+openarchx.debug.visualize_array_sharding(z)
 ```
 
 +++ {"id": "5qccVQoE9tEi"}
@@ -144,15 +144,15 @@ Now let's look at each of these pieces in more detail!
 
 To parallelize computation across multiple devices, we first must lay out input data across multiple devices.
 
-In JAX, `Sharding` objects describe distributed memory layouts. They can be used with `jax.device_put` to produce a value with distributed layout.
+In OPENARCHX, `Sharding` objects describe distributed memory layouts. They can be used with `openarchx.device_put` to produce a value with distributed layout.
 
 For example, here's a value with a single-device `Sharding`:
 
 ```{code-cell}
 :id: VmoX4SUp3vGJ
 
-import jax
-x = jax.random.normal(jax.random.key(0), (8192, 8192))
+import openarchx
+x = openarchx.random.normal(openarchx.random.key(0), (8192, 8192))
 ```
 
 ```{code-cell}
@@ -163,14 +163,14 @@ colab:
 id: vNRabO2J3vGJ
 outputId: 40fd7172-a16c-4dd8-e2e1-17bb3afe5409
 ---
-jax.debug.visualize_array_sharding(x)
+openarchx.debug.visualize_array_sharding(x)
 ```
 
 +++ {"id": "HhCjhK0zXIqX"}
 
-Here, we're using the `jax.debug.visualize_array_sharding` function to show where the value `x` is stored in memory. All of `x` is stored on a single device, so the visualization is pretty boring!
+Here, we're using the `openarchx.debug.visualize_array_sharding` function to show where the value `x` is stored in memory. All of `x` is stored on a single device, so the visualization is pretty boring!
 
-But we can shard `x` across multiple devices by using `jax.device_put` and a `Sharding` object. First, we make a `numpy.ndarray` of `Devices` using `jax.make_mesh`, which takes hardware topology into account for the `Device` order:
+But we can shard `x` across multiple devices by using `openarchx.device_put` and a `Sharding` object. First, we make a `numpy.ndarray` of `Devices` using `openarchx.make_mesh`, which takes hardware topology into account for the `Device` order:
 
 ```{code-cell}
 ---
@@ -180,13 +180,13 @@ colab:
 id: zpB1JxyK3vGN
 outputId: 8e385462-1c2c-4256-c38a-84299d3bd02c
 ---
-from jax.sharding import Mesh, PartitionSpec, NamedSharding
+from openarchx.sharding import Mesh, PartitionSpec, NamedSharding
 
 P = PartitionSpec
 
-mesh = jax.make_mesh((4, 2), ('a', 'b'))
-y = jax.device_put(x, NamedSharding(mesh, P('a', 'b')))
-jax.debug.visualize_array_sharding(y)
+mesh = openarchx.make_mesh((4, 2), ('a', 'b'))
+y = openarchx.device_put(x, NamedSharding(mesh, P('a', 'b')))
+openarchx.debug.visualize_array_sharding(y)
 ```
 
 +++ {"id": "OW_Cc92G1-nr"}
@@ -196,7 +196,7 @@ We can define a helper function to make things simpler:
 ```{code-cell}
 :id: 8g0Md2Gd3vGO
 
-default_mesh = jax.make_mesh((4, 2), ('a', 'b'))
+default_mesh = openarchx.make_mesh((4, 2), ('a', 'b'))
 
 def mesh_sharding(
     pspec: PartitionSpec, mesh: Optional[Mesh] = None,
@@ -214,8 +214,8 @@ colab:
 id: zp3MfS4Y3vGO
 outputId: 032fdd7e-19a1-45da-e1ad-b3227fa43ee6
 ---
-y = jax.device_put(x, mesh_sharding(P('a', 'b')))
-jax.debug.visualize_array_sharding(y)
+y = openarchx.device_put(x, mesh_sharding(P('a', 'b')))
+openarchx.debug.visualize_array_sharding(y)
 ```
 
 +++ {"id": "xZ88riVm1mv5"}
@@ -230,8 +230,8 @@ colab:
 id: FigK5Zsa3vGO
 outputId: e488d073-9d02-4376-a6af-19d6d5509c7d
 ---
-y = jax.device_put(x, mesh_sharding(P('b', 'a')))
-jax.debug.visualize_array_sharding(y)
+y = openarchx.device_put(x, mesh_sharding(P('b', 'a')))
+openarchx.debug.visualize_array_sharding(y)
 ```
 
 ```{code-cell}
@@ -245,8 +245,8 @@ outputId: b0c2e863-3aee-4417-b45f-21b2187f6ef7
 # This `None` means that `x` is not sharded on its second dimension,
 # and since the Mesh axis name 'b' is not mentioned, shards are
 # replicated across it.
-y = jax.device_put(x, mesh_sharding(P('a', None)))
-jax.debug.visualize_array_sharding(y)
+y = openarchx.device_put(x, mesh_sharding(P('a', None)))
+openarchx.debug.visualize_array_sharding(y)
 ```
 
 +++ {"id": "AqcAsNUgXCZz"}
@@ -263,8 +263,8 @@ colab:
 id: EXBExMQC3vGP
 outputId: c80e6177-12a6-40ef-b4e4-934dad22da3d
 ---
-y = jax.device_put(x, mesh_sharding(P(None, 'b')))
-jax.debug.visualize_array_sharding(y)
+y = openarchx.device_put(x, mesh_sharding(P(None, 'b')))
+openarchx.debug.visualize_array_sharding(y)
 ```
 
 ```{code-cell}
@@ -275,8 +275,8 @@ colab:
 id: PjUpG8uz3vGP
 outputId: a0f59dc5-b509-4b8b-bd22-bcd69f696763
 ---
-y = jax.device_put(x, mesh_sharding(P(None, 'a')))
-jax.debug.visualize_array_sharding(y)
+y = openarchx.device_put(x, mesh_sharding(P(None, 'a')))
+openarchx.debug.visualize_array_sharding(y)
 ```
 
 +++ {"id": "--AZgW1P3HFT"}
@@ -291,8 +291,8 @@ colab:
 id: fVcPbDUA3vGP
 outputId: da3f435d-dfc1-4a41-ec90-691cd7c748a0
 ---
-y = jax.device_put(x, mesh_sharding(P(('a', 'b'), None)))
-jax.debug.visualize_array_sharding(y)
+y = openarchx.device_put(x, mesh_sharding(P(('a', 'b'), None)))
+openarchx.debug.visualize_array_sharding(y)
 ```
 
 +++ {"id": "c1tTFudr3Ae7"}
@@ -305,14 +305,14 @@ Using `NamedSharding` makes it easy to define a device mesh once and give its ax
 
 +++ {"id": "JukoaRhl4tXJ"}
 
-With sharded input data, the compiler can give us parallel computation. In particular, functions decorated with `jax.jit` can operate over sharded arrays without copying data onto a single device. Instead, computation follows sharding: based on the sharding of the input data, the compiler decides shardings for intermediates and output values, and parallelizes their evaluation, even inserting communication operations as necessary.
+With sharded input data, the compiler can give us parallel computation. In particular, functions decorated with `openarchx.jit` can operate over sharded arrays without copying data onto a single device. Instead, computation follows sharding: based on the sharding of the input data, the compiler decides shardings for intermediates and output values, and parallelizes their evaluation, even inserting communication operations as necessary.
 
 For example, the simplest computation is an elementwise one:
 
 ```{code-cell}
 :id: _EmQwggc3vGQ
 
-mesh = jax.make_mesh((4, 2), ('a', 'b'))
+mesh = openarchx.make_mesh((4, 2), ('a', 'b'))
 ```
 
 ```{code-cell}
@@ -323,13 +323,13 @@ colab:
 id: LnT0vWjc3vGQ
 outputId: 8e642049-61eb-458d-af79-ac449b58d11b
 ---
-x = jax.device_put(x, NamedSharding(mesh, P('a', 'b')))
+x = openarchx.device_put(x, NamedSharding(mesh, P('a', 'b')))
 print('input sharding:')
-jax.debug.visualize_array_sharding(x)
+openarchx.debug.visualize_array_sharding(x)
 
 y = jnp.sin(x)
 print('output sharding:')
-jax.debug.visualize_array_sharding(y)
+openarchx.debug.visualize_array_sharding(y)
 ```
 
 +++ {"id": "7tY2gVRfazaT"}
@@ -348,16 +348,16 @@ colab:
 id: Dq043GkP3vGQ
 outputId: 3eff7b67-d7f0-4212-c9d3-2cc271ac1f98
 ---
-y = jax.device_put(x, NamedSharding(mesh, P('a', None)))
-z = jax.device_put(x, NamedSharding(mesh, P(None, 'b')))
+y = openarchx.device_put(x, NamedSharding(mesh, P('a', None)))
+z = openarchx.device_put(x, NamedSharding(mesh, P(None, 'b')))
 print('lhs sharding:')
-jax.debug.visualize_array_sharding(y)
+openarchx.debug.visualize_array_sharding(y)
 print('rhs sharding:')
-jax.debug.visualize_array_sharding(z)
+openarchx.debug.visualize_array_sharding(z)
 
 w = jnp.dot(y, z)
 print('out sharding:')
-jax.debug.visualize_array_sharding(w)
+openarchx.debug.visualize_array_sharding(w)
 ```
 
 +++ {"id": "_EPNaWzgazft"}
@@ -374,8 +374,8 @@ colab:
 id: QjQ5u8qh3vGQ
 outputId: 0aefc170-833c-4a6a-e003-5990d3db31d9
 ---
-x_single = jax.device_put(x, jax.devices()[0])
-jax.debug.visualize_array_sharding(x_single)
+x_single = openarchx.device_put(x, openarchx.devices()[0])
+openarchx.debug.visualize_array_sharding(x_single)
 ```
 
 ```{code-cell}
@@ -422,16 +422,16 @@ id: f1Zw-2lH3vGR
 outputId: 43d7a642-fde4-47a6-901f-dfdc64d6a613
 ---
 w_copy = jnp.copy(w)
-jax.debug.visualize_array_sharding(w_copy)
+openarchx.debug.visualize_array_sharding(w_copy)
 ```
 
 +++ {"id": "3qfPjJdhgerc"}
 
-So computation follows data placement: when we explicitly shard data with `jax.device_put`, and apply functions to that data, the compiler attempts to parallelize the computation and decide the output sharding. This policy for sharded data is a generalization of [JAX's policy of following explicit device placement](https://docs.jax.dev/en/latest/faq.html#controlling-data-and-computation-placement-on-devices).
+So computation follows data placement: when we explicitly shard data with `openarchx.device_put`, and apply functions to that data, the compiler attempts to parallelize the computation and decide the output sharding. This policy for sharded data is a generalization of [OPENARCHX's policy of following explicit device placement](https://docs.openarchx.dev/en/latest/faq.html#controlling-data-and-computation-placement-on-devices).
 
 +++ {"id": "QRB95LaWuT80"}
 
-### When explicit shardings disagree, JAX errors
+### When explicit shardings disagree, OPENARCHX errors
 
 But what if two arguments to a computation are explicitly placed on different sets of devices, or with incompatible device orders?
 In these ambiguous cases, an error is raised:
@@ -454,11 +454,11 @@ colab:
 id: DHh0N3vn3vGS
 outputId: 8c4652f7-c484-423b-ad78-182134280187
 ---
-sharding1 = NamedSharding(Mesh(jax.devices()[:4], 'x'), P('x'))
-sharding2 = NamedSharding(Mesh(jax.devices()[4:], 'x'), P('x'))
+sharding1 = NamedSharding(Mesh(openarchx.devices()[:4], 'x'), P('x'))
+sharding2 = NamedSharding(Mesh(openarchx.devices()[4:], 'x'), P('x'))
 
-y = jax.device_put(x, sharding1)
-z = jax.device_put(x, sharding2)
+y = openarchx.device_put(x, sharding1)
+z = openarchx.device_put(x, sharding2)
 try: y + z
 except ValueError as e: print_exception(e)
 ```
@@ -470,23 +470,23 @@ colab:
 id: Im7DkoOl3vGS
 outputId: 1b6fcd7a-762b-4366-a96d-aea63bad7fe0
 ---
-devices = jax.devices()
+devices = openarchx.devices()
 permuted_devices = [devices[i] for i in [0, 1, 2, 3, 6, 7, 4, 5]]
 
 sharding1 = NamedSharding(Mesh(devices, 'x'), P('x'))
 sharding2 = NamedSharding(Mesh(permuted_devices, 'x'), P('x'))
 
-y = jax.device_put(x, sharding1)
-z = jax.device_put(x, sharding2)
+y = openarchx.device_put(x, sharding1)
+z = openarchx.device_put(x, sharding2)
 try: y + z
 except ValueError as e: print_exception(e)
 ```
 
 +++ {"id": "6ZYcK8eXrn0p"}
 
-We say arrays that have been explicitly placed or sharded with `jax.device_put` are _committed_ to their device(s), and so won't be automatically moved. See the [device placement FAQ](https://docs.jax.dev/en/latest/faq.html#controlling-data-and-computation-placement-on-devices) for more information.
+We say arrays that have been explicitly placed or sharded with `openarchx.device_put` are _committed_ to their device(s), and so won't be automatically moved. See the [device placement FAQ](https://docs.openarchx.dev/en/latest/faq.html#controlling-data-and-computation-placement-on-devices) for more information.
 
-When arrays are _not_ explicitly placed or sharded with `jax.device_put`, they are placed _uncommitted_ on the default device.
+When arrays are _not_ explicitly placed or sharded with `openarchx.device_put`, they are placed _uncommitted_ on the default device.
 Unlike committed arrays, uncommitted arrays can be moved and resharded automatically: that is, uncommitted arrays can be arguments to a computation even if other arguments are explicitly placed on different devices.
 
 For example, the output of `jnp.zeros`, `jnp.arange`, and `jnp.array` are uncommitted:
@@ -498,7 +498,7 @@ colab:
 id: _QvtKL8r3vGS
 outputId: 761b1208-fe4b-4c09-a7d2-f62152183ef0
 ---
-y = jax.device_put(x, sharding1)
+y = openarchx.device_put(x, sharding1)
 y + jnp.ones_like(y)
 y + jnp.arange(y.size).reshape(y.shape)
 print('no error!')
@@ -510,28 +510,28 @@ print('no error!')
 
 +++ {"id": "g4LrDDcJwkHc"}
 
-While the compiler will attempt to decide how a function's intermediate values and outputs should be sharded, we can also give it hints using `jax.lax.with_sharding_constraint`. Using `jax.lax.with_sharding_constraint` is much like `jax.device_put`, except we use it inside staged-out (i.e. `jit`-decorated) functions:
+While the compiler will attempt to decide how a function's intermediate values and outputs should be sharded, we can also give it hints using `openarchx.lax.with_sharding_constraint`. Using `openarchx.lax.with_sharding_constraint` is much like `openarchx.device_put`, except we use it inside staged-out (i.e. `jit`-decorated) functions:
 
 ```{code-cell}
 :id: jniSFm5V3vGT
 
-mesh = jax.make_mesh((4, 2), ('x', 'y'))
+mesh = openarchx.make_mesh((4, 2), ('x', 'y'))
 ```
 
 ```{code-cell}
 :id: Q1wuDp-L3vGT
 
-x = jax.random.normal(jax.random.key(0), (8192, 8192))
-x = jax.device_put(x, NamedSharding(mesh, P('x', 'y')))
+x = openarchx.random.normal(openarchx.random.key(0), (8192, 8192))
+x = openarchx.device_put(x, NamedSharding(mesh, P('x', 'y')))
 ```
 
 ```{code-cell}
 :id: rqEDj0wB3vGT
 
-@jax.jit
+@openarchx.jit
 def f(x):
   x = x + 1
-  y = jax.lax.with_sharding_constraint(x, NamedSharding(mesh, P('y', 'x')))
+  y = openarchx.lax.with_sharding_constraint(x, NamedSharding(mesh, P('y', 'x')))
   return y
 ```
 
@@ -543,18 +543,18 @@ colab:
 id: zYFS-n4r3vGT
 outputId: 0ac96b8f-ed23-4413-aed9-edd00a841c37
 ---
-jax.debug.visualize_array_sharding(x)
+openarchx.debug.visualize_array_sharding(x)
 y = f(x)
-jax.debug.visualize_array_sharding(y)
+openarchx.debug.visualize_array_sharding(y)
 ```
 
 ```{code-cell}
 :id: 8g_2Y8wp3vGT
 
-@jax.jit
+@openarchx.jit
 def f(x):
   x = x + 1
-  y = jax.lax.with_sharding_constraint(x, NamedSharding(mesh, P()))
+  y = openarchx.lax.with_sharding_constraint(x, NamedSharding(mesh, P()))
   return y
 ```
 
@@ -566,9 +566,9 @@ colab:
 id: AiRFtVsR3vGT
 outputId: 2edacc2c-ac80-4519-c9d1-bee364a22b31
 ---
-jax.debug.visualize_array_sharding(x)
+openarchx.debug.visualize_array_sharding(x)
 y = f(x)
-jax.debug.visualize_array_sharding(y)
+openarchx.debug.visualize_array_sharding(y)
 ```
 
 +++ {"id": "_Y1P5wLTzJSz"}
@@ -583,17 +583,17 @@ It's often a good practice to annotate the outputs of computations, for example 
 
 +++ {"id": "g7y0OJBSGoSW"}
 
-**⚠️ WARNING: The following is meant to be a simple demonstration of automatic sharding propagation with `jax.Array`, but it may not reflect best practices for real examples.** For instance, real examples may require more use of `with_sharding_constraint`.
+**⚠️ WARNING: The following is meant to be a simple demonstration of automatic sharding propagation with `openarchx.Array`, but it may not reflect best practices for real examples.** For instance, real examples may require more use of `with_sharding_constraint`.
 
 +++ {"id": "3ii_UPkG3gzP"}
 
-We can use `jax.device_put` and `jax.jit`'s computation-follows-sharding features to parallelize computation in neural networks. Here are some simple examples, based on this basic neural network:
+We can use `openarchx.device_put` and `openarchx.jit`'s computation-follows-sharding features to parallelize computation in neural networks. Here are some simple examples, based on this basic neural network:
 
 ```{code-cell}
 :id: mEKF3zIF3vGU
 
-import jax
-import jax.numpy as jnp
+import openarchx
+import openarchx.numpy as jnp
 ```
 
 ```{code-cell}
@@ -614,33 +614,33 @@ def loss(params, batch):
 ```{code-cell}
 :id: glBB8tzW3vGU
 
-loss_jit = jax.jit(loss)
-gradfun = jax.jit(jax.grad(loss))
+loss_jit = openarchx.jit(loss)
+gradfun = openarchx.jit(openarchx.grad(loss))
 ```
 
 ```{code-cell}
 :id: R0x62AIa3vGU
 
 def init_layer(key, n_in, n_out):
-  k1, k2 = jax.random.split(key)
-  W = jax.random.normal(k1, (n_in, n_out)) / jnp.sqrt(n_in)
-  b = jax.random.normal(k2, (n_out,))
+  k1, k2 = openarchx.random.split(key)
+  W = openarchx.random.normal(k1, (n_in, n_out)) / jnp.sqrt(n_in)
+  b = openarchx.random.normal(k2, (n_out,))
   return W, b
 
 def init_model(key, layer_sizes, batch_size):
-  key, *keys = jax.random.split(key, len(layer_sizes))
+  key, *keys = openarchx.random.split(key, len(layer_sizes))
   params = list(map(init_layer, keys, layer_sizes[:-1], layer_sizes[1:]))
 
-  key, *keys = jax.random.split(key, 3)
-  inputs = jax.random.normal(keys[0], (batch_size, layer_sizes[0]))
-  targets = jax.random.normal(keys[1], (batch_size, layer_sizes[-1]))
+  key, *keys = openarchx.random.split(key, 3)
+  inputs = openarchx.random.normal(keys[0], (batch_size, layer_sizes[0]))
+  targets = openarchx.random.normal(keys[1], (batch_size, layer_sizes[-1]))
 
   return params, (inputs, targets)
 
 layer_sizes = [784, 8192, 8192, 8192, 10]
 batch_size = 8192
 
-params, batch = init_model(jax.random.key(0), layer_sizes, batch_size)
+params, batch = init_model(openarchx.random.key(0), layer_sizes, batch_size)
 ```
 
 +++ {"id": "sJv_h0AS2drh"}
@@ -650,7 +650,7 @@ params, batch = init_model(jax.random.key(0), layer_sizes, batch_size)
 ```{code-cell}
 :id: mJLqRPpSDX0i
 
-mesh = jax.make_mesh((8,), ('batch',))
+mesh = openarchx.make_mesh((8,), ('batch',))
 ```
 
 ```{code-cell}
@@ -663,8 +663,8 @@ replicated_sharding = NamedSharding(mesh, P())
 ```{code-cell}
 :id: 3KC6ieEe3vGV
 
-batch = jax.device_put(batch, sharding)
-params = jax.device_put(params, replicated_sharding)
+batch = openarchx.device_put(batch, sharding)
+params = openarchx.device_put(params, replicated_sharding)
 ```
 
 ```{code-cell}
@@ -707,8 +707,8 @@ outputId: ad4cce34-3a6a-4d44-9a86-477a7fee4841
 ```{code-cell}
 :id: BF86UWpg3vGV
 
-batch_single = jax.device_put(batch, jax.devices()[0])
-params_single = jax.device_put(params, jax.devices()[0])
+batch_single = openarchx.device_put(batch, openarchx.devices()[0])
+params_single = openarchx.device_put(params, openarchx.devices()[0])
 ```
 
 ```{code-cell}
@@ -728,7 +728,7 @@ outputId: d66767b7-3f17-482f-b811-919bb1793277
 ```{code-cell}
 :id: k1hxOfgRDwo0
 
-mesh = jax.make_mesh((4, 2), ('batch', 'model'))
+mesh = openarchx.make_mesh((4, 2), ('batch', 'model'))
 ```
 
 ```{code-cell}
@@ -739,9 +739,9 @@ colab:
 id: sgIWCjJK3vGW
 outputId: 8cb0f19f-3942-415c-c57a-31bb81784f46
 ---
-batch = jax.device_put(batch, NamedSharding(mesh, P('batch', None)))
-jax.debug.visualize_array_sharding(batch[0])
-jax.debug.visualize_array_sharding(batch[1])
+batch = openarchx.device_put(batch, NamedSharding(mesh, P('batch', None)))
+openarchx.debug.visualize_array_sharding(batch[0])
+openarchx.debug.visualize_array_sharding(batch[1])
 ```
 
 ```{code-cell}
@@ -755,17 +755,17 @@ replicated_sharding = NamedSharding(mesh, P())
 
 (W1, b1), (W2, b2), (W3, b3), (W4, b4) = params
 
-W1 = jax.device_put(W1, replicated_sharding)
-b1 = jax.device_put(b1, replicated_sharding)
+W1 = openarchx.device_put(W1, replicated_sharding)
+b1 = openarchx.device_put(b1, replicated_sharding)
 
-W2 = jax.device_put(W2, NamedSharding(mesh, P(None, 'model')))
-b2 = jax.device_put(b2, NamedSharding(mesh, P('model')))
+W2 = openarchx.device_put(W2, NamedSharding(mesh, P(None, 'model')))
+b2 = openarchx.device_put(b2, NamedSharding(mesh, P('model')))
 
-W3 = jax.device_put(W3, NamedSharding(mesh, P('model', None)))
-b3 = jax.device_put(b3, replicated_sharding)
+W3 = openarchx.device_put(W3, NamedSharding(mesh, P('model', None)))
+b3 = openarchx.device_put(b3, replicated_sharding)
 
-W4 = jax.device_put(W4, replicated_sharding)
-b4 = jax.device_put(b4, replicated_sharding)
+W4 = openarchx.device_put(W4, replicated_sharding)
+b4 = openarchx.device_put(b4, replicated_sharding)
 
 params = (W1, b1), (W2, b2), (W3, b3), (W4, b4)
 ```
@@ -778,7 +778,7 @@ colab:
 id: _lSJ63sh3vGW
 outputId: bcd3e33e-36b5-4787-9cd2-60623fd6e5fa
 ---
-jax.debug.visualize_array_sharding(W2)
+openarchx.debug.visualize_array_sharding(W2)
 ```
 
 ```{code-cell}
@@ -789,7 +789,7 @@ colab:
 id: fxkfWYkk3vGW
 outputId: 59e60b16-fe37-47d4-8214-96096ffbd79c
 ---
-jax.debug.visualize_array_sharding(W3)
+openarchx.debug.visualize_array_sharding(W3)
 ```
 
 ```{code-cell}
@@ -832,8 +832,8 @@ id: lkAF0dAb3vGX
 outputId: 6c1e317e-cded-4af4-8080-0de835fa4c71
 ---
 (W1, b1), (W2, b2), (W3, b3), (W4, b4) = params
-jax.debug.visualize_array_sharding(W2)
-jax.debug.visualize_array_sharding(W3)
+openarchx.debug.visualize_array_sharding(W2)
+openarchx.debug.visualize_array_sharding(W3)
 ```
 
 ```{code-cell}

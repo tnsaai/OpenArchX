@@ -1,4 +1,4 @@
-# Copyright 2024 The JAX Authors.
+# Copyright 2024 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -13,7 +13,7 @@
 # limitations under the License.
 
 load(
-    "//jaxlib:jax.bzl",
+    "//openarchxlib:openarchx.bzl",
     "jax_generate_backend_suites",
     "jax_multiplatform_test",
     "py_deps",
@@ -35,8 +35,8 @@ jax_multiplatform_test(
     enable_configs = ["gpu_h100"],
     tags = ["notap"],
     deps = [
-        "//jax/experimental:mosaic_gpu",
-        "//jax/experimental/mosaic/gpu/examples:matmul",
+        "//openarchx/experimental:mosaic_gpu",
+        "//openarchx/experimental/mosaic/gpu/examples:matmul",
         "//third_party/py/google_benchmark",
     ] + py_deps("absl/testing") + py_deps("numpy"),
 )

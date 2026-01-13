@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors. All Rights Reserved.
+# Copyright 2025 The OPENARCHX Authors. All Rights Reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -15,13 +15,13 @@
 """Tests for Mosaic GPU's `constraints` module."""
 
 from absl.testing import parameterized
-from jax._src import config
-from jax._src import test_util as jtu
-import jax.experimental.mosaic.gpu as mgpu
-from jax.experimental.mosaic.gpu import constraints as cs
-from jax.experimental.mosaic.gpu import fragmented_array as fa
-from jax.experimental.mosaic.gpu import launch_context as lc
-from jax.experimental.mosaic.gpu import tcgen05
+from openarchx._src import config
+from openarchx._src import test_util as jtu
+import openarchx.experimental.mosaic.gpu as mgpu
+from openarchx.experimental.mosaic.gpu import constraints as cs
+from openarchx.experimental.mosaic.gpu import fragmented_array as fa
+from openarchx.experimental.mosaic.gpu import launch_context as lc
+from openarchx.experimental.mosaic.gpu import tcgen05
 
 config.parse_flags_with_absl()
 

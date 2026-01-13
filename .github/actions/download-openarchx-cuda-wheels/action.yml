@@ -1,0 +1,100 @@
+# Composite action to download the openarchx, openarchxlib, and the CUDA plugin wheels
+name: Download OPENARCHX CUDA wheels
+
+inputs:
+  python:
+    description: "Which python version should the artifact be downloaded for?"
+    type: string
+    required: true
+  cuda-version:
+    description: "Which cuda version should the artifact be downloaded for?"
+    type: string
+    default: "12"
+  use-nvidia-pip-wheels:
+    description: "Whether to download Nvidia CUDA packages from PyPI?"
+    type: boolean
+    default: false
+  openarchxlib-version:
+    description: "Which openarchxlib version to download? (head/pypi_latest)"
+    type: string
+    default: "head"
+  download-openarchx-from-gcs:
+    description: "Whether to download the openarchx wheel from GCS"
+    default: '1'
+    type: string
+  skip-download-openarchxlib-and-cuda-plugins-from-gcs:
+    description: "Whether to skip downloading the openarchxlib and cuda plugins from GCS (e.g for testing a openarchx only release)"
+    default: '0'
+    type: string
+  gcs_download_uri:
+    description: "GCS location prefix from where the artifacts should be downloaded"
+    default: 'gs://general-ml-ci-transient/openarchx-github-actions/openarchx/${{ github.workflow }}/${{ github.run_number }}/${{ github.run_attempt }}'
+    type: string
+permissions: {}
+runs:
+  using: "composite"
+
+  steps:
+    # Note that certain envs such as JAXCI_HERMETIC_PYTHON_VERSION are set by the calling workflow.
+    - name: Set env vars for use in artifact download URL
+      shell: bash
+      run: |
+        os=$(uname -s | awk '{print tolower($0)}')
+        arch=$(uname -m)
+
+        # Get the major and minor version of Python.
+        # E.g if JAXCI_HERMETIC_PYTHON_VERSION=3.11, then python_major_minor=311
+        # E.g if JAXCI_HERMETIC_PYTHON_VERSION=3.13-nogil, then python_major_minor=313t
+        python_major_minor=$(echo "${JAXCI_HERMETIC_PYTHON_VERSION//-nogil/t}" | tr -d '.')
+
+        echo "OS=${os}" >> $GITHUB_ENV
+        echo "ARCH=${arch}" >> $GITHUB_ENV
+        # Python wheels follow a naming convention: standard wheels use the pattern
+        # `*-cp<py_version>-cp<py_version>-*`, while free-threaded wheels use
+        # `*-cp<py_version>-cp<py_version>t-*`.
+        echo "PYTHON_MAJOR_MINOR=cp${python_major_minor%t}-cp${python_major_minor}-" >> $GITHUB_ENV
+
+        # Get the CUDA major version only
+        full_cuda_version="${{ inputs.cuda-version }}"
+        echo "JAXCI_CUDA_VERSION=${full_cuda_version%%.*}" >> $GITHUB_ENV
+    - name: Download wheels
+      shell: bash
+      id: download-wheel-artifacts
+      # Set continue-on-error to true to prevent actions from failing the workflow if this step
+      # fails. Instead, we verify the outcome in the next step so that we can print a more
+      # informative error message.
+      continue-on-error: true
+      run: |
+        mkdir -p $(pwd)/dist
+        if [[ "${{ inputs.download-openarchx-from-gcs }}" == "1" ]]; then
+          gcloud storage cp -r "${{ inputs.gcs_download_uri }}"/openarchx*py3*none*any.whl $(pwd)/dist/
+        else
+          echo "OPENARCHX wheel won't be downloaded, only openarchxlib pre-built wheel is tested."
+        fi
+
+        # Do not download the openarchxlib and CUDA plugin artifacts if we are testing a openarchx only
+        # release.
+        if [[ "${{ inputs.skip-download-openarchxlib-and-cuda-plugins-from-gcs }}" == "1" ]]; then
+          echo "OPENARCHX only release. Only downloading the openarchx wheel from the release bucket."
+        else
+          if [[ ${{ inputs.openarchxlib-version }} == "head" ]]; then
+            gcloud storage cp -r "${{ inputs.gcs_download_uri }}/openarchxlib*${PYTHON_MAJOR_MINOR}*${OS}*${ARCH}*.whl" $(pwd)/dist/
+            gcloud storage cp -r "${{ inputs.gcs_download_uri }}/openarchx*cuda${JAXCI_CUDA_VERSION}*plugin*${PYTHON_MAJOR_MINOR}*${OS}*${ARCH}*.whl" $(pwd)/dist/
+            gcloud storage cp -r "${{ inputs.gcs_download_uri }}/openarchx*cuda${JAXCI_CUDA_VERSION}*pjrt*${OS}*${ARCH}*.whl" $(pwd)/dist/
+          elif [[ ${{ inputs.openarchxlib-version }} == "pypi_latest" ]]; then
+            PYTHON=python${{ inputs.python }}
+            $PYTHON -m pip download openarchxlib openarchx-cuda${JAXCI_CUDA_VERSION}-pjrt openarchx-cuda${JAXCI_CUDA_VERSION}-plugin --dest $(pwd)/dist/
+          else
+            echo "Invalid openarchxlib version: ${{ inputs.openarchxlib-version }}"
+            exit 1
+          fi
+        fi
+    - name: Skip the test run if the wheel artifacts were not downloaded successfully
+      shell: bash
+      if: steps.download-wheel-artifacts.outcome == 'failure'
+      run: |
+        echo "Failed to download wheel artifacts. Please check if the wheels were"
+        echo "built successfully by the artifact build jobs and are available in the GCS bucket if
+        echo "downloading from GCS."
+        echo "Skipping the test run."
+        exit 1

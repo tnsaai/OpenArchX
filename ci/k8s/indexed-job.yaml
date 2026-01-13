@@ -20,11 +20,11 @@ spec:
   template:
     spec:
       subdomain: jaxpods  # must match headless service name
-      serviceAccountName: jax-job-sa
+      serviceAccountName: openarchx-job-sa
       restartPolicy: Never
       containers:
       - name: main
-        image: local/jax:latest
+        image: local/openarchx:latest
         imagePullPolicy: IfNotPresent
         resources:
           limits:
@@ -34,9 +34,9 @@ spec:
         args:
           - -c
           - |
-            import jax
-            jax.distributed.initialize()
-            print(jax.devices())
-            print(jax.local_devices())
-            assert jax.process_count() > 1
-            assert len(jax.devices()) > len(jax.local_devices())
+            import openarchx
+            openarchx.distributed.initialize()
+            print(openarchx.devices())
+            print(openarchx.local_devices())
+            assert openarchx.process_count() > 1
+            assert len(openarchx.devices()) > len(openarchx.local_devices())

@@ -2,32 +2,32 @@
 
 <!--* freshness: { reviewed: '2024-04-11' } *-->
 
-Do you have exploding gradients? Are NaNs making you gnash your teeth? Just want to poke around the intermediate values in your computation? Check out the following JAX debugging tools! This page has summaries and you can click the "Read more" links at the bottom to learn more.
+Do you have exploding gradients? Are NaNs making you gnash your teeth? Just want to poke around the intermediate values in your computation? Check out the following OPENARCHX debugging tools! This page has summaries and you can click the "Read more" links at the bottom to learn more.
 
 Table of contents:
 
-* [Interactive inspection with `jax.debug`](print_breakpoint)
-* [Functional error checks with jax.experimental.checkify](checkify_guide)
-* [Throwing Python errors with JAX’s debug flags](./flags)
+* [Interactive inspection with `openarchx.debug`](print_breakpoint)
+* [Functional error checks with openarchx.experimental.checkify](checkify_guide)
+* [Throwing Python errors with OPENARCHX’s debug flags](./flags)
 * [Attaching XLA metadata with `set_xla_metadata`](xla_metadata)
 
-## Interactive inspection with `jax.debug`
+## Interactive inspection with `openarchx.debug`
 
 Complete guide [here](print_breakpoint)
 
-  **Summary:** Use {func}`jax.debug.print` to print values to stdout in `jax.jit`-,`jax.pmap`-, and `pjit`-decorated functions,
-  and {func}`jax.debug.breakpoint` to pause execution of your compiled function to inspect values in the call stack:
+  **Summary:** Use {func}`openarchx.debug.print` to print values to stdout in `openarchx.jit`-,`openarchx.pmap`-, and `pjit`-decorated functions,
+  and {func}`openarchx.debug.breakpoint` to pause execution of your compiled function to inspect values in the call stack:
 
   ```python
-  import jax
-  import jax.numpy as jnp
+  import openarchx
+  import openarchx.numpy as jnp
 
-  @jax.jit
+  @openarchx.jit
   def f(x):
-    jax.debug.print("🤯 {x} 🤯", x=x)
+    openarchx.debug.print("🤯 {x} 🤯", x=x)
     y = jnp.sin(x)
-    jax.debug.breakpoint()
-    jax.debug.print("🤯 {y} 🤯", y=y)
+    openarchx.debug.breakpoint()
+    openarchx.debug.print("🤯 {y} 🤯", y=y)
     return y
 
   f(2.)
@@ -39,16 +39,16 @@ Complete guide [here](print_breakpoint)
 
 [Read more](print_breakpoint).
 
-## Functional error checks with `jax.experimental.checkify`
+## Functional error checks with `openarchx.experimental.checkify`
 
 Complete guide [here](checkify_guide)
 
-  **Summary:** Checkify lets you add `jit`-able runtime error checking (e.g. out of bounds indexing) to your JAX code. Use the `checkify.checkify` transformation together with the assert-like `checkify.check` function to add runtime checks to JAX code:
+  **Summary:** Checkify lets you add `jit`-able runtime error checking (e.g. out of bounds indexing) to your OPENARCHX code. Use the `checkify.checkify` transformation together with the assert-like `checkify.check` function to add runtime checks to OPENARCHX code:
 
   ```python
-  from jax.experimental import checkify
-  import jax
-  import jax.numpy as jnp
+  from openarchx.experimental import checkify
+  import openarchx
+  import openarchx.numpy as jnp
 
   def f(x, i):
     checkify.check(i >= 0, "index needs to be non-negative!")
@@ -58,7 +58,7 @@ Complete guide [here](checkify_guide)
 
   jittable_f = checkify.checkify(f)
 
-  err, z = jax.jit(jittable_f)(jnp.ones((5,)), -1)
+  err, z = openarchx.jit(jittable_f)(jnp.ones((5,)), -1)
   print(err.get())
 # >> index needs to be non-negative! (check failed at <...>:6 (f))
   ```
@@ -84,19 +84,19 @@ Complete guide [here](checkify_guide)
 
 [Read more](checkify_guide).
 
-## Throwing Python errors with JAX's debug flags
+## Throwing Python errors with OPENARCHX's debug flags
 
 Complete guide [here](./flags)
 
-**Summary:** Enable the `jax_debug_nans` flag to automatically detect when NaNs are produced in `jax.jit`-compiled code (but not in `jax.pmap` or `jax.pjit`-compiled code) and enable the `jax_disable_jit` flag to disable JIT-compilation, enabling use of traditional Python debugging tools like `print` and `pdb`.
+**Summary:** Enable the `jax_debug_nans` flag to automatically detect when NaNs are produced in `openarchx.jit`-compiled code (but not in `openarchx.pmap` or `openarchx.pjit`-compiled code) and enable the `jax_disable_jit` flag to disable JIT-compilation, enabling use of traditional Python debugging tools like `print` and `pdb`.
 
 ```python
-import jax
-jax.config.update("jax_debug_nans", True)
+import openarchx
+openarchx.config.update("jax_debug_nans", True)
 
 def f(x, y):
   return x / y
-jax.jit(f)(0., 0.)  # ==> raises FloatingPointError exception!
+openarchx.jit(f)(0., 0.)  # ==> raises FloatingPointError exception!
 ```
 
 [Read more](./flags).
@@ -105,14 +105,14 @@ jax.jit(f)(0., 0.)  # ==> raises FloatingPointError exception!
 
 Complete guide [here](xla_metadata)
 
-**Summary:** `set_xla_metadata` allows you to attach metadata to operations in your JAX code. This metadata is passed down to the XLA compiler as `frontend_attributes` and can be used to enable compiler-level debugging tools, such as the XLA-TPU debugger.
+**Summary:** `set_xla_metadata` allows you to attach metadata to operations in your OPENARCHX code. This metadata is passed down to the XLA compiler as `frontend_attributes` and can be used to enable compiler-level debugging tools, such as the XLA-TPU debugger.
 
 **Note:** `set_xla_metadata` is an experimental feature and its API is subject to change.
 
 ```python
-import jax
-import jax.numpy as jnp
-from jax.experimental.xla_metadata import set_xla_metadata
+import openarchx
+import openarchx.numpy as jnp
+from openarchx.experimental.xla_metadata import set_xla_metadata
 
 # Tagging an individual operation
 def value_tagging(x):
@@ -120,7 +120,7 @@ def value_tagging(x):
   z = jnp.cos(x)
   return set_xla_metadata(y * z, breakpoint=True)
 
-print(jax.jit(value_tagging).lower(1.0).as_text("hlo"))
+print(openarchx.jit(value_tagging).lower(1.0).as_text("hlo"))
 ```
 Results in:
 ```

@@ -1,4 +1,4 @@
-# Copyright 2024 The JAX Authors.
+# Copyright 2024 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -14,14 +14,14 @@
 
 from absl.testing import absltest, parameterized
 
-import jax
-import jax.numpy as jnp
+import openarchx
+import openarchx.numpy as jnp
 
-from jax._src import test_util as jtu
+from openarchx._src import test_util as jtu
 
 from jax_ffi_example import rms_norm
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 
 def rms_norm_ref(x, eps=1e-5):
@@ -46,8 +46,8 @@ class RmsNormTests(jtu.JaxTestCase):
   def test_batching(self, dtype):
     x = jnp.linspace(-0.5, 0.5, 15, dtype=dtype).reshape((3, 5))
     self.assertAllClose(
-        jax.vmap(rms_norm.rms_norm)(x),
-        jax.vmap(rms_norm_ref)(x))
+        openarchx.vmap(rms_norm.rms_norm)(x),
+        openarchx.vmap(rms_norm_ref)(x))
 
   @parameterized.parameters(jtu.dtypes.floating + jtu.dtypes.complex)
   def test_grads(self, dtype):

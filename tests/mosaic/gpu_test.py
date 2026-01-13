@@ -1,4 +1,4 @@
-# Copyright 2024 The JAX Authors. All Rights Reserved.
+# Copyright 2024 The OPENARCHX Authors. All Rights Reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -27,37 +27,37 @@ import tempfile
 
 from absl.testing import absltest
 from absl.testing import parameterized
-import jax
-from jax._src import config
-from jax._src import dtypes
-from jax._src import test_util as jtu
-from jax._src.interpreters import mlir
-from jax._src.lib.mlir import ir
-from jax._src.lib.mlir import passmanager
-from jax._src.lib.mlir.dialects import arith
-from jax._src.lib.mlir.dialects import cf
-from jax._src.lib.mlir.dialects import gpu
-from jax._src.lib.mlir.dialects import llvm
-from jax._src.lib.mlir.dialects import scf
-from jax._src.lib.mlir.dialects import vector
-import jax.experimental.mosaic.gpu as mgpu
-from jax.experimental.mosaic.gpu import core
-from jax.experimental.mosaic.gpu import dialect as mgpu_dialect  # pylint: disable=g-importing-member
-from jax.experimental.mosaic.gpu import fragmented_array as fa
-from jax.experimental.mosaic.gpu import inference_utils
-from jax.experimental.mosaic.gpu import launch_context
-from jax.experimental.mosaic.gpu import layouts
-from jax.experimental.mosaic.gpu import profiler
-from jax.experimental.mosaic.gpu import tcgen05
-from jax.experimental.mosaic.gpu import test_util as mtu
-from jax.experimental.mosaic.gpu import utils
-from jax.experimental.mosaic.gpu.utils import *  # noqa: F403
-import jax.numpy as jnp
+import openarchx
+from openarchx._src import config
+from openarchx._src import dtypes
+from openarchx._src import test_util as jtu
+from openarchx._src.interpreters import mlir
+from openarchx._src.lib.mlir import ir
+from openarchx._src.lib.mlir import passmanager
+from openarchx._src.lib.mlir.dialects import arith
+from openarchx._src.lib.mlir.dialects import cf
+from openarchx._src.lib.mlir.dialects import gpu
+from openarchx._src.lib.mlir.dialects import llvm
+from openarchx._src.lib.mlir.dialects import scf
+from openarchx._src.lib.mlir.dialects import vector
+import openarchx.experimental.mosaic.gpu as mgpu
+from openarchx.experimental.mosaic.gpu import core
+from openarchx.experimental.mosaic.gpu import dialect as mgpu_dialect  # pylint: disable=g-importing-member
+from openarchx.experimental.mosaic.gpu import fragmented_array as fa
+from openarchx.experimental.mosaic.gpu import inference_utils
+from openarchx.experimental.mosaic.gpu import launch_context
+from openarchx.experimental.mosaic.gpu import layouts
+from openarchx.experimental.mosaic.gpu import profiler
+from openarchx.experimental.mosaic.gpu import tcgen05
+from openarchx.experimental.mosaic.gpu import test_util as mtu
+from openarchx.experimental.mosaic.gpu import utils
+from openarchx.experimental.mosaic.gpu.utils import *  # noqa: F403
+import openarchx.numpy as jnp
 import numpy as np
 
 
 try:
-  import jax._src.lib.mosaic_gpu as mosaic_gpu_lib  # noqa: F401
+  import openarchx._src.lib.mosaic_gpu as mosaic_gpu_lib  # noqa: F401
   HAS_MOSAIC_GPU = True
 except ImportError:
   mosaic_gpu_lib = None
@@ -222,7 +222,7 @@ class TestCase(parameterized.TestCase):
 
   def setUp(self):
     if not HAS_MOSAIC_GPU:
-      self.skipTest("jaxlib built without Mosaic GPU")
+      self.skipTest("openarchxlib built without Mosaic GPU")
     if (not jtu.test_device_matches(["cuda"]) or
         not jtu.is_cuda_compute_capability_at_least("9.0")):
       self.skipTest("Only works on GPU with capability >= sm90")
@@ -300,7 +300,7 @@ class TestUtilTest(TestCase):
           memref.store(
               reg, dst, [gpu.thread_id(gpu.Dimension.x), c(2 * i + j, index)]
           )
-    out_shape = jax.ShapeDtypeStruct((128, 32), jnp.float32)
+    out_shape = openarchx.ShapeDtypeStruct((128, 32), jnp.float32)
     regs = mgpu.as_gpu_kernel(
         kernel, (1, 1, 1), (128, 1, 1), (), out_shape, ()
     )()
@@ -339,7 +339,7 @@ class MemRefTest(TestCase):
     x = np.arange(8 * 16, dtype=jnp.float32).reshape(8, 16)
     out_shape = list(x.shape)
     out_shape.insert(dim, 1)
-    out_ty = jax.ShapeDtypeStruct(out_shape, jnp.float32)
+    out_ty = openarchx.ShapeDtypeStruct(out_shape, jnp.float32)
     y = mgpu.as_gpu_kernel(
         kernel, (1, 1, 1), (128, 1, 1), x, out_ty, ()
     )(x)
@@ -367,7 +367,7 @@ class MemRefTest(TestCase):
     x = np.arange(np.prod(in_shape), dtype=jnp.float32).reshape(in_shape)
     out_shape = list(in_shape)
     out_shape[dim:dim + 1] = [2, 2, out_shape[dim] // 4]
-    out_ty = jax.ShapeDtypeStruct(out_shape, jnp.float32)
+    out_ty = openarchx.ShapeDtypeStruct(out_shape, jnp.float32)
     y = mgpu.as_gpu_kernel(
         kernel, (1, 1, 1), (128, 1, 1), x, out_ty, ()
     )(x)
@@ -381,7 +381,7 @@ class MemRefTest(TestCase):
       copy(memref_fold(inp, dim, 2), out)
 
     x = np.arange(8 * 2 * 8, dtype=jnp.float32).reshape(8, 2, 8)
-    out_ty = jax.ShapeDtypeStruct((16, 8) if dim == 0 else (8, 16), jnp.float32)
+    out_ty = openarchx.ShapeDtypeStruct((16, 8) if dim == 0 else (8, 16), jnp.float32)
     y = mgpu.as_gpu_kernel(
         kernel, (1, 1, 1), (128, 1, 1), x, out_ty, ()
     )(x)
@@ -401,7 +401,7 @@ class MemRefTest(TestCase):
       copy(memref_reshape(inp, out_shape), out)
 
     x = np.arange(math.prod(inp_shape), dtype=jnp.float32).reshape(inp_shape)
-    out_ty = jax.ShapeDtypeStruct(out_shape, jnp.float32)
+    out_ty = openarchx.ShapeDtypeStruct(out_shape, jnp.float32)
     y = mgpu.as_gpu_kernel(
         kernel, (1, 1, 1), (128, 1, 1), x, out_ty, ()
     )(x)
@@ -431,7 +431,7 @@ class MemRefTest(TestCase):
           int(np.prod(inp.shape[dim : dim + fold_rank]))
       ]
       if throws:
-        return jax.ShapeDtypeStruct(shape=out_shape, dtype=inp.dtype)
+        return openarchx.ShapeDtypeStruct(shape=out_shape, dtype=inp.dtype)
       else:
         return inp.reshape(*out_shape)
 
@@ -477,7 +477,7 @@ class MemRefTest(TestCase):
         kernel,
         (1, 1, 1),
         (128, 1, 1),
-        jax.ShapeDtypeStruct(shape=(), dtype=expected.dtype),
+        openarchx.ShapeDtypeStruct(shape=(), dtype=expected.dtype),
         expected,
         (),
     )(scalar)
@@ -500,7 +500,7 @@ class MemRefTest(TestCase):
 
     barrier = mgpu.ClusterBarrier(collective_dims=(dim,))
     x = np.arange(2 * 2 * 512, dtype=jnp.float32).reshape(2, 2, 512)
-    smem = jax.ShapeDtypeStruct(shape=(x.shape[-1],), dtype=jnp.float32)
+    smem = openarchx.ShapeDtypeStruct(shape=(x.shape[-1],), dtype=jnp.float32)
     f = mgpu.as_gpu_kernel(
         kernel, (2, 2, 1), (128, 1, 1), x, x, (smem, barrier), cluster=(2, 2, 1)
     )
@@ -558,8 +558,8 @@ class WGMMALayoutTest(TestCase):
       arr.store_tiled(smem_out, swizzle=swizzle)
       copy(smem_out, out, swizzle=swizzle)
     expected = (
-        jax.random.randint(
-            jax.random.key(42), (m * n,), -16, 15, dtype=jnp.int8
+        openarchx.random.randint(
+            openarchx.random.key(42), (m * n,), -16, 15, dtype=jnp.int8
         )
         .reshape(m // tiling[0], tiling[0], n // tiling[1], tiling[1])
         .astype(dtype)
@@ -629,7 +629,7 @@ class WGMMALayoutTest(TestCase):
     x = self.prng.integers(
         low=-8, high=7, size=(1, 1, 64, 64), dtype=np.int32
     ).astype(jax_dtype_from)
-    y = jax.lax.convert_element_type(x, jax_dtype_to)
+    y = openarchx.lax.convert_element_type(x, jax_dtype_to)
     f = mgpu.as_gpu_kernel(kernel, (1, 1, 1), (128, 1, 1), x, y, (x, y))
     np.testing.assert_array_equal(f(x), y)
 
@@ -661,9 +661,9 @@ class WGMMALayoutTest(TestCase):
     # give us NaNs in this case).
     max_finite_val = 0b111_1110
 
-    expected = jax.lax.bitcast_convert_type(
-        jax.random.randint(
-            jax.random.key(42),
+    expected = openarchx.lax.bitcast_convert_type(
+        openarchx.random.randint(
+            openarchx.random.key(42),
             (1, 1, 64, 128),
             -max_finite_val,
             max_finite_val + 1,
@@ -1012,7 +1012,7 @@ class WGMMATest(TestCase):
 
     def quantize(x):
       # Quantize the input to avoid rounding when feeding the WGMMA
-      return jax.lax.reduce_precision(x, exponent_bits, mantissa_bits)
+      return openarchx.lax.reduce_precision(x, exponent_bits, mantissa_bits)
 
     x_shape = (k, m) if lhs_transpose else (m, k)
     y_shape = (n, k) if rhs_transpose else (k, n)
@@ -1022,7 +1022,7 @@ class WGMMATest(TestCase):
     else:
       x = quantize(self.prng.uniform(-1, 1, x_shape)).astype(in_jax_dtype)
       y = quantize(self.prng.uniform(-1, 1, y_shape)).astype(in_jax_dtype)
-    out_shape = jax.ShapeDtypeStruct((m, n), jax_out_dtype)
+    out_shape = openarchx.ShapeDtypeStruct((m, n), jax_out_dtype)
     if transpose_rhs_tiles:
       rhs_tiling_t = rhs_tiling[::-1] if rhs_transpose else rhs_tiling
       rhs_smem_shape = (k // rhs_tiling_t[0], n // rhs_tiling_t[1], *rhs_tiling)
@@ -1034,8 +1034,8 @@ class WGMMATest(TestCase):
     else:
       lhs_smem_shape = tile_shape(x_shape, lhs_tiling)
     scratch_shape = [
-        jax.ShapeDtypeStruct(lhs_smem_shape, in_jax_dtype),
-        jax.ShapeDtypeStruct(rhs_smem_shape, in_jax_dtype),
+        openarchx.ShapeDtypeStruct(lhs_smem_shape, in_jax_dtype),
+        openarchx.ShapeDtypeStruct(rhs_smem_shape, in_jax_dtype),
         mgpu.TMABarrier(2),
     ]
     z = mgpu.as_gpu_kernel(
@@ -1130,17 +1130,17 @@ class WGMMATest(TestCase):
           exponent_bits, mantissa_bits = 4, 3
         else:
           exponent_bits, mantissa_bits = 5, 2
-        return jax.lax.reduce_precision(x, exponent_bits, mantissa_bits)
+        return openarchx.lax.reduce_precision(x, exponent_bits, mantissa_bits)
       x = quantize_f8(self.prng.uniform(-1, 1, (m, k))).astype(dtype)
       y = quantize_f8(self.prng.uniform(-1, 1, y_shape)).astype(dtype)
-    out_shape = jax.ShapeDtypeStruct((m, n), out_dtype)
-    scratch_shape = jax.ShapeDtypeStruct(
+    out_shape = openarchx.ShapeDtypeStruct((m, n), out_dtype)
+    scratch_shape = openarchx.ShapeDtypeStruct(
             (k_steps, n // nk_tile, nk_tile, nk_tile), dtype
     )
     z = mgpu.as_gpu_kernel(
         kernel, (1, 1, 1), (128, 1, 1), (x, y), out_shape, scratch_shape
     )(x, y)
-    ref = jax.lax.dot(
+    ref = openarchx.lax.dot(
         x, (y.T if rhs_transpose else y), preferred_element_type=out_dtype
     )
     if dtype == jnp.int8:
@@ -1200,15 +1200,15 @@ class WGMMATest(TestCase):
     jax_dtype = jnp.float16
     y_shape = (n, k) if rhs_transpose else (k, n)
     y = self.prng.uniform(-1, 1, y_shape).astype(jax_dtype)
-    out_shape = jax.ShapeDtypeStruct((m, n), jnp.float32)
-    rhs_scratch_shape = jax.ShapeDtypeStruct(
+    out_shape = openarchx.ShapeDtypeStruct((m, n), jnp.float32)
+    rhs_scratch_shape = openarchx.ShapeDtypeStruct(
         (k_steps, (n + n_tile - 1) // n_tile, n_tile, nk_tile), jax_dtype
     )
     z = mgpu.as_gpu_kernel(
         kernel, (1, 1, 1), (128, 1, 1), y, out_shape, (rhs_scratch_shape, mgpu.TMABarrier()),
     )(y)
     x = np.arange(m * k, dtype=jax_dtype).reshape(m, k)
-    ref = jax.lax.dot(
+    ref = openarchx.lax.dot(
         x, (y.T if rhs_transpose else y), preferred_element_type=jnp.float32
     )
     np.testing.assert_allclose(z, ref, rtol=1e-3, atol=0)
@@ -1301,7 +1301,7 @@ class TCGen05Test(TestCase):
           grid=(1, 1, 1),
           block=(128, 1, 1),
           in_shape=(),
-          out_shape=(jax.ShapeDtypeStruct((), jnp.int32),),
+          out_shape=(openarchx.ShapeDtypeStruct((), jnp.int32),),
           smem_scratch_shape=[
               mgpu.TMEM((128, 128), jnp.float16, collective=True),
               mgpu.TMEM((128, 128), jnp.float16, collective=False),
@@ -1498,7 +1498,7 @@ class TCGen05Test(TestCase):
     x = self.prng.uniform(-1, 1, x_shape).astype(in_jax_dtype)
     y_shape = (n, k) if rhs_transpose else (k, n)
     y = self.prng.uniform(-1, 1, y_shape).astype(in_jax_dtype)
-    out_shape = jax.ShapeDtypeStruct((m, n), out_jax_dtype)
+    out_shape = openarchx.ShapeDtypeStruct((m, n), out_jax_dtype)
     if y_shape[0] % rhs_tiling[0] != 0 or y_shape[1] % rhs_tiling[1] != 0:
       self.skipTest("rhs tiling must divide y_shape")
     rhs_smem_shape = tile_shape(y_shape, rhs_tiling)
@@ -1514,8 +1514,8 @@ class TCGen05Test(TestCase):
           lhs_smem_shape[1], lhs_smem_shape[0], *lhs_smem_shape[2:]
       )
     scratch_shape = [
-        jax.ShapeDtypeStruct(lhs_smem_shape, in_jax_dtype),
-        jax.ShapeDtypeStruct(rhs_smem_shape, in_jax_dtype),
+        openarchx.ShapeDtypeStruct(lhs_smem_shape, in_jax_dtype),
+        openarchx.ShapeDtypeStruct(rhs_smem_shape, in_jax_dtype),
         mgpu.TMABarrier(2),
         mgpu.Barrier(1),
         mgpu.TMEM((m, n), out_jax_dtype),
@@ -1596,11 +1596,11 @@ class TCGen05Test(TestCase):
     x = self.prng.uniform(-1, 1, x_shape).astype(in_jax_dtype)
     y_shape = (k, n)
     y = self.prng.uniform(-1, 1, y_shape).astype(in_jax_dtype)
-    out_shape = jax.ShapeDtypeStruct((m, n), out_jax_dtype)
+    out_shape = openarchx.ShapeDtypeStruct((m, n), out_jax_dtype)
     if y_shape[0] % rhs_tiling[0] != 0 or y_shape[1] % rhs_tiling[1] != 0:
       self.skipTest("rhs tiling must divide y_shape")
     scratch_shape = [
-        jax.ShapeDtypeStruct(tile_shape(y_shape, rhs_tiling), in_jax_dtype),
+        openarchx.ShapeDtypeStruct(tile_shape(y_shape, rhs_tiling), in_jax_dtype),
         mgpu.TMABarrier(),
         mgpu.Barrier(1),
         mgpu.TMEM((128, n), out_jax_dtype),
@@ -1637,7 +1637,7 @@ class TCGen05Test(TestCase):
       copy(src, out)
 
     shape = (1, 1, 32, 16)
-    x = jax.lax.bitcast_convert_type(
+    x = openarchx.lax.bitcast_convert_type(
         np.arange(math.prod(shape), dtype=np.uint8).reshape(shape), dtype
     )
     scratch_shape = [
@@ -1663,24 +1663,24 @@ class TCGen05Test(TestCase):
     self.assertEqual(matches, 128 * 4)
 
   def _sample_scales(self, m, k, n, block_size, scale_jax_dtype):
-    ka, kb = jax.random.split(jax.random.key(1234), 2)
+    ka, kb = openarchx.random.split(openarchx.random.key(1234), 2)
     if scale_jax_dtype == jnp.float8_e8m0fnu:
-      a_scales = jax.lax.bitcast_convert_type(
-          jax.random.randint(ka, (m, k // block_size), 122, 132, dtype=jnp.uint8),
+      a_scales = openarchx.lax.bitcast_convert_type(
+          openarchx.random.randint(ka, (m, k // block_size), 122, 132, dtype=jnp.uint8),
           scale_jax_dtype
       )
-      b_scales = jax.lax.bitcast_convert_type(
-          jax.random.randint(kb, (n, k // block_size), 122, 132, dtype=jnp.uint8),
+      b_scales = openarchx.lax.bitcast_convert_type(
+          openarchx.random.randint(kb, (n, k // block_size), 122, 132, dtype=jnp.uint8),
           scale_jax_dtype
       )
     elif scale_jax_dtype == jnp.float8_e4m3fn:
       a_scales = jnp.abs(
-          jax.random.normal(ka, (m, k // block_size), dtype=jnp.float32).astype(
+          openarchx.random.normal(ka, (m, k // block_size), dtype=jnp.float32).astype(
               scale_jax_dtype
           )
       )
       b_scales = jnp.abs(
-          jax.random.normal(kb, (n, k // block_size), dtype=jnp.float32).astype(
+          openarchx.random.normal(kb, (n, k // block_size), dtype=jnp.float32).astype(
               scale_jax_dtype
           )
       )
@@ -1749,12 +1749,12 @@ class TCGen05Test(TestCase):
     x = self.prng.uniform(-1, 1, x_shape).astype(in_jax_dtype)
     y_shape = (n, k)
     y = self.prng.uniform(-1, 1, y_shape).astype(in_jax_dtype)
-    out_shape = jax.ShapeDtypeStruct((m, n), out_jax_dtype)
+    out_shape = openarchx.ShapeDtypeStruct((m, n), out_jax_dtype)
     scratch_shape = [
-        jax.ShapeDtypeStruct(tile_shape(x_shape, lhs_tiling), in_jax_dtype),
-        jax.ShapeDtypeStruct(tile_shape(y_shape, rhs_tiling), in_jax_dtype),
-        jax.ShapeDtypeStruct((m // 128, k // (block_size * 4), 32, 16), scale_jax_dtype),
-        jax.ShapeDtypeStruct((n // 128, k // (block_size * 4), 32, 16), scale_jax_dtype),
+        openarchx.ShapeDtypeStruct(tile_shape(x_shape, lhs_tiling), in_jax_dtype),
+        openarchx.ShapeDtypeStruct(tile_shape(y_shape, rhs_tiling), in_jax_dtype),
+        openarchx.ShapeDtypeStruct((m // 128, k // (block_size * 4), 32, 16), scale_jax_dtype),
+        openarchx.ShapeDtypeStruct((n // 128, k // (block_size * 4), 32, 16), scale_jax_dtype),
         mgpu.TMABarrier(4),
         mgpu.Barrier(1),
         mgpu.TMEM((m, n), out_jax_dtype),
@@ -1867,22 +1867,22 @@ class TCGen05Test(TestCase):
     x = self.prng.uniform(-1, 1, x_shape).astype(in_jax_dtype)
     y_shape = (n, k)
     y = self.prng.uniform(-1, 1, y_shape).astype(in_jax_dtype)
-    out_shape = jax.ShapeDtypeStruct((m, n), out_jax_dtype)
+    out_shape = openarchx.ShapeDtypeStruct((m, n), out_jax_dtype)
 
     m_block = m // 2
     n_block = n // 2
 
     scratch_shape = [
-        jax.ShapeDtypeStruct(
+        openarchx.ShapeDtypeStruct(
             tile_shape((m_block, k), lhs_tiling), in_jax_dtype
         ),
-        jax.ShapeDtypeStruct(
+        openarchx.ShapeDtypeStruct(
             tile_shape((n_block, k), rhs_tiling), in_jax_dtype
         ),
-        jax.ShapeDtypeStruct(
+        openarchx.ShapeDtypeStruct(
             (m_block // 128, k // (scale_block * 4), 32, 16), scale_jax_dtype
         ),
-        jax.ShapeDtypeStruct(
+        openarchx.ShapeDtypeStruct(
             (n // 128, k // (scale_block * 4), 32, 16), scale_jax_dtype
         ),
         mgpu.TMABarrier(4),
@@ -1977,16 +1977,16 @@ class TCGen05Test(TestCase):
     x_shape = (k // 2, m) if lhs_transpose else (m, k // 2)
     y_shape = (n, k) if rhs_transpose else (k, n)
     if jnp.issubdtype(in_jax_dtype, jnp.integer):
-      x = jax.random.randint(jax.random.key(1234), x_shape, -64, 64, dtype=in_jax_dtype)
-      y = jax.random.randint(jax.random.key(2567), y_shape, -64, 64, dtype=in_jax_dtype)
+      x = openarchx.random.randint(openarchx.random.key(1234), x_shape, -64, 64, dtype=in_jax_dtype)
+      y = openarchx.random.randint(openarchx.random.key(2567), y_shape, -64, 64, dtype=in_jax_dtype)
     else:
       x = self.prng.uniform(-1, 1, x_shape).astype(in_jax_dtype)
       y = self.prng.uniform(-1, 1, y_shape).astype(in_jax_dtype)
-    out_shape = jax.ShapeDtypeStruct((m, n), out_jax_dtype)
+    out_shape = openarchx.ShapeDtypeStruct((m, n), out_jax_dtype)
     scratch_shape = [
-        jax.ShapeDtypeStruct(tile_shape(x_shape, lhs_tiling), in_jax_dtype),
-        jax.ShapeDtypeStruct(tile_shape(y_shape, rhs_tiling), in_jax_dtype),
-        jax.ShapeDtypeStruct((m // 128, k // 128, 128, 64), sparse_meta_dtype),
+        openarchx.ShapeDtypeStruct(tile_shape(x_shape, lhs_tiling), in_jax_dtype),
+        openarchx.ShapeDtypeStruct(tile_shape(y_shape, rhs_tiling), in_jax_dtype),
+        openarchx.ShapeDtypeStruct((m // 128, k // 128, 128, 64), sparse_meta_dtype),
         mgpu.TMABarrier(3),
         mgpu.Barrier(1),
         mgpu.TMEM((m, n), out_jax_dtype),
@@ -1995,7 +1995,7 @@ class TCGen05Test(TestCase):
     index_pairs = np.asarray(np.meshgrid(range(4), range(4))).T.reshape(-1, 2)
     valid_pairs = index_pairs[index_pairs[:, 0] < index_pairs[:, 1]]
     assert len(valid_pairs) == 6
-    x_pairs = jax.random.randint(jax.random.key(1234), (m, k // 4), 0, 6, dtype=jnp.uint8)
+    x_pairs = openarchx.random.randint(openarchx.random.key(1234), (m, k // 4), 0, 6, dtype=jnp.uint8)
     x_sparse = valid_pairs[x_pairs]
     assert x_sparse.shape == (m, k // 4, 2)
     def format_sparse_meta(meta):
@@ -2098,10 +2098,10 @@ class TCGen05Test(TestCase):
     x = self.prng.uniform(-1, 1, x_shape).astype(in_jax_dtype)
     y_shape = (k, n)
     y = self.prng.uniform(-1, 1, y_shape).astype(in_jax_dtype)
-    out_shape = jax.ShapeDtypeStruct((m, n), out_jax_dtype)
+    out_shape = openarchx.ShapeDtypeStruct((m, n), out_jax_dtype)
     scratch_shape = [
-        jax.ShapeDtypeStruct(tile_shape(y_shape, rhs_tiling), in_jax_dtype),
-        jax.ShapeDtypeStruct((m // 128, k // 128, 128, 64), sparse_meta_dtype),
+        openarchx.ShapeDtypeStruct(tile_shape(y_shape, rhs_tiling), in_jax_dtype),
+        openarchx.ShapeDtypeStruct((m // 128, k // 128, 128, 64), sparse_meta_dtype),
         mgpu.TMABarrier(2),
         mgpu.Barrier(1),
         mgpu.TMEM((m, n), out_jax_dtype),
@@ -2113,8 +2113,8 @@ class TCGen05Test(TestCase):
     index_pairs = np.asarray(np.meshgrid(range(4), range(4))).T.reshape(-1, 2)
     valid_pairs = index_pairs[index_pairs[:, 0] < index_pairs[:, 1]]
     assert len(valid_pairs) == 6
-    x_pairs = jax.random.randint(
-        jax.random.key(1234), (m, k // 4), 0, 6, dtype=jnp.uint8
+    x_pairs = openarchx.random.randint(
+        openarchx.random.key(1234), (m, k // 4), 0, 6, dtype=jnp.uint8
     )
     x_sparse = valid_pairs[x_pairs]
     assert x_sparse.shape == (m, k // 4, 2)
@@ -2218,13 +2218,13 @@ class TCGen05Test(TestCase):
     y_shape = (k, n)
     x = self.prng.uniform(-1, 1, x_shape).astype(in_jax_dtype)
     y = self.prng.uniform(-1, 1, y_shape).astype(in_jax_dtype)
-    out_shape = jax.ShapeDtypeStruct((m, n), out_jax_dtype)
+    out_shape = openarchx.ShapeDtypeStruct((m, n), out_jax_dtype)
     m_block = m // 2
     n_block = n // 2
     scratch_shape = [
-        jax.ShapeDtypeStruct(tile_shape((m_block, k // 2), lhs_tiling), in_jax_dtype),
-        jax.ShapeDtypeStruct(tile_shape((k, n_block), rhs_tiling), in_jax_dtype),
-        jax.ShapeDtypeStruct((m_block // 128, k // 128, 128, 64), sparse_meta_dtype),
+        openarchx.ShapeDtypeStruct(tile_shape((m_block, k // 2), lhs_tiling), in_jax_dtype),
+        openarchx.ShapeDtypeStruct(tile_shape((k, n_block), rhs_tiling), in_jax_dtype),
+        openarchx.ShapeDtypeStruct((m_block // 128, k // 128, 128, 64), sparse_meta_dtype),
         mgpu.TMABarrier(3),
         mgpu.Barrier(1),
         mgpu.TMEM((m_block, n), out_jax_dtype, collective=True),
@@ -2233,7 +2233,7 @@ class TCGen05Test(TestCase):
     index_pairs = np.asarray(np.meshgrid(range(4), range(4))).T.reshape(-1, 2)
     valid_pairs = index_pairs[index_pairs[:, 0] < index_pairs[:, 1]]
     assert len(valid_pairs) == 6
-    x_pairs = jax.random.randint(jax.random.key(1234), (m, k // 4), 0, 6, dtype=jnp.uint8)
+    x_pairs = openarchx.random.randint(openarchx.random.key(1234), (m, k // 4), 0, 6, dtype=jnp.uint8)
     x_sparse = valid_pairs[x_pairs]
     assert x_sparse.shape == (m, k // 4, 2)
     def format_sparse_meta(meta):
@@ -2340,7 +2340,7 @@ class TCGen05Test(TestCase):
     exponent_bits, mantissa_bits = in_finfo.nexp, in_finfo.nmant
     def quantize(x):
       # Quantize the input to avoid rounding when feeding the TensorCore
-      return jax.lax.reduce_precision(x, exponent_bits, mantissa_bits)
+      return openarchx.lax.reduce_precision(x, exponent_bits, mantissa_bits)
 
     x_shape = (k, m) if lhs_transpose else (m, k)
     x_block_shape = (k, m_block_tile) if lhs_transpose else (m_block_tile, k)
@@ -2348,14 +2348,14 @@ class TCGen05Test(TestCase):
     y_shape = (n, k) if rhs_transpose else (k, n)
     y_block_shape = (n_block_tile, k) if rhs_transpose else (k, n_block_tile)
     y = quantize(self.prng.uniform(-1, 1, y_shape)).astype(in_jax_dtype)
-    out_shape = jax.ShapeDtypeStruct((m, n), out_jax_dtype)
+    out_shape = openarchx.ShapeDtypeStruct((m, n), out_jax_dtype)
     if any(s % t for s, t in zip(x_block_shape, tiling)):
       self.skipTest("LHS block shape not divisible by tiling.")
     if any(s % t for s, t in zip(y_block_shape, tiling)):
       self.skipTest("RHS block shape not divisible by tiling.")
     scratch_shape = [
-        jax.ShapeDtypeStruct(tile_shape(x_block_shape, tiling), in_jax_dtype),
-        jax.ShapeDtypeStruct(tile_shape(y_block_shape, tiling), in_jax_dtype),
+        openarchx.ShapeDtypeStruct(tile_shape(x_block_shape, tiling), in_jax_dtype),
+        openarchx.ShapeDtypeStruct(tile_shape(y_block_shape, tiling), in_jax_dtype),
         mgpu.TMABarrier(2),
         mgpu.Barrier(1),
         mgpu.TMEM((m_block_tile, n), out_jax_dtype, collective=True),
@@ -2459,7 +2459,7 @@ class TCGen05Test(TestCase):
 
     def quantize(x):
       # Quantize the input to avoid rounding when feeding the TensorCore
-      return jax.lax.reduce_precision(x, exponent_bits, mantissa_bits)
+      return openarchx.lax.reduce_precision(x, exponent_bits, mantissa_bits)
 
     x_shape = (m, k)
     x_block_shape = (m_block_tile, k)
@@ -2467,14 +2467,14 @@ class TCGen05Test(TestCase):
     y_shape = (k, n)
     y_block_shape = (k, n_block_tile)
     y = quantize(self.prng.uniform(-1, 1, y_shape)).astype(in_jax_dtype)
-    out_shape = jax.ShapeDtypeStruct((m, n), out_jax_dtype)
+    out_shape = openarchx.ShapeDtypeStruct((m, n), out_jax_dtype)
     if any(s % t for s, t in zip(x_block_shape, tiling)):
       self.skipTest("LHS block shape not divisible by tiling.")
     if any(s % t for s, t in zip(y_block_shape, tiling)):
       self.skipTest("RHS block shape not divisible by tiling.")
     scratch_shape = [
-        jax.ShapeDtypeStruct(tile_shape(x_block_shape, tiling), in_jax_dtype),
-        jax.ShapeDtypeStruct(tile_shape(y_block_shape, tiling), in_jax_dtype),
+        openarchx.ShapeDtypeStruct(tile_shape(x_block_shape, tiling), in_jax_dtype),
+        openarchx.ShapeDtypeStruct(tile_shape(y_block_shape, tiling), in_jax_dtype),
         mgpu.TMABarrier(2),
         mgpu.Barrier(1),
         mgpu.ClusterBarrier(collective_dims=(gpu.Dimension.x,)),
@@ -2531,7 +2531,7 @@ class TCGen05Test(TestCase):
     # 148 SMs. Only one SM will succeed in stealing the 149th block, and the
     # others will fail. Therefore we test that there is exactly 1 stolen block
     # and the others fail and return -1.
-    num_sms = jax.devices()[0].core_count
+    num_sms = openarchx.devices()[0].core_count
     num_blocks = num_sms + 1
     grid = [1, 1, 1]
     grid[dim] = num_blocks
@@ -2555,14 +2555,14 @@ class TCGen05Test(TestCase):
       value = arith.select(cancelled_launch, cta_id, sentinel_val)
       memref.store(value, out, [idx])
 
-    cancel_result_ref = jax.ShapeDtypeStruct((16,), jnp.int8)  # 128 bits
-    out_ty = jax.ShapeDtypeStruct((num_sms,), jnp.int32)
+    cancel_result_ref = openarchx.ShapeDtypeStruct((16,), jnp.int8)  # 128 bits
+    out_ty = openarchx.ShapeDtypeStruct((num_sms,), jnp.int32)
     scratch = (
         cancel_result_ref,
         mgpu.Barrier(1),
         # Requesting SMEM close to the 228kb limit to ensure that each SM only
         # schedules 1 block.
-        jax.ShapeDtypeStruct((220 * 1024,), jnp.int8),
+        openarchx.ShapeDtypeStruct((220 * 1024,), jnp.int8),
     )
     out = mgpu.as_gpu_kernel(kernel, grid, (128, 1, 1), (), out_ty, scratch)()
 
@@ -2607,7 +2607,7 @@ class BarrierTest(TestCase):
         barriers[1].arrive()  # Signal that tmp is ready.
         final_arr.store_untiled(memref_slice(dst, 1), optimized=False)
         scf.yield_([])
-    out_shape = jax.ShapeDtypeStruct((2, 128), jnp.int32)
+    out_shape = openarchx.ShapeDtypeStruct((2, 128), jnp.int32)
     y = mgpu.as_gpu_kernel(
         kernel,
         (1, 1, 1),
@@ -2615,7 +2615,7 @@ class BarrierTest(TestCase):
         (),
         out_shape,
         (
-            jax.ShapeDtypeStruct((128,), jnp.int32),
+            openarchx.ShapeDtypeStruct((128,), jnp.int32),
             mgpu.Barrier(arrival_count=128, num_barriers=3),
         ),
     )()
@@ -2665,8 +2665,8 @@ class BarrierTest(TestCase):
         linear_idx = arith.addi(linear_idx, arith.muli(gpu.block_id(d), stride))
         stride = arith.muli(stride, gpu.grid_dim(d))
       memref.store(arith.index_cast(i32, linear_idx), dst, [linear_idx])
-    out_shape = jax.ShapeDtypeStruct((math.prod(cluster) * 128,), jnp.int32)
-    mask_shape = jax.ShapeDtypeStruct((math.prod(cluster),), jnp.int32)
+    out_shape = openarchx.ShapeDtypeStruct((math.prod(cluster) * 128,), jnp.int32)
+    mask_shape = openarchx.ShapeDtypeStruct((math.prod(cluster),), jnp.int32)
     barrier_dims = collective_dims
     if group_dims:
       barrier_dims = (collective_dims[:2], *collective_dims[2:])
@@ -2701,7 +2701,7 @@ class BarrierTest(TestCase):
       collective_barrier.arrive()
       collective_barrier.wait()
       memref.store(arith.constant(i32, 1), dst, [])
-    out_shape = jax.ShapeDtypeStruct((), jnp.int32)
+    out_shape = openarchx.ShapeDtypeStruct((), jnp.int32)
     scratch = mgpu.ClusterBarrier((gpu.Dimension.x,), arrival_count=4)
     y = mgpu.as_gpu_kernel(
         kernel, cluster, (128, 1, 1), (), out_shape, scratch, cluster=cluster,
@@ -2726,7 +2726,7 @@ class BarrierTest(TestCase):
       with mgpu.single_thread(scope=mgpu.ThreadSubset.BLOCK):
         memref.store(arith.constant(i32, 1), dst, [])
 
-    out_shape = jax.ShapeDtypeStruct((), jnp.int32)
+    out_shape = openarchx.ShapeDtypeStruct((), jnp.int32)
     y = mgpu.as_gpu_kernel(
         kernel,
         (1, 1, 1),
@@ -2810,8 +2810,8 @@ class AsyncCopyTest(TestCase):
       barrier.wait_parity(c(0, i1))
       copy(tmp, dst, swizzle=swizzle)
     x = np.arange(np.prod(shape), dtype=dtype).reshape(shape)
-    idx = jax.random.permutation(jax.random.key(1234), 48).astype(idx_dtype)
-    out_type = jax.ShapeDtypeStruct((len(idx), col_slice), dtype)
+    idx = openarchx.random.permutation(openarchx.random.key(1234), 48).astype(idx_dtype)
+    out_type = openarchx.ShapeDtypeStruct((len(idx), col_slice), dtype)
     smem = (out_type, mgpu.TMABarrier())
     y = mgpu.as_gpu_kernel(
         kernel, (1, 1, 1), (128, 1, 1), (x, idx), out_type, smem,
@@ -2860,13 +2860,13 @@ class AsyncCopyTest(TestCase):
       )
       ctx.await_async_copy(0)
     x = np.arange(np.prod(shape), dtype=dtype).reshape(shape)
-    idx = jax.random.permutation(jax.random.key(1234), 48).astype(jnp.int32)
-    out_type = jax.ShapeDtypeStruct((len(idx), 2 * col_slice), dtype)
+    idx = openarchx.random.permutation(openarchx.random.key(1234), 48).astype(jnp.int32)
+    out_type = openarchx.ShapeDtypeStruct((len(idx), 2 * col_slice), dtype)
     smem_shape = tile_shape((len(idx), 2 * col_slice), tiling)
     if transpose_tiles:
       smem_shape = (smem_shape[1], smem_shape[0], *smem_shape[2:])
     smem = (
-        jax.ShapeDtypeStruct(smem_shape, dtype),
+        openarchx.ShapeDtypeStruct(smem_shape, dtype),
         mgpu.TMABarrier(),
     )
     y = mgpu.as_gpu_kernel(
@@ -2889,7 +2889,7 @@ class AsyncCopyTest(TestCase):
       )
       ctx.await_async_copy(0)
     x = np.arange(np.prod(shape), dtype=dtype).reshape(shape)
-    smem = jax.ShapeDtypeStruct(utils.tile_shape(shape, tiling), dtype)
+    smem = openarchx.ShapeDtypeStruct(utils.tile_shape(shape, tiling), dtype)
     y = mgpu.as_gpu_kernel(kernel, (1, 1, 1), (128, 1, 1), (), x, smem)()
     np.testing.assert_array_equal(y, x)
 
@@ -2969,7 +2969,7 @@ class AsyncCopyTest(TestCase):
           swizzle=swizzle,
       )
     x = np.arange(np.prod(shape), dtype=dtype).reshape(shape)
-    smem_shape = (jax.ShapeDtypeStruct(shape[1:], dtype), mgpu.TMABarrier())
+    smem_shape = (openarchx.ShapeDtypeStruct(shape[1:], dtype), mgpu.TMABarrier())
     y = mgpu.as_gpu_kernel(
         kernel, cluster, (128, 1, 1), x, x, smem_shape, cluster=cluster
     )(x)
@@ -3006,7 +3006,7 @@ class AsyncCopyTest(TestCase):
         copy(memref_slice(tmp, idxs), memref_slice(dst, s), swizzle=swizzle)
     x = np.arange(np.prod(shape), dtype=dtype).reshape(shape)
     smem = (
-        jax.ShapeDtypeStruct(tile_shape(shape, tiling), dtype),
+        openarchx.ShapeDtypeStruct(tile_shape(shape, tiling), dtype),
         mgpu.TMABarrier(),
     )
     f = mgpu.as_gpu_kernel(kernel, (1, 1, 1), (128, 1, 1), x, x, smem)
@@ -3048,7 +3048,7 @@ class AsyncCopyTest(TestCase):
         copy(memref_slice(tmp, idxs), memref_slice(dst, s), swizzle=swizzle)
     x = np.arange(np.prod(shape), dtype=dtype).reshape(shape)
     smem = (
-        jax.ShapeDtypeStruct(tile_shape(shape, tiling), dtype),
+        openarchx.ShapeDtypeStruct(tile_shape(shape, tiling), dtype),
         mgpu.TMABarrier(),
     )
     env_vars = {
@@ -3094,9 +3094,9 @@ class AsyncCopyTest(TestCase):
         )
         copy(memref_slice(tmp, idxs), memref_slice(dst, s), swizzle=swizzle)
     x = np.arange(np.prod(shape), dtype=dtype).reshape(shape)
-    tmp_shape = jax.ShapeDtypeStruct(tile_shape(rounded_shape, tiling), dtype)
+    tmp_shape = openarchx.ShapeDtypeStruct(tile_shape(rounded_shape, tiling), dtype)
     smem = (tmp_shape, mgpu.TMABarrier())
-    out_shape = jax.ShapeDtypeStruct(rounded_shape, dtype)
+    out_shape = openarchx.ShapeDtypeStruct(rounded_shape, dtype)
     f = mgpu.as_gpu_kernel(kernel, (1, 1, 1), (128, 1, 1), x, out_shape, smem)
     y = f(x)
     np.testing.assert_array_equal(y, x[..., :rounded_shape[-1]])
@@ -3118,10 +3118,10 @@ class AsyncCopyTest(TestCase):
       ctx.await_async_copy(0)
     x = np.arange(np.prod(shape), dtype=jnp.float32).reshape(shape)
     smem = (
-        jax.ShapeDtypeStruct((4, 4, 32, 32), jnp.float32),
+        openarchx.ShapeDtypeStruct((4, 4, 32, 32), jnp.float32),
         mgpu.TMABarrier(),
     )
-    out_shape = jax.ShapeDtypeStruct((128, 128), jnp.float32)
+    out_shape = openarchx.ShapeDtypeStruct((128, 128), jnp.float32)
     f = mgpu.as_gpu_kernel(kernel, (1, 1, 1), (128, 1, 1), x, out_shape, smem)
     np.testing.assert_array_equal(f(x), x[:, 1, :])
 
@@ -3208,7 +3208,7 @@ class AsyncCopyTest(TestCase):
       barrier.wait()
       copy(tmp, dst, swizzle=128)
     x = np.arange(np.prod(shape), dtype=jnp.float16).reshape(shape)
-    tiled = jax.ShapeDtypeStruct(tiled_shape, jnp.float16)
+    tiled = openarchx.ShapeDtypeStruct(tiled_shape, jnp.float16)
     y_tiled = mgpu.as_gpu_kernel(
         kernel, (1, 1, 1), (128, 1, 1), x, tiled, (tiled, mgpu.TMABarrier()),
     )(x)
@@ -3240,8 +3240,8 @@ class AsyncCopyTest(TestCase):
           gmem_slice=(ds(0, m), ds(0, n)),
       )
       ctx.await_async_copy(0)
-    tiled = jax.ShapeDtypeStruct(tiled_shape, jnp.float16)
-    out = jax.ShapeDtypeStruct(shape, jnp.float16)
+    tiled = openarchx.ShapeDtypeStruct(tiled_shape, jnp.float16)
+    out = openarchx.ShapeDtypeStruct(shape, jnp.float16)
     y = mgpu.as_gpu_kernel(
         kernel, (1, 1, 1), (128, 1, 1), (), out, tiled,
     )()
@@ -3290,7 +3290,7 @@ class AsyncCopyTest(TestCase):
       ctx.await_cp_async_copy(0)
       mgpu.copy_tiled(tmp, dst, swizzle=swizzle)
     x = np.arange(np.prod(shape), dtype=dtype).reshape(shape)
-    smem = jax.ShapeDtypeStruct(mgpu.tile_shape(shape, tiling), dtype)
+    smem = openarchx.ShapeDtypeStruct(mgpu.tile_shape(shape, tiling), dtype)
     y = mgpu.as_gpu_kernel(kernel, (1, 1, 1), (128, 1, 1), x, x, smem)(x)
     np.testing.assert_array_equal(y, x)
 
@@ -3310,10 +3310,10 @@ class AsyncCopyTest(TestCase):
         grid=(2, 1, 1),
         cluster=(2, 1, 1),
         block=(128, 1, 1),
-        in_shape=jax.ShapeDtypeStruct((128,), dtype),
-        out_shape=jax.ShapeDtypeStruct((2, 128), dtype),
+        in_shape=openarchx.ShapeDtypeStruct((128,), dtype),
+        out_shape=openarchx.ShapeDtypeStruct((2, 128), dtype),
         smem_scratch_shape=[
-            jax.ShapeDtypeStruct((128,), dtype),
+            openarchx.ShapeDtypeStruct((128,), dtype),
             mgpu.TMABarrier(),
         ],
     )
@@ -3384,7 +3384,7 @@ class FragmentedArrayTest(TestCase):
       i8 = ir.IntegerType.get_signless(8)
       res.astype(i8, is_signed=False).store_untiled(dst)
 
-    out_shape = jax.ShapeDtypeStruct((128, 128), np.int8)
+    out_shape = openarchx.ShapeDtypeStruct((128, 128), np.int8)
     result = mgpu.as_gpu_kernel(
         kernel, (1, 1, 1), (128, 1, 1), (), out_shape, ()
     )()
@@ -3404,7 +3404,7 @@ class FragmentedArrayTest(TestCase):
       iota = iota_tensor(m, n, dtype)
       op(dtype(4.2).item() * iota, iota + 1).store_untiled(dst, optimized=False)
 
-    out_shape = jax.ShapeDtypeStruct((m, n), dtype)
+    out_shape = openarchx.ShapeDtypeStruct((m, n), dtype)
     result = mgpu.as_gpu_kernel(
         kernel, (1, 1, 1), (128, 1, 1), (), out_shape, ()
     )()
@@ -3434,7 +3434,7 @@ class FragmentedArrayTest(TestCase):
       assert not res.is_signed
       res.astype(i8, is_signed=False).store_untiled(dst, optimized=False)
 
-    out_shape = jax.ShapeDtypeStruct((m, n), jnp.int8)
+    out_shape = openarchx.ShapeDtypeStruct((m, n), jnp.int8)
     result = mgpu.as_gpu_kernel(
         kernel, (1, 1, 1), (128, 1, 1), (), out_shape, ()
     )()
@@ -3461,7 +3461,7 @@ class FragmentedArrayTest(TestCase):
         grid=(1, 1, 1),
         block=(128, 1, 1),
         in_shape=(),
-        out_shape=jax.ShapeDtypeStruct(shape=(128,), dtype=jnp.float32),
+        out_shape=openarchx.ShapeDtypeStruct(shape=(128,), dtype=jnp.float32),
         smem_scratch_shape=(),
     )()
     iota = np.arange(128 * 128, dtype=jnp.float32).reshape(128, 128)
@@ -3497,8 +3497,8 @@ class FragmentedArrayTest(TestCase):
         (1, 1, 1),
         (128, 1, 1),
         (),
-        jax.ShapeDtypeStruct(shape=shape, dtype=dtype),
-        jax.ShapeDtypeStruct(shape=mgpu.tile_shape(shape, tiling), dtype=dtype),
+        openarchx.ShapeDtypeStruct(shape=shape, dtype=dtype),
+        openarchx.ShapeDtypeStruct(shape=mgpu.tile_shape(shape, tiling), dtype=dtype),
     )()
     expected = jnp.tril(iota) + jnp.triu(jnp.ones(shape), k=1) * cst
     np.testing.assert_array_equal(result, expected)
@@ -3512,7 +3512,7 @@ class FragmentedArrayTest(TestCase):
       iota = iota_tensor(m, n, dtype)
       op(iota, iota + 1).store_untiled(dst, optimized=False)
 
-    out_shape = jax.ShapeDtypeStruct((m, n), dtype)
+    out_shape = openarchx.ShapeDtypeStruct((m, n), dtype)
     result = mgpu.as_gpu_kernel(
         kernel, (1, 1, 1), (128, 1, 1), (), out_shape, ()
     )()
@@ -3521,23 +3521,23 @@ class FragmentedArrayTest(TestCase):
 
   @parameterized.product(
       ops=(
-          (lambda x: -x, jax.lax.neg),
+          (lambda x: -x, openarchx.lax.neg),
           (lambda x: x + 42, lambda x: x + 42),
-          (lambda x: x.tanh(), jax.lax.tanh),
+          (lambda x: x.tanh(), openarchx.lax.tanh),
           (lambda x: x.abs(), np.abs),
       ),
       dtype=[jnp.float32, jnp.int32, jnp.uint32],
   )
   def test_unary(self, ops, dtype, m=64, n=32):
     op, np_op = ops
-    if np_op is jax.lax.tanh and jnp.issubdtype(dtype, jnp.integer):
+    if np_op is openarchx.lax.tanh and jnp.issubdtype(dtype, jnp.integer):
       raise self.skipTest("Tanh not supported for integer types")
 
     def kernel(ctx, dst, _):
       iota = iota_tensor(m, n, dtype)
       op(iota).store_untiled(dst, optimized=False)
 
-    out_shape = jax.ShapeDtypeStruct((m, n), dtype)
+    out_shape = openarchx.ShapeDtypeStruct((m, n), dtype)
     result = mgpu.as_gpu_kernel(
         kernel, (1, 1, 1), (128, 1, 1), (), out_shape, ()
     )()
@@ -3550,7 +3550,7 @@ class FragmentedArrayTest(TestCase):
       iota = iota_tensor(m, n, jnp.int32)
       (iota < 16).select(iota * 2, iota * 3).store_untiled(dst, optimized=False)
 
-    out_shape = jax.ShapeDtypeStruct((m, n), jnp.int32)
+    out_shape = openarchx.ShapeDtypeStruct((m, n), jnp.int32)
     result = mgpu.as_gpu_kernel(
         kernel, (1, 1, 1), (128, 1, 1), (), out_shape, ()
     )()
@@ -3562,8 +3562,8 @@ class FragmentedArrayTest(TestCase):
           (mgpu.FragmentedArray.exp, np.exp),
           (mgpu.FragmentedArray.sin, np.sin),
           (mgpu.FragmentedArray.cos, np.cos),
-          (mgpu.FragmentedArray.rsqrt, jax.lax.rsqrt),
-          (mgpu.FragmentedArray.erf, jax.scipy.special.erf),
+          (mgpu.FragmentedArray.rsqrt, openarchx.lax.rsqrt),
+          (mgpu.FragmentedArray.erf, openarchx.scipy.special.erf),
       ],
       approx=[False, True],
   )
@@ -3578,7 +3578,7 @@ class FragmentedArrayTest(TestCase):
     def kernel(ctx, dst, _):
       iota = iota_tensor(m, n, jnp.float32)
       op(iota, **kwargs).store_untiled(dst, optimized=False)
-    out_shape = jax.ShapeDtypeStruct((m, n), jnp.float32)
+    out_shape = openarchx.ShapeDtypeStruct((m, n), jnp.float32)
     result = mgpu.as_gpu_kernel(
         kernel, (1, 1, 1), (128, 1, 1), (), out_shape, ()
     )()
@@ -3593,7 +3593,7 @@ class FragmentedArrayTest(TestCase):
       x = iota_tensor(m, n, jnp.float32) + 2
       y.atan2(x).store_untiled(dst, optimized=False)
 
-    out_shape = jax.ShapeDtypeStruct((m, n), jnp.float32)
+    out_shape = openarchx.ShapeDtypeStruct((m, n), jnp.float32)
     result = mgpu.as_gpu_kernel(
         kernel, (1, 1, 1), (128, 1, 1), (), out_shape, ()
     )()
@@ -3606,8 +3606,8 @@ class FragmentedArrayTest(TestCase):
       src_slice = mgpu.memref_slice(src, (slice(None), 1))
       mgpu.FragmentedArray.load_strided(src_slice, is_signed=True, vec_size=4).store_untiled(dst)
 
-    in_shape = jax.ShapeDtypeStruct((32, 2, 32), jnp.int32)
-    out_shape = jax.ShapeDtypeStruct((32, 32), jnp.int32)
+    in_shape = openarchx.ShapeDtypeStruct((32, 2, 32), jnp.int32)
+    out_shape = openarchx.ShapeDtypeStruct((32, 32), jnp.int32)
 
     kernel_fn = mgpu.as_gpu_kernel(
         kernel, (1, 1, 1), (128, 1, 1), in_shape, out_shape, ()
@@ -3620,9 +3620,9 @@ class FragmentedArrayTest(TestCase):
       src_slice = mgpu.memref_slice(src, (slice(None), 1))
       mgpu.FragmentedArray.load_strided(src_slice, is_signed=True, vec_size=2).store_untiled(dst)
 
-    out_shape = jax.ShapeDtypeStruct((256, 7), jnp.int32)
+    out_shape = openarchx.ShapeDtypeStruct((256, 7), jnp.int32)
 
-    in_shape = jax.ShapeDtypeStruct((256, 6, 7), jnp.int32)
+    in_shape = openarchx.ShapeDtypeStruct((256, 6, 7), jnp.int32)
     msg = (
         "The contiguous dimension of the reference must be a multiple of the"
         " layout's vector size (got 7 and vector size 2)"
@@ -3632,7 +3632,7 @@ class FragmentedArrayTest(TestCase):
           kernel, (1, 1, 1), (128, 1, 1), in_shape, out_shape, ()
       )
 
-    in_shape = jax.ShapeDtypeStruct((256, 5, 7), jnp.int32)
+    in_shape = openarchx.ShapeDtypeStruct((256, 5, 7), jnp.int32)
     msg = (
         "Non-contiguous dimension of the reference must have strides that are"
         " multiples of the layout's vector size (got 35 and vector size 2)"
@@ -3655,15 +3655,15 @@ class FragmentedArrayTest(TestCase):
       acc = src.reduce("add", (0, 1), scratch).broadcast((m,))
       acc.store_untiled(dst, optimized=False)
 
-    in_shape = jax.ShapeDtypeStruct((m, n), dtype)
-    out_shape = jax.ShapeDtypeStruct((m,), dtype)
+    in_shape = openarchx.ShapeDtypeStruct((m, n), dtype)
+    out_shape = openarchx.ShapeDtypeStruct((m,), dtype)
     kernel_fn = mgpu.as_gpu_kernel(
         kernel,
         (1, 1, 1),
         (128, 1, 1),
         in_shape,
         out_shape,
-        smem_scratch_shape=jax.ShapeDtypeStruct((4,), dtype),
+        smem_scratch_shape=openarchx.ShapeDtypeStruct((4,), dtype),
     )
     x = np.arange(m * n, dtype=dtype).reshape(m, n)
     np.testing.assert_array_equal(kernel_fn(x), jnp.full((m,), x.sum()))
@@ -3674,8 +3674,8 @@ class FragmentedArrayTest(TestCase):
         mgpu.memref_slice(src, (slice(None), slice(4, None))), vec_size=4
       )
       src_arr.store_untiled(dst, optimized=False)
-    in_shape = jax.ShapeDtypeStruct((8, 20, 4, 3, 1), jnp.float32)
-    out_shape = jax.ShapeDtypeStruct((8, 16, 4, 3, 1), jnp.float32)
+    in_shape = openarchx.ShapeDtypeStruct((8, 20, 4, 3, 1), jnp.float32)
+    out_shape = openarchx.ShapeDtypeStruct((8, 16, 4, 3, 1), jnp.float32)
     kernel = mgpu.as_gpu_kernel(
         body, (1, 1, 1), (128, 1, 1), in_shape, out_shape, ()
     )
@@ -3706,7 +3706,7 @@ class FragmentedArrayTest(TestCase):
         (1, 1, 1),
         (128, 1, 1),
         in_shape=(),
-        out_shape=jax.ShapeDtypeStruct((m,), dtype),
+        out_shape=openarchx.ShapeDtypeStruct((m,), dtype),
         smem_scratch_shape=(),
     )
     result = m * n if reduce_both else n
@@ -3755,7 +3755,7 @@ class FragmentedArrayTest(TestCase):
       iota.reduce(op, axis=1).broadcast_in_dim(
           (m, n), (0,), mgpu.WGMMA_LAYOUT
       ).store_untiled(dst, optimized=False)
-    out_shape = jax.ShapeDtypeStruct((m, n), jnp.float32)
+    out_shape = openarchx.ShapeDtypeStruct((m, n), jnp.float32)
     result = mgpu.as_gpu_kernel(
         kernel, (1, 1, 1), (128, 1, 1), (), out_shape, ()
     )()
@@ -3822,7 +3822,7 @@ class FragmentedArrayTest(TestCase):
       cte_arr = mgpu.FragmentedArray.splat(cte, ())
       cte_arr = cte_arr.reshape((1, 1)).broadcast((m, n))
       (iota + cte_arr).store_untiled(dst, optimized=False)
-    out_shape = jax.ShapeDtypeStruct((m, n), jnp.float32)
+    out_shape = openarchx.ShapeDtypeStruct((m, n), jnp.float32)
     result = mgpu.as_gpu_kernel(
         kernel, (1, 1, 1), (128, 1, 1), (), out_shape, ()
     )()
@@ -3837,7 +3837,7 @@ class FragmentedArrayTest(TestCase):
           v, (128,), mgpu.WGMMA_ROW_LAYOUT
       )
       t.broadcast_in_dim((128, 32), (0,), mgpu.WGMMA_LAYOUT).store_untiled(dst, optimized=False)
-    out_shape = jax.ShapeDtypeStruct((128, 32), jnp.float32)
+    out_shape = openarchx.ShapeDtypeStruct((128, 32), jnp.float32)
     result = mgpu.as_gpu_kernel(
         kernel, (1, 1, 1), (128, 1, 1), (), out_shape, ()
     )()
@@ -3857,7 +3857,7 @@ class FragmentedArrayTest(TestCase):
       assert isinstance(pi_arr_cube.layout, mgpu.WGStridedFragLayout)
       (pi_arr == pi_arr).select(pi_splat, pi_arr_cube).store_untiled(dst, optimized=False)
 
-    out_shape = jax.ShapeDtypeStruct((128, 32), jnp.float32)
+    out_shape = openarchx.ShapeDtypeStruct((128, 32), jnp.float32)
     inp = jnp.ones_like(out_shape) * 3.14
     result = mgpu.as_gpu_kernel(
         kernel, (1, 1, 1), (128, 1, 1), inp, out_shape, ()
@@ -3937,11 +3937,11 @@ class FragmentedArrayTest(TestCase):
       ).store_untiled(gmem_output, optimized=False)
 
     inp = self.prng.uniform(-1, 1, (n,)).astype(dtype)
-    out_shape = jax.ShapeDtypeStruct((m, n), dtype)
+    out_shape = openarchx.ShapeDtypeStruct((m, n), dtype)
     result = mgpu.as_gpu_kernel(
         kernel, (1, 1, 1), (128, 1, 1), (inp,), out_shape, inp
     )(inp)
-    out_ref = jax.lax.broadcast_in_dim(inp, (m, n), (1,))
+    out_ref = openarchx.lax.broadcast_in_dim(inp, (m, n), (1,))
     np.testing.assert_array_equal(result, out_ref)
 
   @parameterized.parameters(
@@ -3959,11 +3959,11 @@ class FragmentedArrayTest(TestCase):
       ).store_untiled(gmem_output, optimized=False)
 
     inp = self.prng.uniform(-1, 1, (n,)).astype(dtype)
-    out_shape = jax.ShapeDtypeStruct((m, n), dtype)
+    out_shape = openarchx.ShapeDtypeStruct((m, n), dtype)
     result = mgpu.as_gpu_kernel(
         kernel, (1, 1, 1), (128, 1, 1), (inp,), out_shape, inp
     )(inp)
-    out_ref = jax.lax.broadcast_in_dim(inp, (m, n), (1,))
+    out_ref = openarchx.lax.broadcast_in_dim(inp, (m, n), (1,))
     np.testing.assert_array_equal(result, out_ref)
 
   @parameterized.parameters(
@@ -3985,7 +3985,7 @@ class FragmentedArrayTest(TestCase):
       t.broadcast(out_shape).store_untiled(gmem_output, optimized=False)
     inp = self.prng.uniform(-1, 1, in_shape).astype(dtype)
     result = mgpu.as_gpu_kernel(
-        kernel, (1, 1, 1), (128, 1, 1), (inp,), jax.ShapeDtypeStruct(out_shape, dtype), inp
+        kernel, (1, 1, 1), (128, 1, 1), (inp,), openarchx.ShapeDtypeStruct(out_shape, dtype), inp
     )(inp)
     np.testing.assert_array_equal(result, jnp.broadcast_to(inp, out_shape))
 
@@ -4006,7 +4006,7 @@ class FragmentedArrayTest(TestCase):
         grid=(1, 1, 1),
         block=(128, 1, 1),
         in_shape=(),
-        out_shape=jax.ShapeDtypeStruct(out_shape, jnp.int32),
+        out_shape=openarchx.ShapeDtypeStruct(out_shape, jnp.int32),
         smem_scratch_shape=[],
     )
     np.testing.assert_array_equal(
@@ -4094,8 +4094,8 @@ class FragmentedArrayTest(TestCase):
         body,
         grid=(1, 1, 1),
         block=(128, 1, 1),
-        in_shape=(jax.ShapeDtypeStruct(shape, dtype),),
-        out_shape=jax.ShapeDtypeStruct(shape, dtype),
+        in_shape=(openarchx.ShapeDtypeStruct(shape, dtype),),
+        out_shape=openarchx.ShapeDtypeStruct(shape, dtype),
         smem_scratch_shape=[],
     )
     x = self.prng.uniform(-1, 1, shape).astype(dtype)
@@ -4123,7 +4123,7 @@ class FragmentedArrayTest(TestCase):
       arr.store_untiled(out)
 
     x = jnp.arange(256, dtype=in_dtype)
-    reference = jax.lax.bitcast_convert_type(x, out_dtype)
+    reference = openarchx.lax.bitcast_convert_type(x, out_dtype)
 
     result = mgpu.as_gpu_kernel(
         kernel,
@@ -4160,7 +4160,7 @@ class FragmentedArrayTest(TestCase):
       arr = mgpu.optimization_barrier(arr)
       arr.store_untiled(out)
 
-    out_shape = jax.ShapeDtypeStruct(shape, dtype)
+    out_shape = openarchx.ShapeDtypeStruct(shape, dtype)
     f = mgpu.as_gpu_kernel(kernel, (1, 1, 1), (128, 1, 1), (), out_shape, ())
     np.testing.assert_array_equal(f(), jnp.full(shape, value, dtype=dtype))
 
@@ -4171,7 +4171,7 @@ class FragmentedArrayTest(TestCase):
       iota = iota_tensor(m, n, jnp.uint8)
       (iota > 10).astype(i8, is_signed=False).store_untiled(dst, optimized=False)
 
-    out_shape = jax.ShapeDtypeStruct((m, n), jnp.int8)
+    out_shape = openarchx.ShapeDtypeStruct((m, n), jnp.int8)
     result = mgpu.as_gpu_kernel(
         kernel, (1, 1, 1), (128, 1, 1), (), out_shape, ()
     )()
@@ -4222,9 +4222,9 @@ class FragmentedArrayTest(TestCase):
         out_shape=expected,
         smem_scratch_shape=(
             mgpu.Union([
-                jax.ShapeDtypeStruct(mgpu.tile_shape((m, n), (8, 8)), dtype=jnp.float32),
-                jax.ShapeDtypeStruct(mgpu.tile_shape((m, k), (8, 16)), dtype=dtype),
-                jax.ShapeDtypeStruct(mgpu.tile_shape((n, k), (8, 16)), dtype=dtype),
+                openarchx.ShapeDtypeStruct(mgpu.tile_shape((m, n), (8, 8)), dtype=jnp.float32),
+                openarchx.ShapeDtypeStruct(mgpu.tile_shape((m, k), (8, 16)), dtype=dtype),
+                openarchx.ShapeDtypeStruct(mgpu.tile_shape((n, k), (8, 16)), dtype=dtype),
             ]),
             mgpu.Barrier(1)
         ),
@@ -4251,7 +4251,7 @@ class FragmentedArrayTest(TestCase):
       to_arr = from_arr.astype(to_mlir_dtype, is_signed=utils.is_signed(to_dtype))
       to_arr.store_untiled(dst)
 
-    out_shape = jax.ShapeDtypeStruct((m, n), to_dtype)
+    out_shape = openarchx.ShapeDtypeStruct((m, n), to_dtype)
     result = mgpu.as_gpu_kernel(
         kernel, (1, 1, 1), (128, 1, 1), (), out_shape, ()
     )()
@@ -4291,7 +4291,7 @@ class FragmentedArrayTest(TestCase):
 
     x = jnp.arange(math.prod(shape), dtype=dtype).reshape(shape)
     scratch_shape = [
-        jax.ShapeDtypeStruct(mgpu.tile_shape(shape, tiling), dtype),
+        openarchx.ShapeDtypeStruct(mgpu.tile_shape(shape, tiling), dtype),
         mgpu.TMABarrier(1),
     ]
     y = mgpu.as_gpu_kernel(
@@ -4334,7 +4334,7 @@ class ProfilerTest(TestCase, jtu.JaxTestCase):
 
     dtype = jnp.bfloat16
     shape = (128, 128)
-    jax_shape = jax.ShapeDtypeStruct(shape, dtype)
+    jax_shape = openarchx.ShapeDtypeStruct(shape, dtype)
     with tempfile.TemporaryDirectory() as tmpdir:
       kernel = mgpu.as_gpu_kernel(
           body,
@@ -4391,7 +4391,7 @@ class LayoutTest(TestCase):
       self.assertEqual(tiled.shape, shape)
       self.assertEqual(tiled.mlir_dtype, iota.mlir_dtype)
       tiled.store_untiled(dst, optimized=False)
-    ty = jax.ShapeDtypeStruct(shape, dtype)
+    ty = openarchx.ShapeDtypeStruct(shape, dtype)
     f = mgpu.as_gpu_kernel(kernel, (1, 1, 1), (128, 1, 1), (), ty, ())
     expected = np.arange(math.prod(shape), dtype=dtype).reshape(shape)
     np.testing.assert_array_equal(f(), expected)
@@ -4477,8 +4477,8 @@ class LayoutTest(TestCase):
       mgpu.commit_shared()
       ctx.async_copy(src_ref=smem_out, dst_ref=out, swizzle=swizzle)
       ctx.await_async_copy(0)
-    x = jax.random.randint(
-        jax.random.key(42), tile_shape((m, n), tiling), -128, 127, dtype=dtype
+    x = openarchx.random.randint(
+        openarchx.random.key(42), tile_shape((m, n), tiling), -128, 127, dtype=dtype
     )
     f = mgpu.as_gpu_kernel(
         kernel, (1, 1, 1), (128, 1, 1), x, x, [x, x, mgpu.TMABarrier()],
@@ -4581,8 +4581,8 @@ class LayoutTest(TestCase):
           x.shape[0] // tiling[0], tiling[0], x.shape[1] // tiling[1], tiling[1]
       ).transpose(0, 2, 1, 3)
     in_iinfo = jnp.iinfo(in_dtype)
-    x = jax.random.randint(
-        jax.random.key(42), (m, n), in_iinfo.min, in_iinfo.max, dtype=jnp.int32
+    x = openarchx.random.randint(
+        openarchx.random.key(42), (m, n), in_iinfo.min, in_iinfo.max, dtype=jnp.int32
     ).astype(in_dtype)
     xt = tile(x, in_tiling)
     y = x.astype(out_dtype)
@@ -4592,7 +4592,7 @@ class LayoutTest(TestCase):
     )
     with jtu.set_env(MOSAIC_GPU_DUMP_SASS="1"), self.capture_stdout() as sass:
       yt_kernel = f(xt)
-      jax.block_until_ready(yt_kernel)
+      openarchx.block_until_ready(yt_kernel)
     np.testing.assert_array_equal(yt_kernel, yt)
     try:
       self.assertEqual(sass().count("SHFL.BFLY"), regs_per_thread * shfl_per_reg)
@@ -4622,8 +4622,8 @@ class LayoutTest(TestCase):
       ctx.async_copy(src_ref=smem_out, dst_ref=out)
       ctx.await_async_copy(0)
     iinfo = jnp.iinfo(dtype)
-    x = jax.random.randint(
-        jax.random.key(42), (128, 128), iinfo.min, iinfo.max, dtype=jnp.int16
+    x = openarchx.random.randint(
+        openarchx.random.key(42), (128, 128), iinfo.min, iinfo.max, dtype=jnp.int16
     )
     f = mgpu.as_gpu_kernel(
         kernel, (1, 1, 1), (128, 1, 1), x, x, [x, x, mgpu.TMABarrier()],
@@ -4685,7 +4685,7 @@ def set_in_transforms(
 
   in_transforms = []
   smem_refs = filter(inference_utils.is_transformable_smem_memref, op.operands)  # pylint: disable=undefined-variable
-  for _, result_transforms in jax._src.util.safe_zip(smem_refs, transforms):
+  for _, result_transforms in openarchx._src.util.safe_zip(smem_refs, transforms):
     in_transforms.append(
         ir.ArrayAttr.get([t.attr() for t in result_transforms])
     )
@@ -4734,7 +4734,7 @@ class MosaicGpuDialectTest(TestCase, jtu.JaxTestCase):
       # Registers -> GMEM
       mgpu_dialect.vector_store(reg, result)
 
-    jax_shape = jax.ShapeDtypeStruct(shape, dtype)
+    jax_shape = openarchx.ShapeDtypeStruct(shape, dtype)
     kernel = mgpu.as_gpu_kernel(
         body,
         grid=(1, 1, 1),
@@ -4775,8 +4775,8 @@ class MosaicGpuDialectTest(TestCase, jtu.JaxTestCase):
         body,
         grid=(1, 1, 1),
         block=(128, 1, 1),
-        in_shape=(jax.ShapeDtypeStruct(shape, dtype),),
-        out_shape=jax.ShapeDtypeStruct(shape, dtype),
+        in_shape=(openarchx.ShapeDtypeStruct(shape, dtype),),
+        out_shape=openarchx.ShapeDtypeStruct(shape, dtype),
         smem_scratch_shape=[],
         thread_semantics=mgpu.LoweringSemantics.Warpgroup,
     )
@@ -4799,7 +4799,7 @@ class MosaicGpuDialectTest(TestCase, jtu.JaxTestCase):
 
     dtype = jnp.bfloat16
     shape = (128, 128)
-    jax_shape = jax.ShapeDtypeStruct(shape, dtype)
+    jax_shape = openarchx.ShapeDtypeStruct(shape, dtype)
     kernel = mgpu.as_gpu_kernel(
         add,
         grid=(1, 1, 1),
@@ -4934,8 +4934,8 @@ class MosaicGpuDialectTest(TestCase, jtu.JaxTestCase):
 
     dtype = jnp.bfloat16
 
-    jax_shape = jax.ShapeDtypeStruct(test_case.shape, dtype)
-    jax_shape_sliced = jax.ShapeDtypeStruct(test_case.shape_sliced, dtype)
+    jax_shape = openarchx.ShapeDtypeStruct(test_case.shape, dtype)
+    jax_shape_sliced = openarchx.ShapeDtypeStruct(test_case.shape_sliced, dtype)
     kernel = mgpu.as_gpu_kernel(
         add,
         grid=(1, 1, 1),
@@ -5021,7 +5021,7 @@ class MosaicGpuDialectTest(TestCase, jtu.JaxTestCase):
 
     dtype = jnp.bfloat16
 
-    spec = jax.ShapeDtypeStruct((2, 3, 4, 64), dtype)
+    spec = openarchx.ShapeDtypeStruct((2, 3, 4, 64), dtype)
     kernel = mgpu.as_gpu_kernel(
         add,
         grid=(1, 1, 1),
@@ -5072,14 +5072,14 @@ class MosaicGpuDialectTest(TestCase, jtu.JaxTestCase):
         grid=(1, 1, 1),
         block=(128, 1, 1),
         in_shape=(),
-        out_shape=jax.ShapeDtypeStruct(output_shape, dtype),
+        out_shape=openarchx.ShapeDtypeStruct(output_shape, dtype),
         smem_scratch_shape=[],
         thread_semantics=mgpu.LoweringSemantics.Warpgroup,
     )
 
     x = np.full(input_shape, element_value, dtype=dtype)
     self.assertArraysEqual(
-        kernel(), jax.lax.broadcast_in_dim(x, output_shape, bcast_dims)
+        kernel(), openarchx.lax.broadcast_in_dim(x, output_shape, bcast_dims)
     )
 
   @parameterized.parameters(
@@ -5140,7 +5140,7 @@ class MosaicGpuDialectTest(TestCase, jtu.JaxTestCase):
         grid=(1, 1, 1),
         block=(128, 1, 1),
         in_shape=(),
-        out_shape=jax.ShapeDtypeStruct(output_shape, dtype),
+        out_shape=openarchx.ShapeDtypeStruct(output_shape, dtype),
         smem_scratch_shape=[],
         thread_semantics=mgpu.LoweringSemantics.Warpgroup,
     )
@@ -5148,11 +5148,11 @@ class MosaicGpuDialectTest(TestCase, jtu.JaxTestCase):
     source = np.full(input_shape, input_value, dtype=dtype)
     acc = np.full(output_shape, init_value, dtype=dtype)
     if kind == vector.CombiningKind.ADD:
-      red = jax.lax.reduce_sum(source, red_dims)
+      red = openarchx.lax.reduce_sum(source, red_dims)
       red = red + acc
     else:
-      red = jax.lax.reduce_max(source, red_dims)
-      red = jax.lax.max(red, acc)
+      red = openarchx.lax.reduce_max(source, red_dims)
+      red = openarchx.lax.max(red, acc)
     self.assertArraysEqual(kernel(), red)
 
   @parameterized.parameters(fa.WGMMA_ROW_LAYOUT, fa.WGMMA_COL_LAYOUT)
@@ -5189,8 +5189,8 @@ class MosaicGpuDialectTest(TestCase, jtu.JaxTestCase):
         grid=(1, 1, 1),
         block=(128, 1, 1),
         in_shape=(),
-        out_shape=jax.ShapeDtypeStruct(shape, dtype),
-        smem_scratch_shape=jax.ShapeDtypeStruct(shape, dtype),
+        out_shape=openarchx.ShapeDtypeStruct(shape, dtype),
+        smem_scratch_shape=openarchx.ShapeDtypeStruct(shape, dtype),
         thread_semantics=mgpu.LoweringSemantics.Warpgroup,
     )
 
@@ -5303,8 +5303,8 @@ class MosaicGpuDialectTest(TestCase, jtu.JaxTestCase):
       nvvm.cp_async_bulk_wait_group(0)
 
     el_type = jnp.bfloat16
-    full_jax_shape = jax.ShapeDtypeStruct(full_shape, el_type)
-    result_jax_shape = jax.ShapeDtypeStruct(sub_shape, el_type)
+    full_jax_shape = openarchx.ShapeDtypeStruct(full_shape, el_type)
+    result_jax_shape = openarchx.ShapeDtypeStruct(sub_shape, el_type)
 
     kernel = mgpu.as_gpu_kernel(
         body,
@@ -5349,7 +5349,7 @@ class MosaicGpuDialectTest(TestCase, jtu.JaxTestCase):
         cluster=(1, 1, 1),
         block=(128, 1, 1),
         in_shape=(),
-        out_shape=jax.ShapeDtypeStruct((1,), jnp.int64),
+        out_shape=openarchx.ShapeDtypeStruct((1,), jnp.int64),
         smem_scratch_shape=(),
         thread_semantics=mgpu.LoweringSemantics.Warpgroup,
     )
@@ -5365,7 +5365,7 @@ class MosaicGpuDialectTest(TestCase, jtu.JaxTestCase):
 
     dtype = jnp.bfloat16
     shape = (128, 128)
-    jax_shape = jax.ShapeDtypeStruct(shape, dtype)
+    jax_shape = openarchx.ShapeDtypeStruct(shape, dtype)
     with tempfile.TemporaryDirectory() as tmpdir:
       kernel = mgpu.as_gpu_kernel(
           body,
@@ -5422,10 +5422,10 @@ class MosaicGpuDialectTest(TestCase, jtu.JaxTestCase):
         grid=(2, 1, 1),
         cluster=(2, 1, 1),
         block=(128, 1, 1),
-        in_shape=jax.ShapeDtypeStruct(in_shape, dtype),
-        out_shape=jax.ShapeDtypeStruct((2, *in_shape), dtype),
+        in_shape=openarchx.ShapeDtypeStruct(in_shape, dtype),
+        out_shape=openarchx.ShapeDtypeStruct((2, *in_shape), dtype),
         smem_scratch_shape=[
-            jax.ShapeDtypeStruct(in_shape, dtype),
+            openarchx.ShapeDtypeStruct(in_shape, dtype),
             mgpu.TMABarrier(),
         ],
         thread_semantics=mgpu.LoweringSemantics.Warpgroup,
@@ -5456,8 +5456,8 @@ class MosaicGpuDialectTest(TestCase, jtu.JaxTestCase):
         body,
         grid=(1, 1, 1),
         block=(128, 1, 1),
-        in_shape=jax.ShapeDtypeStruct((128, 128), dtype),
-        out_shape=jax.ShapeDtypeStruct((64, 64), dtype),
+        in_shape=openarchx.ShapeDtypeStruct((128, 128), dtype),
+        out_shape=openarchx.ShapeDtypeStruct((64, 64), dtype),
         smem_scratch_shape=[],
         thread_semantics=mgpu.LoweringSemantics.Warpgroup,
     )
@@ -5482,11 +5482,11 @@ class MosaicGpuDialectTest(TestCase, jtu.JaxTestCase):
         grid=(1, 1, 1),
         block=(128, 1, 1),
         in_shape=(),
-        out_shape=jax.ShapeDtypeStruct(shape, dtype),
+        out_shape=openarchx.ShapeDtypeStruct(shape, dtype),
         smem_scratch_shape=[],
         thread_semantics=mgpu.LoweringSemantics.Warpgroup,
     )
-    expected = jax.lax.broadcasted_iota(dtype, shape, dimension)
+    expected = openarchx.lax.broadcasted_iota(dtype, shape, dimension)
     self.assertArraysEqual(kernel(), expected)
 
   @parameterized.parameters(
@@ -5554,8 +5554,8 @@ class MosaicGpuDialectTest(TestCase, jtu.JaxTestCase):
       nvvm.cp_async_bulk_wait_group(0)
 
     el_type = jnp.bfloat16
-    in_jax_shape = jax.ShapeDtypeStruct(input_shape, el_type)
-    result_jax_shape = jax.ShapeDtypeStruct(output_shape, el_type)
+    in_jax_shape = openarchx.ShapeDtypeStruct(input_shape, el_type)
+    result_jax_shape = openarchx.ShapeDtypeStruct(output_shape, el_type)
 
     kernel = mgpu.as_gpu_kernel(
         body,
@@ -5578,7 +5578,7 @@ class MosaicGpuDialectTest(TestCase, jtu.JaxTestCase):
     if not config.enable_x64.value and dtype in (jnp.int64, jnp.uint64):
       self.skipTest("x64 support is disabled")
 
-    # TODO(b/415721295):Clean up after the minimal jaxlib version is 0.8.2.
+    # TODO(b/415721295):Clean up after the minimal openarchxlib version is 0.8.2.
     if not hasattr(mgpu_dialect, "TMAReduction"):
       self.skipTest("The mgpu_dialect.TMAReduction attribute is required.")
 
@@ -5645,14 +5645,14 @@ class MosaicGpuDialectTest(TestCase, jtu.JaxTestCase):
       )
       nvvm.cp_async_bulk_wait_group(0)
 
-    prng_key = jax.random.key(1234)
-    k0, k1 = jax.random.split(prng_key, 2)
+    prng_key = openarchx.random.key(1234)
+    k0, k1 = openarchx.random.split(prng_key, 2)
     if dtype in (jnp.bfloat16, jnp.float16, jnp.float32):
-      src = jax.random.uniform(k0, shape, dtype, -10, 10)
-      dst = jax.random.uniform(k1, shape, dtype, -10, 10)
+      src = openarchx.random.uniform(k0, shape, dtype, -10, 10)
+      dst = openarchx.random.uniform(k1, shape, dtype, -10, 10)
     else:
-      src = jax.random.randint(k0, shape, -10, 10).astype(dtype)
-      dst = jax.random.randint(k1, shape, -10, 10).astype(dtype)
+      src = openarchx.random.randint(k0, shape, -10, 10).astype(dtype)
+      dst = openarchx.random.randint(k1, shape, -10, 10).astype(dtype)
 
     if reduction_op == "add":
       expected = src + dst
@@ -5673,7 +5673,7 @@ class MosaicGpuDialectTest(TestCase, jtu.JaxTestCase):
     else:
       raise ValueError(f"Unsupported reduction op: {reduction_op}")
 
-    jax_shape = jax.ShapeDtypeStruct(shape, dtype)
+    jax_shape = openarchx.ShapeDtypeStruct(shape, dtype)
     kernel = mgpu.as_gpu_kernel(
         body,
         grid=(1, 1, 1),
@@ -5794,9 +5794,9 @@ class MosaicGpuDialectSm90ATest(Sm90ATestCase, jtu.JaxTestCase):
 
     operand_type = jnp.bfloat16
     acctype = jnp.float32
-    lhs_jax_shape = jax.ShapeDtypeStruct(lhs_shape, operand_type)
-    rhs_jax_shape = jax.ShapeDtypeStruct(rhs_shape, operand_type)
-    result_jax_shape = jax.ShapeDtypeStruct(out_shape, acctype)
+    lhs_jax_shape = openarchx.ShapeDtypeStruct(lhs_shape, operand_type)
+    rhs_jax_shape = openarchx.ShapeDtypeStruct(rhs_shape, operand_type)
+    result_jax_shape = openarchx.ShapeDtypeStruct(out_shape, acctype)
     kernel = mgpu.as_gpu_kernel(
         matmul,
         grid=(1, 1, 1),
@@ -5812,11 +5812,11 @@ class MosaicGpuDialectSm90ATest(Sm90ATestCase, jtu.JaxTestCase):
         thread_semantics=mgpu.LoweringSemantics.Warpgroup,
     )
 
-    prng_key = jax.random.key(1234)
-    k0, k1 = jax.random.split(prng_key, 2)
+    prng_key = openarchx.random.key(1234)
+    k0, k1 = openarchx.random.split(prng_key, 2)
 
-    x = jax.random.randint(k0, lhs_shape, 0, 2).astype(operand_type)
-    y = jax.random.randint(k1, rhs_shape, 0, 2).astype(operand_type)
+    x = openarchx.random.randint(k0, lhs_shape, 0, 2).astype(operand_type)
+    y = openarchx.random.randint(k1, rhs_shape, 0, 2).astype(operand_type)
 
     transpose = lambda x, t: x.T if t else x
     self.assertArraysAllClose(
@@ -5874,13 +5874,13 @@ class MosaicGpuDialectSm90ATest(Sm90ATestCase, jtu.JaxTestCase):
         grid=(1, 1, 1),
         block=(128, 1, 1),
         in_shape=(
-            jax.ShapeDtypeStruct((m, k), dtype),
-            jax.ShapeDtypeStruct((n, k), dtype),
+            openarchx.ShapeDtypeStruct((m, k), dtype),
+            openarchx.ShapeDtypeStruct((n, k), dtype),
         ),
-        out_shape=jax.ShapeDtypeStruct((m, n), jnp.int32),
+        out_shape=openarchx.ShapeDtypeStruct((m, n), jnp.int32),
         smem_scratch_shape=[
-            jax.ShapeDtypeStruct((m, k), dtype),
-            jax.ShapeDtypeStruct((n, k), dtype),
+            openarchx.ShapeDtypeStruct((m, k), dtype),
+            openarchx.ShapeDtypeStruct((n, k), dtype),
             core.TMABarrier(1),
         ],
         thread_semantics=mgpu.LoweringSemantics.Warpgroup,
@@ -5938,8 +5938,8 @@ class MosaicGpuDialectTCGen05Test(TestCase, jtu.JaxTestCase):
           cluster=(2 if collective else 1, 1, 1),
           block=(128, 1, 1),
           in_shape=(),
-          out_shape=(jax.ShapeDtypeStruct((), jnp.int32),),
-          smem_scratch_shape=jax.ShapeDtypeStruct((), jnp.int32),
+          out_shape=(openarchx.ShapeDtypeStruct((), jnp.int32),),
+          smem_scratch_shape=openarchx.ShapeDtypeStruct((), jnp.int32),
           thread_semantics=mgpu.LoweringSemantics.Warpgroup,
       )()
     [alloc] = re.findall(
@@ -5992,12 +5992,12 @@ class MosaicGpuDialectTCGen05Test(TestCase, jtu.JaxTestCase):
       # TMEM ->registers
       r_out = mgpu_dialect.async_load_tmem(tmem)
       # no need to wait in this case, see:
-      # https://docs.jax.dev/en/latest/pallas/gpu/reference.html#allocating-the-accumulator-using-tmem
+      # https://docs.openarchx.dev/en/latest/pallas/gpu/reference.html#allocating-the-accumulator-using-tmem
 
       # Registers -> GMEM
       mgpu_dialect.vector_store(r_out, result)
 
-    jax_shape = jax.ShapeDtypeStruct(shape, dtype)
+    jax_shape = openarchx.ShapeDtypeStruct(shape, dtype)
     kernel = mgpu.as_gpu_kernel(
         body,
         grid=(1, 1, 1),
@@ -6011,8 +6011,8 @@ class MosaicGpuDialectTCGen05Test(TestCase, jtu.JaxTestCase):
         thread_semantics=mgpu.LoweringSemantics.Warpgroup,
     )
 
-    key = jax.random.key(1234)
-    x = jax.random.randint(key, shape, -10, 10).astype(dtype)
+    key = openarchx.random.key(1234)
+    x = openarchx.random.randint(key, shape, -10, 10).astype(dtype)
     self.assertArraysEqual(kernel(x), x)
 
   @parameterized.product(
@@ -6100,8 +6100,8 @@ class MosaicGpuDialectTCGen05Test(TestCase, jtu.JaxTestCase):
 
     # Required order: SMEM -> Barrier -> TMEM.
     scratch_shape = [
-        jax.ShapeDtypeStruct(a_shape, ab_type) if not a_in_tmem else None,
-        jax.ShapeDtypeStruct(b_shape, ab_type),
+        openarchx.ShapeDtypeStruct(a_shape, ab_type) if not a_in_tmem else None,
+        openarchx.ShapeDtypeStruct(b_shape, ab_type),
         core.TMABarrier(1),
         mgpu.Barrier(1),
         mgpu.TMEM(acc_shape, acc_type),
@@ -6112,10 +6112,10 @@ class MosaicGpuDialectTCGen05Test(TestCase, jtu.JaxTestCase):
         grid=(1, 1, 1),
         block=(128, 1, 1),
         in_shape=(
-            jax.ShapeDtypeStruct(a_shape, ab_type),
-            jax.ShapeDtypeStruct(b_shape, ab_type),
+            openarchx.ShapeDtypeStruct(a_shape, ab_type),
+            openarchx.ShapeDtypeStruct(b_shape, ab_type),
         ),
-        out_shape=jax.ShapeDtypeStruct(acc_shape, acc_type),
+        out_shape=openarchx.ShapeDtypeStruct(acc_shape, acc_type),
         smem_scratch_shape=scratch_shape,
         thread_semantics=mgpu.LoweringSemantics.Warpgroup,
     )
@@ -6230,8 +6230,8 @@ class MosaicGpuDialectTCGen05Test(TestCase, jtu.JaxTestCase):
 
     # Required order: SMEM -> Barrier -> TMEM.
     scratch_shape = [
-        jax.ShapeDtypeStruct(a_block_shape, ab_type) if not a_in_tmem else None,
-        jax.ShapeDtypeStruct(b_block_shape, ab_type),
+        openarchx.ShapeDtypeStruct(a_block_shape, ab_type) if not a_in_tmem else None,
+        openarchx.ShapeDtypeStruct(b_block_shape, ab_type),
         core.TMABarrier(1),
         mgpu.Barrier(1),
         mgpu.ClusterBarrier(collective_dims=(gpu.Dimension.x,)),
@@ -6246,10 +6246,10 @@ class MosaicGpuDialectTCGen05Test(TestCase, jtu.JaxTestCase):
         cluster=(2, 1, 1),
         block=(128, 1, 1),
         in_shape=(
-            jax.ShapeDtypeStruct(a_shape, ab_type),
-            jax.ShapeDtypeStruct(b_shape, ab_type),
+            openarchx.ShapeDtypeStruct(a_shape, ab_type),
+            openarchx.ShapeDtypeStruct(b_shape, ab_type),
         ),
-        out_shape=jax.ShapeDtypeStruct(acc_shape, acc_type),
+        out_shape=openarchx.ShapeDtypeStruct(acc_shape, acc_type),
         smem_scratch_shape=scratch_shape,
         thread_semantics=mgpu.LoweringSemantics.Warpgroup,
     )
@@ -6295,8 +6295,8 @@ class MosaicGpuDialectTCGen05Test(TestCase, jtu.JaxTestCase):
       mgpu_dialect.vector_store(y_reg, y_out)
 
     in_out_shapes = (
-        jax.ShapeDtypeStruct((128, 128), jnp.bfloat16),
-        jax.ShapeDtypeStruct((128, 64), jnp.int32),
+        openarchx.ShapeDtypeStruct((128, 128), jnp.bfloat16),
+        openarchx.ShapeDtypeStruct((128, 64), jnp.int32),
     )
     kernel = mgpu.as_gpu_kernel(
         body,
@@ -6345,8 +6345,8 @@ class MosaicGpuDialectTCGen05Test(TestCase, jtu.JaxTestCase):
         body,
         grid=(1, 1, 1),
         block=(128, 1, 1),
-        in_shape=jax.ShapeDtypeStruct((128, 128), jnp.float32),
-        out_shape=jax.ShapeDtypeStruct((128, 128), jnp.float32),
+        in_shape=openarchx.ShapeDtypeStruct((128, 128), jnp.float32),
+        out_shape=openarchx.ShapeDtypeStruct((128, 128), jnp.float32),
         smem_scratch_shape=mgpu.TMEM((128, 256), jnp.float32),
         thread_semantics=mgpu.LoweringSemantics.Warpgroup,
     )
@@ -6355,7 +6355,7 @@ class MosaicGpuDialectTCGen05Test(TestCase, jtu.JaxTestCase):
 
   @parameterized.parameters(jnp.int32, jnp.int16, jnp.int8)
   def test_tma_gather(self, index_dtype):
-    # TODO(b/415721295): Remove when the minimum jaxlib version is 0.8.3.
+    # TODO(b/415721295): Remove when the minimum openarchxlib version is 0.8.3.
     if not hasattr(mgpu_dialect, "tma_gather_supported"):
       self.skipTest("TMA gather support is required.")
 
@@ -6402,19 +6402,19 @@ class MosaicGpuDialectTCGen05Test(TestCase, jtu.JaxTestCase):
         grid=(1, 1, 1),
         block=(128, 1, 1),
         in_shape=(
-            jax.ShapeDtypeStruct(src_shape, dtype),
-            jax.ShapeDtypeStruct(indices_shape, index_dtype),
+            openarchx.ShapeDtypeStruct(src_shape, dtype),
+            openarchx.ShapeDtypeStruct(indices_shape, index_dtype),
         ),
-        out_shape=jax.ShapeDtypeStruct(dst_shape, dtype),
+        out_shape=openarchx.ShapeDtypeStruct(dst_shape, dtype),
         smem_scratch_shape=[
-            jax.ShapeDtypeStruct((32, 64), dtype),
+            openarchx.ShapeDtypeStruct((32, 64), dtype),
             core.TMABarrier(1),
         ],
         thread_semantics=mgpu.LoweringSemantics.Warpgroup,
     )
 
     src = self.prng.uniform(-1, 1, src_shape).astype(dtype)
-    indices = jax.random.permutation(jax.random.key(0), 128)[:32].astype(index_dtype)
+    indices = openarchx.random.permutation(openarchx.random.key(0), 128)[:32].astype(index_dtype)
     result = kernel(src, indices)
 
     # Verification
@@ -6464,13 +6464,13 @@ class UtilsTest(TestCase):
         kernel,
         grid=(1, 1, 1),
         block=(128, 1, 1),
-        in_shape=(jax.ShapeDtypeStruct((128,), jnp.float32),),
-        out_shape=jax.ShapeDtypeStruct((128,), jnp.float32),
-        smem_scratch_shape=(jax.ShapeDtypeStruct((4,), jnp.float32),),
+        in_shape=(openarchx.ShapeDtypeStruct((128,), jnp.float32),),
+        out_shape=openarchx.ShapeDtypeStruct((128,), jnp.float32),
+        smem_scratch_shape=(openarchx.ShapeDtypeStruct((4,), jnp.float32),),
     )
 
     with jtu.set_env(MOSAIC_GPU_DUMP_SASS="1"), self.capture_stdout() as sass:
-      jax.block_until_ready(f(jnp.ones((128,), jnp.float32)))
+      openarchx.block_until_ready(f(jnp.ones((128,), jnp.float32)))
 
     # SASS doesn't seem to include the assertion message, so we are just
     # checking that __assertfail appears in the symbol table for the kernel.
@@ -6520,7 +6520,7 @@ class ApiTest(TestCase):
       f = mgpu.as_gpu_kernel(
           kernel, (1, 1, 1), (128, 1, 1), x, x, (),
       )
-      bytecode_stablehlo = jax.jit(f).lower(x).as_text()
+      bytecode_stablehlo = openarchx.jit(f).lower(x).as_text()
       module_prefix = "module = \"ML\\EFR"
 
 if hp is not None:
@@ -6664,11 +6664,11 @@ if hp is not None:
                                                 is_signed=utils.is_signed(dtype))
           arr.reduce(op, reduced_dims, scratch).store_untiled(dst, optimized=False)
         if jnp.issubdtype(dtype, jnp.integer):
-          x = jax.random.randint(jax.random.key(1234), shape, -1000, 1000, dtype)
+          x = openarchx.random.randint(openarchx.random.key(1234), shape, -1000, 1000, dtype)
         else:
-          x = jax.random.normal(jax.random.key(1234), shape, dtype)
-        out_type = jax.ShapeDtypeStruct(out_shape, dtype)
-        scratch_type = jax.ShapeDtypeStruct((2048,), dtype)
+          x = openarchx.random.normal(openarchx.random.key(1234), shape, dtype)
+        out_type = openarchx.ShapeDtypeStruct(out_shape, dtype)
+        scratch_type = openarchx.ShapeDtypeStruct((2048,), dtype)
         hp.assume(layout.vector_length <= 16)  # Otherwise we run out of scratch
         try:
           result = mgpu.as_gpu_kernel(
@@ -6721,7 +6721,7 @@ if hp is not None:
           x[slices].store_untiled(dst, optimized=False)
 
         slice_shape = tuple(len(range(size)[s]) for s, size in zip(slices, shape))
-        out_shape = jax.ShapeDtypeStruct(shape=slice_shape, dtype=jnp.int32)
+        out_shape = openarchx.ShapeDtypeStruct(shape=slice_shape, dtype=jnp.int32)
         result = mgpu.as_gpu_kernel(
             kernel, (1, 1, 1), (128, 1, 1), (), out_shape, ()
         )()
@@ -6752,8 +6752,8 @@ if hp is not None:
           del ctx, scratch  # Unused.
           arr = fa.FragmentedArray.load_untiled(src, layout=in_layout, optimized=False)
           arr.broadcast_in_dim(out_shape, dims, out_layout).store_untiled(dst, optimized=False)
-        x = jax.random.normal(jax.random.key(1234), in_shape, dtype)
-        out_type = jax.ShapeDtypeStruct(out_shape, dtype)
+        x = openarchx.random.normal(openarchx.random.key(1234), in_shape, dtype)
+        out_type = openarchx.ShapeDtypeStruct(out_shape, dtype)
         try:
           result = mgpu.as_gpu_kernel(
               kernel, (1, 1, 1), (128, 1, 1), x, out_type, ()
@@ -6761,7 +6761,7 @@ if hp is not None:
         except NotImplementedError:
           hp.assume(False)
           return
-        np.testing.assert_array_equal(result, jax.lax.broadcast_in_dim(x, out_shape, dims))
+        np.testing.assert_array_equal(result, openarchx.lax.broadcast_in_dim(x, out_shape, dims))
       run()
 
     @hp.given(hps.data())
@@ -6850,7 +6850,7 @@ if hp is not None:
 
         x = jnp.arange(math.prod(shape), dtype=dtype).reshape(shape)
         scratch_shape = [
-            jax.ShapeDtypeStruct(mgpu.tile_shape(shape, tiling), dtype),
+            openarchx.ShapeDtypeStruct(mgpu.tile_shape(shape, tiling), dtype),
             mgpu.TMABarrier(1),
         ]
         y = mgpu.as_gpu_kernel(
@@ -6887,7 +6887,7 @@ if hp is not None:
           # Registers -> GMEM
           mgpu_dialect.vector_store(reg, result)
 
-        jax_shape = jax.ShapeDtypeStruct(shape, dtype)
+        jax_shape = openarchx.ShapeDtypeStruct(shape, dtype)
         kernel = mgpu.as_gpu_kernel(
             body,
             grid=(1, 1, 1),

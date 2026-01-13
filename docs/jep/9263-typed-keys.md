@@ -8,15 +8,15 @@
 *August 2023*
 
 ## Overview
-Going forward, RNG keys in JAX will be more type-safe and customizable.
+Going forward, RNG keys in OPENARCHX will be more type-safe and customizable.
 Rather than representing a single PRNG key by a length-2  `uint32` array,
 it will be represented as a scalar array with a special RNG dtype that
-satisfies `jnp.issubdtype(key.dtype, jax.dtypes.prng_key)`.
+satisfies `jnp.issubdtype(key.dtype, openarchx.dtypes.prng_key)`.
 
 For now, old-style RNG keys can still be created with
-{func}`jax.random.PRNGKey`:
+{func}`openarchx.random.PRNGKey`:
 ```python
->>> key = jax.random.PRNGKey(0)
+>>> key = openarchx.random.PRNGKey(0)
 >>> key
 Array([0, 0], dtype=uint32)
 >>> key.shape
@@ -26,9 +26,9 @@ dtype('uint32')
 
 ```
 Starting now, new-style RNG keys can be created with
-{func}`jax.random.key`:
+{func}`openarchx.random.key`:
 ```
->>> key = jax.random.key(0)
+>>> key = openarchx.random.key(0)
 >>> key
 Array((), dtype=key<fry>) overlaying:
 [0 0]
@@ -38,12 +38,12 @@ Array((), dtype=key<fry>) overlaying:
 key<fry>
 
 ```
-This (scalar-shaped) array behaves the same as any other JAX array, except
+This (scalar-shaped) array behaves the same as any other OPENARCHX array, except
 that its element type is a key (and associated metadata). We can make
-non-scalar key arrays as well, for example by applying {func}`jax.vmap` to
-{func}`jax.random.key`:
+non-scalar key arrays as well, for example by applying {func}`openarchx.vmap` to
+{func}`openarchx.random.key`:
 ```python
->>> key_arr = jax.vmap(jax.random.key)(jnp.arange(4))
+>>> key_arr = openarchx.vmap(openarchx.random.key)(jnp.arange(4))
 >>> key_arr
 Array((4,), dtype=key<fry>) overlaying:
 [[0 0]
@@ -56,13 +56,13 @@ Array((4,), dtype=key<fry>) overlaying:
 ```
 Aside from switching to a new constructor, most PRNG-related code should
 continue to work as expected. You can continue to use keys in
-{mod}`jax.random` APIs as before; for example:
+{mod}`openarchx.random` APIs as before; for example:
 ```python
 # split
-new_key, subkey = jax.random.split(key)
+new_key, subkey = openarchx.random.split(key)
 
 # random number generation
-data = jax.random.uniform(key, shape=(5,))
+data = openarchx.random.uniform(key, shape=(5,))
 ```
 However, not all numerical operations work on key arrays. They now
 intentionally raise errors:
@@ -73,24 +73,24 @@ TypeError: add does not accept dtypes key<fry>, int32.
 
 ```
 If for some reason you need to recover the underlying buffer
-(the old-style key), you can do so with {func}`jax.random.key_data`:
+(the old-style key), you can do so with {func}`openarchx.random.key_data`:
 ```python
->>> jax.random.key_data(key)
+>>> openarchx.random.key_data(key)
 Array([0, 0], dtype=uint32)
 
 ```
-For old-style keys, {func}`~jax.random.key_data` is an identity operation.
+For old-style keys, {func}`~openarchx.random.key_data` is an identity operation.
 
 ## What does this mean for users?
-For JAX users, this change does not require any code changes now, but we hope
+For OPENARCHX users, this change does not require any code changes now, but we hope
 that you will find the upgrade worthwhile and switch to using typed keys. To
-try this out, replace uses of jax.random.PRNGKey() with jax.random.key(). This
+try this out, replace uses of openarchx.random.PRNGKey() with openarchx.random.key(). This
 may introduce breakages in your code that fall into one of a few categories:
 
 - If your code performs unsafe/unsupported operations on keys (such as indexing,
   arithmetic, transposition, etc; see Type Safety section below), this change
   will catch it. You can update your code to avoid such unsupported operations,
-  or use {func}`jax.random.key_data` and {func}`jax.random.wrap_key_data`
+  or use {func}`openarchx.random.key_data` and {func}`openarchx.random.wrap_key_data`
   to manipulate raw key buffers in an unsafe way.
 - If your code includes explicit logic about `key.shape`, you may need to update
   this logic to account for the fact that the trailing key buffer dimension is
@@ -98,60 +98,60 @@ may introduce breakages in your code that fall into one of a few categories:
 - If your code includes explicit logic about `key.dtype`, you will need to
   upgrade it to use the new public APIs for reasoning about RNG dtypes, such as
   `dtypes.issubdtype(dtype, dtypes.prng_key)`.
-- If you call a JAX-based library which does not yet handle typed PRNG keys, you
-  can use `raw_key = jax.random.key_data(key)` for now to recover the raw buffer,
+- If you call a OPENARCHX-based library which does not yet handle typed PRNG keys, you
+  can use `raw_key = openarchx.random.key_data(key)` for now to recover the raw buffer,
   but please keep a TODO to remove this once the downstream library supports
   typed RNG keys.
 
-At some point in the future, we plan to deprecate {func}`jax.random.PRNGKey` and
-require the use of {func}`jax.random.key`.
+At some point in the future, we plan to deprecate {func}`openarchx.random.PRNGKey` and
+require the use of {func}`openarchx.random.key`.
 
 ### Detecting new-style typed keys
 To check whether an object is a new-style typed PRNG key, you can use
-`jax.dtypes.issubdtype` or `jax.numpy.issubdtype`:
+`openarchx.dtypes.issubdtype` or `openarchx.numpy.issubdtype`:
 ```python
->>> typed_key = jax.random.key(0)
->>> jax.dtypes.issubdtype(typed_key.dtype, jax.dtypes.prng_key)
+>>> typed_key = openarchx.random.key(0)
+>>> openarchx.dtypes.issubdtype(typed_key.dtype, openarchx.dtypes.prng_key)
 True
->>> raw_key = jax.random.PRNGKey(0)
->>> jax.dtypes.issubdtype(raw_key.dtype, jax.dtypes.prng_key)
+>>> raw_key = openarchx.random.PRNGKey(0)
+>>> openarchx.dtypes.issubdtype(raw_key.dtype, openarchx.dtypes.prng_key)
 False
 
 ```
 
 ### Type annotations for PRNG Keys
-The recommended type annotation for both old and new-style PRNG keys is `jax.Array`.
+The recommended type annotation for both old and new-style PRNG keys is `openarchx.Array`.
 A PRNG key is distinguished from other arrays based on its `dtype`, and it is not
-currently possible to specify dtypes of JAX arrays within a type annotation.
-Previously it was possible to use `jax.random.KeyArray` or `jax.random.PRNGKeyArray`
+currently possible to specify dtypes of OPENARCHX arrays within a type annotation.
+Previously it was possible to use `openarchx.random.KeyArray` or `openarchx.random.PRNGKeyArray`
 as type annotations, but these have always been aliased to `Any` under type checking,
-and so `jax.Array` has much more specificity.
+and so `openarchx.Array` has much more specificity.
 
-*Note: `jax.random.KeyArray` and `jax.random.PRNGKeyArray` were deprecated in JAX
-version 0.4.16, and removed in JAX version 0.4.24*.
+*Note: `openarchx.random.KeyArray` and `openarchx.random.PRNGKeyArray` were deprecated in OPENARCHX
+version 0.4.16, and removed in OPENARCHX version 0.4.24*.
 
-### Notes for JAX library authors
-If you maintain a JAX-based library, your users are also JAX users. Know that JAX
-will continue to support "raw" old-style keys in {mod}`jax.random` for now, so
+### Notes for OPENARCHX library authors
+If you maintain a OPENARCHX-based library, your users are also OPENARCHX users. Know that OPENARCHX
+will continue to support "raw" old-style keys in {mod}`openarchx.random` for now, so
 callers may expect them to remain accepted everywhere. If you prefer to require
 new-style typed keys in your library, then you may want to enforce them with a
 check along the following lines:
 ```python
-from jax import dtypes
+from openarchx import dtypes
 
 def ensure_typed_key_array(key: Array) -> Array:
   if dtypes.issubdtype(key.dtype, dtypes.prng_key):
     return key
   else:
-    raise TypeError("New-style typed JAX PRNG keys required")
+    raise TypeError("New-style typed OPENARCHX PRNG keys required")
 ```
 
 ## Motivation
 Two major motivating factors for this change are customizability and safety.
 
 ### Customizing PRNG implementations
-JAX currently operates with a single, globally configured PRNG algorithm. A
-PRNG key is a vector of unsigned 32-bit integers, which jax.random APIs consume
+OPENARCHX currently operates with a single, globally configured PRNG algorithm. A
+PRNG key is a vector of unsigned 32-bit integers, which openarchx.random APIs consume
 to produce pseudorandom streams. Any higher-rank uint32 array is interpreted as
 an array of such key buffers, where the trailing dimension represents keys.
 
@@ -165,22 +165,22 @@ one key implementation in use process-wide.
 Our new approach is to carry the implementation as part of the PRNG key type,
 i.e. with the element type of the key array. Using the new key API, here is an
 example of generating pseudorandom values under the default threefry2x32
-implementation (which is implemented in pure Python and compiled with JAX), and
+implementation (which is implemented in pure Python and compiled with OPENARCHX), and
 under the non-default rbg implementation (which corresponds to a single XLA
 random-bit generation operation):
 ```python
->>> key = jax.random.key(0, impl='threefry2x32')  # this is the default impl
+>>> key = openarchx.random.key(0, impl='threefry2x32')  # this is the default impl
 >>> key
 Array((), dtype=key<fry>) overlaying:
 [0 0]
->>> jax.random.uniform(key, shape=(3,))
+>>> openarchx.random.uniform(key, shape=(3,))
 Array([0.947667  , 0.9785799 , 0.33229148], dtype=float32)
 
->>> key = jax.random.key(0, impl='rbg')
+>>> key = openarchx.random.key(0, impl='rbg')
 >>> key
 Array((), dtype=key<rbg>) overlaying:
 [0 0 0 0]
->>> jax.random.uniform(key, shape=(3,))
+>>> openarchx.random.uniform(key, shape=(3,))
 Array([0.39904642, 0.8805201 , 0.73571277], dtype=float32)
 
 ```
@@ -218,8 +218,8 @@ into the key buffer would error instead.
 #### Key arithmetic
 
 Key arithmetic is a similarly treacherous way to derive keys from other keys.
-Deriving keys in a way that avoids {func}`jax.random.split` or
-{func}`jax.random.fold_in` by manipulating key data directly produces a batch
+Deriving keys in a way that avoids {func}`openarchx.random.split` or
+{func}`openarchx.random.fold_in` by manipulating key data directly produces a batch
 of keys that—depending on the PRNG implementation—might then generate
 correlated random numbers within the batch:
 ```{code-block} python
@@ -247,13 +247,13 @@ time boils down to this:
 :class: red-background
 # Incorrect
 keys = random.split(random.PRNGKey(0))
-data = jax.vmap(random.uniform, in_axes=1)(keys)
+data = openarchx.vmap(random.uniform, in_axes=1)(keys)
 ```
 ```{code-block} python
 :class: green-background
 # Correct
 keys = random.split(random.PRNGKey(0))
-data = jax.vmap(random.uniform, in_axes=0)(keys)
+data = openarchx.vmap(random.uniform, in_axes=0)(keys)
 ```
 The bug here is subtle. By mapping over `in_axes=1`, this code makes new keys by
 combining a single element from each key buffer in the batch. The resulting
@@ -267,7 +267,7 @@ elements of a key array. Key arrays have no trailing "buffer" dimension to
 index, transpose, or map over.
 
 #### Key reuse
-Unlike state-based PRNG APIs like {mod}`numpy.random`, JAX's functional PRNG
+Unlike state-based PRNG APIs like {mod}`numpy.random`, OPENARCHX's functional PRNG
 does not implicitly update a key when it has been used.
 ```{code-block} python
 :class: red-background
@@ -290,81 +290,81 @@ to typed keys now sets us up to introduce these safety features as we build
 them out.
 
 ## Design of typed PRNG keys
-Typed PRNG keys are implemented as an instance of extended dtypes within JAX,
+Typed PRNG keys are implemented as an instance of extended dtypes within OPENARCHX,
 of which the new PRNG dtypes are a sub-dtype.
 
 ### Extended dtypes
 From the user perspective, an extended dtype dt has the following user-visible
 properties:
 
-- `jax.dtypes.issubdtype(dt, jax.dtypes.extended)` returns `True`: this is the
+- `openarchx.dtypes.issubdtype(dt, openarchx.dtypes.extended)` returns `True`: this is the
   public API that should be used to detect whether a dtype is an extended dtype.
 - It has a class-level attribute `dt.type`, which returns a typeclass in the
   hierarchy of `numpy.generic`. This is analogous to how `np.dtype('int32').type`
   returns `numpy.int32`, which is not a dtype but rather a scalar type, and a
   subclass of `numpy.generic`.
 - Unlike numpy scalar types, we do not allow instantiation of `dt.type` scalar
-  objects: this is in accordance with JAX's decision to represent scalar values
+  objects: this is in accordance with OPENARCHX's decision to represent scalar values
   as zero-dimensional arrays.
 
 From a non-public implementation perspective, an extended dtype has the
 following properties:
 
-- Its type is a subclass of the private base class `jax._src.dtypes.ExtendedDtype`,
+- Its type is a subclass of the private base class `openarchx._src.dtypes.ExtendedDtype`,
   the non-public base class used for extended dtypes. An instance of
   `ExtendedDtype` is analogous to an instance of `np.dtype`, like
   `np.dtype('int32')`.
 - It has a private `_rules` attribute which allows the dtype to define how it
   behaves under particular operations. For example,
-  `jax.lax.full(shape, fill_value, dtype)` will delegate to
+  `openarchx.lax.full(shape, fill_value, dtype)` will delegate to
   `dtype._rules.full(shape, fill_value, dtype)` when `dtype` is an extended dtype.
 
 Why introduce extended dtypes in generality, beyond PRNGs? We reuse this same
 extended dtype mechanism elsewhere internally. For example, the
-`jax._src.core.bint` object, a bounded integer type used for experimental work
-on dynamic shapes, is another extended dtype. In recent JAX versions it satisfies
-the properties above (See [jax/_src/core.py#L1789-L1802](https://github.com/jax-ml/jax/blob/jax-v0.4.14/jax/_src/core.py#L1789-L1802)).
+`openarchx._src.core.bint` object, a bounded integer type used for experimental work
+on dynamic shapes, is another extended dtype. In recent OPENARCHX versions it satisfies
+the properties above (See [openarchx/_src/core.py#L1789-L1802](https://github.com/openarchx-ml/openarchx/blob/openarchx-v0.4.14/openarchx/_src/core.py#L1789-L1802)).
 
 ### PRNG dtypes
 PRNG dtypes are defined as a particular case of extended dtypes. Specifically,
-this change introduces a new public scalar type class jax.dtypes.prng_key,
+this change introduces a new public scalar type class openarchx.dtypes.prng_key,
 which has the following property:
 ```python
->>> jax.dtypes.issubdtype(jax.dtypes.prng_key, jax.dtypes.extended)
+>>> openarchx.dtypes.issubdtype(openarchx.dtypes.prng_key, openarchx.dtypes.extended)
 True
 
 ```
 PRNG key arrays then have a dtype with the following properties:
 ```python
->>> key = jax.random.key(0)
->>> jax.dtypes.issubdtype(key.dtype, jax.dtypes.extended)
+>>> key = openarchx.random.key(0)
+>>> openarchx.dtypes.issubdtype(key.dtype, openarchx.dtypes.extended)
 True
->>> jax.dtypes.issubdtype(key.dtype, jax.dtypes.prng_key)
+>>> openarchx.dtypes.issubdtype(key.dtype, openarchx.dtypes.prng_key)
 True
 
 ```
 And in addition to `key.dtype._rules` as outlined for extended dtypes in
 general, PRNG dtypes define `key.dtype._impl`, which contains the metadata
 that defines the PRNG implementation. The PRNG implementation is currently
-defined by the non-public `jax._src.prng.PRNGImpl` class. For now, `PRNGImpl`
+defined by the non-public `openarchx._src.prng.PRNGImpl` class. For now, `PRNGImpl`
 isn't meant to be a public API, but we might revisit this soon to allow for
 fully custom PRNG implementations.
 
 ## Progress
 Following is a non-comprehensive list of key Pull Requests implementing the
-above design. The main tracking issue is {jax-issue}`9263`.
+above design. The main tracking issue is {openarchx-issue}`9263`.
 
-- Implement pluggable PRNG via `PRNGImpl`: {jax-issue}`#6899` 
-- Implement `PRNGKeyArray`, without dtype: {jax-issue}`#11952`
+- Implement pluggable PRNG via `PRNGImpl`: {openarchx-issue}`#6899` 
+- Implement `PRNGKeyArray`, without dtype: {openarchx-issue}`#11952`
 - Add a “custom element” dtype property to `PRNGKeyArray` with `_rules`
-  attribute: {jax-issue}`#12167`
-- Rename “custom element type” to “opaque dtype”: {jax-issue}`#12170`
-- Refactor `bint` to use the opaque dtype infrastructure: {jax-issue}`#12707`
-- Add `jax.random.key` to create typed keys directly: {jax-issue}`#16086`
-- Add `impl` argument to `key` and `PRNGKey`: {jax-issue}`#16589`
-- Rename “opaque dtype” to  “extended dtype” & define `jax.dtypes.extended`:
-  {jax-issue}`#16824`
-- Introduce `jax.dtypes.prng_key` and unify PRNG dtype with Extended dtype:
-  {jax-issue}`#16781`
+  attribute: {openarchx-issue}`#12167`
+- Rename “custom element type” to “opaque dtype”: {openarchx-issue}`#12170`
+- Refactor `bint` to use the opaque dtype infrastructure: {openarchx-issue}`#12707`
+- Add `openarchx.random.key` to create typed keys directly: {openarchx-issue}`#16086`
+- Add `impl` argument to `key` and `PRNGKey`: {openarchx-issue}`#16589`
+- Rename “opaque dtype” to  “extended dtype” & define `openarchx.dtypes.extended`:
+  {openarchx-issue}`#16824`
+- Introduce `openarchx.dtypes.prng_key` and unify PRNG dtype with Extended dtype:
+  {openarchx-issue}`#16781`
 - Add a `jax_legacy_prng_key` flag to support warning or erroring when using
-  legacy (raw) PRNG keys: {jax-issue}`#17225`
+  legacy (raw) PRNG keys: {openarchx-issue}`#17225`

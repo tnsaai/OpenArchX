@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors.
+# Copyright 2025 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -16,12 +16,12 @@ from absl.testing import absltest
 from absl.testing import parameterized
 import numpy as np
 
-import jax
-import jax.numpy as jnp
-from jax._src import test_util as jtu
-from jax.experimental import buffer_callback
+import openarchx
+import openarchx.numpy as jnp
+from openarchx._src import test_util as jtu
+from openarchx.experimental import buffer_callback
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 
 class BufferCallbackTest(jtu.JaxTestCase):
@@ -36,7 +36,7 @@ class BufferCallbackTest(jtu.JaxTestCase):
   def test_numpy(self, dtype):
     def callback(ctx, out, arg):
       with self.assertRaisesRegex(
-          jax.errors.JaxRuntimeError, "XLA FFI GPU context is not available"
+          openarchx.errors.JaxRuntimeError, "XLA FFI GPU context is not available"
       ):
         ctx.stream
 
@@ -61,7 +61,7 @@ class BufferCallbackTest(jtu.JaxTestCase):
     shape = (3, 4)
     data = rng(shape, dtype)
     fun = buffer_callback.buffer_callback(
-        callback, jax.ShapeDtypeStruct(data.shape, data.dtype)
+        callback, openarchx.ShapeDtypeStruct(data.shape, data.dtype)
     )
     self.assertArraysEqual(fun(data), data)
 
@@ -85,12 +85,12 @@ class BufferCallbackTest(jtu.JaxTestCase):
     shape = (3, 4)
     data = rng(shape, dtype)
     fun = buffer_callback.buffer_callback(
-        callback, jax.ShapeDtypeStruct(data.shape, data.dtype)
+        callback, openarchx.ShapeDtypeStruct(data.shape, data.dtype)
     )
 
     # We can't actually test the output because numpy doesn't support writable
     # DLPack tensors.
-    jax.block_until_ready(fun(data))
+    openarchx.block_until_ready(fun(data))
 
   @parameterized.product(
       dtype=jtu.dtypes.all, command_buffer_compatible=[True, False]
@@ -98,7 +98,7 @@ class BufferCallbackTest(jtu.JaxTestCase):
   @jtu.run_on_devices("cuda")
   def test_cuda_array_interface(self, dtype, command_buffer_compatible):
     if command_buffer_compatible:
-      self.skipTest("Requires jaxlib extension version of at least 337.")
+      self.skipTest("Requires openarchxlib extension version of at least 337.")
 
     def callback(ctx, out, arg):
       ctx.stream  # doesn't crash
@@ -121,7 +121,7 @@ class BufferCallbackTest(jtu.JaxTestCase):
     shape = (3, 4)
     data = rng(shape, dtype)
     fun = buffer_callback.buffer_callback(
-        callback, jax.ShapeDtypeStruct(data.shape, data.dtype),
+        callback, openarchx.ShapeDtypeStruct(data.shape, data.dtype),
         command_buffer_compatible=command_buffer_compatible,
     )
 
@@ -129,7 +129,7 @@ class BufferCallbackTest(jtu.JaxTestCase):
     # instantiating an empty CUDA graph. Once that bug is fixed or worked
     # around, add a test that checks that the Python callback is only executed
     # once.
-    jax.block_until_ready(fun(data))
+    openarchx.block_until_ready(fun(data))
 
   @parameterized.parameters([
       "sequential", "sequential_unrolled", "expand_dims", "broadcast_all"
@@ -150,10 +150,10 @@ class BufferCallbackTest(jtu.JaxTestCase):
     y = rng(shape, jnp.float32)
     fun = buffer_callback.buffer_callback(
         callback,
-        jax.ShapeDtypeStruct(x.shape[1:], x.dtype),
+        openarchx.ShapeDtypeStruct(x.shape[1:], x.dtype),
         vmap_method=vmap_method,
     )
-    self.assertArraysEqual(jax.vmap(fun)(x, y), x + y)
+    self.assertArraysEqual(openarchx.vmap(fun)(x, y), x + y)
 
   @jtu.run_on_devices("cpu")
   def test_input_output_aliases(self):
@@ -167,20 +167,20 @@ class BufferCallbackTest(jtu.JaxTestCase):
     shape = (3, 4)
     data = rng(shape, jnp.float32)
     fun = buffer_callback.buffer_callback(
-        callback, jax.ShapeDtypeStruct(data.shape, data.dtype),
+        callback, openarchx.ShapeDtypeStruct(data.shape, data.dtype),
         input_output_aliases={0: 0},
     )
-    jax.block_until_ready(fun(data))
+    openarchx.block_until_ready(fun(data))
 
   @jtu.run_on_devices("cpu")
   def test_buffer_callback_multi_mesh(self):
     def no_op(*args, **kwargs):
       pass
 
-    @jax.jit
+    @openarchx.jit
     def f(x, y):
       z = x * y
-      output_shape = jax.ShapeDtypeStruct(x.shape, x.dtype)
+      output_shape = openarchx.ShapeDtypeStruct(x.shape, x.dtype)
       buffer_call = buffer_callback.buffer_callback(
           no_op, output_shape, command_buffer_compatible=True)
       return buffer_call((z,))
@@ -188,10 +188,10 @@ class BufferCallbackTest(jtu.JaxTestCase):
     mesh1 = jtu.create_mesh((1, 1), ('a', 'b'))
     mesh2 = jtu.create_mesh((1, 1), ('x', 'y'))
 
-    x = jax.device_put(
-        jnp.ones((32, 32)), jax.NamedSharding(mesh1, jax.P('a', 'b')))
-    y = jax.device_put(
-        jnp.ones((32, 32)), jax.NamedSharding(mesh2, jax.P('x', 'y')))
+    x = openarchx.device_put(
+        jnp.ones((32, 32)), openarchx.NamedSharding(mesh1, openarchx.P('a', 'b')))
+    y = openarchx.device_put(
+        jnp.ones((32, 32)), openarchx.NamedSharding(mesh2, openarchx.P('x', 'y')))
     f(x, y)  # doesn't crash
 
   def test_side_effect(self):
@@ -201,8 +201,8 @@ class BufferCallbackTest(jtu.JaxTestCase):
 
     called = False
     fun = buffer_callback.buffer_callback(
-        callback, jax.ShapeDtypeStruct((), jnp.float32), has_side_effect=True)
-    jax.block_until_ready(fun())
+        callback, openarchx.ShapeDtypeStruct((), jnp.float32), has_side_effect=True)
+    openarchx.block_until_ready(fun())
     self.assertTrue(called)
 
 

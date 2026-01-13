@@ -1,4 +1,4 @@
-# Copyright 2024 The JAX Authors.
+# Copyright 2024 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -17,13 +17,13 @@ import traceback
 
 from absl.testing import absltest
 from absl.testing import parameterized
-import jax
-from jax import numpy as jnp
-from jax._src import config
-from jax._src import test_util as jtu
-from jax._src.pallas.mosaic import error_handling
-from jax.experimental import pallas as pl
-from jax.experimental.pallas import tpu as pltpu
+import openarchx
+from openarchx import numpy as jnp
+from openarchx._src import config
+from openarchx._src import test_util as jtu
+from openarchx._src.pallas.mosaic import error_handling
+from openarchx.experimental import pallas as pl
+from openarchx.experimental.pallas import tpu as pltpu
 import numpy as np
 
 
@@ -46,9 +46,9 @@ class PallasErrorHandlingTest(jtu.JaxTestCase):
       self.skipTest("Test only works on TPU.")
 
   def test_non_singular_stride(self):
-    input_arr = jax.random.uniform(
-        jax.random.key(0), (8, 128), dtype=jnp.float32)
-    out_shape = jax.ShapeDtypeStruct((8, 16), jnp.float32)
+    input_arr = openarchx.random.uniform(
+        openarchx.random.key(0), (8, 128), dtype=jnp.float32)
+    out_shape = openarchx.ShapeDtypeStruct((8, 16), jnp.float32)
     grid_spec = pltpu.PrefetchScalarGridSpec(
         num_scalar_prefetch=0,
         in_specs=[
@@ -81,7 +81,7 @@ class PallasErrorHandlingTest(jtu.JaxTestCase):
       tb_string = "".join(tb_string)
     self.assertEndsWith(tb_string, "x = input_ref[:, ::8]\n")
 
-    @jax.jit
+    @openarchx.jit
     def kernel_in_jitted_fn(x):
       return test_kernel(x)
 
@@ -95,8 +95,8 @@ class PallasErrorHandlingTest(jtu.JaxTestCase):
       self.assertEndsWith(tb_string, "x = input_ref[:, ::8]\n")
 
   def test_index_with_f32_verification_error(self):
-    input_arr = jax.random.uniform(jax.random.key(0), (2, 2), dtype=jnp.float32)
-    out_shape = jax.ShapeDtypeStruct((1, 1), jnp.float32)
+    input_arr = openarchx.random.uniform(openarchx.random.key(0), (2, 2), dtype=jnp.float32)
+    out_shape = openarchx.ShapeDtypeStruct((1, 1), jnp.float32)
     grid_spec = pltpu.PrefetchScalarGridSpec(
         num_scalar_prefetch=0,
         in_specs=[
@@ -135,7 +135,7 @@ class PallasErrorHandlingTest(jtu.JaxTestCase):
       ((2048,), (512,)),
   )
   def test_small_1d_block_spec_raises(self, total_shape, block_shape):
-    # https://github.com/jax-ml/jax/issues/25379
+    # https://github.com/openarchx-ml/openarchx/issues/25379
     dtype = jnp.float32
 
     def kernel(x_ref, y_ref):
@@ -145,7 +145,7 @@ class PallasErrorHandlingTest(jtu.JaxTestCase):
     x_spec = pl.BlockSpec(block_shape, lambda *args: args)
     fn = pl.pallas_call(
         kernel,
-        out_shape=jax.ShapeDtypeStruct(total_shape, dtype),
+        out_shape=openarchx.ShapeDtypeStruct(total_shape, dtype),
         in_specs=[x_spec],
         out_specs=x_spec,
         grid=tuple(tot // blk for tot, blk in zip(total_shape, block_shape,
@@ -154,7 +154,7 @@ class PallasErrorHandlingTest(jtu.JaxTestCase):
     # Having a block size that is too small should raise a suggestion
     # to increase the block size.
     with self.assertRaisesRegex(
-        jax.errors.JaxRuntimeError,
+        openarchx.errors.JaxRuntimeError,
         r"Try changing your kernel block shape to \([0-9,\s]+\) to align with"
         " the XLA layout",
     ):

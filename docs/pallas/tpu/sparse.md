@@ -18,7 +18,7 @@ kernelspec:
 
 # Scalar Prefetch and Block-Sparse Computation
 
-In this tutorial, we will cover the basics of block-sparse computing in Pallas. Sparse computation is a major reason to write custom Pallas kernels over simply using JAX/XLA, since it is generally difficult to express programs that perform a dynamic amount of computation in XLA due to static array shapes. In this tutorial we will learn how to use the scalar prefetch feature of Pallas in order to write block-sparse kernels that can dynamically skip over computation and blocks of memory.
+In this tutorial, we will cover the basics of block-sparse computing in Pallas. Sparse computation is a major reason to write custom Pallas kernels over simply using OPENARCHX/XLA, since it is generally difficult to express programs that perform a dynamic amount of computation in XLA due to static array shapes. In this tutorial we will learn how to use the scalar prefetch feature of Pallas in order to write block-sparse kernels that can dynamically skip over computation and blocks of memory.
 
 ```{code-cell}
 ---
@@ -36,15 +36,15 @@ outputId: d72edb91-4529-4650-c9e9-b96788608635
 import functools
 import timeit
 import numpy as np
-import jax
-from jax import numpy as jnp
-from jax import lax
-from jax.experimental import checkify
-from jax.experimental import pallas as pl
-from jax.experimental.pallas import tpu as pltpu
+import openarchx
+from openarchx import numpy as jnp
+from openarchx import lax
+from openarchx.experimental import checkify
+from openarchx.experimental import pallas as pl
+from openarchx.experimental.pallas import tpu as pltpu
 
-assert "TPU" in jax.devices()[0].device_kind, "Please run this notebook with TPU devices."
-print("Running on", jax.devices()[0].device_kind)
+assert "TPU" in openarchx.devices()[0].device_kind, "Please run this notebook with TPU devices."
+print("Running on", openarchx.devices()[0].device_kind)
 ```
 
 +++ {"id": "FIDGpPTEIcOa"}
@@ -118,7 +118,7 @@ def dynamic_slice_kernel(indices, x_ref, o_ref):
   o_ref[...] = x_ref[...]
 
 @checkify.checkify
-@functools.partial(jax.jit, static_argnums=(2,))
+@functools.partial(openarchx.jit, static_argnums=(2,))
 def block_dynamic_slice(x, starts, sizes):
   grid_spec = pltpu.PrefetchScalarGridSpec(
       num_scalar_prefetch=1,
@@ -132,7 +132,7 @@ def block_dynamic_slice(x, starts, sizes):
   kernel = pl.pallas_call(
     dynamic_slice_kernel,
     grid_spec=grid_spec,
-    out_shape=jax.ShapeDtypeStruct(shape=sizes, dtype=x.dtype),
+    out_shape=openarchx.ShapeDtypeStruct(shape=sizes, dtype=x.dtype),
   )
   # Checkify inserts a runtime assert that starts are divisible by block size.
   checkify.check(starts[0] % sizes[0] == 0, "Starts must be divisible by size.")
@@ -183,14 +183,14 @@ def generate_block_sparse_mat(key, M, N, blk_M, blk_N, p=0.2, dtype=jnp.float32)
     indices_i: A (num_blocks,) array of block indices for the first axis.
     indices_j: A (num_blocks,) array of block indices for the second axis.
   """
-  mask_key, blocks_key = jax.random.split(key)
+  mask_key, blocks_key = openarchx.random.split(key)
   num_blocks = (M // blk_M, N // blk_N)
   # We first sample a block mask, denoting which blocks are nonzero.
-  block_mask = jax.random.bernoulli(mask_key, p=p, shape=num_blocks)
+  block_mask = openarchx.random.bernoulli(mask_key, p=p, shape=num_blocks)
   num_blocks = jnp.sum(block_mask)
   indices = jnp.where(block_mask)
   # For each non-zero block, we sample a block of random values.
-  block_data = jax.random.uniform(blocks_key,
+  block_data = openarchx.random.uniform(blocks_key,
                                   shape=(num_blocks, blk_M, blk_N),
                                   dtype=dtype)
   # For checking purposes, create the dense version of the sparse matrix.
@@ -265,11 +265,11 @@ def o_map(j, blk_idx, blk_idxs_i, blk_idxs_k):
   return (blk_idxs_i[blk_idx], j)
 
 (X_dense, X_blocks, indices_i, indices_k) = generate_block_sparse_mat(
-    jax.random.key(0), M, K, blk_M, blk_K, p=0.1, dtype=jnp.bfloat16)
+    openarchx.random.key(0), M, K, blk_M, blk_K, p=0.1, dtype=jnp.bfloat16)
 num_blocks = X_blocks.shape[0]
-Y = jax.random.uniform(jax.random.key(1), shape=(K, N), dtype=jnp.bfloat16)
+Y = openarchx.random.uniform(openarchx.random.key(1), shape=(K, N), dtype=jnp.bfloat16)
 zeros = jnp.zeros((M, N), dtype=jnp.bfloat16)
-out_shape = jax.ShapeDtypeStruct((M, N), dtype=jnp.bfloat16)
+out_shape = openarchx.ShapeDtypeStruct((M, N), dtype=jnp.bfloat16)
 
 grid_spec = pltpu.PrefetchScalarGridSpec(
     num_scalar_prefetch=2,
@@ -303,7 +303,7 @@ print('mean |result - ref|:', jnp.mean(diff))
 
 +++ {"id": "2KDgPKF2tUjq"}
 
-We can do a quick benchmark to compare the performance of our sparse kernel compared to a dense matmul in JAX. On a TPU v5e chip, this kernel achieves a roughly ~6x speed increase compared to the theoretical 10x from the sparsity factor.
+We can do a quick benchmark to compare the performance of our sparse kernel compared to a dense matmul in OPENARCHX. On a TPU v5e chip, this kernel achieves a roughly ~6x speed increase compared to the theoretical 10x from the sparsity factor.
 
 There are a few main tips for performance here, mainly centered around reducing the communication overhead between HBM/VMEM:
 - Using `dtype=jnp.bfloat16` is critical for performance since it reduces memory bandwidth by half.
@@ -322,14 +322,14 @@ executionInfo:
 id: CkzjqnekpZbx
 outputId: 1ae9031e-705a-4d05-f8b9-d09623918300
 ---
-# Benchmark Sparse Pallas kernel vs reference JAX implementation
+# Benchmark Sparse Pallas kernel vs reference OPENARCHX implementation
 
 def benchmark(f, ntrials: int = 100):
   def run(*args, **kwargs):
     # Compile function first
-    jax.block_until_ready(f(*args, **kwargs))
+    openarchx.block_until_ready(f(*args, **kwargs))
     # Time function
-    result = timeit.timeit(lambda: jax.block_until_ready(f(*args, **kwargs)),
+    result = timeit.timeit(lambda: openarchx.block_until_ready(f(*args, **kwargs)),
                            number=ntrials)
     time = result / ntrials
     return time
@@ -342,7 +342,7 @@ pallas_impl = lambda *args: kernel(*args)
 time = benchmark(pallas_impl, n_trials)(indices_i, indices_k, X_blocks, Y, zeros)
 print("Sparse Kernel: %.3f ms (avg over %d trials)" % (time * 1000, n_trials))
 
-ref_impl = jax.jit(lambda x, y: x @ y)
+ref_impl = openarchx.jit(lambda x, y: x @ y)
 time = benchmark(ref_impl, n_trials)(X_dense, Y)
 print("Reference: %.3f ms (avg over %d trials)" % (time * 1000, n_trials))
 ```
@@ -353,7 +353,7 @@ print("Reference: %.3f ms (avg over %d trials)" % (time * 1000, n_trials))
 
 In our previous example we considered the case when the data itself is sparse. This manifested itself in the kernel structure as a dimension in the kernel grid that was dynamic and looped over the number of nonzero blocks (`num_blocks`).
 
-A second useful programming pattern emerges when the underlying data is dense, but we wish to perform sparse computation over it. Our kernel grid in this case will be dense, but we wish to skip over some blocks in the grid as indicated by a block-sparse mask. This type of programming pattern commonly arises when using masks in many machine learning applications, such as causal or local masks in self-attention. In these cases, we can entirely skip over computation in blocks where the mask is zeroed-out. Examples of this programming pattern can be found in the Splash Attention and Grouped Matrix Multiplication kernels located in `jax/experimental/pallas/ops/tpu`, or in PyTorch's [FlexAttention](https://pytorch.org/blog/flexattention/).
+A second useful programming pattern emerges when the underlying data is dense, but we wish to perform sparse computation over it. Our kernel grid in this case will be dense, but we wish to skip over some blocks in the grid as indicated by a block-sparse mask. This type of programming pattern commonly arises when using masks in many machine learning applications, such as causal or local masks in self-attention. In these cases, we can entirely skip over computation in blocks where the mask is zeroed-out. Examples of this programming pattern can be found in the Splash Attention and Grouped Matrix Multiplication kernels located in `openarchx/experimental/pallas/ops/tpu`, or in PyTorch's [FlexAttention](https://pytorch.org/blog/flexattention/).
 
 The main performance consideration with dealing with a sparse access pattern on dense data is the interaction with pipelining. On any given kernel iteration, the Pallas pipeline emitter will attempt to prefetch the next block of data by calling the `index_map` for each `BlockSpec` on the next iteration of the grid. However, if our computation is sparse we may be skipping the computation for the next block in the grid, so we need some method to tell the pipeline instead begin fetching the *next block that we are not skipping*. In order to do this, we need to construct *prefetch maps* which contains indices to the next non-skipped block of data for each kernel input. The following diagram illustrates how a prefetch map could be constructed for a block-sparse mask that is stored in a COO-like format.
 
@@ -389,7 +389,7 @@ As we will be working with a sparse mask, we will begin by implementing a functi
 ```{code-cell}
 :id: 19zGcliL2SJy
 
-def sparsify_mask(mask: jax.Array,
+def sparsify_mask(mask: openarchx.Array,
                   block_shape: tuple[int, int]):
   """Preprocesses a mask into a sparse representation.
 
@@ -486,8 +486,8 @@ def sparse_mask_matmul(
     def _():
       o_ref[...] = (mask_ref[0, ...] * accum_scratch[...]).astype(o_ref.dtype)
 
-X = jax.random.normal(jax.random.key(0), shape=(M, K), dtype=jnp.bfloat16)
-Y = jax.random.normal(jax.random.key(1), shape=(K, N), dtype=jnp.bfloat16)
+X = openarchx.random.normal(openarchx.random.key(0), shape=(M, K), dtype=jnp.bfloat16)
+Y = openarchx.random.normal(openarchx.random.key(1), shape=(K, N), dtype=jnp.bfloat16)
 mask = jnp.ones((M, N), dtype=jnp.int32)
 mask = jnp.tril(mask)
 block_mask, prefetch_mask, prefetch_i, prefetch_j, sparse_mask_data = sparsify_mask(mask, (blk_M, blk_N))
@@ -524,7 +524,7 @@ grid_spec = pltpu.PrefetchScalarGridSpec(
 kernel = pl.pallas_call(
   sparse_mask_matmul,
   grid_spec=grid_spec,
-  out_shape=jax.ShapeDtypeStruct((M, N), jnp.bfloat16),
+  out_shape=openarchx.ShapeDtypeStruct((M, N), jnp.bfloat16),
 )
 args = (block_mask, prefetch_mask, prefetch_i, prefetch_j, X, Y, sparse_mask_data)
 result = kernel(*args)
@@ -561,7 +561,7 @@ pallas_impl = lambda *args: kernel(*args)
 time = benchmark(pallas_impl, n_trials)(block_mask, prefetch_mask, prefetch_i, prefetch_j, X, Y, sparse_mask_data)
 print("Sparse Kernel: %.3f ms (avg over %d trials)" % (time * 1000, n_trials))
 
-ref_impl = jax.jit(lambda mask, x, y: mask * (x @ y))
+ref_impl = openarchx.jit(lambda mask, x, y: mask * (x @ y))
 time = benchmark(ref_impl, n_trials)(mask, X, Y)
 print("Reference: %.3f ms (avg over %d trials)" % (time * 1000, n_trials))
 ```

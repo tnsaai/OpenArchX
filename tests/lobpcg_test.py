@@ -1,4 +1,4 @@
-# Copyright 2022 The JAX Authors.
+# Copyright 2022 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -28,10 +28,10 @@ import numpy as np
 import scipy.linalg as sla
 import scipy.sparse as sps
 
-import jax
-from jax._src import test_util as jtu
-from jax.experimental.sparse import linalg, bcoo
-import jax.numpy as jnp
+import openarchx
+from openarchx._src import test_util as jtu
+from openarchx.experimental.sparse import linalg, bcoo
+import openarchx.numpy as jnp
 
 
 def _clean_matrix_name(name):
@@ -136,7 +136,7 @@ def _make_randn_fn(n, k, m):
   tall_skinny = rng.standard_normal((n, k))
   def randn_action(x):
     ts = jnp.array(tall_skinny, dtype=x.dtype)
-    p = jax.lax.Precision.HIGHEST
+    p = openarchx.lax.Precision.HIGHEST
     return ts.dot(ts.T.dot(x, precision=p), precision=p)
   _, s, _ = np.linalg.svd(tall_skinny, full_matrices=False)
   return randn_action, s ** 2, m
@@ -185,7 +185,7 @@ def _callable_generators(dtype):
     eigs.sort()
 
     # Note we must lift the vector multiply into matmul
-    fn = jax.vmap(vec_mul_fn, in_axes=1, out_axes=1)
+    fn = openarchx.vmap(vec_mul_fn, in_axes=1, out_axes=1)
 
     ret[k] = (fn, eigs[::-1][:topk].astype(dtype), n, m)
   return ret
@@ -274,7 +274,7 @@ class LobpcgTest(jtu.JaxTestCase):
     if os.getenv('LOBPCG_EMIT_DEBUG_PLOTS', '0') != '1':
       return
 
-    if isinstance(A, (np.ndarray, jax.Array)):
+    if isinstance(A, (np.ndarray, openarchx.Array)):
       lobpcg = linalg._lobpcg_standard_matrix
     else:
       lobpcg = linalg._lobpcg_standard_callable
@@ -420,5 +420,5 @@ class F64LobpcgTest(LobpcgTest):
 
 
 if __name__ == '__main__':
-  jax.config.parse_flags_with_absl()
+  openarchx.config.parse_flags_with_absl()
   absltest.main(testLoader=jtu.JaxTestLoader())

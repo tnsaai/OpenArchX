@@ -1,4 +1,4 @@
-# Copyright 2020 The JAX Authors.
+# Copyright 2020 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -24,13 +24,13 @@ from absl.testing import parameterized
 
 import numpy as np
 
-import jax
-from jax import dtypes
-from jax import lax
-from jax._src import test_util as jtu
-from jax.test_util import check_grads
+import openarchx
+from openarchx import dtypes
+from openarchx import lax
+from openarchx._src import test_util as jtu
+from openarchx.test_util import check_grads
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 
 compatible_shapes = [[(3,)],
@@ -412,8 +412,8 @@ class LaxAutodiffTest(jtu.JaxTestCase):
     check_grads_bilinear(dot, (lhs, rhs), order=2, modes=["fwd", "rev"],
                          atol=tol, rtol=tol)
     # check that precision config is preserved
-    result, pullback = jax.vjp(dot, lhs, rhs)
-    s = str(jax.make_jaxpr(pullback)(result))
+    result, pullback = openarchx.vjp(dot, lhs, rhs)
+    s = str(openarchx.make_jaxpr(pullback)(result))
     assert "Precision.HIGHEST" in s
 
   @jtu.sample_product(
@@ -441,17 +441,17 @@ class LaxAutodiffTest(jtu.JaxTestCase):
     check_grads_bilinear(dot_general, (lhs, rhs), order=2,
                          modes=["fwd", "rev"], atol=atol)
     # check that precision config is preserved
-    result, pullback = jax.vjp(dot_general, lhs, rhs)
-    s = str(jax.make_jaxpr(pullback)(result))
+    result, pullback = openarchx.vjp(dot_general, lhs, rhs)
+    s = str(openarchx.make_jaxpr(pullback)(result))
     assert "Precision.HIGHEST" in s
 
   def testDotPreferredElementType(self):
-    # https://github.com/jax-ml/jax/issues/10818
-    x = jax.numpy.ones((), jax.numpy.float16)
+    # https://github.com/openarchx-ml/openarchx/issues/10818
+    x = openarchx.numpy.ones((), openarchx.numpy.float16)
     def f(x):
-      return jax.lax.dot_general(x, x, (((), ()), ((), ())),
-                                 preferred_element_type=jax.numpy.float32)
-    jax.jacrev(f)(x)  # don't crash!
+      return openarchx.lax.dot_general(x, x, (((), ()), ((), ())),
+                                 preferred_element_type=openarchx.numpy.float32)
+    openarchx.jacrev(f)(x)  # don't crash!
 
   @jtu.sample_product(
     shape=[(), (2, 3)],
@@ -535,44 +535,44 @@ class LaxAutodiffTest(jtu.JaxTestCase):
                 rtol={np.float32: 3e-3})
 
   def testPowSecondDerivative(self):
-    # https://github.com/jax-ml/jax/issues/12033
+    # https://github.com/openarchx-ml/openarchx/issues/12033
     x, y = 4.0, 0.0
     expected = ((0.0, 1/x), (1/x, np.log(x) ** 2))
 
     with self.subTest("jacfwd"):
-      result_fwd = jax.jacfwd(jax.jacfwd(lax.pow, (0, 1)), (0, 1))(x, y)
+      result_fwd = openarchx.jacfwd(openarchx.jacfwd(lax.pow, (0, 1)), (0, 1))(x, y)
       self.assertAllClose(result_fwd, expected)
 
     with self.subTest("jacrev"):
-      result_rev = jax.jacrev(jax.jacrev(lax.pow, (0, 1)), (0, 1))(x, y)
+      result_rev = openarchx.jacrev(openarchx.jacrev(lax.pow, (0, 1)), (0, 1))(x, y)
       self.assertAllClose(result_rev, expected)
 
     with self.subTest("zero to the zero"):
-      result = jax.grad(lax.pow)(0.0, 0.0)
+      result = openarchx.grad(lax.pow)(0.0, 0.0)
       # TODO(jakevdp) special-case zero in a way that doesn't break other cases
-      # See https://github.com/jax-ml/jax/pull/12041#issuecomment-1222766191
+      # See https://github.com/openarchx-ml/openarchx/pull/12041#issuecomment-1222766191
       # self.assertEqual(result, 0.0)
       self.assertAllClose(result, np.nan)
 
   def testPowIntPowerAtZero(self):
-    # https://github.com/jax-ml/jax/issues/14397
-    ans = jax.grad(jax.jit(lambda x, n: x ** n))(0., 0)
+    # https://github.com/openarchx-ml/openarchx/issues/14397
+    ans = openarchx.grad(openarchx.jit(lambda x, n: x ** n))(0., 0)
     self.assertAllClose(ans, 0., check_dtypes=False)
 
-  @jax.numpy_dtype_promotion('standard')  # This test explicitly exercises mixed type promotion
+  @openarchx.numpy_dtype_promotion('standard')  # This test explicitly exercises mixed type promotion
   def testPowIntPowerAtZero2(self):
-    # https://github.com/jax-ml/jax/issues/17995
-    a = lambda z: jax.numpy.sum(z**jax.numpy.arange(0, 2, dtype=int))
-    b = lambda z: jax.numpy.sum(z**jax.numpy.arange(0, 2, dtype=float))
+    # https://github.com/openarchx-ml/openarchx/issues/17995
+    a = lambda z: openarchx.numpy.sum(z**openarchx.numpy.arange(0, 2, dtype=int))
+    b = lambda z: openarchx.numpy.sum(z**openarchx.numpy.arange(0, 2, dtype=float))
     c = lambda z: 1 + z
     d = lambda z: z ** 0 + z
     e = lambda z: z ** 0. + z
 
-    self.assertAllClose(jax.grad(a)(3.14), 1., check_dtypes=False)
-    self.assertAllClose(jax.grad(b)(3.14), 1., check_dtypes=False)
-    self.assertAllClose(jax.grad(c)(3.14), 1., check_dtypes=False)
-    self.assertAllClose(jax.grad(d)(3.14), 1., check_dtypes=False)
-    self.assertAllClose(jax.grad(e)(3.14), 1., check_dtypes=False)
+    self.assertAllClose(openarchx.grad(a)(3.14), 1., check_dtypes=False)
+    self.assertAllClose(openarchx.grad(b)(3.14), 1., check_dtypes=False)
+    self.assertAllClose(openarchx.grad(c)(3.14), 1., check_dtypes=False)
+    self.assertAllClose(openarchx.grad(d)(3.14), 1., check_dtypes=False)
+    self.assertAllClose(openarchx.grad(e)(3.14), 1., check_dtypes=False)
 
   @jtu.sample_product(
     [dict(arg_shape=arg_shape, pred_shape=pred_shape)
@@ -656,7 +656,7 @@ class LaxAutodiffTest(jtu.JaxTestCase):
     check_grads(dus, (update,), 2, ["fwd", "rev"], eps=1.)
 
   def testDynamicSliceValueAndGrad(self):
-    # Regression test for https://github.com/jax-ml/jax/issues/10984
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/10984
     # Issue arose due to an out-of-range negative index.
     rng = jtu.rand_default(self.rng())
     shape = (5, 5)
@@ -667,11 +667,11 @@ class LaxAutodiffTest(jtu.JaxTestCase):
     x = rng(shape, np.float32)
 
     result1 = f(x)
-    result2, _ = jax.value_and_grad(f, 0)(x)
+    result2, _ = openarchx.value_and_grad(f, 0)(x)
     self.assertAllClose(result1, result2)
 
   def testDynamicUpdateSliceValueAndGrad(self):
-    # Regression test for https://github.com/jax-ml/jax/issues/10984
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/10984
     # Issue arose due to an out-of-range negative index.
     rng = jtu.rand_default(self.rng())
     shape = (5, 5)
@@ -683,20 +683,20 @@ class LaxAutodiffTest(jtu.JaxTestCase):
     y = rng([1 for s in shape], np.float32)
 
     result1 = f(x, y)
-    result2, _ = jax.value_and_grad(f, 0)(x, y)
+    result2, _ = openarchx.value_and_grad(f, 0)(x, y)
     self.assertAllClose(result1, result2)
 
   def testGradOfVmapOfDynamicSlice(self):
-    # Regression test for https://github.com/jax-ml/jax/issues/34228.
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/34228.
     def f(x, i):
-      return jax.lax.dynamic_index_in_dim(x, i, axis=0, keepdims=False)
+      return openarchx.lax.dynamic_index_in_dim(x, i, axis=0, keepdims=False)
 
-    x = jax.numpy.array([1.0])
-    i = jax.numpy.array([1])  # out-of-bound index
-    expected = jax.numpy.array([[1.0]])
+    x = openarchx.numpy.array([1.0])
+    i = openarchx.numpy.array([1])  # out-of-bound index
+    expected = openarchx.numpy.array([[1.0]])
 
-    self.assertArraysEqual(jax.jacrev(f)(x, i[0]), expected[0, 0])
-    self.assertArraysEqual(jax.jacrev(jax.vmap(f, (None, 0)))(x, i), expected)
+    self.assertArraysEqual(openarchx.jacrev(f)(x, i[0]), expected[0, 0])
+    self.assertArraysEqual(openarchx.jacrev(openarchx.vmap(f, (None, 0)))(x, i), expected)
 
   @jtu.sample_product(
     [dict(shape=shape, perm=perm)
@@ -925,7 +925,7 @@ class LaxAutodiffTest(jtu.JaxTestCase):
     ],
     dtype=float_dtypes,
   )
-  @jax.numpy_rank_promotion('allow')  # Test explicitly exercises implicit rank promotion.
+  @openarchx.numpy_rank_promotion('allow')  # Test explicitly exercises implicit rank promotion.
   def testIndexTakeGrad(self, shape, dtype, idxs, axes):
     rng = jtu.rand_default(self.rng())
     src = rng(shape, dtype)
@@ -1039,11 +1039,11 @@ class LaxAutodiffTest(jtu.JaxTestCase):
     check_grads(scatter, (x, y), 2, ["fwd", "rev"], 1e-2, 1e-2, 1.)
 
   def testScatterGradSymbolicZeroUpdate(self):
-    # https://github.com/jax-ml/jax/issues/1901
+    # https://github.com/openarchx-ml/openarchx/issues/1901
     def f(x):
       n = x.shape[0]
       y = np.arange(n, dtype=x.dtype)
-      return jax.device_put(x).at[np.diag_indices(n)].set(y)
+      return openarchx.device_put(x).at[np.diag_indices(n)].set(y)
     rng = jtu.rand_default(self.rng())
     check_grads(f, (rng((5, 5), np.float32),), 2, ["fwd", "rev"], 1e-2, 1e-2,
                 1.)
@@ -1108,19 +1108,19 @@ class LaxAutodiffTest(jtu.JaxTestCase):
       return lax.sin(x) * lax.cos(y)
 
     x = 3.14
-    ans = jax.grad(f)(x)
-    expected = jax.grad(f2)(x, x)
+    ans = openarchx.grad(f)(x)
+    expected = openarchx.grad(f2)(x, x)
     self.assertAllClose(ans, expected)
 
-    ans = jax.grad(jax.grad(f))(x)
-    expected = jax.grad(jax.grad(f2))(x, x)
+    ans = openarchx.grad(openarchx.grad(f))(x)
+    expected = openarchx.grad(openarchx.grad(f2))(x, x)
     self.assertAllClose(ans, expected)
 
-    ans = jax.grad(lambda x: lax.stop_gradient({'foo':x})['foo'])(3.)
+    ans = openarchx.grad(lambda x: lax.stop_gradient({'foo':x})['foo'])(3.)
     expected = np.array(0.0)
     self.assertAllClose(ans, expected, check_dtypes=False)
 
-    with jax.enable_checks(False):
+    with openarchx.enable_checks(False):
       with self.assertRaises(TypeError):
         lax.stop_gradient(lambda x: x)
 
@@ -1146,50 +1146,50 @@ class LaxAutodiffTest(jtu.JaxTestCase):
     check_grads(lax.rem, (x, y), 2, ["fwd", "rev"])
 
   def testHigherOrderGradientOfReciprocal(self):
-    # Regression test for https://github.com/jax-ml/jax/issues/3136
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/3136
     def inv(x):
       # N.B.: intentionally written as 1/x, not x ** -1 or reciprocal(x)
       return 1 / x
-    grad_fn = jax.grad(jax.grad(jax.grad(jax.grad(jax.grad(jax.grad(inv))))))
+    grad_fn = openarchx.grad(openarchx.grad(openarchx.grad(openarchx.grad(openarchx.grad(openarchx.grad(inv))))))
     self.assertAllClose(np.float32(0.0439453125), grad_fn(np.float32(4.)))
 
   def test_linear_transpose_real(self):
     f = lambda x: x.real
-    transpose = jax.linear_transpose(f, 1.j)
+    transpose = openarchx.linear_transpose(f, 1.j)
     actual, = transpose(1.)
     expected = 1.
     self.assertEqual(actual, expected)
 
   def test_linear_transpose_imag(self):
     f = lambda x: x.imag
-    transpose = jax.linear_transpose(f, 1.j)
+    transpose = openarchx.linear_transpose(f, 1.j)
     actual, = transpose(1.)
     expected = -1.j
     self.assertEqual(actual, expected)
 
   def test_scatter_apply_jvp(self):
     def f(x):
-      return x.at[1].apply(jax.numpy.sin)
+      return x.at[1].apply(openarchx.numpy.sin)
 
-    x = jax.numpy.array([1.0, 2.0])
+    x = openarchx.numpy.array([1.0, 2.0])
     with self.assertRaises(NotImplementedError):
-      jax.jacfwd(f)(x)
+      openarchx.jacfwd(f)(x)
 
   def test_scatter_apply_vjp(self):
     def f(x):
-      return x.at[1].apply(jax.numpy.sin)
+      return x.at[1].apply(openarchx.numpy.sin)
 
-    x = jax.numpy.array([1.0, 2.0])
+    x = openarchx.numpy.array([1.0, 2.0])
 
     with self.assertRaises(NotImplementedError):
-      jax.jacrev(f)(x)
+      openarchx.jacrev(f)(x)
 
   def testPowShapeMismatch(self):
-    # Regression test for https://github.com/jax-ml/jax/issues/17294
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/17294
     x = lax.iota('float32', 4)
     y = 2
-    actual = jax.jacrev(jax.jit(jax.lax.pow))(x, y)  # no error
-    expected = jax.numpy.diag(y * x ** (y - 1))
+    actual = openarchx.jacrev(openarchx.jit(openarchx.lax.pow))(x, y)  # no error
+    expected = openarchx.numpy.diag(y * x ** (y - 1))
     self.assertArraysEqual(actual, expected)
 
   @jtu.sample_product(

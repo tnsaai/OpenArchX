@@ -1,4 +1,4 @@
-# Copyright 2018 The JAX Authors.
+# Copyright 2018 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -17,11 +17,11 @@ import os
 
 from setuptools import setup, find_packages
 
-project_name = 'jax'
+project_name = 'openarchx'
 
-_current_jaxlib_version = '0.8.2'
-# The following should be updated after each new jaxlib release.
-_latest_jaxlib_version_on_pypi = '0.8.2'
+_current_openarchxlib_version = '0.8.2'
+# The following should be updated after each new openarchxlib release.
+_latest_openarchxlib_version_on_pypi = '0.8.2'
 
 _libtpu_version = '0.0.32.*'
 
@@ -34,16 +34,16 @@ def load_version_module(pkg_path):
 
 _version_module = load_version_module(project_name)
 __version__ = _version_module._get_version_for_build()
-_jax_version = _version_module._version  # JAX version, with no .dev suffix.
+_openarchx_version = _version_module._version  # OPENARCHX version, with no .dev suffix.
 _cmdclass = _version_module._get_cmdclass(project_name)
-_minimum_jaxlib_version = _version_module._minimum_jaxlib_version
+_minimum_openarchxlib_version = _version_module._minimum_openarchxlib_version
 
 # If this is a pre-release ("rc" wheels), append "rc0" to
-# _minimum_jaxlib_version and _current_jaxlib_version so that we are able to
+# _minimum_openarchxlib_version and _current_openarchxlib_version so that we are able to
 # install the rc wheels.
 if _version_module._is_prerelease():
-  _minimum_jaxlib_version += "rc0"
-  _current_jaxlib_version += "rc0"
+  _minimum_openarchxlib_version += "rc0"
+  _current_openarchxlib_version += "rc0"
 
 with open('README.md', encoding='utf-8') as f:
   _long_description = f.read()
@@ -55,68 +55,68 @@ setup(
     description='Differentiate, compile, and transform Numpy code.',
     long_description=_long_description,
     long_description_content_type='text/markdown',
-    author='JAX team',
-    author_email='jax-dev@google.com',
+    author='OPENARCHX team',
+    author_email='openarchx-dev@google.com',
     packages=find_packages(exclude=["examples"]),
-    package_data={'jax': ['py.typed', "*.pyi", "**/*.pyi"]},
+    package_data={'openarchx': ['py.typed', "*.pyi", "**/*.pyi"]},
     python_requires='>=3.11',
     install_requires=[
-        f'jaxlib >={_minimum_jaxlib_version}, <={_jax_version}',
+        f'openarchxlib >={_minimum_openarchxlib_version}, <={_openarchx_version}',
         'ml_dtypes>=0.5.0',
         'numpy>=2.0',
         'opt_einsum',
         'scipy>=1.13',
     ],
     extras_require={
-        # Minimum jaxlib version; used in testing.
-        'minimum-jaxlib': [f'jaxlib=={_minimum_jaxlib_version}'],
+        # Minimum openarchxlib version; used in testing.
+        'minimum-openarchxlib': [f'openarchxlib=={_minimum_openarchxlib_version}'],
 
-        # A CPU-only jax doesn't require any extras, but we keep this extra
+        # A CPU-only openarchx doesn't require any extras, but we keep this extra
         # around for compatibility.
         'cpu': [],
 
-        # Used only for CI builds that install JAX from github HEAD.
-        'ci': [f'jaxlib=={_latest_jaxlib_version_on_pypi}'],
+        # Used only for CI builds that install OPENARCHX from github HEAD.
+        'ci': [f'openarchxlib=={_latest_openarchxlib_version_on_pypi}'],
 
-        # Cloud TPU VM jaxlib can be installed via:
-        # $ pip install "jax[tpu]"
+        # Cloud TPU VM openarchxlib can be installed via:
+        # $ pip install "openarchx[tpu]"
         'tpu': [
-          f'jaxlib>={_current_jaxlib_version},<={_jax_version}',
+          f'openarchxlib>={_current_openarchxlib_version},<={_openarchx_version}',
           f'libtpu=={_libtpu_version}',
-          'requests',  # necessary for jax.distributed.initialize
+          'requests',  # necessary for openarchx.distributed.initialize
         ],
 
         'cuda': [
-          f"jaxlib>={_current_jaxlib_version},<={_jax_version}",
-          f"jax-cuda12-plugin[with-cuda]>={_current_jaxlib_version},<={_jax_version}",
+          f"openarchxlib>={_current_openarchxlib_version},<={_openarchx_version}",
+          f"openarchx-cuda12-plugin[with-cuda]>={_current_openarchxlib_version},<={_openarchx_version}",
         ],
 
         'cuda12': [
-          f"jaxlib>={_current_jaxlib_version},<={_jax_version}",
-          f"jax-cuda12-plugin[with-cuda]>={_current_jaxlib_version},<={_jax_version}",
+          f"openarchxlib>={_current_openarchxlib_version},<={_openarchx_version}",
+          f"openarchx-cuda12-plugin[with-cuda]>={_current_openarchxlib_version},<={_openarchx_version}",
         ],
 
         'cuda13': [
-          f"jaxlib>={_current_jaxlib_version},<={_jax_version}",
-          f"jax-cuda13-plugin[with-cuda]>={_current_jaxlib_version},<={_jax_version}",
+          f"openarchxlib>={_current_openarchxlib_version},<={_openarchx_version}",
+          f"openarchx-cuda13-plugin[with-cuda]>={_current_openarchxlib_version},<={_openarchx_version}",
         ],
 
         # Target that does not depend on the CUDA pip wheels, for those who want
         # to use a preinstalled CUDA.
         'cuda12-local': [
-          f"jaxlib>={_current_jaxlib_version},<={_jax_version}",
-          f"jax-cuda12-plugin>={_current_jaxlib_version},<={_jax_version}",
+          f"openarchxlib>={_current_openarchxlib_version},<={_openarchx_version}",
+          f"openarchx-cuda12-plugin>={_current_openarchxlib_version},<={_openarchx_version}",
         ],
 
         'cuda13-local': [
-          f"jaxlib>={_current_jaxlib_version},<={_jax_version}",
-          f"jax-cuda13-plugin>={_current_jaxlib_version},<={_jax_version}",
+          f"openarchxlib>={_current_openarchxlib_version},<={_openarchx_version}",
+          f"openarchx-cuda13-plugin>={_current_openarchxlib_version},<={_openarchx_version}",
         ],
 
         # ROCm support for ROCm 7.0 and above.
         'rocm': [
-          f"jaxlib>={_current_jaxlib_version},<={_jax_version}",
-          f"jax-rocm7-plugin>={_current_jaxlib_version},<={_jax_version}",
+          f"openarchxlib>={_current_openarchxlib_version},<={_openarchx_version}",
+          f"openarchx-rocm7-plugin>={_current_openarchxlib_version},<={_openarchx_version}",
         ],
 
         # For automatic bootstrapping distributed jobs in Kubernetes
@@ -129,7 +129,7 @@ setup(
           'xprof',
         ],
     },
-    url='https://github.com/jax-ml/jax',
+    url='https://github.com/openarchx-ml/openarchx',
     license='Apache-2.0',
     classifiers=[
         "Development Status :: 5 - Production/Stable",

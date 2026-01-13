@@ -1,12 +1,12 @@
-# Custom JVP/VJP rules for JAX-transformable functions
+# Custom JVP/VJP rules for OPENARCHX-transformable functions
 
 This is a design document, explaining some of the thinking behind the design and
-implementation of `jax.custom_jvp` and `jax.custom_vjp`. For user-oriented
-documentation, see [the tutorial notebook](https://docs.jax.dev/en/latest/notebooks/Custom_derivative_rules_for_Python_code.html).
+implementation of `openarchx.custom_jvp` and `openarchx.custom_vjp`. For user-oriented
+documentation, see [the tutorial notebook](https://docs.openarchx.dev/en/latest/notebooks/Custom_derivative_rules_for_Python_code.html).
 
-There are two ways to define differentiation rules in JAX:
-1. using `jax.custom_jvp` and `jax.custom_vjp` to define custom differentiation
-   rules for Python functions that are already JAX-transformable; and
+There are two ways to define differentiation rules in OPENARCHX:
+1. using `openarchx.custom_jvp` and `openarchx.custom_vjp` to define custom differentiation
+   rules for Python functions that are already OPENARCHX-transformable; and
 2. defining new `core.Primitive` instances along with all their transformation
    rules, for example to call into functions from other systems like solvers,
    simulators, or general numerical computing systems.
@@ -28,31 +28,31 @@ This document is about #1 only.
 We want **users** to customize the forward- and/or reverse-mode differentiation
 behavior of their code. This customization
 1. should have a _clear and consistent semantics_ in how it works and how it
-   composes with other JAX transformations; and
+   composes with other OPENARCHX transformations; and
 2. should be _flexible_ in supporting use cases and workflows like in
    [Autograd](https://github.com/hips/autograd) and
    [PyTorch](https://pytorch.org), including cases involving differentiation of
    Python control flow and workflows for NaN debugging.
 
-As **JAX developers** we want to write library functions, like
-[`logit`](https://github.com/jax-ml/jax/blob/01039299304b148b405ef9b9fa5e82bbb527471d/jax/scipy/special.py#L83)
+As **OPENARCHX developers** we want to write library functions, like
+[`logit`](https://github.com/openarchx-ml/openarchx/blob/01039299304b148b405ef9b9fa5e82bbb527471d/openarchx/scipy/special.py#L83)
 and
-[`expit`](https://github.com/jax-ml/jax/blob/01039299304b148b405ef9b9fa5e82bbb527471d/jax/scipy/special.py#L91),
+[`expit`](https://github.com/openarchx-ml/openarchx/blob/01039299304b148b405ef9b9fa5e82bbb527471d/openarchx/scipy/special.py#L91),
 that are defined in terms of other primitives, but for the purposes of
 differentiation have primitive-like behavior in the sense that we want to define
 custom differentiation rules for them, which may be more numerically stable or
 performant. In particular, we don't want to have to specify `vmap` or `jit`
 rules for functions like `logit` and `expit`.
 
-As a stretch goal, we’d like to make JAX a great environment for power users
+As a stretch goal, we’d like to make OPENARCHX a great environment for power users
 looking to add custom differentiation rules for higher-order functions like
 `fixed_point`, `odeint`, etc.; this design doc won’t solve that problem, but we
 want to be confident we’re not going to preclude good solutions to that problem.
 
 That is, our primary goals are
-1. solve the vmap-removes-custom-jvp semantics problem ([#1249](https://github.com/jax-ml/jax/issues/1249)), and
+1. solve the vmap-removes-custom-jvp semantics problem ([#1249](https://github.com/openarchx-ml/openarchx/issues/1249)), and
 2. allow Python in custom VJPs, e.g. to debug NaNs
-   ([#1275](https://github.com/jax-ml/jax/issues/1275)).
+   ([#1275](https://github.com/openarchx-ml/openarchx/issues/1275)).
 
 Secondary goals are
 3. clean up and simplify user experience (symbolic zeros, kwargs, etc)
@@ -60,18 +60,18 @@ Secondary goals are
    `odeint`, `root`, etc.
 
 Overall, we want to close
-[#116](https://github.com/jax-ml/jax/issues/116),
-[#1097](https://github.com/jax-ml/jax/issues/1097),
-[#1249](https://github.com/jax-ml/jax/issues/1249),
-[#1275](https://github.com/jax-ml/jax/issues/1275),
-[#1366](https://github.com/jax-ml/jax/issues/1366),
-[#1723](https://github.com/jax-ml/jax/issues/1723),
-[#1670](https://github.com/jax-ml/jax/issues/1670),
-[#1875](https://github.com/jax-ml/jax/issues/1875),
-[#1938](https://github.com/jax-ml/jax/issues/1938),
+[#116](https://github.com/openarchx-ml/openarchx/issues/116),
+[#1097](https://github.com/openarchx-ml/openarchx/issues/1097),
+[#1249](https://github.com/openarchx-ml/openarchx/issues/1249),
+[#1275](https://github.com/openarchx-ml/openarchx/issues/1275),
+[#1366](https://github.com/openarchx-ml/openarchx/issues/1366),
+[#1723](https://github.com/openarchx-ml/openarchx/issues/1723),
+[#1670](https://github.com/openarchx-ml/openarchx/issues/1670),
+[#1875](https://github.com/openarchx-ml/openarchx/issues/1875),
+[#1938](https://github.com/openarchx-ml/openarchx/issues/1938),
 and replace the custom_transforms machinery (from
-[#636](https://github.com/jax-ml/jax/issues/636),
-[#818](https://github.com/jax-ml/jax/issues/818),
+[#636](https://github.com/openarchx-ml/openarchx/issues/636),
+[#818](https://github.com/openarchx-ml/openarchx/issues/818),
 and others).
 
 ## Non-goals
@@ -92,7 +92,7 @@ Here are objectives we're **not** aiming to achieve:
    because of the closure in the return type, we’re fine doing something that
    handles residuals more explicitly.
 3. **Serialization support**, of the form where the staged-out serialized
-   program representation can be loaded and further JAX-transformed as opposed
+   program representation can be loaded and further OPENARCHX-transformed as opposed
    to just evaluated, is currently out of scope for these custom JVP/VJP
    transformation rules. Serialization may be useful not only for researchers
    who want to save some representation of their computation (and transform it
@@ -110,7 +110,7 @@ properly with differentiation of functions with `custom_transforms` rules:
 
 ```python
 # old custom_transforms api to be replaced
-@jax.custom_transforms
+@openarchx.custom_transforms
 def f(x):
   return 2. * x
 
@@ -118,7 +118,7 @@ def f(x):
 def f_vjp(x):
   return f(x), lambda g: 3. * x  # 3 instead of 2
 
-jax.defvjp_all(f, f_vjp)
+openarchx.defvjp_all(f, f_vjp)
 
 grad(f)(1.)  # 3.
 vmap(grad(f))(np.ones(4))  # [3., 3., 3., 3.]
@@ -192,7 +192,7 @@ likely to get even more complex, suggesting the problem framing of
 
 ### The Python flexibility problem
 
-In JAX, as in [Autograd](https://github.com/hips/autograd) and
+In OPENARCHX, as in [Autograd](https://github.com/hips/autograd) and
 [PyTorch](https://pytorch.org) but not TF1, differentiation of a Python function
 is performed while the function is being executed and traced. This behavior
 delights users for a few reasons.
@@ -205,16 +205,16 @@ to catch fundamentally runtime errors like NaNs. In fact, just while working on
 the PR corresponding to this design, especially on the `odeint` primitive, I
 used runtime value inspection to debug issues many times, increasing my
 confidence that this is a key user workflow in Python. One especially handy
-trick, which I’ve used in both JAX and Autograd many times, is the ability to
+trick, which I’ve used in both OPENARCHX and Autograd many times, is the ability to
 insert a debugger breakpoint in a custom VJP rule to enter a debugger at a
 specific point in the backward pass.
 
 **Second, it allows differentiation of Python native control flow.** We’re not
 sure how often this is used in practice in finalized software artifacts, but
-when users first poke around JAX or Autograd they’re often impressed by this
-freedom. There’s a reason we include it at the top of our JAX and Autograd
+when users first poke around OPENARCHX or Autograd they’re often impressed by this
+freedom. There’s a reason we include it at the top of our OPENARCHX and Autograd
 READMEs, slide decks, and demos. Ceding this capability would be a step backward
-from Autograd. We want JAX to have the best automatic differentiation.
+from Autograd. We want OPENARCHX to have the best automatic differentiation.
 
 However, the `custom_transforms` machinery does not provide this Python-support
 flexibility. That is, because it’s implemented in terms of up-front jaxpr
@@ -223,7 +223,7 @@ differentiation rules, code like this leads to an abstract value tracing error:
 
 ```python
 # old custom_transforms api to be replaced
-@jax.custom_transforms
+@openarchx.custom_transforms
 def f(x):
   if x > 0:
     return x
@@ -233,7 +233,7 @@ def f(x):
 def f_vjp(x):
   return ...
 
-jax.defvjp_all(f, f_vjp)
+openarchx.defvjp_all(f, f_vjp)
 
 grad(f)(1.)  # Error!
 ```
@@ -284,7 +284,7 @@ flexibility problem](#the-python-flexibility-problem): there are no constraints
 on the user Python function (above the usual functional programming constraints
 required by `jvp` or `vjp`).
 
-What about evaluation and compilation? These are two ways to “exit” the JAX
+What about evaluation and compilation? These are two ways to “exit” the OPENARCHX
 system, in the sense that no additional transformations can be applied after
 these steps. As a result, their rules are trivial:
 
@@ -344,7 +344,7 @@ b)` function:
 
 ```python
 # f :: a -> b
-@jax.custom_jvp
+@openarchx.custom_jvp
 def f(x):
   return np.sin(x)
 
@@ -366,7 +366,7 @@ pass function paired with a `(c, CT b) -> CT` a backward pass function:
 
 ```python
 # f :: a -> b
-@jax.custom_vjp
+@openarchx.custom_vjp
 def f(x):
   return np.sin(x)
 
@@ -400,9 +400,9 @@ There are some other bells and whistles to the API:
   resolved to positions using the `inspect` module. This is a bit of an experiment
   with Python 3’s improved ability to programmatically inspect argument
   signatures. I believe it is sound but not complete, which is a fine place to be.
-  (See also [#2069](https://github.com/jax-ml/jax/issues/2069).)
+  (See also [#2069](https://github.com/openarchx-ml/openarchx/issues/2069).)
 * Arguments can be marked non-differentiable using `nondiff_argnums`, and as with
-  `jit`’s `static_argnums` these arguments don’t have to be JAX types. We need to
+  `jit`’s `static_argnums` these arguments don’t have to be OPENARCHX types. We need to
   set a convention for how these arguments are passed to the rules. For a primal
   function with type signature `(d, a) -> b` where `d` represents the
   non-differentiable type, the JVP rule’s signature is `(a, T a, d) -> T b` and
@@ -413,7 +413,7 @@ There are some other bells and whistles to the API:
 
 ## Implementation notes
 
-* Updated `jax.experimental.odeint`
+* Updated `openarchx.experimental.odeint`
   * Since `odeint` is a pretty complex user of a custom VJP rule, in addition to
   just updating it to work at all, I wanted to revise it to be a canonical
   user of the new custom VJP API as a way to test that the API was a good one.
@@ -433,5 +433,5 @@ There are some other bells and whistles to the API:
   `custom_lin` to the tangent values; `custom_lin` carries with it the user’s
   custom backward-pass function, and as a primitive it only has a transpose
   rule.
-  * This mechanism is described more in [#636](https://github.com/jax-ml/jax/issues/636).
+  * This mechanism is described more in [#636](https://github.com/openarchx-ml/openarchx/issues/636).
 * To prevent 

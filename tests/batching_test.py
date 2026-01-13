@@ -1,4 +1,4 @@
-# Copyright 2018 The JAX Authors.
+# Copyright 2018 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -24,21 +24,21 @@ import numpy as np
 from absl.testing import absltest
 from absl.testing import parameterized
 
-import jax
-import jax.numpy as jnp
-import jax.scipy as jsp
-from jax._src import core
-from jax._src import dtypes
-from jax._src import test_util as jtu
-from jax import lax
-from jax._src.lax import parallel
-from jax import random
-from jax import jit, grad, jvp, vjp, make_jaxpr, jacfwd, jacrev, hessian
-from jax import vmap
-from jax.interpreters import batching
-from jax.tree_util import register_pytree_node
+import openarchx
+import openarchx.numpy as jnp
+import openarchx.scipy as jsp
+from openarchx._src import core
+from openarchx._src import dtypes
+from openarchx._src import test_util as jtu
+from openarchx import lax
+from openarchx._src.lax import parallel
+from openarchx import random
+from openarchx import jit, grad, jvp, vjp, make_jaxpr, jacfwd, jacrev, hessian
+from openarchx import vmap
+from openarchx.interpreters import batching
+from openarchx.tree_util import register_pytree_node
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 
 # These are 'manual' tests for batching (vmap). The more exhaustive, more
@@ -51,7 +51,7 @@ class BatchingTest(jtu.JaxTestCase):
     expected = 3 * np.ones(4)
     self.assertAllClose(ans, expected, check_dtypes=False)
 
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def testNestedBatchingMatMat(self):
     matvec = vmap(jnp.vdot, in_axes=(0, None))
     matmat = vmap(matvec, in_axes=(None, 1), out_axes=1)
@@ -99,7 +99,7 @@ class BatchingTest(jtu.JaxTestCase):
       self.assertEqual(dW.shape, (batch_size,) + W.shape)
       self.assertEqual(db.shape, (batch_size,) + b.shape)
 
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def testJacobians(self):
     def jacbwd(f, x):
       y, pullback = vjp(f, x)
@@ -202,7 +202,7 @@ class BatchingTest(jtu.JaxTestCase):
     expected_ans = x > 1.0
     self.assertAllClose(ans, expected_ans)
 
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def testNpMaximumPerExampleGrad(self):
     R = self.rng().randn
     x = R(10, 5)
@@ -223,7 +223,7 @@ class BatchingTest(jtu.JaxTestCase):
       self.assertAllClose(ans[i], expected_ans, check_dtypes=False)
 
   # Replace the default TF32 with float32 in order to make it pass on A100
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def testDotGeneral(self):
     R = self.rng().randn
 
@@ -335,7 +335,7 @@ class BatchingTest(jtu.JaxTestCase):
     self.assertAllClose(ans, expected_ans, check_dtypes=False)
 
   def testJacobianIssue54(self):
-    # test modeling the code in https://github.com/jax-ml/jax/issues/54
+    # test modeling the code in https://github.com/openarchx-ml/openarchx/issues/54
 
     def func(xs):
       return jnp.array(list(xs))
@@ -345,7 +345,7 @@ class BatchingTest(jtu.JaxTestCase):
     jacfwd(func)(xs)  # don't crash
 
   def testAny(self):
-    # test modeling the code in https://github.com/jax-ml/jax/issues/108
+    # test modeling the code in https://github.com/openarchx-ml/openarchx/issues/108
 
     ans = vmap(jnp.any)(jnp.array([[True, False], [False, False]]))
     expected = jnp.array([True, False])
@@ -368,7 +368,7 @@ class BatchingTest(jtu.JaxTestCase):
 
   def testDynamicSlice(self):
     # test dynamic_slice via numpy indexing syntax
-    # see https://github.com/jax-ml/jax/issues/1613 for an explanation of why we
+    # see https://github.com/openarchx-ml/openarchx/issues/1613 for an explanation of why we
     # need to use np rather than np to create x and idx
     x = jnp.arange(30).reshape((10, 3))
 
@@ -405,7 +405,7 @@ class BatchingTest(jtu.JaxTestCase):
     expected[np.arange(10), idx] = y
     self.assertAllClose(ans, expected, check_dtypes=False)
 
-  @jax.legacy_prng_key('allow')
+  @openarchx.legacy_prng_key('allow')
   def testRandom(self):
     seeds = vmap(random.PRNGKey)(np.arange(10))
     ans = vmap(partial(random.normal, shape=(3, 2)))(seeds)
@@ -932,9 +932,9 @@ class BatchingTest(jtu.JaxTestCase):
     self.assertAllClose(ans, expected, check_dtypes=False,
                         rtol=jtu.default_gradient_tolerance)
 
-  @jax.legacy_prng_key('allow')
+  @openarchx.legacy_prng_key('allow')
   def testIssue489(self):
-    # https://github.com/jax-ml/jax/issues/489
+    # https://github.com/openarchx-ml/openarchx/issues/489
     def f(key):
       def body_fn(uk):
         key = uk[1]
@@ -945,7 +945,7 @@ class BatchingTest(jtu.JaxTestCase):
       u, _ = lax.while_loop(lambda uk: uk[0] > 0.5, body_fn, (1., key))
       return u
 
-    with jax.debug_key_reuse(False):
+    with openarchx.debug_key_reuse(False):
       print(vmap(f)(random.split(random.PRNGKey(0), 2)))  # no crash
 
   def testEmptyTuples(self):
@@ -965,7 +965,7 @@ class BatchingTest(jtu.JaxTestCase):
   def testIssue1170(self):
     def f(index1, index2):
       return jnp.arange(36).reshape(6, 6)[index1, index2]
-    g = jax.jit(jax.pmap(f))
+    g = openarchx.jit(openarchx.pmap(f))
     ans = g(index1=np.asarray([1]), index2=np.asarray([2]))
     expected = g(np.asarray([1]), np.asarray([2]))
     self.assertAllClose(ans, expected)
@@ -1074,11 +1074,11 @@ class BatchingTest(jtu.JaxTestCase):
 
   def testNegativeAxes(self):
     x = np.arange(3*4*5).reshape(3, 4, 5)
-    self.assertAllClose(jax.vmap(jnp.sum, in_axes=-3)(x),
+    self.assertAllClose(openarchx.vmap(jnp.sum, in_axes=-3)(x),
                         jnp.sum(x, axis=(1, 2)))
-    self.assertAllClose(jax.vmap(jnp.sum, in_axes=-2)(x),
+    self.assertAllClose(openarchx.vmap(jnp.sum, in_axes=-2)(x),
                         jnp.sum(x, axis=(0, 2)))
-    self.assertAllClose(jax.vmap(jnp.sum, in_axes=-1)(x),
+    self.assertAllClose(openarchx.vmap(jnp.sum, in_axes=-1)(x),
                         jnp.sum(x, axis=(0, 1)))
 
 
@@ -1086,25 +1086,25 @@ class BatchingTest(jtu.JaxTestCase):
              r"implies that its rank should be at least 4, but is only 3 "
              r"\(its shape is \(3, 4, 5\)\)")
     with self.assertRaisesRegex(ValueError, error):
-      jax.vmap(jnp.sum, in_axes=-4)(x)
+      openarchx.vmap(jnp.sum, in_axes=-4)(x)
 
     id = lambda y: y
-    self.assertAllClose(x, jax.vmap(id, in_axes=0, out_axes=-3)(x))
+    self.assertAllClose(x, openarchx.vmap(id, in_axes=0, out_axes=-3)(x))
     self.assertAllClose(x.transpose(1, 0, 2),
-                        jax.vmap(id, in_axes=0, out_axes=-2)(x))
+                        openarchx.vmap(id, in_axes=0, out_axes=-2)(x))
     self.assertAllClose(x.transpose(1, 2, 0),
-                        jax.vmap(id, in_axes=0, out_axes=-1)(x))
+                        openarchx.vmap(id, in_axes=0, out_axes=-1)(x))
 
     with self.assertRaisesRegex(ValueError, "axis -4 is out of bounds.*"):
-      jax.vmap(id, in_axes=0, out_axes=-4)(x)
+      openarchx.vmap(id, in_axes=0, out_axes=-4)(x)
 
     self.assertAllClose(
       np.full((5,), 7),
-      jax.vmap(lambda *xs: xs, in_axes=(0, None), out_axes=(0, -1))(
+      openarchx.vmap(lambda *xs: xs, in_axes=(0, None), out_axes=(0, -1))(
         np.arange(5), 7)[1])
 
     with self.assertRaisesRegex(ValueError, "axis -2 is out of bounds.*"):
-      jax.vmap(lambda *xs: xs, in_axes=(0, None), out_axes=(0, -2))(
+      openarchx.vmap(lambda *xs: xs, in_axes=(0, None), out_axes=(0, -2))(
         np.arange(5), 7)
 
   def testAxisIndex(self):
@@ -1114,7 +1114,7 @@ class BatchingTest(jtu.JaxTestCase):
       x - np.arange(x.shape[0], dtype='int32'))
 
   def testVmapKwargs(self):
-    # https://github.com/jax-ml/jax/issues/912
+    # https://github.com/openarchx-ml/openarchx/issues/912
 
     def f(a, b):
       return (2*a, 3*b)
@@ -1125,10 +1125,10 @@ class BatchingTest(jtu.JaxTestCase):
 
   def testGradOfPsum(self):
     a = jnp.ones(5)
-    f = vmap(jax.grad(lambda x: -lax.psum(x, 'i')), out_axes=None, axis_name='i')
+    f = vmap(openarchx.grad(lambda x: -lax.psum(x, 'i')), out_axes=None, axis_name='i')
     self.assertEqual(
         f(a),
-        core.jaxpr_as_fun(jax.make_jaxpr(f)(a))(a)[0])
+        core.jaxpr_as_fun(openarchx.make_jaxpr(f)(a))(a)[0])
 
   def testAllGatherToUnmapped(self):
     def f(x):
@@ -1214,7 +1214,7 @@ class BatchingTest(jtu.JaxTestCase):
 
   def testNonJaxTypedOutput(self):
     with self.assertRaisesRegex(
-      TypeError, "Output from batched function.*is not a valid JAX type"):
+      TypeError, "Output from batched function.*is not a valid OPENARCHX type"):
       vmap(lambda x: "hello")(np.arange(5))
 
   def testIssue6096(self):
@@ -1222,23 +1222,23 @@ class BatchingTest(jtu.JaxTestCase):
       return jsp.special.betainc(jnp.ones(3), 1., x)
 
     self.assertEqual(f(jnp.ones(3)).shape, (3,))
-    self.assertEqual(jax.vmap(f)(jnp.ones((2, 3))).shape, (2, 3))
+    self.assertEqual(openarchx.vmap(f)(jnp.ones((2, 3))).shape, (2, 3))
 
   def testPpermuteBatcherTrivial(self):
-    # https://github.com/jax-ml/jax/issues/8688
+    # https://github.com/openarchx-ml/openarchx/issues/8688
     def ppermute(input):
-      return jax.lax.ppermute(input, axis_name="i", perm=[[0, 1], [1, 0]])
+      return openarchx.lax.ppermute(input, axis_name="i", perm=[[0, 1], [1, 0]])
 
-    grad_fn = jax.grad(ppermute)
+    grad_fn = openarchx.grad(ppermute)
 
-    vmapped_gradients_fn = jax.vmap(grad_fn, axis_name="i")
+    vmapped_gradients_fn = openarchx.vmap(grad_fn, axis_name="i")
 
-    vector = jax.numpy.array([1., 2.])
+    vector = openarchx.numpy.array([1., 2.])
     ans = vmapped_gradients_fn(vector)  # doesn't crash
     self.assertAllClose(ans, jnp.ones(2), check_dtypes=False)
 
   def testBatchingPreservesWeakType(self):
-    # Regression test for https://github.com/jax-ml/jax/issues/10025
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/10025
     x = jnp.ravel(1)
     self.assertTrue(dtypes.is_weakly_typed(x))
     @vmap
@@ -1334,10 +1334,10 @@ class VmappableTest(jtu.JaxTestCase):
       def f(x):
         return named_mul(x, x)
       if jit:
-        f = jax.jit(f)
+        f = openarchx.jit(f)
 
       x = NamedArray(['i', 'j'], jnp.arange(12.).reshape(3, 4))
-      g = jax.vmap(f,
+      g = openarchx.vmap(f,
                    in_axes=NamedMapSpec('i', 0),
                    out_axes=NamedMapSpec('i', 1),
                    axis_size=3)
@@ -1357,10 +1357,10 @@ class VmappableTest(jtu.JaxTestCase):
     def from_elt(cont, size, elt, spec):
       assert False
 
-    @jax.jit
+    @openarchx.jit
     def f():
       a = A(jnp.arange(3.))
-      return jax.vmap(lambda x: x - 1, axis_size=3)(a)
+      return openarchx.vmap(lambda x: x - 1, axis_size=3)(a)
 
     try:
       batching.register_vmappable(A, int, int, to_elt, from_elt, None)
@@ -1380,10 +1380,10 @@ class VmappableTest(jtu.JaxTestCase):
     def from_elt(cont, size, elt, spec):
       return A(cont(size, elt.data + 1, spec))
 
-    @jax.jit
+    @openarchx.jit
     def f():
       a = A(jnp.arange(3.))
-      return jax.vmap(lambda x: x, axis_size=3)(a).data
+      return openarchx.vmap(lambda x: x, axis_size=3)(a).data
 
     try:
       batching.register_vmappable(A, int, int, to_elt, from_elt, None)
@@ -1411,7 +1411,7 @@ class VmappableTest(jtu.JaxTestCase):
       return named_mul(x, x)
 
     x = NamedArray(['i', 'j'], jnp.arange(12.).reshape(3, 4))
-    ans = jax.jit(f)(x)
+    ans = openarchx.jit(f)(x)
     expected = NamedArray(['i', 'j'], jnp.arange(12.).reshape(3, 4) ** 2)
 
     self.assertEqual(ans.names, expected.names)

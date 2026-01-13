@@ -1,4 +1,4 @@
-# Copyright 2018 The JAX Authors.
+# Copyright 2018 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Automatic differentiation variational inference in Numpy and JAX.
+"""Automatic differentiation variational inference in Numpy and OPENARCHX.
 
 This demo fits a Gaussian approximation to an intractable, unnormalized
 density, by differentiating through a Monte Carlo estimate of the
@@ -22,11 +22,11 @@ variational evidence lower bound (ELBO)."""
 from functools import partial
 import matplotlib.pyplot as plt
 
-from jax import jit, grad, vmap
-from jax import random
-from jax.example_libraries import optimizers
-import jax.numpy as jnp
-import jax.scipy.stats.norm as norm
+from openarchx import jit, grad, vmap
+from openarchx import random
+from openarchx.example_libraries import optimizers
+import openarchx.numpy as jnp
+import openarchx.scipy.stats.norm as norm
 
 
 # ========= Functions to define the evidence lower bound. =========

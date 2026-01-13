@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright 2024 The JAX Authors.
+# Copyright 2024 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -13,7 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
-# Runs Pyest CUDA tests. Requires the jaxlib, jax-cuda-plugin, and jax-cuda-pjrt
+# Runs Pyest CUDA tests. Requires the openarchxlib, openarchx-cuda-plugin, and openarchx-cuda-pjrt
 # wheels to be present inside $JAXCI_OUTPUT_DIR (../dist)
 #
 # -e: abort script if one command fails
@@ -26,7 +26,7 @@ set -exu -o history -o allexport
 # Source default JAXCI environment variables.
 source ci/envs/default.env
 
-# Install jaxlib, jax-cuda-plugin, and jax-cuda-pjrt wheels inside the
+# Install openarchxlib, openarchx-cuda-plugin, and openarchx-cuda-pjrt wheels inside the
 # $JAXCI_OUTPUT_DIR directory on the system.
 echo "Installing wheels locally..."
 source ./ci/utilities/install_wheels_locally.sh
@@ -38,7 +38,7 @@ source "ci/utilities/setup_build_environment.sh"
 echo "Installed packages:"
 "$JAXCI_PYTHON" -m uv pip freeze
 
-"$JAXCI_PYTHON" -c "import jax; print(jax.default_backend()); print(jax.devices()); print(len(jax.devices()))"
+"$JAXCI_PYTHON" -c "import openarchx; print(openarchx.default_backend()); print(openarchx.devices()); print(len(openarchx.devices()))"
 
 nvidia-smi
 

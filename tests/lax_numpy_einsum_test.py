@@ -1,4 +1,4 @@
-# Copyright 2018 The JAX Authors.
+# Copyright 2018 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -21,13 +21,13 @@ import numpy as np
 from absl.testing import absltest
 from absl.testing import parameterized
 
-import jax
-from jax import dtypes
-from jax import lax
-import jax.numpy as jnp
-import jax._src.test_util as jtu
+import openarchx
+from openarchx import dtypes
+from openarchx import lax
+import openarchx.numpy as jnp
+import openarchx._src.test_util as jtu
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 
 class EinsumTest(jtu.JaxTestCase):
@@ -89,7 +89,7 @@ class EinsumTest(jtu.JaxTestCase):
     self._check(s, x, y)
 
   def test_two_operands_6(self):
-    # based on https://github.com/jax-ml/jax/issues/37#issuecomment-448572187
+    # based on https://github.com/openarchx-ml/openarchx/issues/37#issuecomment-448572187
     r = self.rng()
     x = r.randn(2, 1)
     y = r.randn(2, 3, 4)
@@ -291,7 +291,7 @@ class EinsumTest(jtu.JaxTestCase):
     C = self.rng().rand(10, 10)
     np.einsum_path('ea,fb,abcd,gc,hd->efgh', C, C, I, C, C, optimize='greedy')
 
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def test_einsum_kpmurphy_example(self):
     # code from an email with @murphyk
     N, C, D, K, T = 2, 3, 4, 5, 6
@@ -345,7 +345,7 @@ class EinsumTest(jtu.JaxTestCase):
     r = self.rng()
     x = r.randn(2, 2, 2)
     y = r.randn(2, 2)
-    jaxpr = jax.make_jaxpr(partial(jnp.einsum, "ijk,kl->ijl"))(x, y)
+    jaxpr = openarchx.make_jaxpr(partial(jnp.einsum, "ijk,kl->ijl"))(x, y)
     self.assertNotIn('transpose', str(jaxpr))
 
   def test_preferred_element_type(self):
@@ -354,13 +354,13 @@ class EinsumTest(jtu.JaxTestCase):
     y = r.randn(2).astype('bfloat16')
     pattern = "ij,j->i"
     f1 = partial(jnp.einsum, pattern)
-    jaxpr = jax.make_jaxpr(f1)(x, y)
+    jaxpr = openarchx.make_jaxpr(f1)(x, y)
     self.assertLen(jaxpr.eqns, 1)
     self.assertEqual(jaxpr.eqns[0].params['preferred_element_type'],
                      dtypes.result_type(x, y))
 
     f2 = partial(jnp.einsum, pattern, preferred_element_type='float32')
-    jaxpr = jax.make_jaxpr(f2)(x, y)
+    jaxpr = openarchx.make_jaxpr(f2)(x, y)
     self.assertLen(jaxpr.eqns, 1)
     self.assertEqual(jaxpr.eqns[0].params['preferred_element_type'], 'float32')
 
@@ -375,12 +375,12 @@ class EinsumTest(jtu.JaxTestCase):
       lhs_dtype=jtu.dtypes.numeric,
       rhs_dtype=jtu.dtypes.numeric,
   )
-  @jax.numpy_dtype_promotion('standard')
+  @openarchx.numpy_dtype_promotion('standard')
   def test_einsum_mixed_precision(self, lhs_dtype, rhs_dtype):
     rng = jtu.rand_default(self.rng())
     args_maker = lambda: [rng((10,), lhs_dtype), rng((10,), rhs_dtype)]
     f_jax = partial(jnp.einsum, 'a,a->a')
-    jaxpr = jax.make_jaxpr(f_jax)(*args_maker())
+    jaxpr = openarchx.make_jaxpr(f_jax)(*args_maker())
     self.assertIn(
       [eqn.primitive for eqn in jaxpr.eqns],
       [
@@ -435,7 +435,7 @@ class EinsumTest(jtu.JaxTestCase):
   def test_einsum_unsupported_optimization(self):
     rng = jtu.rand_default(self.rng())
     arrs = (rng(shape, 'float32') for shape in [(2, 3), (2, 4), (2, 5)])
-    msg = "jax.numpy.einsum does not support simultaneous contraction of 3 or more operands"
+    msg = "openarchx.numpy.einsum does not support simultaneous contraction of 3 or more operands"
     with self.assertRaisesRegex(NotImplementedError, msg):
       jnp.einsum('ij,ik,il->jkl', *arrs, optimize=[(0, 1, 2)])
 

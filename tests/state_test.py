@@ -1,4 +1,4 @@
-# Copyright 2022 The JAX Authors.
+# Copyright 2022 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -22,30 +22,30 @@ from typing import Any, NamedTuple, Union
 from absl.testing import absltest
 from absl.testing import parameterized
 import numpy as np
-import jax
-from jax import api_util
-from jax import random
-from jax import lax
-from jax._src import core
-from jax._src import config
-from jax._src import dtypes
-from jax._src import linear_util as lu
-from jax._src.interpreters import partial_eval as pe
-from jax._src import test_util as jtu
-from jax._src.state import types as state_types
-from jax._src.util import tuple_insert
-import jax.numpy as jnp
+import openarchx
+from openarchx import api_util
+from openarchx import random
+from openarchx import lax
+from openarchx._src import core
+from openarchx._src import config
+from openarchx._src import dtypes
+from openarchx._src import linear_util as lu
+from openarchx._src.interpreters import partial_eval as pe
+from openarchx._src import test_util as jtu
+from openarchx._src.state import types as state_types
+from openarchx._src.util import tuple_insert
+import openarchx.numpy as jnp
 
 import hypothesis as hp
 import hypothesis.extra.numpy as hnp
 import hypothesis.strategies as hps
 
-from jax._src.state.discharge import (run_state, run_state_reference,
+from openarchx._src.state.discharge import (run_state, run_state_reference,
                                       discharge_state)
-from jax._src.state.primitives import (get_p, swap_p, addupdate_p,
+from openarchx._src.state.primitives import (get_p, swap_p, addupdate_p,
                                        ref_addupdate, ref_get, ref_set,
                                        ref_swap, pin, unpin)
-from jax._src.state.types import (shaped_array_ref, ReadEffect, WriteEffect,
+from openarchx._src.state.types import (shaped_array_ref, ReadEffect, WriteEffect,
                                   AccumEffect, AbstractRef)
 
 config.parse_flags_with_absl()
@@ -152,12 +152,12 @@ class StatePrimitivesTest(jtu.JaxTestCase):
        (np.array([[0, 1]]), slice(None), np.array([[0, 1]]))),
   )
   def test_vmap_of_get_regression(self, shape, in_axes, indexer):
-    # Regression test for https://github.com/jax-ml/jax/issues/33309
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/33309
     def f(x):
       return x[indexer]
     x = jnp.ones(shape)
-    result = jax.vmap(f, in_axes=in_axes)(jax.new_ref(x))
-    expected = jax.vmap(f, in_axes=in_axes)(x)
+    result = openarchx.vmap(f, in_axes=in_axes)(openarchx.new_ref(x))
+    expected = openarchx.vmap(f, in_axes=in_axes)(x)
     self.assertArraysEqual(result, expected)
 
   def test_swap_abstract_eval_must_take_in_refs(self):
@@ -435,7 +435,7 @@ class StatePrimitivesTest(jtu.JaxTestCase):
       return jnp.cos(x)
 
     def g(r, rdot):
-      return jax.jvp(f, (r,), (rdot,))
+      return openarchx.jvp(f, (r,), (rdot,))
 
     in_avals = [shaped_array_ref((), jnp.dtype('float32')),
                 shaped_array_ref((), jnp.dtype('float32'))]
@@ -451,7 +451,7 @@ class StatePrimitivesTest(jtu.JaxTestCase):
       return a[()]
 
     def g(r, rdot):
-      return jax.jvp(f, (r,), (rdot,))
+      return openarchx.jvp(f, (r,), (rdot,))
 
     in_avals = [shaped_array_ref((), jnp.dtype('float32')),
                 shaped_array_ref((), jnp.dtype('float32'))]
@@ -471,7 +471,7 @@ class StatePrimitivesTest(jtu.JaxTestCase):
       return a[()]
 
     def g(r, rdot):
-      return jax.jvp(f, (r,), (rdot,))
+      return openarchx.jvp(f, (r,), (rdot,))
 
     in_avals = [shaped_array_ref((), jnp.dtype('float32')),
                 shaped_array_ref((), jnp.dtype('float32'))]
@@ -535,7 +535,7 @@ class StatePrimitivesTest(jtu.JaxTestCase):
             for i, hi in zip(bat_idx_avals, his)]
 
     # discharge-of-vmap
-    f_batched = jax.vmap(f, in_axes=(ref_bdim, *idx_bdims), out_axes=[out_bdim])
+    f_batched = openarchx.vmap(f, in_axes=(ref_bdim, *idx_bdims), out_axes=[out_bdim])
     stateful_jaxpr, _, stateful_consts = pe.trace_to_jaxpr_dynamic(
         wrap_init(f_batched, 1 + len(bat_idx_avals)), [bat_ref_aval, *bat_idx_avals])
     jaxpr, consts = discharge_state(stateful_jaxpr, stateful_consts)
@@ -545,7 +545,7 @@ class StatePrimitivesTest(jtu.JaxTestCase):
     stateful_jaxpr, _, stateful_consts = pe.trace_to_jaxpr_dynamic(
         wrap_init(f, 1 + len(idx_avals)), [ref_aval, *idx_avals])
     jaxpr_, consts_ = discharge_state(stateful_jaxpr, stateful_consts)
-    f_batched = jax.vmap(partial(core.eval_jaxpr, jaxpr_, consts_),
+    f_batched = openarchx.vmap(partial(core.eval_jaxpr, jaxpr_, consts_),
                          in_axes=(ref_bdim, *idx_bdims),
                          out_axes=[out_bdim, ref_bdim])
     vmap_of_discharge_ans = f_batched(a, *idxs)
@@ -802,7 +802,7 @@ class StateDischargeTest(jtu.JaxTestCase):
       return a_ref[...], b_ref[...]
 
     ref = lambda x: AbstractRef(core.get_aval(x))
-    f_jaxpr = jax.make_jaxpr(f)(ref(1.), ref(2.))
+    f_jaxpr = openarchx.make_jaxpr(f)(ref(1.), ref(2.))
     jaxpr, _ = discharge_state(f_jaxpr.jaxpr, (), should_discharge=[False, True])
     # Effects on y_ref were discharged away but not the effects on x_ref
     self.assertEqual(f_jaxpr.effects, {ReadEffect(0), WriteEffect(0), ReadEffect(1), WriteEffect(1)})
@@ -1003,7 +1003,7 @@ class StateHypothesisTest(jtu.JaxTestCase):
     idx_avals = get_vmap_param.vmap_index_param.index_param.idx_avals
     ref = get_vmap_param.bat_ref
 
-    f_batched = jax.vmap(f, in_axes=(ref_bdim, *idx_bdims), out_axes=[out_bdim])
+    f_batched = openarchx.vmap(f, in_axes=(ref_bdim, *idx_bdims), out_axes=[out_bdim])
     stateful_jaxpr, _, stateful_consts = pe.trace_to_jaxpr_dynamic(
         wrap_init(f_batched, 1 + len(bat_non_slice_idx_avals)),
         [bat_ref_aval, *bat_non_slice_idx_avals])
@@ -1014,7 +1014,7 @@ class StateHypothesisTest(jtu.JaxTestCase):
     stateful_jaxpr, _, stateful_consts = pe.trace_to_jaxpr_dynamic(
         wrap_init(f, 1 + len(idx_avals)), [ref_aval, *idx_avals])
     jaxpr_, consts_ = discharge_state(stateful_jaxpr, stateful_consts)
-    f_batched = jax.vmap(partial(core.eval_jaxpr, jaxpr_, consts_),
+    f_batched = openarchx.vmap(partial(core.eval_jaxpr, jaxpr_, consts_),
                           in_axes=(ref_bdim, *idx_bdims),
                           out_axes=[out_bdim, ref_bdim])
     vmap_of_discharge_ans = f_batched(ref, *non_slice_idx)
@@ -1048,7 +1048,7 @@ class StateHypothesisTest(jtu.JaxTestCase):
     val_aval = set_vmap_param.vmap_index_param.index_param.slice_aval
     val_bdim = set_vmap_param.vmap_index_param.slice_bdim
 
-    f_batched = jax.vmap(f, in_axes=(ref_bdim, val_bdim, *idx_bdims),
+    f_batched = openarchx.vmap(f, in_axes=(ref_bdim, val_bdim, *idx_bdims),
                           out_axes=[])
     stateful_jaxpr, _, stateful_consts = pe.trace_to_jaxpr_dynamic(
         wrap_init(f_batched, 2 + len(bat_non_slice_idx_avals)),
@@ -1060,7 +1060,7 @@ class StateHypothesisTest(jtu.JaxTestCase):
     stateful_jaxpr, _, stateful_consts = pe.trace_to_jaxpr_dynamic(
         wrap_init(f, 2 + len(idx_avals)), [ref_aval, val_aval, *idx_avals])
     jaxpr_, consts_ = discharge_state(stateful_jaxpr, stateful_consts)
-    f_batched = jax.vmap(partial(core.eval_jaxpr, jaxpr_, consts_),
+    f_batched = openarchx.vmap(partial(core.eval_jaxpr, jaxpr_, consts_),
                           in_axes=(ref_bdim, val_bdim, *idx_bdims),
                           out_axes=[ref_bdim])
     vmap_of_discharge_ans = f_batched(ref, val, *non_slice_idx)
@@ -1093,7 +1093,7 @@ class StateHypothesisTest(jtu.JaxTestCase):
     val_aval = set_vmap_param.vmap_index_param.index_param.slice_aval
     val_bdim = set_vmap_param.vmap_index_param.slice_bdim
 
-    f_batched = jax.vmap(f, in_axes=(ref_bdim, val_bdim, *idx_bdims),
+    f_batched = openarchx.vmap(f, in_axes=(ref_bdim, val_bdim, *idx_bdims),
                           out_axes=[])
     stateful_jaxpr, _, stateful_consts = pe.trace_to_jaxpr_dynamic(
         wrap_init(f_batched, 2 + len(bat_non_slice_idx_avals)),
@@ -1105,7 +1105,7 @@ class StateHypothesisTest(jtu.JaxTestCase):
     stateful_jaxpr, _, stateful_consts = pe.trace_to_jaxpr_dynamic(
         wrap_init(f, 2 + len(idx_avals)), [ref_aval, val_aval, *idx_avals])
     jaxpr_, consts_ = discharge_state(stateful_jaxpr, stateful_consts)
-    f_batched = jax.vmap(partial(core.eval_jaxpr, jaxpr_, consts_),
+    f_batched = openarchx.vmap(partial(core.eval_jaxpr, jaxpr_, consts_),
                           in_axes=(ref_bdim, val_bdim, *idx_bdims),
                           out_axes=[ref_bdim])
     vmap_of_discharge_ans = f_batched(ref, val, *non_slice_idx)
@@ -1125,7 +1125,7 @@ class StateControlFlowTest(jtu.JaxTestCase):
       lax.cond(pred, true_fun, false_fun)
       return x_ref[...], y_ref[...]
     ref = lambda x: AbstractRef(core.get_aval(x))
-    f_jaxpr = jax.make_jaxpr(f0)(False, ref(3.), ref(4.))
+    f_jaxpr = openarchx.make_jaxpr(f0)(False, ref(3.), ref(4.))
     jaxpr, _ = discharge_state(f_jaxpr.jaxpr, (), should_discharge=[False, False, True])
     # Effects on y_ref were discharged away but not the effects on x_ref
     self.assertEqual(f_jaxpr.effects, {ReadEffect(1), WriteEffect(1), ReadEffect(2), WriteEffect(2)})
@@ -1146,12 +1146,12 @@ class StateControlFlowTest(jtu.JaxTestCase):
           x_ref[()] = 2.
         lax.cond(pred, true_fun, false_fun)
       return run_state(body)(0.)
-    jaxpr = jax.make_jaxpr(f)(True).jaxpr
+    jaxpr = openarchx.make_jaxpr(f)(True).jaxpr
     self.assertEmpty(jaxpr.effects)
-    out_true = jax.jit(f)(True)
+    out_true = openarchx.jit(f)(True)
     expected_true = 1.
     self.assertAllClose(out_true, expected_true)
-    out_false = jax.jit(f)(False)
+    out_false = openarchx.jit(f)(False)
     expected_false = 2.
     self.assertAllClose(out_false, expected_false)
 
@@ -1165,14 +1165,14 @@ class StateControlFlowTest(jtu.JaxTestCase):
           y_ref[()] = x_ref[()] + z_ref[()]
         lax.cond(pred, true_fun, false_fun)
       return run_state(body)((1., 0., 2.))
-    jaxpr = jax.make_jaxpr(f)(True).jaxpr
+    jaxpr = openarchx.make_jaxpr(f)(True).jaxpr
     [run_state_eqn] = jaxpr.eqns
     *_, cond_eqn = discharge_state(run_state_eqn.params["jaxpr"], ())[0].eqns
     self.assertIs(cond_eqn.primitive, lax.cond_p)
     self.assertLen(cond_eqn.invars, 4)  # pred + 3x ref values
     self.assertLen(cond_eqn.outvars, 1)  # only the updated ref value
-    self.assertAllClose(jax.jit(f)(True), (1., 1., 2.))
-    self.assertAllClose(jax.jit(f)(False), (1., 3., 2.))
+    self.assertAllClose(openarchx.jit(f)(True), (1., 1., 2.))
+    self.assertAllClose(openarchx.jit(f)(False), (1., 3., 2.))
 
   def test_simple_cond_using_multiple_refs_with_interleaved_consts(self):
     def f(pred):
@@ -1189,12 +1189,12 @@ class StateControlFlowTest(jtu.JaxTestCase):
           x_ref[()] = 2. * b
         lax.cond(pred, true_fun, false_fun)
       return run_state(body)((0., 0., 0.))
-    jaxpr = jax.make_jaxpr(f)(True).jaxpr
+    jaxpr = openarchx.make_jaxpr(f)(True).jaxpr
     self.assertEmpty(jaxpr.effects)
-    out_true = jax.jit(f)(True)
+    out_true = openarchx.jit(f)(True)
     expected_true = (2.,  1., 0.)
     self.assertAllClose(out_true, expected_true)
-    out_false = jax.jit(f)(False)
+    out_false = openarchx.jit(f)(False)
     expected_false = (4., 0., 1.)
     self.assertAllClose(out_false, expected_false)
 
@@ -1222,12 +1222,12 @@ class StateControlFlowTest(jtu.JaxTestCase):
           o_ref3[...] = body3(0.)
         o_ref1[...], o_ref2[...] = body2((0., 0.))
       return body((0., 0., 0.))
-    jaxpr = jax.make_jaxpr(f)(True).jaxpr
+    jaxpr = openarchx.make_jaxpr(f)(True).jaxpr
     self.assertEmpty(jaxpr.effects)
-    out_true = jax.jit(f)(True)
+    out_true = openarchx.jit(f)(True)
     expected_true = (2.,  1., 0.)
     self.assertAllClose(out_true, expected_true)
-    out_false = jax.jit(f)(False)
+    out_false = openarchx.jit(f)(False)
     expected_false = (4., 0., 1.)
     self.assertAllClose(out_false, expected_false)
 
@@ -1257,18 +1257,18 @@ class StateControlFlowTest(jtu.JaxTestCase):
           lax.cond(pred2, inner_true_fun, inner_false_fun)
         lax.cond(pred1, true_fun, false_fun)
       return run_state(body)((0., 0., 0.))
-    jaxpr = jax.make_jaxpr(f)(True, False).jaxpr
+    jaxpr = openarchx.make_jaxpr(f)(True, False).jaxpr
     self.assertEmpty(jaxpr.effects)
-    out = jax.jit(f)(True, True)
+    out = openarchx.jit(f)(True, True)
     expected = (2.,  1., 0.)
     self.assertTupleEqual(out, expected)
-    out = jax.jit(f)(True, False)
+    out = openarchx.jit(f)(True, False)
     expected = (4., 0., 1.)
     self.assertTupleEqual(out, expected)
-    out = jax.jit(f)(False, True)
+    out = openarchx.jit(f)(False, True)
     expected = (2., 0., 4.)
     self.assertTupleEqual(out, expected)
-    out = jax.jit(f)(False, False)
+    out = openarchx.jit(f)(False, False)
     expected = (4., 0., 0.)
     self.assertTupleEqual(out, expected)
 
@@ -1283,10 +1283,10 @@ class StateControlFlowTest(jtu.JaxTestCase):
           return i + 1
         lax.while_loop(cond, body, 0)
       return body(x)
-    jaxpr = jax.make_jaxpr(f)(0, 5, 2).jaxpr
+    jaxpr = openarchx.make_jaxpr(f)(0, 5, 2).jaxpr
     self.assertEmpty(jaxpr.effects)
-    self.assertAllClose(jax.jit(f)(0, 5, 2), 10)
-    self.assertAllClose(jax.jit(f)(1, 2, 3), 7)
+    self.assertAllClose(openarchx.jit(f)(0, 5, 2), 10)
+    self.assertAllClose(openarchx.jit(f)(1, 2, 3), 7)
 
   def test_while_with_state_in_cond(self):
     def f(x, y, z):
@@ -1299,10 +1299,10 @@ class StateControlFlowTest(jtu.JaxTestCase):
           return i + 1
         lax.while_loop(cond, body, 0)
       return body(x)
-    jaxpr = jax.make_jaxpr(f)(0, 5, 2).jaxpr
+    jaxpr = openarchx.make_jaxpr(f)(0, 5, 2).jaxpr
     self.assertEmpty(jaxpr.effects)
-    self.assertAllClose(jax.jit(f)(0, 5, 2), 10)
-    self.assertAllClose(jax.jit(f)(1, 2, 3), 7)
+    self.assertAllClose(openarchx.jit(f)(0, 5, 2), 10)
+    self.assertAllClose(openarchx.jit(f)(1, 2, 3), 7)
 
   def test_while_errors_if_same_ref_in_body_and_cond(self):
     def f(x, y, z):
@@ -1316,11 +1316,11 @@ class StateControlFlowTest(jtu.JaxTestCase):
           return i + 1
         lax.while_loop(cond, body, 0)
       return body(x)
-    jaxpr = jax.make_jaxpr(f)(0, 5, 2).jaxpr
+    jaxpr = openarchx.make_jaxpr(f)(0, 5, 2).jaxpr
     self.assertEmpty(jaxpr.effects)
     with self.assertRaisesRegex(NotImplementedError,
         "Cannot write to the same ref in both cond and body."):
-      jax.jit(f)(0, 5, 2)
+      openarchx.jit(f)(0, 5, 2)
 
   def test_scan_with_state_in_body(self):
     def f(x, w, y, zs):
@@ -1334,10 +1334,10 @@ class StateControlFlowTest(jtu.JaxTestCase):
         lax.scan(body, y, zs)
       return body((x, w))
     zs = jnp.arange(5)
-    jaxpr = jax.make_jaxpr(f)(0, 1, 5, zs).jaxpr
+    jaxpr = openarchx.make_jaxpr(f)(0, 1, 5, zs).jaxpr
     self.assertEmpty(jaxpr.effects)
-    self.assertAllClose(jax.jit(f)(0, 1, 5, zs), (35, 11))
-    self.assertAllClose(jax.jit(f)(1, 1, 2, zs), (21, 11))
+    self.assertAllClose(openarchx.jit(f)(0, 1, 5, zs), (35, 11))
+    self.assertAllClose(openarchx.jit(f)(1, 1, 2, zs), (21, 11))
 
   def test_scan_with_state_in_body_nested(self):
     @run_state
@@ -1364,10 +1364,10 @@ class StateControlFlowTest(jtu.JaxTestCase):
       w_ref[...] = w
 
     zs = jnp.arange(5)
-    jaxpr = jax.make_jaxpr(g)((1, 0, 1, 5, zs)).jaxpr
+    jaxpr = openarchx.make_jaxpr(g)((1, 0, 1, 5, zs)).jaxpr
     self.assertEmpty(jaxpr.effects)
-    self.assertAllClose(jax.jit(g)((1, 0, 1, 5, zs))[:3], (13, 35, 11))
-    self.assertAllClose(jax.jit(g)((1, 1, 1, 2, zs))[:3], (13, 21, 11))
+    self.assertAllClose(openarchx.jit(g)((1, 0, 1, 5, zs))[:3], (13, 35, 11))
+    self.assertAllClose(openarchx.jit(g)((1, 1, 1, 2, zs))[:3], (13, 21, 11))
 
   def test_scan_discharges_into_carry(self):
     # we want to discharge scanned-over refs into the carry for aliasing
@@ -1375,8 +1375,8 @@ class StateControlFlowTest(jtu.JaxTestCase):
       x_ref[...] += 1
       return (), ()
 
-    x_ref = jax.new_ref(jnp.arange(3.))
-    jaxpr = jax.make_jaxpr(lambda x_ref: jax.lax.scan(body, (), x_ref))(x_ref)
+    x_ref = openarchx.new_ref(jnp.arange(3.))
+    jaxpr = openarchx.make_jaxpr(lambda x_ref: openarchx.lax.scan(body, (), x_ref))(x_ref)
     jaxpr, () = discharge_state(jaxpr.jaxpr, jaxpr.consts)
     scan_eqn = jaxpr.eqns[0]
     self.assertEqual(scan_eqn.params['num_consts'], 0)
@@ -1392,12 +1392,12 @@ class StateControlFlowTest(jtu.JaxTestCase):
   def test_call_primitive_discharges(self, prim):
 
     def g(y_ref, x):
-      x_ref = jax.new_ref(x)
+      x_ref = openarchx.new_ref(x)
       y_ref[...] = jnp.exp(x_ref[...])
-      return [jax.freeze(y_ref)]
+      return [openarchx.freeze(y_ref)]
 
     def f(x):
-      y_ref = jax.new_ref(jnp.zeros_like(x))
+      y_ref = openarchx.new_ref(jnp.zeros_like(x))
       g_ = partial(g, y_ref)
       return prim.bind(
           lu.wrap_init(g_, debug_info=api_util.debug_info("f", g, (x,), {})), x
@@ -1465,7 +1465,7 @@ class RunStateTest(jtu.JaxTestCase):
       y_ref[...] = x * 2
       x_ref[...] = y_ref[...] + x_ref[...]
       # x + x * 2, x * 2
-    # jax.ShapeDtypeStruct is weirdly special to JAX, so we make our own class.
+    # openarchx.ShapeDtypeStruct is weirdly special to OPENARCHX, so we make our own class.
     class MyArrayType:
       pass
     state_types._ref_type_aval_mappings[MyArrayType] = lambda _: (
@@ -1480,7 +1480,7 @@ class RunStateTest(jtu.JaxTestCase):
     def f(refs):
       x_ref, y_ref = refs
 
-      @jax.jit
+      @openarchx.jit
       def g():
         x = x_ref[...] * y_ref[...]
         y_ref[...] = x * 2
@@ -1506,7 +1506,7 @@ class RunStateTest(jtu.JaxTestCase):
   def test_can_stage_run_state(self):
     def f(x):
       return run_state(lambda _: None)(x)
-    jaxpr = jax.make_jaxpr(f)(2)
+    jaxpr = openarchx.make_jaxpr(f)(2)
     self.assertIsNotNone(jaxpr.jaxpr.debug_info)
     self.assertIsNotNone(jaxpr.jaxpr.debug_info.func_src_info)
 
@@ -1518,11 +1518,11 @@ class RunStateTest(jtu.JaxTestCase):
   #       leaks.append(x)
   #       return None
   #     return run_state(my_fun)(x)
-  #   _ = jax.make_jaxpr(f)(2)
+  #   _ = openarchx.make_jaxpr(f)(2)
 
-  #   with self.assertRaisesRegex(jax.errors.UnexpectedTracerError,
+  #   with self.assertRaisesRegex(openarchx.errors.UnexpectedTracerError,
   #                               "The function being traced when the value leaked was .*my_fun"):
-  #     jax.jit(lambda _: leaks[0])(1)
+  #     openarchx.jit(lambda _: leaks[0])(1)
 
   def test_nested_run_state_captures_effects(self):
     def f(x):
@@ -1532,7 +1532,7 @@ class RunStateTest(jtu.JaxTestCase):
           x_ref[...]
         run_state(inner)(1)
       return run_state(body)(x)
-    jaxpr = jax.make_jaxpr(f)(2)
+    jaxpr = openarchx.make_jaxpr(f)(2)
     self.assertEmpty(jaxpr.effects)
     self.assertEmpty(jaxpr.jaxpr.eqns[0].effects)
     self.assertSetEqual(jaxpr.jaxpr.eqns[0].params["jaxpr"].effects,
@@ -1546,13 +1546,13 @@ class RunStateTest(jtu.JaxTestCase):
     def f(refs):
       x_ref, y_ref = refs
       y_ref[...] = jnp.sin(x_ref[...])
-    xy, xy_t = jax.jvp(f, ((2., 1.),), ((3., 1.),))
+    xy, xy_t = openarchx.jvp(f, ((2., 1.),), ((3., 1.),))
     # x, sin(x)
     self.assertAllClose(xy, (2., np.sin(2.)))
     # t, cos(x) * t
     self.assertAllClose(xy_t, (3., 3 * np.cos(2.)))
 
-    x, x_t = jax.jvp(lambda x: f((x, 0.))[1], (2.,), (3.,))
+    x, x_t = openarchx.jvp(lambda x: f((x, 0.))[1], (2.,), (3.,))
     self.assertAllClose(x, np.sin(2.))
     self.assertAllClose(x_t, 3 * np.cos(2.))
 
@@ -1562,7 +1562,7 @@ class RunStateTest(jtu.JaxTestCase):
       x_ref, z_ref, y_ref = refs
       del z_ref
       y_ref[...] = jnp.sin(x_ref[...])
-    x, x_t = jax.jvp(lambda x: f((x, 0., 0.,))[2], (2.,), (3.,))
+    x, x_t = openarchx.jvp(lambda x: f((x, 0., 0.,))[2], (2.,), (3.,))
     self.assertAllClose(x, np.sin(2.))
     self.assertAllClose(x_t, 3 * np.cos(2.))
 
@@ -1674,7 +1674,7 @@ def add_spec(draw, depth):
 @jtu.thread_unsafe_test_class(condition=not jtu.hypothesis_is_thread_safe())
 class RunStateHypothesisTest(jtu.JaxTestCase):
 
-  @jax.legacy_prng_key('allow')
+  @openarchx.legacy_prng_key('allow')
   @hp.given(hps.data())
   @hp.settings(deadline=None, print_blob=True,
                 max_examples=jtu.NUM_GENERATED_CASES.value)
@@ -1694,8 +1694,8 @@ class RunStateHypothesisTest(jtu.JaxTestCase):
                       max_side=spec.max_dim))
     x = random.normal(k1, shape)
     t = random.normal(k2, x.shape)
-    y, y_t = jax.jvp(impl, (x,), (t,))
-    y_ref, y_ref_t = jax.jvp(ref, (x,), (t,))
+    y, y_t = openarchx.jvp(impl, (x,), (t,))
+    y_ref, y_ref_t = openarchx.jvp(ref, (x,), (t,))
     self.assertAllClose(y, y_ref)
     self.assertAllClose(y_t, y_ref_t)
 
@@ -1703,7 +1703,7 @@ class RunStateHypothesisTest(jtu.JaxTestCase):
 class PinnedBuffersTest(jtu.JaxTestCase):
 
   def test_pin_unpin_basic(self):
-    @jax.jit
+    @openarchx.jit
     def f(x):
       return unpin(pin(x))
 

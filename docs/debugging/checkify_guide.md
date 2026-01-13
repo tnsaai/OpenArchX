@@ -2,12 +2,12 @@
 
 <!--* freshness: { reviewed: '2023-02-28' } *-->
 
-**Summary:** Checkify lets you add `jit`-able runtime error checking (e.g. out of bounds indexing) to your JAX code. Use the `checkify.checkify` transformation together with the assert-like `checkify.check` function to add runtime checks to JAX code:
+**Summary:** Checkify lets you add `jit`-able runtime error checking (e.g. out of bounds indexing) to your OPENARCHX code. Use the `checkify.checkify` transformation together with the assert-like `checkify.check` function to add runtime checks to OPENARCHX code:
 
 ```python
-from jax.experimental import checkify
-import jax
-import jax.numpy as jnp
+from openarchx.experimental import checkify
+import openarchx
+import openarchx.numpy as jnp
 
 def f(x, i):
   checkify.check(i >= 0, "index needs to be non-negative, got {i}", i=i)
@@ -17,7 +17,7 @@ def f(x, i):
 
 jittable_f = checkify.checkify(f)
 
-err, z = jax.jit(jittable_f)(jnp.ones((5,)), -2)
+err, z = openarchx.jit(jittable_f)(jnp.ones((5,)), -2)
 print(err.get())
 # >> index needs to be non-negative, got -2! (check failed at <...>:6 (f))
 ```
@@ -50,14 +50,14 @@ The assert-like check API by itself is not functionally pure: it can raise a Pyt
 
 <!-- TODO this error message might need updating -->
 ```python
-jax.jit(f)(jnp.ones((5,)), -1)  # checkify transformation not used
+openarchx.jit(f)(jnp.ones((5,)), -1)  # checkify transformation not used
 # ValueError: Cannot abstractly evaluate a checkify.check which was not functionalized.
 ```
 
 But the checkify transformation functionalizes (or discharges) these effects. A checkify-transformed function returns an error _value_ as a new output and remains functionally pure. That functionalization means checkify-transformed functions can be composed with staging/transforms however we like:
 
 ```python
-err, z = jax.pmap(checked_f)(jnp.ones((3, 5)), jnp.array([-1, 2, 100]))
+err, z = openarchx.pmap(checked_f)(jnp.ones((3, 5)), jnp.array([-1, 2, 100]))
 err.throw()
 """
 ValueError:
@@ -66,29 +66,29 @@ ValueError:
 """
 ```
 
-## Why does JAX need checkify?
+## Why does OPENARCHX need checkify?
 
-Under some JAX transformations you can express runtime error checks with ordinary Python assertions, for example when only using `jax.grad` and `jax.numpy`:
+Under some OPENARCHX transformations you can express runtime error checks with ordinary Python assertions, for example when only using `openarchx.grad` and `openarchx.numpy`:
 
 ```python
 def f(x):
   assert x > 0., "must be positive!"
   return jnp.log(x)
 
-jax.grad(f)(0.)
+openarchx.grad(f)(0.)
 # ValueError: "must be positive!"
 ```
 
 But ordinary assertions don't work inside `jit`, `pmap`, `pjit`, or `scan`. In those cases, numeric computations are staged out rather than evaluated eagerly during Python execution, and as a result numeric values aren't available:
 
 ```python
-jax.jit(f)(0.)
+openarchx.jit(f)(0.)
 # ConcretizationTypeError: "Abstract tracer value encountered ..."
 ```
 
-JAX transformation semantics rely on functional purity, especially when composing multiple transformations, so how can we provide an error mechanism without disrupting all that?
+OPENARCHX transformation semantics rely on functional purity, especially when composing multiple transformations, so how can we provide an error mechanism without disrupting all that?
 Beyond needing a new API, the situation is trickier still:
-XLA HLO doesn't support assertions or throwing errors, so even if we had a JAX API which was able to stage out assertions, how would we lower these assertions to XLA?
+XLA HLO doesn't support assertions or throwing errors, so even if we had a OPENARCHX API which was able to stage out assertions, how would we lower these assertions to XLA?
 
 You could imagine manually adding run-time checks to your function and plumbing out values representing errors:
 
@@ -98,13 +98,13 @@ def f_checked(x):
   result = jnp.log(x)
   return error, result
 
-err, y = jax.jit(f_checked)(0.)
+err, y = openarchx.jit(f_checked)(0.)
 if err:
   raise ValueError("must be positive!")
 # ValueError: "must be positive!"
 ```
 
-The error is a regular value computed by the function, and the error is raised outside of `f_checked`. `f_checked` is functionally pure, so we know by construction that it'll already work with `jit`, pmap, pjit, scan, and all of JAX's transformations. The only problem is that this plumbing can be a pain!
+The error is a regular value computed by the function, and the error is raised outside of `f_checked`. `f_checked` is functionally pure, so we know by construction that it'll already work with `jit`, pmap, pjit, scan, and all of OPENARCHX's transformations. The only problem is that this plumbing can be a pain!
 
 `checkify` does this rewrite for you: that includes plumbing the error value through the function, rewriting checks to boolean operations and merging the result with the tracked error value, and returning the final error value as an output to the checkified function:
 
@@ -115,12 +115,12 @@ def f(x):
 
 f_checked = checkify(f)
 
-err, x = jax.jit(f_checked)(-1.)
+err, x = openarchx.jit(f_checked)(-1.)
 err.throw()
 # ValueError: -1. must be positive! (check failed at <...>:2 (f))
 ```
 
-We call this functionalizing or discharging the effect introduced by calling check. (In the "manual" example above the error value is just a boolean. checkify's error values are conceptually similar but also track error messages and expose throw and get methods; see {mod}`jax.experimental.checkify`). `checkify.check` also allows you to add run-time values to your error message by providing them as format arguments to the error message.
+We call this functionalizing or discharging the effect introduced by calling check. (In the "manual" example above the error value is just a boolean. checkify's error values are conceptually similar but also track error messages and expose throw and get methods; see {mod}`openarchx.experimental.checkify`). `checkify.check` also allows you to add run-time values to your error message by providing them as format arguments to the error message.
 
 You could now manually instrument your code with run-time checks, but `checkify` can also automatically add checks for common errors!
 Consider these error cases:
@@ -151,26 +151,26 @@ err.throw()
 # ValueError: nan generated by primitive sin at <...>:8 (f)
 ```
 
-The API for selecting which automatic checks to enable is based on Sets. See {mod}`jax.experimental.checkify` for more details.
+The API for selecting which automatic checks to enable is based on Sets. See {mod}`openarchx.experimental.checkify` for more details.
 
-## `checkify` under JAX transformations.
+## `checkify` under OPENARCHX transformations.
 
 As demonstrated in the examples above, a checkified function can be happily
-jitted. Here's a few more examples of `checkify` with other  JAX
+jitted. Here's a few more examples of `checkify` with other  OPENARCHX
 transformations. Note that checkified functions are functionally pure, and
-should trivially compose with all JAX transformations!
+should trivially compose with all OPENARCHX transformations!
 
 ### `jit`
 
-You can safely add `jax.jit` to a checkified function, or `checkify` a jitted
+You can safely add `openarchx.jit` to a checkified function, or `checkify` a jitted
 function, both will work.
 
 ```python
 def f(x, i):
   return x[i]
 
-checkify_of_jit = checkify.checkify(jax.jit(f))
-jit_of_checkify = jax.jit(checkify.checkify(f))
+checkify_of_jit = checkify.checkify(openarchx.jit(f))
+jit_of_checkify = openarchx.jit(checkify.checkify(f))
 err, _ =  checkify_of_jit(jnp.ones((5,)), 100)
 err.get()
 # out-of-bounds indexing at <..>:2 (f)
@@ -190,7 +190,7 @@ def f(x, i):
   return x[i]
 
 checked_f = checkify.checkify(f, errors=checkify.all_checks)
-errs, out = jax.vmap(checked_f)(jnp.ones((3, 5)), jnp.array([-1, 2, 100]))
+errs, out = openarchx.vmap(checked_f)(jnp.ones((3, 5)), jnp.array([-1, 2, 100]))
 errs.throw()
 """
 ValueError:
@@ -202,7 +202,7 @@ ValueError:
 However, a checkify-of-vmap will produce a single (unmapped) error!
 
 ```python
-@jax.vmap
+@openarchx.vmap
 def f(x, i):
   checkify.check(i >= 0, "index needs to be non-negative!")
   return x[i]
@@ -228,7 +228,7 @@ f = pjit(
   in_shardings=PartitionSpec('x', None),
   out_shardings=(None, PartitionSpec('x', None)))
 
-with jax.sharding.Mesh(mesh.devices, mesh.axis_names):
+with openarchx.sharding.Mesh(mesh.devices, mesh.axis_names):
  err, data = f(input_data)
 err.throw()
 # ValueError: divided by zero at <...>:4 (f)
@@ -242,7 +242,7 @@ Your gradient computation will also be instrumented if you checkify-of-grad:
 def f(x):
  return x / (1 + jnp.sqrt(x))
 
-grad_f = jax.grad(f)
+grad_f = openarchx.grad(f)
 
 err, _ = checkify.checkify(grad_f, errors=checkify.nan_checks)(0.)
 print(err.get())
@@ -255,7 +255,7 @@ Note that there’s no multiply in `f`, but there is a multiply in its gradient 
 you want to use a `check` on a gradient value, use a `custom_vjp`:
 
 ```python
-@jax.custom_vjp
+@openarchx.custom_vjp
 def assert_gradient_negative(x):
  return x
 
@@ -268,14 +268,14 @@ def bwd(_, grad):
 
 assert_gradient_negative.defvjp(fwd, bwd)
 
-jax.grad(assert_gradient_negative)(-1.)
+openarchx.grad(assert_gradient_negative)(-1.)
 # ValueError: gradient needs to be negative!
 ```
 
 <!-- TODO: scan? -->
 <!-- TODO: check\_error -->
 
-## Strengths and limitations of `jax.experimental.checkify`
+## Strengths and limitations of `openarchx.experimental.checkify`
 ### Strengths
 * You can use it everywhere (errors are "just values" and behave intuitively under transformations like other values)
 * Automatic instrumentation: you don't need to make local modifications to your code. Instead, `checkify` can instrument all of it!
@@ -285,4 +285,4 @@ jax.grad(assert_gradient_negative)(-1.)
 * Requires threading error values out of functions and manually throwing the
   error. If the error is not explicitly thrown, you might miss out on errors!
 * Throwing an error value will materialize that error value on the host, meaning
-  it's a blocking operation which defeats JAX's async run-ahead.
+  it's a blocking operation which defeats OPENARCHX's async run-ahead.

@@ -1,4 +1,4 @@
-# Copyright 2020 The JAX Authors.
+# Copyright 2020 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -24,17 +24,17 @@ from absl.testing import absltest
 
 import numpy as np
 
-import jax
-import jax.numpy as jnp
-from jax import dtypes
-from jax import lax
+import openarchx
+import openarchx.numpy as jnp
+from openarchx import dtypes
+from openarchx import lax
 
-from jax._src import test_util as jtu
-from jax._src.internal_test_util import lax_test_util
-from jax._src.lax import windowed_reductions as lax_windowed_reductions
-from jax._src.util import safe_map, safe_zip
+from openarchx._src import test_util as jtu
+from openarchx._src.internal_test_util import lax_test_util
+from openarchx._src.lax import windowed_reductions as lax_windowed_reductions
+from openarchx._src.util import safe_map, safe_zip
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 map, unsafe_map = safe_map, map
 zip, unsafe_zip = safe_zip, zip
@@ -47,7 +47,7 @@ class LaxVmapTest(jtu.JaxTestCase):
     batched_shapes = map(partial(lax_test_util.add_bdim, bdim_size), bdims, shapes)
     args = [rng(shape, dtype) for shape, dtype in zip(batched_shapes, dtypes)]
     args_slice = lax_test_util.args_slicer(args, bdims)
-    ans = jax.vmap(op, bdims)(*args)
+    ans = openarchx.vmap(op, bdims)(*args)
     if bdim_size == 0:
       args = [rng(shape, dtype) for shape, dtype in zip(shapes, dtypes)]
       out = op(*args)
@@ -224,7 +224,7 @@ class LaxVmapTest(jtu.JaxTestCase):
                         rng)
 
     # Checks that batching didn't introduce any transposes or broadcasts.
-    jaxpr = jax.make_jaxpr(dot)(np.zeros(lhs_shape, dtype),
+    jaxpr = openarchx.make_jaxpr(dot)(np.zeros(lhs_shape, dtype),
                                 np.zeros(rhs_shape, dtype))
     for eqn in jtu.iter_eqns(jaxpr.jaxpr):
       self.assertFalse(eqn.primitive in ["transpose", "broadcast"])
@@ -543,7 +543,7 @@ class LaxVmapTest(jtu.JaxTestCase):
       return lax_windowed_reductions._select_and_scatter_add(
           operand, cotangents, lax.ge_p, dims, strides, pads)
     ones = (1,) * len(shape)
-    cotangent_shape = jax.eval_shape(
+    cotangent_shape = openarchx.eval_shape(
       lambda x: lax_windowed_reductions._select_and_gather_add(
           x, x, lax.ge_p, dims, strides, pads, ones, ones),
       np.ones(shape, dtype)).shape
@@ -724,7 +724,7 @@ class LaxVmapTest(jtu.JaxTestCase):
   def test_optimization_barrier_vmap_out_axes(self):
     x = jnp.arange(8)
     y = x.reshape(1, 8)
-    out = jax.vmap(lax.optimization_barrier, in_axes=((0, 1),),
+    out = openarchx.vmap(lax.optimization_barrier, in_axes=((0, 1),),
                    out_axes=(0, 1))((x, y))
     self.assertArraysEqual(out[0], x)
     self.assertArraysEqual(out[1], y)
@@ -762,8 +762,8 @@ class LaxVmapTest(jtu.JaxTestCase):
   # TODO(b/183233858): variadic reduce-window is not implemented on XLA:GPU
   @jtu.skip_on_devices("gpu")
   def test_variadic_reduce_window(self):
-    # https://github.com/jax-ml/jax/discussions/9818 and
-    # https://github.com/jax-ml/jax/issues/9837
+    # https://github.com/openarchx-ml/openarchx/discussions/9818 and
+    # https://github.com/openarchx-ml/openarchx/issues/9837
     def normpool(x):
       norms = jnp.linalg.norm(x, axis=-1)
       idxs = jnp.arange(x.shape[0])
@@ -787,7 +787,7 @@ class LaxVmapTest(jtu.JaxTestCase):
       [3.0, 0.0, 1.0],
       [0.0, 1.0, 1.0],
     ])
-    output = jax.vmap(normpool)(inpt[None, ...])  # doesn't crash
+    output = openarchx.vmap(normpool)(inpt[None, ...])  # doesn't crash
     expected = jnp.array([[[2.0, 2.0, 0.0], [3.0, 0.0, 1.0]]])
     self.assertAllClose(output, expected, check_dtypes=False)
 
@@ -828,7 +828,7 @@ class LaxVmapTest(jtu.JaxTestCase):
     else: # out_axes == -1
       expected = jnp.stack([out, out], axis=-1)
 
-    actual = jax.vmap(op, in_axes=in_axes, out_axes=out_axes)(*batched_args)
+    actual = openarchx.vmap(op, in_axes=in_axes, out_axes=out_axes)(*batched_args)
     self.assertAllClose(expected, actual)
 
 

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright 2024 The JAX Authors.
+# Copyright 2024 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -13,18 +13,18 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
-# Sets up a Docker container for JAX CI.
+# Sets up a Docker container for OPENARCHX CI.
 #
-# This script creates and starts a Docker container named "jax" for internal
-# JAX CI jobs.
+# This script creates and starts a Docker container named "openarchx" for internal
+# OPENARCHX CI jobs.
 #
 # Note: While GitHub action workflows use the same Docker images, they do not
 # run this script as they leverage built-in containerization features to run
 # jobs within a container.
 # Usage:
 #     ./ci/utilities/run_docker_container.sh
-#     docker exec jax <build-script>
-#     E.g: docker exec jax ./ci/build_artifacts.sh jaxlib
+#     docker exec openarchx <build-script>
+#     E.g: docker exec openarchx ./ci/build_artifacts.sh openarchxlib
 #
 # -e: abort script if one command fails
 # -u: error if undefined variable used
@@ -35,8 +35,8 @@ set -exu -o history -o allexport
 
 source ./ci/envs/docker.env
 
-# Keep the existing "jax" container if it's already present.
-if ! docker container inspect jax >/dev/null 2>&1 ; then
+# Keep the existing "openarchx" container if it's already present.
+if ! docker container inspect openarchx >/dev/null 2>&1 ; then
   # Simple retry logic for docker-pull errors. Sleeps if a pull fails.
   # Pulling an already-pulled container image will finish instantly, so
   # repeating the command costs nothing.
@@ -65,7 +65,7 @@ if ! docker container inspect jax >/dev/null 2>&1 ; then
   fi
 
   # Start the container.
-  docker run $JAXCI_DOCKER_ARGS --name jax \
+  docker run $JAXCI_DOCKER_ARGS --name openarchx \
           --env-file "$JAXCI_TEMP_ENVFILE_DIR" \
           -w "$JAXCI_DOCKER_WORK_DIR" -itd --rm \
           -v "$JAXCI_JAX_GIT_DIR:$JAXCI_DOCKER_WORK_DIR" \
@@ -74,7 +74,7 @@ if ! docker container inspect jax >/dev/null 2>&1 ; then
 
   if [[ "$(uname -s)" =~ "MSYS_NT" ]]; then
     # Allow requests from the container.
-    CONTAINER_IP_ADDR=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' jax)
+    CONTAINER_IP_ADDR=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' openarchx)
     netsh advfirewall firewall add rule name="Allow Metadata Proxy" dir=in action=allow protocol=TCP localport=80 remoteip="$CONTAINER_IP_ADDR"
   fi
 fi

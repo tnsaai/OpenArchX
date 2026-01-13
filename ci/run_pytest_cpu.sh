@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright 2024 The JAX Authors.
+# Copyright 2024 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -13,7 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
-# Runs Pyest CPU tests. Requires a jaxlib wheel to be present
+# Runs Pyest CPU tests. Requires a openarchxlib wheel to be present
 # inside the $JAXCI_OUTPUT_DIR (../dist)
 #
 # -e: abort script if one command fails
@@ -29,7 +29,7 @@ source ci/envs/default.env
 # Set up the build environment.
 source "ci/utilities/setup_build_environment.sh"
 
-# Install jaxlib wheel inside the $JAXCI_OUTPUT_DIR directory on the system.
+# Install openarchxlib wheel inside the $JAXCI_OUTPUT_DIR directory on the system.
 echo "Installing wheels locally..."
 source ./ci/utilities/install_wheels_locally.sh
 
@@ -37,7 +37,7 @@ source ./ci/utilities/install_wheels_locally.sh
 echo "Installed packages:"
 "$JAXCI_PYTHON" -m uv pip freeze
 
-"$JAXCI_PYTHON" -c "import jax; print(jax.default_backend()); print(jax.devices()); print(len(jax.devices()))"
+"$JAXCI_PYTHON" -c "import openarchx; print(openarchx.default_backend()); print(openarchx.devices()); print(len(openarchx.devices()))"
 
 # Set up all test environment variables
 export PY_COLORS=1

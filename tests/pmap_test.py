@@ -1,4 +1,4 @@
-# Copyright 2018 The JAX Authors.
+# Copyright 2018 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -30,27 +30,27 @@ import numpy as np
 from absl.testing import absltest
 from absl.testing import parameterized
 
-import jax
-from jax import (pmap, jit, vmap, jvp, grad, make_jaxpr,
+import openarchx
+from openarchx import (pmap, jit, vmap, jvp, grad, make_jaxpr,
                  linearize, device_put)
-from jax import lax
-import jax.scipy.linalg
-from jax import random
-import jax.numpy as jnp
-from jax._src import api as src_api
-from jax._src import array
-from jax._src import core
-from jax._src import config
-from jax._src import dtypes
-from jax._src import sharding_impls
-from jax._src import sharding_specs
-from jax._src import stages
-from jax._src import test_util as jtu
-from jax._src.internal_test_util import lax_test_util
-from jax._src.interpreters import pxla
-from jax._src.lax import parallel
-from jax._src.lib import xla_client as xc
-from jax._src.util import safe_map, safe_zip
+from openarchx import lax
+import openarchx.scipy.linalg
+from openarchx import random
+import openarchx.numpy as jnp
+from openarchx._src import api as src_api
+from openarchx._src import array
+from openarchx._src import core
+from openarchx._src import config
+from openarchx._src import dtypes
+from openarchx._src import sharding_impls
+from openarchx._src import sharding_specs
+from openarchx._src import stages
+from openarchx._src import test_util as jtu
+from openarchx._src.internal_test_util import lax_test_util
+from openarchx._src.interpreters import pxla
+from openarchx._src.lax import parallel
+from openarchx._src.lib import xla_client as xc
+from openarchx._src.util import safe_map, safe_zip
 
 config.parse_flags_with_absl()
 jtu.request_cpu_devices(8)
@@ -95,9 +95,9 @@ def create_input_array_for_pmap(input_shape, in_axes=0, input_data=None,
       input_shape, in_axes, sharded_dim_size)
 
   if devices is None:
-    devices = jax.devices()
+    devices = openarchx.devices()
 
-  pmap_sharding = jax.sharding.PmapSharding(np.array(devices), sharding_spec)
+  pmap_sharding = openarchx.sharding.PmapSharding(np.array(devices), sharding_spec)
 
   return array.make_array_from_callback(
       input_shape, pmap_sharding, lambda idx: input_data[idx]), input_data
@@ -118,9 +118,9 @@ class PythonPmapTest(jtu.JaxTestCase):
     # unavailable for sharded arrays.
     if config.pmap_shmap_merge.value:
       self.skipTest("Test fails because pmap is jit(shmap).")
-    sda = self.pmap(lambda x: x)(jnp.ones((jax.device_count(), 2)))
+    sda = self.pmap(lambda x: x)(jnp.ones((openarchx.device_count(), 2)))
 
-    # Changed in https://github.com/jax-ml/jax/pull/10584 not to access
+    # Changed in https://github.com/openarchx-ml/openarchx/pull/10584 not to access
     # sda.device_buffers, which isn't supported, and instead ensure fast slices
     # of the arrays returned by pmap are set up correctly.
     # buf = sda.device_buffers[-1]
@@ -137,7 +137,7 @@ class PythonPmapTest(jtu.JaxTestCase):
     self.assertNotEqual(buf.unsafe_buffer_pointer(), copy.unsafe_buffer_pointer())
 
   def _getMeshShape(self, device_mesh_shape):
-    device_count = jax.device_count()
+    device_count = openarchx.device_count()
     if any(size == -1 for size in device_mesh_shape):
       try:
         return np.arange(device_count).reshape(device_mesh_shape).shape
@@ -154,7 +154,7 @@ class PythonPmapTest(jtu.JaxTestCase):
   def testBasic(self):
     f = self.pmap(lambda x: x - lax.psum(x, 'i'), axis_name='i')
 
-    shape = (jax.device_count(), 4)
+    shape = (openarchx.device_count(), 4)
     x = np.arange(math.prod(shape), dtype=np.float32).reshape(shape)
     expected = x - np.sum(x, 0)
 
@@ -162,10 +162,10 @@ class PythonPmapTest(jtu.JaxTestCase):
     self.assertAllClose(ans, expected, check_dtypes=False)
 
   def testDefaultDeviceOrdering(self):
-    # Users rely on the fact that the default order of jax.devices() matches
+    # Users rely on the fact that the default order of openarchx.devices() matches
     # the default order of pmap for single-host jobs.
-    device_order = jax.devices()
-    pmap_sharding = pmap(lambda x: x)(np.arange(jax.device_count())).sharding
+    device_order = openarchx.devices()
+    pmap_sharding = pmap(lambda x: x)(np.arange(openarchx.device_count())).sharding
     if config.pmap_shmap_merge.value:
       self.assertListEqual(device_order, list(pmap_sharding._device_assignment))
     else:
@@ -173,7 +173,7 @@ class PythonPmapTest(jtu.JaxTestCase):
 
   def testLowerCompile(self):
     f = self.pmap(lambda x: x - lax.pmean(x, 'i'), axis_name='i')
-    shape = (jax.device_count(), 4)
+    shape = (openarchx.device_count(), 4)
     x = np.arange(math.prod(shape), dtype=np.float32).reshape(shape)
     expected = f(x)
     lowered = f.lower(x)
@@ -184,12 +184,12 @@ class PythonPmapTest(jtu.JaxTestCase):
     # It's a pair of: (positional args, as a tuple of their structures, kwargs).
     for obj in [lowered, compiled]:
       self.assertFalse(obj._no_kwargs)
-      self.assertEqual(obj.in_tree, jax.tree.flatten(((0,), {}))[1])
+      self.assertEqual(obj.in_tree, openarchx.tree.flatten(((0,), {}))[1])
       self.assertEqual(obj.in_avals, ((core.ShapedArray(x.shape, x.dtype),), {}))
 
   def testLowerCompileInTreeMismatch(self):
     f = self.pmap(lambda x: x - lax.pmean(x, 'i'), axis_name='i')
-    shape = (jax.device_count(), 4)
+    shape = (openarchx.device_count(), 4)
     x = np.arange(math.prod(shape), dtype=np.float32).reshape(shape)
     f_exe = f.lower(x).compile()
     self.assertRaisesRegex(
@@ -200,7 +200,7 @@ class PythonPmapTest(jtu.JaxTestCase):
 
   def testLowerCompileTrivial(self):
     f = self.pmap(lambda x: x, axis_name='i')
-    x = np.arange(jax.device_count(), dtype=np.float32)
+    x = np.arange(openarchx.device_count(), dtype=np.float32)
     expected = f(x)
     f_exe = f.lower(x).compile()
     ans = f_exe(x)
@@ -208,7 +208,7 @@ class PythonPmapTest(jtu.JaxTestCase):
 
   def testLowerCompileTrivialInTreeMismatch(self):
     f = self.pmap(lambda x: x, axis_name='i')
-    x = np.arange(jax.device_count(), dtype=np.float32)
+    x = np.arange(openarchx.device_count(), dtype=np.float32)
     f_exe = f.lower(x).compile()
     self.assertRaisesRegex(
         TypeError,
@@ -218,7 +218,7 @@ class PythonPmapTest(jtu.JaxTestCase):
 
   def testLowerCompileArgTypeMismatch(self):
     f = self.pmap(lambda x: x - lax.pmean(x, 'i'), axis_name='i')
-    shape = (jax.device_count(), 4)
+    shape = (openarchx.device_count(), 4)
     x = np.arange(math.prod(shape), dtype=int).reshape(shape)
     x_f32 = x.astype(jnp.float32)
     x_i32 = x.astype(jnp.int32)
@@ -238,7 +238,7 @@ class PythonPmapTest(jtu.JaxTestCase):
 
   def testLowerCompileMultiArg(self):
     f = self.pmap(lambda x, y: x - lax.pmean(y, 'i'), axis_name='i')
-    shape = (jax.device_count(), 4)
+    shape = (openarchx.device_count(), 4)
     x = y = np.arange(math.prod(shape), dtype=np.float32).reshape(shape)
     expected = f(x, y)
     f_exe = f.lower(x, y).compile()
@@ -247,7 +247,7 @@ class PythonPmapTest(jtu.JaxTestCase):
 
   def testLowerCompileTrivialMultiArg(self):
     f = self.pmap(lambda x, y: (x, y), axis_name='i')
-    x = y = np.arange(jax.device_count(), dtype=np.float32)
+    x = y = np.arange(openarchx.device_count(), dtype=np.float32)
     expected = f(x, y)
     f_exe = f.lower(x, y).compile()
     ans = f_exe(x, y)
@@ -255,7 +255,7 @@ class PythonPmapTest(jtu.JaxTestCase):
 
   def testLowerAsText(self):
     f = self.pmap(lambda x: x - lax.pmean(x, 'i'), axis_name='i')
-    shape = (jax.device_count(), 4)
+    shape = (openarchx.device_count(), 4)
     x = np.arange(math.prod(shape), dtype=np.float32).reshape(shape)
     f = f.lower(x)
     self.assertIsInstance(f.as_text(), str)
@@ -264,7 +264,7 @@ class PythonPmapTest(jtu.JaxTestCase):
 
   def testLowerCompilerIR(self):
     f = self.pmap(lambda x: x - lax.pmean(x, 'i'), axis_name='i')
-    shape = (jax.device_count(), 4)
+    shape = (openarchx.device_count(), 4)
     x = np.arange(math.prod(shape), dtype=np.float32).reshape(shape)
     f = f.lower(x)
     self.assertIsNotNone(f.compiler_ir())
@@ -273,49 +273,49 @@ class PythonPmapTest(jtu.JaxTestCase):
 
   def testLowerCompileCompilerIR(self):
     f = self.pmap(lambda x: x - lax.pmean(x, 'i'), axis_name='i')
-    shape = (jax.device_count(), 4)
+    shape = (openarchx.device_count(), 4)
     x = np.arange(math.prod(shape), dtype=np.float32).reshape(shape)
     f = f.lower(x).compile()
     self.assertIsNotNone(f.runtime_executable())
 
   def testLowerCompileAsText(self):
     f = self.pmap(lambda x: x - lax.pmean(x, 'i'), axis_name='i')
-    shape = (jax.device_count(), 4)
+    shape = (openarchx.device_count(), 4)
     x = np.arange(math.prod(shape), dtype=np.float32).reshape(shape)
     f = f.lower(x).compile()
     self.assertIsInstance(f.as_text(), (str, type(None)))
 
   def testLowerCostAnalysis(self):
     f = self.pmap(lambda x: x - lax.pmean(x, 'i'), axis_name='i')
-    shape = (jax.device_count(), 4)
+    shape = (openarchx.device_count(), 4)
     x = np.arange(math.prod(shape), dtype=np.float32).reshape(shape)
     f = f.lower(x)
     f.cost_analysis()  # doesn't raise
 
   def testLowerCompileCostAnalysis(self):
     f = self.pmap(lambda x: x - lax.pmean(x, 'i'), axis_name='i')
-    shape = (jax.device_count(), 4)
+    shape = (openarchx.device_count(), 4)
     x = np.arange(math.prod(shape), dtype=np.float32).reshape(shape)
     f = f.lower(x).compile()
     f.cost_analysis()  # doesn't raise
 
   def testLowerCompileMemoryAnalysis(self):
     f = self.pmap(lambda x: x - lax.pmean(x, 'i'), axis_name='i')
-    shape = (jax.device_count(), 4)
+    shape = (openarchx.device_count(), 4)
     x = np.arange(math.prod(shape), dtype=np.float32).reshape(shape)
     f = f.lower(x).compile()
     f.memory_analysis()  # doesn't raise
 
   def testLowerCompileExecutable(self):
     f = self.pmap(lambda x: x - lax.pmean(x, 'i'), axis_name='i')
-    shape = (jax.device_count(), 4)
+    shape = (openarchx.device_count(), 4)
     x = np.arange(math.prod(shape), dtype=np.float32).reshape(shape)
     f = f.lower(x).compile()
     self.assertIsNotNone(f.runtime_executable())
 
   def test_jit_lower_compile_with_compiler_options(self):
     f = self.pmap(lambda x: x - lax.pmean(x, 'i'), axis_name='i')
-    shape = (jax.device_count(), 4)
+    shape = (openarchx.device_count(), 4)
     x = np.arange(math.prod(shape), dtype=np.float32).reshape(shape)
     lowered = f.lower(x)
 
@@ -324,34 +324,34 @@ class PythonPmapTest(jtu.JaxTestCase):
 
   def test_jit_lower_compile_with_compiler_options_invalid(self):
     f = self.pmap(lambda x: x - lax.pmean(x, 'i'), axis_name='i')
-    shape = (jax.device_count(), 4)
+    shape = (openarchx.device_count(), 4)
     x = np.arange(math.prod(shape), dtype=np.float32).reshape(shape)
     lowered = f.lower(x)
 
     self.assertRaisesRegex(
-        jax.errors.JaxRuntimeError, "No such compile option: 'invalid_key'",
+        openarchx.errors.JaxRuntimeError, "No such compile option: 'invalid_key'",
         lambda: lowered.compile(
             compiler_options={"invalid_key": "invalid_value"}))
 
     self.assertRaisesRegex(
-        jax.errors.JaxRuntimeError, "is not a valid bool value.",
+        openarchx.errors.JaxRuntimeError, "is not a valid bool value.",
         lambda: lowered.compile(
             compiler_options={"xla_embed_ir_in_executable": "invalid_value"}))
 
   def test_pmap_replicated_copy(self):
-    # https://github.com/jax-ml/jax/issues/17690
-    inp = jnp.arange(jax.device_count())
-    x = jax.pmap(lambda x: x, in_axes=0, out_axes=None)(inp)
+    # https://github.com/openarchx-ml/openarchx/issues/17690
+    inp = jnp.arange(openarchx.device_count())
+    x = openarchx.pmap(lambda x: x, in_axes=0, out_axes=None)(inp)
     out = jnp.copy(x)
     if config.pmap_shmap_merge.value:
-      self.assertIsInstance(out.sharding, jax.sharding.NamedSharding)
+      self.assertIsInstance(out.sharding, openarchx.sharding.NamedSharding)
     else:
-      self.assertIsInstance(out.sharding, jax.sharding.SingleDeviceSharding)
+      self.assertIsInstance(out.sharding, openarchx.sharding.SingleDeviceSharding)
     self.assertArraysEqual(out, inp[0])
 
   def test_jit_lower_compile_with_compiler_options_multiple(self):
     f = self.pmap(lambda x: x - lax.pmean(x, 'i'), axis_name='i')
-    shape = (jax.device_count(), 4)
+    shape = (openarchx.device_count(), 4)
     x = np.arange(math.prod(shape), dtype=np.float32).reshape(shape)
     lowered = f.lower(x)
 
@@ -370,13 +370,13 @@ class PythonPmapTest(jtu.JaxTestCase):
 
     # We should still error on invalid options after some valid compiles
     self.assertRaisesRegex(
-        jax.errors.JaxRuntimeError, "No such compile option: 'invalid_key'",
+        openarchx.errors.JaxRuntimeError, "No such compile option: 'invalid_key'",
         lambda: lowered.compile(
             compiler_options={"invalid_key": "invalid_value"}))
 
   def testLowerShapedArray(self):
     f = self.pmap(lambda x: x - lax.pmean(x, 'i'), axis_name='i')
-    shape = (jax.device_count(), 4)
+    shape = (openarchx.device_count(), 4)
     x = np.arange(math.prod(shape), dtype=np.float32).reshape(shape)
     x_shape = core.ShapedArray(x.shape, x.dtype)
     ans = f.lower(x_shape).compile()(x)
@@ -384,7 +384,7 @@ class PythonPmapTest(jtu.JaxTestCase):
 
   def testLowerHasReplicaAttributes(self):
     f = self.pmap(lambda x: x - lax.pmean(x, 'i'), axis_name='i')
-    num_devices = jax.device_count()
+    num_devices = openarchx.device_count()
     shape = (num_devices, 4)
     x = np.arange(math.prod(shape), dtype=np.float32).reshape(shape)
     lowered = f.lower(x)
@@ -399,7 +399,7 @@ class PythonPmapTest(jtu.JaxTestCase):
   def testMean(self):
     f = self.pmap(lambda x: x - lax.pmean(x, 'i'), axis_name='i')
 
-    shape = (jax.device_count(), 4)
+    shape = (openarchx.device_count(), 4)
     x = np.arange(math.prod(shape), dtype=np.float32).reshape(shape)
     expected = x - np.broadcast_to(np.mean(x, 0), x.shape)
 
@@ -409,35 +409,35 @@ class PythonPmapTest(jtu.JaxTestCase):
   def testGather(self):
     f = self.pmap(lambda x: lax.all_gather(x, 'i'), axis_name='i')
 
-    shape = (jax.device_count(), 4)
+    shape = (openarchx.device_count(), 4)
     x = np.arange(math.prod(shape), dtype=np.float32).reshape(shape)
-    expected = np.array([x] * jax.device_count())
+    expected = np.array([x] * openarchx.device_count())
     ans = f(x)
     self.assertAllClose(ans, expected, check_dtypes=False)
 
   def testGatherBool(self):
     f = self.pmap(lambda x: lax.all_gather(x, 'i'), axis_name='i')
 
-    shape = (jax.device_count(), 4)
+    shape = (openarchx.device_count(), 4)
     x = np.arange(math.prod(shape), dtype=np.float32).reshape(shape)
     x = (x % 2).astype(np.bool_)
-    expected = np.array([x] * jax.device_count())
+    expected = np.array([x] * openarchx.device_count())
     ans = f(x)
     self.assertAllClose(ans, expected, check_dtypes=False)
 
   def testGatherNegativeAxis(self):
     f = self.pmap(lambda x: lax.all_gather(x, 'i', axis=-1), axis_name='i')
 
-    shape = (jax.device_count(), 4)
+    shape = (openarchx.device_count(), 4)
     x = np.arange(math.prod(shape), dtype=np.float32).reshape(shape)
-    expected = np.array([x.T] * jax.device_count())
+    expected = np.array([x.T] * openarchx.device_count())
     ans = f(x)
     self.assertAllClose(ans, expected, check_dtypes=False)
 
   def testGatherTiled(self):
     f = self.pmap(lambda x: lax.all_gather(x, 'i', tiled=True), axis_name='i')
 
-    device_count = jax.device_count()
+    device_count = openarchx.device_count()
     shape = (device_count, 4)
     x = np.arange(math.prod(shape), dtype=np.float32).reshape(shape)
     expected = np.array([x] * device_count).reshape(device_count, -1)
@@ -448,7 +448,7 @@ class PythonPmapTest(jtu.JaxTestCase):
     f = self.pmap(lambda x: lax.all_gather(x, 'i', tiled=True, axis=-1),
                   axis_name='i')
 
-    device_count = jax.device_count()
+    device_count = openarchx.device_count()
     shape = (device_count, 4, 3)
     x = np.arange(math.prod(shape), dtype=np.float32).reshape(shape)
     expected = np.array([x.transpose(1, 0, 2).reshape(4, -1)] * device_count)
@@ -462,7 +462,7 @@ class PythonPmapTest(jtu.JaxTestCase):
   def testVmapOf(self, prim):
     f = self.pmap(partial(prim, axis_name='i'), axis_name='i')
 
-    device_count = jax.device_count()
+    device_count = openarchx.device_count()
     shape = (4, device_count, device_count)
     x = np.arange(math.prod(shape), dtype=np.float32).reshape(shape)
     self.assertAllClose(vmap(f)(x), jnp.stack([f(xs) for xs in x], axis=0))
@@ -470,7 +470,7 @@ class PythonPmapTest(jtu.JaxTestCase):
   def testReduceScatter(self):
     f = self.pmap(lambda x: lax.psum_scatter(x, 'i'), axis_name='i')
 
-    device_count = jax.device_count()
+    device_count = openarchx.device_count()
     shape = (device_count, device_count)
     x = np.arange(math.prod(shape), dtype=np.float32).reshape(shape)
     expected = np.sum(x, axis=0)
@@ -481,7 +481,7 @@ class PythonPmapTest(jtu.JaxTestCase):
   def testReduceScatterTiled(self):
     f = self.pmap(lambda x: lax.psum_scatter(x, 'i', tiled=True), axis_name='i')
 
-    device_count = jax.device_count()
+    device_count = openarchx.device_count()
     shape = (device_count, 4 * device_count)
     x = np.arange(math.prod(shape), dtype=np.float32).reshape(shape)
     expected = np.sum(x, axis=0)
@@ -492,11 +492,11 @@ class PythonPmapTest(jtu.JaxTestCase):
                           expected[i * scatter_len:(i + 1) * scatter_len])
 
   def testReduceScatterReplicaGroupsTiled(self):
-    replicas = jax.device_count()
+    replicas = openarchx.device_count()
     if replicas % 2 != 0:
       raise SkipTest
-    axis_index_groups = [[i for i in range(jax.device_count()) if i % 2 == 0],
-                         [i for i in range(jax.device_count()) if i % 2 != 0]]
+    axis_index_groups = [[i for i in range(openarchx.device_count()) if i % 2 == 0],
+                         [i for i in range(openarchx.device_count()) if i % 2 != 0]]
     f = lambda x: lax.psum_scatter(
         x, 'i', axis_index_groups=axis_index_groups, tiled=True)
     f = self.pmap(f, axis_name='i')
@@ -521,18 +521,18 @@ class PythonPmapTest(jtu.JaxTestCase):
       n = lax.axis_size(axis_name)
       return lax.ppermute(x, axis_name, [(i, (i + 1) % n) for i in range(n)])
 
-    tree_f = lambda f: partial(jax.tree.map, f)
+    tree_f = lambda f: partial(openarchx.tree.map, f)
     jax_f = lambda p: self.pmap(lambda x: p(x, 'i'), 'i')
     np_f = lambda p: tree_f(lambda x: np.broadcast_to(p(x, 0), x.shape))
     np_transpose = tree_f(np.transpose)
     np_rotate = tree_f(lambda x: np.concatenate([x[-1:], x[:-1]]))
 
-    n = jax.device_count()
+    n = openarchx.device_count()
     x = {'a': np.arange(1 * n * n, 2 * n * n).reshape([n, n]),
          'b': np.arange(2 * n * n, 3 * n * n).reshape([n, n]),
          'c': np.arange(4 * n * n, 5 * n * n).reshape([n, n])}
 
-    assert_allclose = partial(jax.tree.map,
+    assert_allclose = partial(openarchx.tree.map,
                               partial(self.assertAllClose, check_dtypes=False))
     assert_allclose(jax_f(lax.pmax)(x), np_f(np.max)(x))
     assert_allclose(jax_f(lax.pmin)(x), np_f(np.min)(x))
@@ -542,15 +542,15 @@ class PythonPmapTest(jtu.JaxTestCase):
     assert_allclose(jax_f(protate)(x), np_rotate(x))
 
   def testCollectivesWithTreesOfDifferentDtypes(self):
-    n = len(jax.devices())
+    n = len(openarchx.devices())
     x = {'a': np.arange(1 * n * n, 2 * n * n, dtype=np.float32).reshape([n, n]),
          'b': np.arange(2 * n * n, 3 * n * n, dtype=np.int32).reshape([n, n]),
          'c': np.arange(4 * n * n, 5 * n * n, dtype=np.float32).reshape([n, n]),
          'd': np.arange(6 * n * n, 7 * n * n, dtype=np.int32).reshape([n, n])}
-    tree_f = lambda f: partial(jax.tree.map, f)
+    tree_f = lambda f: partial(openarchx.tree.map, f)
     jax_f = lambda p: self.pmap(lambda x: p(x, 'i'), 'i')
     np_f = lambda p: tree_f(lambda x: np.broadcast_to(p(x, 0), x.shape))
-    assert_allclose = partial(jax.tree.map,
+    assert_allclose = partial(openarchx.tree.map,
                               partial(self.assertAllClose, check_dtypes=False))
     assert_allclose(jax_f(lax.pmax)(x), np_f(np.max)(x))
     assert_allclose(jax_f(lax.pmin)(x), np_f(np.min)(x))
@@ -560,7 +560,7 @@ class PythonPmapTest(jtu.JaxTestCase):
   def testComplexPsum(self):
     f = self.pmap(lambda x: x - lax.psum(x, 'i'), axis_name='i')
 
-    shape = (jax.device_count(), 4 * 2)
+    shape = (openarchx.device_count(), 4 * 2)
     x = np.arange(math.prod(shape), dtype=np.float32).reshape(shape).view(np.complex64)
     expected = x - np.sum(x, 0)
 
@@ -574,7 +574,7 @@ class PythonPmapTest(jtu.JaxTestCase):
   )
   def testAllToAll(self, split_axis, concat_axis, dtype):
     pmap_in_axis = 0
-    shape = (jax.device_count(),) * 3
+    shape = (openarchx.device_count(),) * 3
     rng = jtu.rand_default(self.rng())
     x = rng(shape, dtype)
 
@@ -593,7 +593,7 @@ class PythonPmapTest(jtu.JaxTestCase):
        "split_axis": split_axis, "concat_axis": concat_axis}
       for split_axis, concat_axis in it.product(range(2), range(2)))
   def testAllToAllSplitAxis(self, split_axis, concat_axis):
-    if jax.device_count() < 4:
+    if openarchx.device_count() < 4:
       raise SkipTest("test requires at least four devices")
     if jtu.device_under_test() == "gpu":
       raise SkipTest("TODO(b/456133538): Disable on GPUs until we figure out.")
@@ -624,10 +624,10 @@ class PythonPmapTest(jtu.JaxTestCase):
     if config.pmap_shmap_merge.value:
       raise SkipTest("Ignore nested pmap when `pmap_shmap_merge=True`.")
 
-    # Regression test for https://github.com/jax-ml/jax/issues/5757
-    if jax.device_count() < 8:
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/5757
+    if openarchx.device_count() < 8:
       raise SkipTest("test requires at least 8 devices")
-    f = jax.pmap(jax.pmap(lambda x: x, in_axes=1, out_axes=0), in_axes=0,
+    f = openarchx.pmap(openarchx.pmap(lambda x: x, in_axes=1, out_axes=0), in_axes=0,
                  out_axes=0)
     A = jnp.ones((2, 4, 3))
     self.assertAllClose(A.transpose((0, 2, 1)), f(A))
@@ -641,7 +641,7 @@ class PythonPmapTest(jtu.JaxTestCase):
     def sum_and_broadcast(x, axis):
       return np.repeat(np.sum(x, axis, keepdims=True), x.shape[axis], axis)
 
-    shape = (jax.device_count(), 1, 4)
+    shape = (openarchx.device_count(), 1, 4)
     x = np.arange(math.prod(shape), dtype=np.float32).reshape(shape)
 
     ans = f(x)
@@ -649,7 +649,7 @@ class PythonPmapTest(jtu.JaxTestCase):
     self.assertAllClose(ans, expected, check_dtypes=False)
 
   def testMismatchedAxisSizes(self):
-    n = jax.device_count()
+    n = openarchx.device_count()
     f = self.pmap(lambda x, y: x + y)
     self.assertRaisesRegex(
         ValueError,
@@ -671,7 +671,7 @@ class PythonPmapTest(jtu.JaxTestCase):
 
   def testOutAxesPyTreePrefixMismatchError(self):
     x = jnp.array([3.14])
-    f = jax.pmap(lambda x, y: ((x, x), x), out_axes=((0, 0, 0), 0))
+    f = openarchx.pmap(lambda x, y: ((x, x), x), out_axes=((0, 0, 0), 0))
     with self.assertRaisesRegex(ValueError, re.escape("pmap out_axes[0]")):
       f(x, x)
 
@@ -699,7 +699,7 @@ class PythonPmapTest(jtu.JaxTestCase):
     f = self.pmap(lambda x, y: x, in_axes=(None, 0))
     g = self.pmap(lambda x, y: x - lax.psum(y, 'i'), axis_name='i', in_axes=(None, 0))
 
-    mesh_shape = (jax.device_count(),)
+    mesh_shape = (openarchx.device_count(),)
     shape = mesh_shape + (4,)
     x = np.array(3., dtype=np.float32)
     y = np.arange(math.prod(shape), dtype=np.float32).reshape(shape)
@@ -709,7 +709,7 @@ class PythonPmapTest(jtu.JaxTestCase):
     self.assertAllClose(f_ans, f_expected)
     self.assertIsInstance(f_ans, array.ArrayImpl)
     if config.pmap_shmap_merge.value:
-      if jax.device_count() == 1:
+      if openarchx.device_count() == 1:
         self.assertEmpty(f_ans.sharding.spec)
       else:
         self.assertLen(f_ans.sharding.spec, 1)
@@ -728,7 +728,7 @@ class PythonPmapTest(jtu.JaxTestCase):
     self.assertAllClose(g_ans, g_expected)
     self.assertIsInstance(g_ans, array.ArrayImpl)
     if config.pmap_shmap_merge.value:
-      if jax.device_count() == 1:
+      if openarchx.device_count() == 1:
         self.assertEmpty(g_ans.sharding.spec)
       else:
         self.assertLen(g_ans.sharding.spec, 1)
@@ -767,7 +767,7 @@ class PythonPmapTest(jtu.JaxTestCase):
       _, jvp = linearize(f, x)
       return jvp(jnp.ones_like(x))
 
-    shape = (jax.device_count(), 4)
+    shape = (openarchx.device_count(), 4)
     x = np.arange(math.prod(shape), dtype=np.float32).reshape(shape)
     expected = np.cos(x)
 
@@ -781,7 +781,7 @@ class PythonPmapTest(jtu.JaxTestCase):
     def f(x):
       return jnp.sin(x)
 
-    shape = (jax.device_count(), 4)
+    shape = (openarchx.device_count(), 4)
     x = np.arange(math.prod(shape), dtype=np.float32).reshape(shape)
 
     ans = grad(lambda x: jnp.sum(jnp.sin(x)))(x)
@@ -793,7 +793,7 @@ class PythonPmapTest(jtu.JaxTestCase):
     def f(x):
       return lax.psum(x, axis_name='i')
 
-    shape = (jax.device_count(), 4)
+    shape = (openarchx.device_count(), 4)
     x = np.arange(math.prod(shape), dtype=np.float32).reshape(shape)
     jtu.check_grads(f, (x,), 2, ["fwd", "rev"], 1e-2, 1e-2, eps=1.)
 
@@ -808,7 +808,7 @@ class PythonPmapTest(jtu.JaxTestCase):
 
     fun = lambda x: jnp.sum(jvp(jnp.sin, (x,), (jnp.ones_like(x),))[1])
 
-    shape = (jax.device_count(), 4)
+    shape = (openarchx.device_count(), 4)
     x = np.arange(math.prod(shape), dtype=np.float32).reshape(shape)
 
     ans = grad(lambda x: jnp.sum(splitjvp(x)))(x)
@@ -824,7 +824,7 @@ class PythonPmapTest(jtu.JaxTestCase):
       tot = jnp.sum(5. * jnp.cos(x) * jnp.sin(y))
       return tot * jnp.ones_like(x)  # broadcast to map like pjit does
 
-    shape = (jax.device_count(), 4)
+    shape = (openarchx.device_count(), 4)
     x = np.arange(math.prod(shape), dtype=np.float32).reshape(shape)
     y = 4 + x
     ans = grad(lambda x, y: jnp.sum(g(x, y)))(x, y)
@@ -872,12 +872,12 @@ class PythonPmapTest(jtu.JaxTestCase):
     inner_f = lambda x: 2 * x
     f = self.pmap(inner_f, axis_name='i')
 
-    shape = (jax.device_count(), 4)
+    shape = (openarchx.device_count(), 4)
     x = np.arange(math.prod(shape), dtype=np.float32).reshape(shape)
 
     # test that we can pass in and out Arrays
     y = f(x)
-    self.assertIsInstance(y, jax.Array)
+    self.assertIsInstance(y, openarchx.Array)
     self.assertIsInstance(y, array.ArrayImpl)
     self.assertNotIsInstance(y, np.ndarray)
     self.assertAllClose(y, 2 * x, check_dtypes=False)
@@ -899,13 +899,13 @@ class PythonPmapTest(jtu.JaxTestCase):
     bufs = y._arrays[::-1]
     devices = [list(b.devices())[0] for b in bufs]
     if config.pmap_shmap_merge.value:
-      mesh = jax.sharding.Mesh(devices, 'i')
-      sharding = jax.sharding.NamedSharding(mesh, y.sharding.spec)
+      mesh = openarchx.sharding.Mesh(devices, 'i')
+      sharding = openarchx.sharding.NamedSharding(mesh, y.sharding.spec)
       # NOTE(dsuo): Need to redefine pmap with the updated devices.
       f = self.pmap(inner_f, axis_name='i', devices=devices)
     else:
-      sharding = jax.sharding.PmapSharding(devices, y.sharding.sharding_spec)
-    y = jax.make_array_from_single_device_arrays(y.shape, sharding, bufs)
+      sharding = openarchx.sharding.PmapSharding(devices, y.sharding.sharding_spec)
+    y = openarchx.make_array_from_single_device_arrays(y.shape, sharding, bufs)
     z = f(y)
     self.assertAllClose(z, 2 * 2 * x[::-1], check_dtypes=False)
 
@@ -925,7 +925,7 @@ class PythonPmapTest(jtu.JaxTestCase):
           [(1,1), (1,)], [(1,), (1,1)], [(1,), ()], [(4,7), (2,2,7)]
       ])
   def testArrayReshape(self, in_shape, out_shape):
-    if jax.device_count() < max(in_shape[:1] + out_shape[:1]):
+    if openarchx.device_count() < max(in_shape[:1] + out_shape[:1]):
       raise SkipTest("not enough devices")
 
     x = np.arange(math.prod(in_shape)).reshape(in_shape)
@@ -943,7 +943,7 @@ class PythonPmapTest(jtu.JaxTestCase):
     def sum_and_broadcast(x, axis):
       return np.repeat(np.sum(x, axis, keepdims=True), x.shape[axis], axis)
 
-    device_count = jax.device_count()
+    device_count = openarchx.device_count()
     num_pairs, ragged = divmod(device_count, 2)
     if num_pairs > 1 and not ragged:
       shape = (num_pairs, 2, 4)
@@ -956,7 +956,7 @@ class PythonPmapTest(jtu.JaxTestCase):
     self.assertAllClose(ans, expected, check_dtypes=False)
 
   def testPsumConstantReplicaGroups(self):
-    replicas = jax.device_count()
+    replicas = openarchx.device_count()
     if replicas % 2 != 0:
       raise SkipTest
     axis_index_groups = np.arange(replicas).reshape(
@@ -974,7 +974,7 @@ class PythonPmapTest(jtu.JaxTestCase):
 
   @jtu.skip_on_devices("tpu")
   def testPsumUnevenReplicaGroups(self):
-    replicas = jax.device_count()
+    replicas = openarchx.device_count()
     if replicas <= 2:
       raise SkipTest("Test expected devices greater than 2.")
     axis_index_groups = [[0,1], np.arange(2,replicas)]
@@ -995,7 +995,7 @@ class PythonPmapTest(jtu.JaxTestCase):
     self.assertAllClose(ans, expected, check_dtypes=False)
 
   def testPsumReplicaGroups(self):
-    replicas = jax.device_count()
+    replicas = openarchx.device_count()
     if replicas % 2 != 0:
       raise SkipTest
     axis_index_groups = np.arange(replicas).reshape(
@@ -1017,7 +1017,7 @@ class PythonPmapTest(jtu.JaxTestCase):
     self.assertAllClose(ans, expected, check_dtypes=False)
 
   def testGatherReplicaGroups(self):
-    replicas = jax.device_count()
+    replicas = openarchx.device_count()
     if replicas % 2 != 0:
       raise SkipTest("Test expected an even number of devices greater than 1.")
 
@@ -1042,7 +1042,7 @@ class PythonPmapTest(jtu.JaxTestCase):
     self.assertAllClose(ans, expected, check_dtypes=False)
 
   def testGatherReplicaGroupsInterleaved(self):
-    replicas = jax.device_count()
+    replicas = openarchx.device_count()
     if replicas % 2 != 0:
       raise SkipTest("Test expected an even number of devices greater than 1.")
 
@@ -1073,7 +1073,7 @@ class PythonPmapTest(jtu.JaxTestCase):
   ))
   def testGradOf(self, prim, tiled, use_axis_index_groups):
     axis_index_groups = None
-    devices = jax.devices()
+    devices = openarchx.devices()
 
     if use_axis_index_groups:
       if len(devices) < 2:
@@ -1086,14 +1086,14 @@ class PythonPmapTest(jtu.JaxTestCase):
       return prim(x, axis_name='i', tiled=tiled,
                   axis_index_groups=axis_index_groups)
 
-    shape = (len(devices), 2 if axis_index_groups else jax.device_count())
+    shape = (len(devices), 2 if axis_index_groups else openarchx.device_count())
     x = np.arange(math.prod(shape), dtype=np.float32).reshape(shape)
     jtu.check_grads(f, (x,), 2, ["fwd", "rev"], 1e-2, 1e-2, eps=1.)
 
   def testNestedPmapReplicaGroups(self):
     if config.pmap_shmap_merge.value:
       raise SkipTest("Ignore nested pmap when `pmap_shmap_merge=True`.")
-    replicas = jax.device_count()
+    replicas = openarchx.device_count()
     if replicas % 4 != 0:
       raise SkipTest
     axis_index_groups = np.arange(replicas // 2).reshape(
@@ -1149,7 +1149,7 @@ class PythonPmapTest(jtu.JaxTestCase):
 
   @jtu.run_on_devices("gpu")
   def testCollectiveBroadcast(self):
-    device_count = jax.device_count()
+    device_count = openarchx.device_count()
     f = lambda x: lax.pbroadcast(x, source=0, axis_name='i')
     f = self.pmap(f, 'i')
     x = jnp.arange(4 * device_count).reshape((device_count, 4))
@@ -1159,7 +1159,7 @@ class PythonPmapTest(jtu.JaxTestCase):
 
   @jtu.run_on_devices("gpu")
   def testCollectiveBroadcastVmap(self):
-    device_count = jax.device_count()
+    device_count = openarchx.device_count()
     f = lambda x: lax.pbroadcast(x, source=0, axis_name='i')
     x = np.arange(device_count * 16, dtype=np.float32)
     x = x.reshape((device_count, 4, 4))
@@ -1169,7 +1169,7 @@ class PythonPmapTest(jtu.JaxTestCase):
 
   @jtu.run_on_devices("gpu")
   def testCollectiveBroadcastGrad(self):
-    device_count = jax.device_count()
+    device_count = openarchx.device_count()
     f = lambda x: lax.pbroadcast(x, source=0, axis_name='i')
     x = np.arange(device_count, dtype=np.float32)
     ans = self.pmap(grad(f), 'i')(x)
@@ -1178,7 +1178,7 @@ class PythonPmapTest(jtu.JaxTestCase):
     self.assertAllClose(ans, expected, check_dtypes=False)
 
   def testCollectivePermute(self):
-    device_count = jax.device_count()
+    device_count = openarchx.device_count()
     rotation = [(i, (i + 1) % device_count) for i in range(device_count)]
     f = lambda x: lax.ppermute(x, perm=rotation, axis_name='i')
     f = self.pmap(f, 'i')
@@ -1189,7 +1189,7 @@ class PythonPmapTest(jtu.JaxTestCase):
 
   @jtu.skip_on_devices("cpu")
   def testCollectivePermuteGrad(self):
-    device_count = jax.device_count()
+    device_count = openarchx.device_count()
     shift_right = [(i, (i + 1)) for i in range(device_count - 1)]
     f = lambda x: lax.ppermute(x, perm=shift_right, axis_name='i')
     y = np.pi + np.arange(device_count, dtype=np.float32)
@@ -1201,7 +1201,7 @@ class PythonPmapTest(jtu.JaxTestCase):
     self.assertAllClose(ans, expected, check_dtypes=False)
 
   def testCollectivePermuteCyclicGrad(self):
-    device_count = jax.device_count()
+    device_count = openarchx.device_count()
     shift_right = [(i, (i + 1) % device_count) for i in range(device_count)]
     f = lambda x: lax.ppermute(x, perm=shift_right, axis_name='i')
     y = np.pi + np.arange(device_count, dtype=np.float32)
@@ -1216,7 +1216,7 @@ class PythonPmapTest(jtu.JaxTestCase):
     jtu.check_grads(g, (x,), 2, ["fwd", "rev"], 1e-2, 1e-2)
 
   def testCollectivePermuteCyclicWithPShuffle(self):
-    device_count = jax.device_count()
+    device_count = openarchx.device_count()
     values = np.arange(device_count)
     shift_right = [(i - 1) % device_count for i in range(device_count)]
     f = lambda x: lax.pshuffle(x, perm=shift_right, axis_name='i')
@@ -1225,7 +1225,7 @@ class PythonPmapTest(jtu.JaxTestCase):
     self.assertAllClose(ans, expected, check_dtypes=False)
 
   def testPShuffleWithBadPerm(self):
-    device_count = jax.device_count()
+    device_count = openarchx.device_count()
     bad_perm = list(range(device_count))
     bad_perm[0] = 1
     f = lambda x: lax.pshuffle(x, perm=bad_perm, axis_name='i')
@@ -1235,8 +1235,8 @@ class PythonPmapTest(jtu.JaxTestCase):
       "`perm` does not represent a permutation: \\[1.*\\]", g)
 
   def testPpermuteWithZipObject(self):
-    # https://github.com/jax-ml/jax/issues/1703
-    num_devices = jax.device_count()
+    # https://github.com/openarchx-ml/openarchx/issues/1703
+    num_devices = openarchx.device_count()
     perm = [num_devices - 1] + list(range(num_devices - 1))
     f = self.pmap(lambda x: lax.ppermute(x, "i", zip(perm, range(num_devices))), "i")
     result = f(jnp.arange(num_devices, dtype=jnp.float32))
@@ -1248,7 +1248,7 @@ class PythonPmapTest(jtu.JaxTestCase):
     # to run a rule 30 simulation: https://en.wikipedia.org/wiki/Rule_30
     # Halo exchange should be useful in spatially-sharded convolutions and in
     # other simulations.
-    device_count = jax.device_count()
+    device_count = openarchx.device_count()
 
     def send_right(x, axis_name):
       left_perm = [(i, (i + 1) % device_count) for i in range(device_count)]
@@ -1304,7 +1304,7 @@ class PythonPmapTest(jtu.JaxTestCase):
   def testReduceMax(self):
     f = self.pmap(lambda x: x - lax.pmax(x, 'i'), axis_name='i')
 
-    shape = (jax.device_count(), 4)
+    shape = (openarchx.device_count(), 4)
     x = np.arange(math.prod(shape), dtype=np.float32).reshape(shape)
     expected = x - np.max(x, 0)
 
@@ -1314,7 +1314,7 @@ class PythonPmapTest(jtu.JaxTestCase):
   def testReduceMin(self):
     f = self.pmap(lambda x: x - lax.pmin(x, 'i'), axis_name='i')
 
-    shape = (jax.device_count(), 4)
+    shape = (openarchx.device_count(), 4)
     x = np.arange(math.prod(shape), dtype=np.float32).reshape(shape)
     expected = x - np.min(x, 0)
 
@@ -1322,7 +1322,7 @@ class PythonPmapTest(jtu.JaxTestCase):
     self.assertAllClose(ans, expected, check_dtypes=False)
 
   def testDeviceCountError(self):
-    device_count = jax.device_count()
+    device_count = openarchx.device_count()
 
     # NOTE(dsuo): The error message is different depending on the version of
     # this test.
@@ -1344,7 +1344,7 @@ class PythonPmapTest(jtu.JaxTestCase):
     self.assertRaisesRegex(ValueError, expected_regex, lambda: f(x))
 
   def testPmapConstant(self):
-    device_count = jax.device_count()
+    device_count = openarchx.device_count()
     const = jnp.arange(16, dtype=np.int32)  # distinctive shape
     f = self.pmap(lambda x: x + const[15])
     x = jnp.arange(device_count, dtype=np.int32)
@@ -1363,10 +1363,10 @@ class PythonPmapTest(jtu.JaxTestCase):
       self.assertAllClose(ans, expected, check_dtypes=False)
 
   def testPmapConstantDevices(self):
-    if jax.device_count() == 1:
+    if openarchx.device_count() == 1:
       raise SkipTest("this test requires multiple devices")
 
-    devices = jax.devices()[:-1]
+    devices = openarchx.devices()[:-1]
     shuffle(devices)
     f = self.pmap(lambda x: 3, devices=devices)
     x = jnp.arange(len(devices))
@@ -1383,7 +1383,7 @@ class PythonPmapTest(jtu.JaxTestCase):
       self.assertEqual(ans_devices, tuple(devices))
 
   def testPmapConstantError(self):
-    device_count = jax.device_count()
+    device_count = openarchx.device_count()
     f = self.pmap(lambda x: 3)
     x = jnp.arange(device_count + 1)
     if config.pmap_shmap_merge.value:
@@ -1399,20 +1399,20 @@ class PythonPmapTest(jtu.JaxTestCase):
     self.assertRaisesRegex(ValueError, expected_regex, lambda: f(x))
 
     # TODO(mattjj): test error message with explicit devices
-    # f = pmap(lambda x: 3, devices=[jax.devices()[0]])
+    # f = pmap(lambda x: 3, devices=[openarchx.devices()[0]])
     # x = jnp.arange(2)
     # self.assertRaisesRegex(
     #     ValueError, r"Cannot replicate across \d+ replicas because only \d+ "
     #     r"local devices are available.", lambda: f(x))
 
   def testNestedPmapConstant(self):
-    if jax.device_count() == 1:
+    if openarchx.device_count() == 1:
       raise SkipTest("this test requires multiple devices")
     if config.pmap_shmap_merge.value:
       raise SkipTest("Ignore nested pmap when `pmap_shmap_merge=True`.")
 
     f = self.pmap(self.pmap(lambda x: 3))
-    shape = (2, jax.device_count() // 2, 3)
+    shape = (2, openarchx.device_count() // 2, 3)
     x = jnp.arange(math.prod(shape)).reshape(shape)
     with jtu.count_jit_and_pmap_lowerings() as count:  # noqa: F841
       ans = f(x)
@@ -1432,12 +1432,12 @@ class PythonPmapTest(jtu.JaxTestCase):
 
   @unittest.skip("Nested pmaps with devices not yet implemented")
   def testNestedPmapConstantDevices(self):
-    if jax.device_count() < 6:
+    if openarchx.device_count() < 6:
       raise SkipTest("this test requires >= 6 devices")
     if config.pmap_shmap_merge.value:
       raise SkipTest("Ignore nested pmap when `pmap_shmap_merge=True`.")
 
-    devices = jax.devices()[:-2]
+    devices = openarchx.devices()[:-2]
     shuffle(devices)
     f = self.pmap(self.pmap(lambda x: 3), devices=devices)
     shape = (2, len(devices) // 2, 3)
@@ -1458,7 +1458,7 @@ class PythonPmapTest(jtu.JaxTestCase):
     if config.pmap_shmap_merge.value:
       raise SkipTest("Ignore nested pmap when `pmap_shmap_merge=True`.")
     f = self.pmap(self.pmap(lambda x: 3))
-    shape = (2, jax.device_count() // 2 + 1, 3)
+    shape = (2, openarchx.device_count() // 2 + 1, 3)
     x = jnp.arange(math.prod(shape)).reshape(shape)
     self.assertRaisesRegex(
         ValueError,
@@ -1467,9 +1467,9 @@ class PythonPmapTest(jtu.JaxTestCase):
         lambda: f(x))
 
     # TODO(mattjj): check error message with explicit devices
-    # if jax.device_count() > 1:
-    #   f = pmap(pmap(lambda x: 3), devices=jax.devices()[:-1])
-    #   shape = (2, jax.device_count() // 2, 3)
+    # if openarchx.device_count() > 1:
+    #   f = pmap(pmap(lambda x: 3), devices=openarchx.devices()[:-1])
+    #   shape = (2, openarchx.device_count() // 2, 3)
     #   x = jnp.arange(math.prod(shape)).reshape(shape)
     #   self.assertRaisesRegex(
     #       ValueError,
@@ -1478,7 +1478,7 @@ class PythonPmapTest(jtu.JaxTestCase):
     #       lambda: f(x))
 
   def testCollectiveConstant(self):
-    device_count = jax.device_count()
+    device_count = openarchx.device_count()
     f = self.pmap(lambda x: lax.axis_size('i'), 'i')
     x = jnp.arange(device_count)
     ans = f(x)
@@ -1488,7 +1488,7 @@ class PythonPmapTest(jtu.JaxTestCase):
   def testCollectiveConstantNested(self):
     if config.pmap_shmap_merge.value:
       raise SkipTest("Ignore nested pmap when `pmap_shmap_merge=True`.")
-    device_count = jax.device_count()
+    device_count = openarchx.device_count()
 
     @partial(self.pmap, axis_name='i')
     def f(x):
@@ -1513,7 +1513,7 @@ class PythonPmapTest(jtu.JaxTestCase):
     self.assertEqual(c.ravel()[0], device_count * 1)
 
   def testAxisIndex(self):
-    device_count = jax.device_count()
+    device_count = openarchx.device_count()
     f = self.pmap(lambda x: x + lax.axis_index('i'), 'i')
     x = jnp.ones(device_count, dtype='int32')
     ans = f(x)
@@ -1523,7 +1523,7 @@ class PythonPmapTest(jtu.JaxTestCase):
   def testAxisIndexNestedPmap(self):
     if config.pmap_shmap_merge.value:
       raise SkipTest("Ignore nested pmap when `pmap_shmap_merge=True`.")
-    device_count = jax.device_count()
+    device_count = openarchx.device_count()
     if device_count < 4:
       raise SkipTest("test requires at least four devices")
     f = lambda axis: self.pmap(self.pmap(lambda x: x + lax.axis_index(axis), 'j'), 'i')
@@ -1535,7 +1535,7 @@ class PythonPmapTest(jtu.JaxTestCase):
   def testAxisIndexNd(self):
     if config.pmap_shmap_merge.value:
       raise SkipTest("Ignore nested pmap when `pmap_shmap_merge=True`.")
-    device_count = jax.device_count()
+    device_count = openarchx.device_count()
     if device_count < 4:
       raise SkipTest("test requires at least four devices")
     f = lambda axes: self.pmap(self.pmap(lambda x: x + lax.axis_index(axes), 'j'), 'i')
@@ -1550,13 +1550,13 @@ class PythonPmapTest(jtu.JaxTestCase):
       def body(carry, i):
         return carry + i + lax.axis_index('i'), None
       return lax.scan(body, 0, x)[0]
-    device_count = jax.device_count()
+    device_count = openarchx.device_count()
     shape = (device_count, 10)
     self.assertAllClose(f(jnp.ones(shape, dtype='int32')),
                         (jnp.arange(device_count, dtype='int32') + 1) * 10)
 
   def testVmapOfPmap(self):
-    device_count = jax.device_count()
+    device_count = openarchx.device_count()
     f0 = lambda x: x
     f1 = self.pmap(f0, axis_name='i')
     ax = self.rng().randn(2, device_count, 50, 60)
@@ -1564,7 +1564,7 @@ class PythonPmapTest(jtu.JaxTestCase):
     self.assertAllClose(ax, bx, check_dtypes=False)
 
   def testVmapOfPmap2(self):
-    N_DEVICES = jax.device_count()
+    N_DEVICES = openarchx.device_count()
     keys = random.split(random.PRNGKey(1), 13)  # [13, 2]
 
     @self.pmap
@@ -1574,7 +1574,7 @@ class PythonPmapTest(jtu.JaxTestCase):
 
     @vmap
     def s(keys):
-      keys = jax.tree.map(
+      keys = openarchx.tree.map(
           lambda x: jnp.broadcast_to(x, (N_DEVICES,) + x.shape),
           keys)
       return g(keys)
@@ -1583,16 +1583,16 @@ class PythonPmapTest(jtu.JaxTestCase):
     self.assertEqual(ans.shape, (13, N_DEVICES))
 
   def testVmapOfPmap3(self):
-    # https://github.com/jax-ml/jax/issues/3399
-    device_count = jax.device_count()
+    # https://github.com/openarchx-ml/openarchx/issues/3399
+    device_count = openarchx.device_count()
     if device_count < 2:
       raise SkipTest("test requires at least two devices")
 
     def map_version(qs, pts):
-      return jax.lax.map(lambda x: func(x, pts), qs)
+      return openarchx.lax.map(lambda x: func(x, pts), qs)
 
     def vmap_version(qs, pts):
-      return jax.vmap(func, in_axes=(0, None))(qs, pts)
+      return openarchx.vmap(func, in_axes=(0, None))(qs, pts)
 
     def func(q, pts):
       q_from_pmap = self.pmap(lambda x, y: y, in_axes=(0, None))(pts, q)
@@ -1607,7 +1607,7 @@ class PythonPmapTest(jtu.JaxTestCase):
     self.assertAllClose(ans, expected, check_dtypes=False)
 
   def testVmapOfPmapNonLeadingAxis(self):
-    device_count = jax.device_count()
+    device_count = openarchx.device_count()
     f0 = lambda x: x
     f1 = self.pmap(f0, axis_name='i')
     ax = self.rng().randn(device_count, 2, 50, 60)
@@ -1615,7 +1615,7 @@ class PythonPmapTest(jtu.JaxTestCase):
     self.assertAllClose(ax, bx, check_dtypes=False)
 
   def testVmapOfPmapTuple(self):
-    device_count = jax.device_count()
+    device_count = openarchx.device_count()
     f0 = lambda *x: x
     f1 = self.pmap(f0, axis_name='i')
 
@@ -1635,7 +1635,7 @@ class PythonPmapTest(jtu.JaxTestCase):
     self.assertAllClose(bz2, bz2, check_dtypes=False)
 
   def testPswapaxes(self):
-    device_count = jax.device_count()
+    device_count = openarchx.device_count()
     shape = (device_count, 3, device_count, 5)
     x = np.arange(math.prod(shape)).reshape(shape)
 
@@ -1644,7 +1644,7 @@ class PythonPmapTest(jtu.JaxTestCase):
     self.assertAllClose(ans, expected, check_dtypes=False)
 
   def testGradOfPswapaxes(self):
-    device_count = jax.device_count()
+    device_count = openarchx.device_count()
     shape = (device_count, 1, device_count)
     x = np.arange(math.prod(shape), dtype=np.float32).reshape(shape)
     w = np.arange(device_count, dtype=np.float32)
@@ -1667,7 +1667,7 @@ class PythonPmapTest(jtu.JaxTestCase):
     # This is essentially like splitting the number of rows in the input in two
     # groups of rows, and swapping the two inner axes (axis=1 and axis=2), which
     # is exactly what the test case checks.
-    device_count = jax.device_count()
+    device_count = openarchx.device_count()
     if device_count % 2 != 0:
       raise SkipTest('test requires an even number of devices')
     shape = (device_count, device_count // 2)
@@ -1687,7 +1687,7 @@ class PythonPmapTest(jtu.JaxTestCase):
     self.assertAllClose(fn(x), expected, check_dtypes=False)
 
   def testGradOfAllToAllReplicaGroups(self):
-    device_count = jax.device_count()
+    device_count = openarchx.device_count()
     if device_count % 2 != 0:
       raise SkipTest('test requires an even number of devices')
     shape = (device_count, device_count // 2, 1)
@@ -1710,7 +1710,7 @@ class PythonPmapTest(jtu.JaxTestCase):
     self.assertAllClose(fn(x, w), expected, check_dtypes=False)
 
   def testArrayBlockUntilReady(self):
-    x = np.arange(jax.device_count())
+    x = np.arange(openarchx.device_count())
     x = self.pmap(lambda x: x)(x)
     x.block_until_ready()  # doesn't crash
 
@@ -1718,7 +1718,7 @@ class PythonPmapTest(jtu.JaxTestCase):
   def testJitPmapComposition(self):
     f = lambda x: x - lax.psum(x, 'i')
 
-    shape = (jax.device_count(), 4)
+    shape = (openarchx.device_count(), 4)
     x = np.arange(math.prod(shape), dtype=np.float32).reshape(shape)
     expected = x - np.sum(x, 0)
 
@@ -1743,8 +1743,8 @@ class PythonPmapTest(jtu.JaxTestCase):
 
   @ignore_jit_of_pmap_warning()
   def testIssue1065(self):
-    # from https://github.com/jax-ml/jax/issues/1065
-    device_count = jax.device_count()
+    # from https://github.com/openarchx-ml/openarchx/issues/1065
+    device_count = openarchx.device_count()
 
     def multi_step_pmap(state, count):
       @partial(self.pmap, axis_name='x')
@@ -1762,18 +1762,18 @@ class PythonPmapTest(jtu.JaxTestCase):
 
   @jtu.ignore_warning(category=DeprecationWarning)
   def test_typed_prng_key_sharded(self):
-    devices = jax.local_devices()
+    devices = openarchx.local_devices()
 
-    @partial(jax.pmap, in_axes=0, out_axes=0, axis_size=len(devices),
+    @partial(openarchx.pmap, in_axes=0, out_axes=0, axis_size=len(devices),
              axis_name='i', devices=devices)
     def fn(key):
-      return jax.random.fold_in(key, 0)
+      return openarchx.random.fold_in(key, 0)
 
-    sharded_key = jax.random.split(jax.random.key(0), len(devices))
-    replicated_key = jax.random.key(1)
+    sharded_key = openarchx.random.split(openarchx.random.key(0), len(devices))
+    replicated_key = openarchx.random.key(1)
 
-    sharded_key = jax.device_put_sharded(jnp.unstack(sharded_key), devices)
-    replicated_key = jax.device_put_replicated(replicated_key, devices)
+    sharded_key = openarchx.device_put_sharded(jnp.unstack(sharded_key), devices)
+    replicated_key = openarchx.device_put_replicated(replicated_key, devices)
 
     fn(sharded_key)
     fn(replicated_key)
@@ -1782,11 +1782,11 @@ class PythonPmapTest(jtu.JaxTestCase):
     f = lambda x: 2 * x
     f = self.pmap(f, axis_name='i')
 
-    shape = (jax.device_count(), 4)
+    shape = (openarchx.device_count(), 4)
     x = np.arange(math.prod(shape), dtype=np.float32).reshape(shape)
 
     y = f(x)
-    self.assertIsInstance(y, jax.Array)
+    self.assertIsInstance(y, openarchx.Array)
     self.assertIsInstance(y, array.ArrayImpl)
 
     z = y[0]  # doesn't crash
@@ -1797,8 +1797,8 @@ class PythonPmapTest(jtu.JaxTestCase):
   # replica.
   @unittest.skip("need eager multi-replica support")
   def testPostProcessMap(self):
-    # test came from https://github.com/jax-ml/jax/issues/1369
-    nrep = jax.device_count()
+    # test came from https://github.com/openarchx-ml/openarchx/issues/1369
+    nrep = openarchx.device_count()
 
     def pmvm(a, b):
       a = a.reshape((nrep, -1, a.shape[1]))
@@ -1824,13 +1824,13 @@ class PythonPmapTest(jtu.JaxTestCase):
       return sum(args_list)
 
     vals = list(range(500))
-    ndevices = jax.device_count()
+    ndevices = openarchx.device_count()
     self.assertAllClose(f([np.array([i] * ndevices) for i in range(500)]),
                         jnp.array([sum(vals)] * ndevices))
 
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def testPostProcessMap2(self):
-    # code from https://github.com/jax-ml/jax/issues/2787
+    # code from https://github.com/openarchx-ml/openarchx/issues/2787
     def vv(x, y):
       """Vector-vector multiply"""
       return jnp.dot(x, y)
@@ -1838,7 +1838,7 @@ class PythonPmapTest(jtu.JaxTestCase):
     def distributed_matrix_vector(x, y):
       """Matrix vector multiply. First batch it and then row by row"""
       fv = lambda z: lax.map(lambda j: vv(j, y), z)
-      res = self.pmap(fv)(x.reshape((jax.device_count(), -1) + tuple(x.shape[1:])))
+      res = self.pmap(fv)(x.reshape((openarchx.device_count(), -1) + tuple(x.shape[1:])))
       res = res.reshape(res.shape[0] * res.shape[1], *res.shape[2:])
       return res
 
@@ -1854,22 +1854,22 @@ class PythonPmapTest(jtu.JaxTestCase):
   @parameterized.named_parameters(
       {"testcase_name": f"{suffix}", "remat": remat}
       for suffix, remat in [
-          ('', jax.remat),
-          ('_new', jax.checkpoint),
+          ('', openarchx.remat),
+          ('_new', openarchx.checkpoint),
       ])
   def testAxisIndexRemat(self, remat):
-    # https://github.com/jax-ml/jax/issues/2716
-    n = len(jax.devices())
+    # https://github.com/openarchx-ml/openarchx/issues/2716
+    n = len(openarchx.devices())
 
     def f(key):
-      key = random.fold_in(key, jax.lax.axis_index('i'))
+      key = random.fold_in(key, openarchx.lax.axis_index('i'))
       return random.bernoulli(key, p=0.5)
 
     keys = random.split(random.PRNGKey(0), n)
     self.pmap(remat(f), axis_name='i')(keys)
 
   def testPmapMapVmapCombinations(self):
-    # https://github.com/jax-ml/jax/issues/2822
+    # https://github.com/openarchx-ml/openarchx/issues/2822
     def vv(x, y):
       """Vector-vector multiply"""
       return jnp.dot(x, y)
@@ -1879,7 +1879,7 @@ class PythonPmapTest(jtu.JaxTestCase):
       fv = lambda z: lax.map(lambda j: vv(j, y), z)
       if parallel:
         # split leading axis in two
-        new_x = x.reshape((jax.device_count(), -1, *x.shape[1:]))
+        new_x = x.reshape((openarchx.device_count(), -1, *x.shape[1:]))
         # apply map
         new_res = self.pmap(fv)(new_x)
         # reshape back out
@@ -1902,32 +1902,32 @@ class PythonPmapTest(jtu.JaxTestCase):
     self.assertAllClose(result1, result4, check_dtypes=False, atol=1e-3, rtol=1e-3)
 
   def testPmapAxisNameError(self):
-    # https://github.com/jax-ml/jax/issues/3120
+    # https://github.com/openarchx-ml/openarchx/issues/3120
     a = np.arange(4)[np.newaxis,:]
     def test(x):
-      return jax.lax.psum(x, axis_name='batch')
+      return openarchx.lax.psum(x, axis_name='batch')
 
     with self.assertRaisesRegex(NameError, "unbound axis name: batch"):
       self.pmap(test)(a)
 
   def testPsumOnBooleanDtype(self):
-    # https://github.com/jax-ml/jax/issues/3123
-    n = jax.device_count()
+    # https://github.com/openarchx-ml/openarchx/issues/3123
+    n = openarchx.device_count()
     if n > 1:
       x = jnp.array([True, False])
 
-      out = self.pmap(lambda x: jax.lax.psum(x, 'i'), 'i')(x)
+      out = self.pmap(lambda x: openarchx.lax.psum(x, 'i'), 'i')(x)
       self.assertEqual(list(out), [1, 1])
 
-      out = self.pmap(lambda x: jax.lax.pmean(x, 'i'), 'i')(x)
+      out = self.pmap(lambda x: openarchx.lax.pmean(x, 'i'), 'i')(x)
       self.assertEqual(list(out), [1/2, 1/2])
     else:
       x = jnp.array([True])
 
-      out = self.pmap(lambda x: jax.lax.psum(x, 'i'), 'i')(x)
+      out = self.pmap(lambda x: openarchx.lax.psum(x, 'i'), 'i')(x)
       self.assertEqual(list(out), [1])
 
-      out = self.pmap(lambda x: jax.lax.pmean(x, 'i'), 'i')(x)
+      out = self.pmap(lambda x: openarchx.lax.pmean(x, 'i'), 'i')(x)
       self.assertEqual(list(out), [1])
 
   def testPsumWithNoAxisDoesntLeakFunctions(self):
@@ -1949,7 +1949,7 @@ class PythonPmapTest(jtu.JaxTestCase):
     if config.pmap_shmap_merge.value:
       raise SkipTest("Test does not warn under `pmap_shmap_merge=True`.")
 
-    device_count = jax.device_count()
+    device_count = openarchx.device_count()
 
     if device_count == 1 or config.disable_jit.value:
       raise SkipTest("test requires at least two devices")
@@ -1960,13 +1960,13 @@ class PythonPmapTest(jtu.JaxTestCase):
       jit(self.pmap(foo))(jnp.arange(device_count))
 
   def testJitOfPmapOutputSharding(self):
-    device_count = jax.device_count()
+    device_count = openarchx.device_count()
 
     if device_count == 1 or config.disable_jit.value:
       raise SkipTest("test requires at least two devices")
 
-    @jax.jit
-    @jax.pmap
+    @openarchx.jit
+    @openarchx.pmap
     def foo(x):
       return x + x
 
@@ -1980,13 +1980,13 @@ class PythonPmapTest(jtu.JaxTestCase):
   @jtu.ignore_warning(
       message=".*Using jit-of-pmap can lead to inefficient data movement")
   def testJitOfPmapLowerHasReplicaAttributes(self):
-    device_count = jax.device_count()
+    device_count = openarchx.device_count()
 
     if device_count == 1 or config.disable_jit.value:
       raise SkipTest("test requires at least two devices")
 
-    @jax.jit
-    @jax.pmap
+    @openarchx.jit
+    @openarchx.pmap
     def foo(x):
       return x + x
 
@@ -2001,13 +2001,13 @@ class PythonPmapTest(jtu.JaxTestCase):
       self.assertIn("mhlo.num_partitions = 1", hlo)
 
   def testPsumZeroCotangents(self):
-    # https://github.com/jax-ml/jax/issues/3651
+    # https://github.com/openarchx-ml/openarchx/issues/3651
     def loss(params, meta_params):
       (net, mpo) = params
       return meta_params * mpo * net
 
     def inner(meta_params, params):
-      grads = jax.grad(loss)(params, meta_params)
+      grads = openarchx.grad(loss)(params, meta_params)
       grads = lax.psum(grads, axis_name="i")
       net_grads, mpo_grads = grads
       net = params[0] + net_grads
@@ -2016,7 +2016,7 @@ class PythonPmapTest(jtu.JaxTestCase):
 
     def outer(params):
       meta_params = jnp.array(4.0)
-      return jax.grad(inner)(meta_params, params)
+      return openarchx.grad(inner)(meta_params, params)
 
     params = (jnp.array([2.0]), jnp.array([3.0]))
     self.pmap(outer, axis_name='i')(params)  # doesn't crash
@@ -2026,9 +2026,9 @@ class PythonPmapTest(jtu.JaxTestCase):
 
   @ignore_jit_of_pmap_warning()
   def test_issue_1062(self):
-    # code from https://github.com/jax-ml/jax/issues/1062 @shoyer
+    # code from https://github.com/openarchx-ml/openarchx/issues/1062 @shoyer
     # this tests, among other things, whether ShardedDeviceTuple constants work
-    device_count = jax.device_count()
+    device_count = openarchx.device_count()
 
     @jit
     def multi_step(state, count):
@@ -2051,9 +2051,9 @@ class PythonPmapTest(jtu.JaxTestCase):
       raise SkipTest("Ignore nested pmaps under `pmap_shmap_merge=True`.")
 
     # TODO(skye): fix backend caching so we always have multiple CPUs available
-    if jax.device_count("cpu") < 4:
+    if openarchx.device_count("cpu") < 4:
       self.skipTest("test requires 4 CPU device")
-    # https://github.com/jax-ml/jax/issues/4223
+    # https://github.com/openarchx-ml/openarchx/issues/4223
     def fn(indices):
       return jnp.equal(indices, jnp.arange(3)).astype(jnp.float32)
     mapped_fn = self.pmap(fn, axis_name='i', backend='cpu')
@@ -2076,7 +2076,7 @@ class PythonPmapTest(jtu.JaxTestCase):
       for axis in range(len(shape))
   )
   def testArgAllReduce(self, shape, dtype, axis, collective, bulk_op):
-    if jax.device_count() < shape[axis]:
+    if openarchx.device_count() < shape[axis]:
       raise SkipTest(f"test requires at least {shape[axis]} devices")
     if (jtu.test_device_matches(['cpu']) and
         np.issubdtype(dtype, np.floating) and
@@ -2097,25 +2097,25 @@ class PythonPmapTest(jtu.JaxTestCase):
       for dtype in [np.float32, np.int32]
   )
   def testPmapDtype(self, dtype):
-    # Regression test for https://github.com/jax-ml/jax/issues/6022
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/6022
     @partial(self.pmap, axis_name='i')
     def func(_):
-      return jax.lax.psum(dtype(0), axis_name='i')
-    unused_arg = jnp.arange(jax.device_count())
+      return openarchx.lax.psum(dtype(0), axis_name='i')
+    unused_arg = jnp.arange(openarchx.device_count())
     out_dtype = func(unused_arg).dtype
     self.assertEqual(out_dtype, dtype)
 
   def test_num_replicas_with_switch(self):
-    # https://github.com/jax-ml/jax/issues/7411
+    # https://github.com/openarchx-ml/openarchx/issues/7411
     def identity(x):
       return x
 
     def cond_of_pmap(x):
-      y = lax.cond(True, jax.pmap(identity), jax.pmap(identity), x)
+      y = lax.cond(True, openarchx.pmap(identity), openarchx.pmap(identity), x)
       return y
 
     with ignore_jit_of_pmap_warning():
-      cond_of_pmap(jnp.zeros((jax.device_count(), 2)))
+      cond_of_pmap(jnp.zeros((openarchx.device_count(), 2)))
 
   def test_static_argnum_on_method(self):
 
@@ -2125,13 +2125,13 @@ class PythonPmapTest(jtu.JaxTestCase):
       def my_func_pmap(self, x):
         return x + 2
 
-    A().my_func_pmap(jnp.asarray([3] * jax.device_count()))
+    A().my_func_pmap(jnp.asarray([3] * openarchx.device_count()))
 
   def test_pmap_error_on_non_hashable_static_argument(self):
     f = lambda x, y: x + 3
     pmapped_f = self.pmap(f, static_broadcasted_argnums=(1,))
 
-    inputs = np.asarray([1] * jax.device_count())
+    inputs = np.asarray([1] * openarchx.device_count())
     with self.assertRaisesRegex(
         ValueError, "Non-hashable static arguments are not supported.*"):
       pmapped_f(inputs, np.asarray(1))
@@ -2140,22 +2140,22 @@ class PythonPmapTest(jtu.JaxTestCase):
       {"testcase_name": f"_{axis_size=}", "axis_size": axis_size}
       for axis_size in [1, 2])
   def test_grad_of_pmap_compilation_caching(self, axis_size):
-    if len(jax.local_devices()) < axis_size:
+    if len(openarchx.local_devices()) < axis_size:
       raise SkipTest("too few devices for test")
     if config.disable_jit.value:
       raise SkipTest("caching doesn't apply with jit disabled")
 
-    @jax.pmap
+    @openarchx.pmap
     def f(x):
       return jnp.sin(x)
 
     # warm-up the cache
     x = jnp.ones(axis_size)
-    _, f_bwd  = jax.vjp(f, x)
+    _, f_bwd  = openarchx.vjp(f, x)
     _ = f_bwd(x)
 
     with jtu.count_jit_and_pmap_lowerings() as count:  # noqa: F841
-      _, f_bwd2  = jax.vjp(f, x)
+      _, f_bwd2  = openarchx.vjp(f, x)
       _ = f_bwd(x)
       _ = f_bwd2(x)
     self.assertEqual(count(), 0)  # cache hits on fwd and bwd
@@ -2170,40 +2170,40 @@ class PythonPmapTest(jtu.JaxTestCase):
     self.assertEqual(type(x.size), int)
 
   def test_axis_env_length(self):
-    f = lambda x: jax.pmap(g)(jnp.array([x]))[0]
+    f = lambda x: openarchx.pmap(g)(jnp.array([x]))[0]
     def g(x):
       assert len(core.get_axis_env().axis_names()) == 1
       return x
-    jax.grad(f)(3.)  # doesn't fail
+    openarchx.grad(f)(3.)  # doesn't fail
 
   @parameterized.named_parameters(
       {"testcase_name": f"{suffix}", "remat": remat}
       for suffix, remat in [
-          ('', jax.remat),
-          ('_new', jax.checkpoint),
+          ('', openarchx.remat),
+          ('_new', openarchx.checkpoint),
       ])
   def test_remat_of_pmap(self, remat):
-    f = remat(jax.pmap(lambda x: jnp.sin(jnp.sin(x))))
+    f = remat(openarchx.pmap(lambda x: jnp.sin(jnp.sin(x))))
     jtu.check_grads(f, (jnp.arange(1.),), order=2, modes=["rev"])
 
     x = jnp.arange(1.)
-    jaxpr = jax.make_jaxpr(jax.linearize(f, x)[1])(x)
+    jaxpr = openarchx.make_jaxpr(openarchx.linearize(f, x)[1])(x)
     self.assertIn(' sin ', str(jaxpr))
     self.assertIn(' cos ', str(jaxpr))
 
   @parameterized.named_parameters(
       {"testcase_name": f"{suffix}", "remat": remat}
       for suffix, remat in [
-          ('', jax.remat),
-          ('_new', jax.checkpoint),
+          ('', openarchx.remat),
+          ('_new', openarchx.checkpoint),
       ])
   def test_remat_of_pmap_policy(self, remat):
-    g = jax.pmap(lambda x: jnp.sin(jnp.sin(x)))
+    g = openarchx.pmap(lambda x: jnp.sin(jnp.sin(x)))
     x = jnp.arange(1.)
 
     save_cos = lambda prim, *_, **__: str(prim) == 'cos'
     f = remat(g, policy=save_cos)
-    _, f_vjp = jax.vjp(f, x)
+    _, f_vjp = openarchx.vjp(f, x)
     jaxpr = f_vjp.jaxpr
     jaxpr_text = str(jaxpr)
     self.assertEqual(jaxpr_text.count(' sin '), 0)
@@ -2211,7 +2211,7 @@ class PythonPmapTest(jtu.JaxTestCase):
 
     save_sin = lambda prim, *_, **__: str(prim) == 'sin'
     f = remat(g, policy=save_sin)
-    _, f_vjp = jax.vjp(f, x)
+    _, f_vjp = openarchx.vjp(f, x)
     jaxpr = f_vjp.jaxpr
     jaxpr_text = str(jaxpr)
     self.assertEqual(jaxpr_text.count(' sin '), 0)
@@ -2219,7 +2219,7 @@ class PythonPmapTest(jtu.JaxTestCase):
 
     save_nothing = lambda prim, *_, **__: False
     f = remat(g, policy=save_nothing)
-    _, f_vjp = jax.vjp(f, x)
+    _, f_vjp = openarchx.vjp(f, x)
     jaxpr = f_vjp.jaxpr
     jaxpr_text = str(jaxpr)
     self.assertEqual(jaxpr_text.count(' sin '), 1)
@@ -2227,39 +2227,39 @@ class PythonPmapTest(jtu.JaxTestCase):
 
   def test_axis_name_shadowing_with_vmap(self):
     # vmap-of-pmap with mismatched axis sizes
-    jax.vmap(jax.pmap(lambda x: 2 * x, axis_name='i'),
-             axis_name='i')(jax.numpy.ones((2, 1)))  # don't crash
+    openarchx.vmap(openarchx.pmap(lambda x: 2 * x, axis_name='i'),
+             axis_name='i')(openarchx.numpy.ones((2, 1)))  # don't crash
 
     # vmap-of-pmap with matched axis sizes
-    jax.vmap(jax.pmap(lambda x: 2 * x, axis_name='i'),
-             axis_name='i')(jax.numpy.ones((1, 1)))  # don't crash
+    openarchx.vmap(openarchx.pmap(lambda x: 2 * x, axis_name='i'),
+             axis_name='i')(openarchx.numpy.ones((1, 1)))  # don't crash
 
     # vmap-of-vmap with mismatched axis sizes
-    jax.vmap(jax.vmap(lambda x: 2 * x, axis_name='i'),
-             axis_name='i')(jax.numpy.ones((2, 1)))  # don't crash
+    openarchx.vmap(openarchx.vmap(lambda x: 2 * x, axis_name='i'),
+             axis_name='i')(openarchx.numpy.ones((2, 1)))  # don't crash
 
     # vmap-of-vmap with matched axis sizes
-    jax.vmap(jax.vmap(lambda x: 2 * x, axis_name='i'),
-             axis_name='i')(jax.numpy.ones((1, 1)))  # don't crash
+    openarchx.vmap(openarchx.vmap(lambda x: 2 * x, axis_name='i'),
+             axis_name='i')(openarchx.numpy.ones((1, 1)))  # don't crash
 
   @jtu.run_on_devices("cpu")
   def test_pmap_stack_size(self):
-    # Regression test for https://github.com/jax-ml/jax/issues/20428
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/20428
     # pmap isn't particularly important here, but it guarantees that the CPU
     # client runs the computation on a threadpool rather than inline.
-    if jax.device_count() < 2:
+    if openarchx.device_count() < 2:
       raise SkipTest("test requires at least two devices")
     x = jnp.eye(200)
-    y = jax.pmap(jax.scipy.linalg.expm)(jnp.array([x, x]))
+    y = openarchx.pmap(openarchx.scipy.linalg.expm)(jnp.array([x, x]))
     y.block_until_ready()  # doesn't crash
 
   def test_pmap_of_prng_key(self):
-    # Regression test for https://github.com/jax-ml/jax/issues/20392
-    keys = jax.random.split(jax.random.key(0), jax.device_count())
-    result1 = jax.pmap(jax.random.bits)(keys)
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/20392
+    keys = openarchx.random.split(openarchx.random.key(0), openarchx.device_count())
+    result1 = openarchx.pmap(openarchx.random.bits)(keys)
     with jtu.ignore_warning(
         category=UserWarning, message="The function jit.bits. includes a pmap"):
-      result2 = jax.jit(jax.pmap(jax.random.bits))(keys)
+      result2 = openarchx.jit(openarchx.pmap(openarchx.random.bits))(keys)
     self.assertArraysEqual(result1, result2)
 
 
@@ -2267,51 +2267,51 @@ class PmapShmapMergeTest(jtu.JaxTestCase):
 
   def setUp(self):
     super().setUp()
-    if jax.device_count() < 2:
+    if openarchx.device_count() < 2:
       raise SkipTest('test requires at least two devices')
 
   @config.pmap_shmap_merge(True)
   def test_store_exception(self):
     def f(x):
       return x
-    inp = jnp.ones((jax.device_count(), 1), dtype=jnp.float32)
-    jax.pmap(f, axis_name='i')(inp)
-    inp = jnp.ones((jax.device_count(), 1), dtype=jnp.int32)
-    jax.pmap(f, axis_name='i')(inp)
+    inp = jnp.ones((openarchx.device_count(), 1), dtype=jnp.float32)
+    openarchx.pmap(f, axis_name='i')(inp)
+    inp = jnp.ones((openarchx.device_count(), 1), dtype=jnp.int32)
+    openarchx.pmap(f, axis_name='i')(inp)
 
   @config.pmap_shmap_merge(True)
   def test_prng_key(self):
-    keys = jax.random.split(jax.random.key(0), jax.device_count())
-    out = jax.pmap(lambda x: x)(keys)
+    keys = openarchx.random.split(openarchx.random.key(0), openarchx.device_count())
+    out = openarchx.pmap(lambda x: x)(keys)
     self.assertEqual(type(out), type(keys))
-    out = jax.pmap(lambda x, y: y, in_axes=(0, None))(keys, jax.random.key(0))
+    out = openarchx.pmap(lambda x, y: y, in_axes=(0, None))(keys, openarchx.random.key(0))
     self.assertEqual(type(out), type(keys))
-    out = jax.pmap(lambda x, y: y, in_axes=(0, None), out_axes=None)(
-        keys, jax.random.key(0))
+    out = openarchx.pmap(lambda x, y: y, in_axes=(0, None), out_axes=None)(
+        keys, openarchx.random.key(0))
     self.assertEqual(type(out), type(keys))
 
   @config.pmap_shmap_merge(True)
   def test_lower_with_flattened_args(self):
-    shape = (jax.device_count(), 3)
+    shape = (openarchx.device_count(), 3)
 
     inputs = np.reshape(np.arange(math.prod(shape)), shape)
     # The shard_map implementation of pmap takes pytree args, but the inner
     # jitted_f must take flattened args.
-    _ = jax.pmap(lambda x: x[0]).lower((inputs, ())).compile()  # doesn't crash
+    _ = openarchx.pmap(lambda x: x[0]).lower((inputs, ())).compile()  # doesn't crash
 
   @config.pmap_shmap_merge(True)
   def test_float0_dtype_input(self):
-    inputs = np.array([b''] * jax.device_count(), dtype=dtypes.float0)
-    _ = jax.pmap(lambda x: x)(inputs)  # doesn't crash
+    inputs = np.array([b''] * openarchx.device_count(), dtype=dtypes.float0)
+    _ = openarchx.pmap(lambda x: x)(inputs)  # doesn't crash
 
   @config.pmap_shmap_merge(True)
   def test_float0_dtype_output(self):
-    inputs = np.ones(jax.device_count())
-    _ = jax.pmap(lambda x: jnp.array(b'', dtype=dtypes.float0))(inputs)  # doesn't crash
+    inputs = np.ones(openarchx.device_count())
+    _ = openarchx.pmap(lambda x: jnp.array(b'', dtype=dtypes.float0))(inputs)  # doesn't crash
 
   @config.pmap_shmap_merge(True)
   def test_lowered_args_info(self):
-    shmap_lowered = jax.pmap(lambda x: x).lower((jnp.ones((1,), jnp.float32), ()))
+    shmap_lowered = openarchx.pmap(lambda x: x).lower((jnp.ones((1,), jnp.float32), ()))
     aval = core.ShapedArray((1,), jnp.float32)
     expected_args_info = (((stages.ArgInfo(aval, donated=False), (),),),{},)
     self.assertEqual(shmap_lowered.args_info, expected_args_info)  # doesn't crash
@@ -2319,7 +2319,7 @@ class PmapShmapMergeTest(jtu.JaxTestCase):
   @config.pmap_shmap_merge(True)
   def test_wrapped(self):
     f = lambda x: x
-    g = jax.pmap(f)
+    g = openarchx.pmap(f)
     self.assertTrue(hasattr(g, '__wrapped__'))
     self.assertEqual(g.__wrapped__, f)
 
@@ -2337,15 +2337,15 @@ class CppPmapTest(PythonPmapTest):
     return src_api._cpp_pmap
 
   def pmap_fast_path_is_enabled(self):
-    num_devices = jax.device_count()
-    f = jax.pmap(lambda x: x+1)
+    num_devices = openarchx.device_count()
+    f = openarchx.pmap(lambda x: x+1)
     size = f._cache_size()
     f(np.zeros([num_devices], dtype=np.float32))
     self.assertEqual(f._cache_size(), size+1)
 
   def test_cache_hits_across_threads(self):
     f = lambda x: x+1
-    inputs = np.zeros([jax.device_count()], dtype=np.float32)
+    inputs = np.zeros([openarchx.device_count()], dtype=np.float32)
     pmaped_f = self.pmap(f)
     self.assertEqual(pmaped_f._cache_size, 0)
 
@@ -2365,7 +2365,7 @@ class CppPmapTest(PythonPmapTest):
 
   def test_cache_uses_jax_key(self):
     f = lambda x: x+1
-    inputs = np.zeros([jax.device_count()], dtype=np.float32)
+    inputs = np.zeros([openarchx.device_count()], dtype=np.float32)
     pmaped_f = self.pmap(f)
     pmaped_f(inputs)
     self.assertEqual(pmaped_f._cache_size, 1)
@@ -2377,7 +2377,7 @@ class CppPmapTest(PythonPmapTest):
     fn = pmap(lambda x, y: x + y, in_axes=(0, None))
 
     for _ in range(2):
-      fn(np.zeros((jax.device_count(), 5), dtype=np.float32), 2.0)
+      fn(np.zeros((openarchx.device_count(), 5), dtype=np.float32), 2.0)
 
 
 @jtu.pytest_mark_if_available('multiaccelerator')
@@ -2399,7 +2399,7 @@ class VmapOfPmapTest(jtu.JaxTestCase):
   )))
   def testVmapOfPmap(self, shapes, vmap_in_axes, pmap_in_axes, vmap_out_axes, pmap_out_axes):
     vmapped_size = 3
-    pmapped_size = jax.device_count()
+    pmapped_size = openarchx.device_count()
 
     rng = jtu.rand_default(self.rng())
 
@@ -2438,17 +2438,17 @@ class VmapPmapCollectivesTest(jtu.JaxTestCase):
         return x + collective(x.dot(y), ('i', 'j'))
       return f
 
-    if jax.device_count() < 4:
+    if openarchx.device_count() < 4:
       raise SkipTest("test requires at least four devices")
     x = jnp.ones((2, 2, 64, 64))
     if config.pmap_shmap_merge.value:
       # NOTE(dsuo): Ignore nested pmap when `pmap_shmap_merge=True`.
-      y = f(jax.vmap, jax.vmap)(x, x)
+      y = f(openarchx.vmap, openarchx.vmap)(x, x)
     else:
-      y = f(jax.pmap, jax.pmap)(x, x)
-    self.assertAllClose(f(jax.vmap, jax.vmap)(x, x), y)
-    self.assertAllClose(f(jax.pmap, jax.vmap)(x, x), y)
-    self.assertAllClose(f(jax.vmap, jax.pmap)(x, x), y)
+      y = f(openarchx.pmap, openarchx.pmap)(x, x)
+    self.assertAllClose(f(openarchx.vmap, openarchx.vmap)(x, x), y)
+    self.assertAllClose(f(openarchx.pmap, openarchx.vmap)(x, x), y)
+    self.assertAllClose(f(openarchx.vmap, openarchx.pmap)(x, x), y)
 
   @parameterized.named_parameters(
       {"testcase_name": f"_collective={collective.__name__}".replace(" ", ""),
@@ -2464,17 +2464,17 @@ class VmapPmapCollectivesTest(jtu.JaxTestCase):
         return x + collective(x.dot(y), ('i', 'j'))
       return f
 
-    if jax.device_count() < 8:
+    if openarchx.device_count() < 8:
       raise SkipTest("test requires at least eight devices")
     x = jnp.arange(4*2*64*64, dtype=float).reshape(4, 2, 64, 64)
     if config.pmap_shmap_merge.value:
       # NOTE(dsuo): Ignore nested pmap when `pmap_shmap_merge=True`.
-      y = f(jax.vmap, jax.vmap)(x, x)
+      y = f(openarchx.vmap, openarchx.vmap)(x, x)
     else:
-      y = f(jax.pmap, jax.pmap)(x, x)
-    self.assertAllClose(f(jax.vmap, jax.vmap)(x, x), y)
-    self.assertAllClose(f(jax.pmap, jax.vmap)(x, x), y)
-    self.assertAllClose(f(jax.vmap, jax.pmap)(x, x), y)
+      y = f(openarchx.pmap, openarchx.pmap)(x, x)
+    self.assertAllClose(f(openarchx.vmap, openarchx.vmap)(x, x), y)
+    self.assertAllClose(f(openarchx.pmap, openarchx.vmap)(x, x), y)
+    self.assertAllClose(f(openarchx.vmap, openarchx.pmap)(x, x), y)
 
   def testPPermuteWithVmap(self):
     perm = [(0, 1), (1, 0)]
@@ -2483,24 +2483,24 @@ class VmapPmapCollectivesTest(jtu.JaxTestCase):
       @partial(map1, axis_name='i')
       @partial(map2)
       def f(x, y):
-        return x + jax.lax.ppermute(x.dot(y), 'i', perm)
+        return x + openarchx.lax.ppermute(x.dot(y), 'i', perm)
       return f
 
-    if jax.device_count() < 4:
+    if openarchx.device_count() < 4:
       raise SkipTest("test requires at least four devices")
     x = jnp.ones((2, 2, 64, 64))
-    self.assertAllClose(f(jax.vmap, jax.pmap)(x, x), f(jax.pmap, jax.vmap)(x, x))
+    self.assertAllClose(f(openarchx.vmap, openarchx.pmap)(x, x), f(openarchx.pmap, openarchx.vmap)(x, x))
 
   def testPPermuteAgreesWithVmap(self):
-    if jax.device_count() < 3:
+    if openarchx.device_count() < 3:
       raise SkipTest("test requires at least three devices")
 
     def f(x):
       return lax.ppermute(x, 'i', [[1, 0], [2, 1], [0, 2]])
 
     xs = jnp.arange(3) * 10
-    ys = jax.pmap(f, axis_name='i')(xs)
-    zs = jax.vmap(f, axis_name='i')(xs)
+    ys = openarchx.pmap(f, axis_name='i')(xs)
+    zs = openarchx.vmap(f, axis_name='i')(xs)
     self.assertAllClose(ys, zs, check_dtypes=True)
 
   @parameterized.named_parameters(
@@ -2566,7 +2566,7 @@ class VmapPmapCollectivesTest(jtu.JaxTestCase):
 
     verify_ref()
 
-    shape = (jax.device_count(),) * 5
+    shape = (openarchx.device_count(),) * 5
     x = jnp.arange(math.prod(shape)).reshape(shape)
     self.assertAllClose(pmap(vmap(f, in_axes=vmap_axis), axis_name='i')(x),
                         reference(x, split_axis, concat_axis, vmap_axis))
@@ -2579,7 +2579,7 @@ class VmapPmapCollectivesTest(jtu.JaxTestCase):
     def f(x):
       return lax.all_to_all(x, 'i', split_axis=split_axis, concat_axis=concat_axis)
 
-    shape = (jax.device_count(),) * 4
+    shape = (openarchx.device_count(),) * 4
     x = jnp.arange(math.prod(shape)).reshape(shape)
     self.assertAllClose(pmap(f, axis_name='i')(x),
                         vmap(f, axis_name='i')(x))
@@ -2591,7 +2591,7 @@ class VmapPmapCollectivesTest(jtu.JaxTestCase):
       in it.product([('i', 'j'), ('j', 'i')], range(3), range(3)))
   @unittest.skip("multi-axis all_to_all broken after #4835")  # TODO(mattjj,apaszke)
   def testAllToAllMultipleAxesVsVmap(self, axes, split_axis, concat_axis):
-    if jax.device_count() < 4:
+    if openarchx.device_count() < 4:
       raise SkipTest("test requires at least four devices")
 
     def f(x):
@@ -2610,17 +2610,17 @@ class VmapPmapCollectivesTest(jtu.JaxTestCase):
     def f(map1, map2):
       return map1(map2(partial(prim, axis_name='i')), axis_name='i')
 
-    if jax.device_count() < 4:
+    if openarchx.device_count() < 4:
       raise SkipTest("test requires at least four devices")
     x = jnp.ones((2, 2, 2, 64))
-    self.assertAllClose(f(jax.vmap, jax.pmap)(x), f(jax.pmap, jax.vmap)(x))
+    self.assertAllClose(f(openarchx.vmap, openarchx.pmap)(x), f(openarchx.pmap, openarchx.vmap)(x))
 
   @parameterized.named_parameters(it.chain.from_iterable([
     ('AllGather' + ('Tiled' if tiled else ''), lax.all_gather, tiled),
     ('ReduceScatter' + ('Tiled' if tiled else ''), lax.psum_scatter, tiled),
   ] for tiled in (False, True)))
   def testVsVmap(self, prim, tiled):
-    if jax.device_count() < 4:
+    if openarchx.device_count() < 4:
       raise SkipTest("test requires at least four devices")
     shape = (4, 4, 8)
     x = jnp.arange(math.prod(shape)).reshape(shape)
@@ -2633,19 +2633,19 @@ class PmapWithDevicesTest(jtu.JaxTestCase):
 
   def testAllDevices(self):
     f = pmap(lambda x: x - lax.psum(x, 'i'), axis_name='i',
-             devices=jax.devices())
-    shape = (jax.device_count(), 4)
+             devices=openarchx.devices())
+    shape = (openarchx.device_count(), 4)
     x = np.arange(math.prod(shape), dtype=np.float32).reshape(shape)
     expected = x - np.sum(x, 0)
     ans = f(x)
     self.assertAllClose(ans, expected)
 
   def testOneDevice(self):
-    if jax.device_count() == 1:
+    if openarchx.device_count() == 1:
       raise SkipTest("this test requires multiple devices")
 
-    d0 = jax.devices()[0]
-    d1 = jax.devices()[1]
+    d0 = openarchx.devices()[0]
+    d1 = openarchx.devices()[1]
     f = lambda x: jnp.dot(x, x.T)
     f0 = pmap(f, devices=[d0])
     f1 = pmap(f, devices=[d1])
@@ -2658,20 +2658,20 @@ class PmapWithDevicesTest(jtu.JaxTestCase):
 
   def testNoDevicesError(self):
     f = pmap(lambda x: x - lax.psum(x, 'i'), axis_name='i', devices=[])
-    shape = (jax.device_count(), 4)
+    shape = (openarchx.device_count(), 4)
     x = np.arange(math.prod(shape), dtype=np.float32).reshape(shape)
     with self.assertRaisesRegex(
         ValueError, "'devices' argument to pmap must be non-empty, or None."):
       f(x)
 
   def testBadAxisSizeError(self):
-    if jax.device_count() == 1:
+    if openarchx.device_count() == 1:
       raise SkipTest("this test requires multiple devices")
     if config.pmap_shmap_merge.value:
       raise SkipTest("jit(shmap) does not raise error.")
 
     f = pmap(lambda x: lax.psum(x, 'i'), axis_name='i',
-             devices=jax.devices())
+             devices=openarchx.devices())
     with self.assertRaisesRegex(
         ValueError, r"Leading axis size of input to pmapped function must "
         r"equal the number of local devices passed to pmap. Got axis_size=1, "
@@ -2682,7 +2682,7 @@ class PmapWithDevicesTest(jtu.JaxTestCase):
         ValueError, r"Leading axis size of input to pmapped function must "
         r"equal the number of local devices passed to pmap. Got axis_size=\d, "
         r"num_local_devices=\d."):
-      f(jnp.ones(jax.device_count() + 1))
+      f(jnp.ones(openarchx.device_count() + 1))
 
   def testBadAxisSizeErrorNested(self):
     if config.disable_jit.value:
@@ -2692,7 +2692,7 @@ class PmapWithDevicesTest(jtu.JaxTestCase):
     f = pmap(pmap(lambda x: lax.psum(x, ('i', 'j')),
                   axis_name='j'),
              axis_name='i',
-             devices=[jax.local_devices()[0]])
+             devices=[openarchx.local_devices()[0]])
     with self.assertRaisesRegex(
         ValueError,
         r"pmapped function requires 4 local devices to run due to nested "
@@ -2700,7 +2700,7 @@ class PmapWithDevicesTest(jtu.JaxTestCase):
       f(jnp.ones((1, 4)))
 
   def testNestedPmaps(self):
-    if jax.device_count() % 2 != 0:
+    if openarchx.device_count() % 2 != 0:
       raise SkipTest
     if config.disable_jit.value:
       raise SkipTest("disable_jit requires num devices to equal axis size")
@@ -2708,20 +2708,20 @@ class PmapWithDevicesTest(jtu.JaxTestCase):
       raise SkipTest("Ignore nested pmap when `pmap_shmap_merge=True`.")
 
     # Devices specified in outer pmap are OK
-    @partial(pmap, axis_name='i', devices=jax.devices())
+    @partial(pmap, axis_name='i', devices=openarchx.devices())
     def foo(x):
       @partial(pmap, axis_name='j')
       def bar(y):
         return lax.psum(y, 'j')
       return bar(x)
 
-    x = jnp.ones((jax.device_count() // 2, 2))
+    x = jnp.ones((openarchx.device_count() // 2, 2))
     ans = foo(x)
     expected = x * 2
     self.assertAllClose(ans, expected)
 
   def testNestedPmapsBools(self):
-    if jax.device_count() % 2 != 0:
+    if openarchx.device_count() % 2 != 0:
       raise SkipTest
     if config.disable_jit.value:
       raise SkipTest("disable_jit requires num devices to equal axis size")
@@ -2729,16 +2729,16 @@ class PmapWithDevicesTest(jtu.JaxTestCase):
       raise SkipTest("Ignore nested pmap when `pmap_shmap_merge=True`.")
 
     # Devices specified in outer pmap are OK
-    @partial(pmap, axis_name='i', devices=jax.devices())
+    @partial(pmap, axis_name='i', devices=openarchx.devices())
     def foo(x):
       @partial(pmap, axis_name='j')
       def bar(y):
         return jnp.logical_not(y)
       return bar(x)
 
-    x = jnp.ones((jax.device_count() // 2, 2), jnp.bool_)
+    x = jnp.ones((openarchx.device_count() // 2, 2), jnp.bool_)
     ans = foo(x)
-    expected = jnp.zeros((jax.device_count() // 2, 2), jnp.bool_)
+    expected = jnp.zeros((openarchx.device_count() // 2, 2), jnp.bool_)
     self.assertAllClose(ans, expected)
 
   def testNestedPmapsError(self):
@@ -2747,7 +2747,7 @@ class PmapWithDevicesTest(jtu.JaxTestCase):
     # Devices specified in inner pmap not OK
     @partial(pmap, axis_name='i')
     def foo(x):
-      @partial(pmap, axis_name='j', devices=jax.devices())
+      @partial(pmap, axis_name='j', devices=openarchx.devices())
       def bar(y):
         return lax.psum(y, 'j')
       return bar(x)
@@ -2755,17 +2755,17 @@ class PmapWithDevicesTest(jtu.JaxTestCase):
     with self.assertRaisesRegex(
         ValueError,
         "Nested pmap with explicit devices argument."):
-      foo(jnp.ones((jax.device_count(), 1)))
+      foo(jnp.ones((openarchx.device_count(), 1)))
 
   def testJitInPmap(self):
-    @partial(pmap, axis_name='i', devices=jax.devices())
+    @partial(pmap, axis_name='i', devices=openarchx.devices())
     def foo(x):
       @jit
       def bar(y):
         return y + 1
       return lax.psum(bar(x), 'i')
 
-    ndevices = jax.device_count()
+    ndevices = openarchx.device_count()
     ans = foo(jnp.ones((ndevices, 1)))
     expected = np.ones((ndevices, 1), dtype=jnp.float_) * ndevices * 2
     self.assertAllClose(ans, expected)
@@ -2774,22 +2774,22 @@ class PmapWithDevicesTest(jtu.JaxTestCase):
   def testPmapInJit(self):
     @jit
     def foo(x):
-      @partial(pmap, axis_name='i', devices=jax.devices())
+      @partial(pmap, axis_name='i', devices=openarchx.devices())
       def bar(y):
         return lax.psum(y, 'i')
       return bar(x)
 
-    ndevices = jax.device_count()
+    ndevices = openarchx.device_count()
     ans = foo(jnp.ones((ndevices, 1)))
     expected = np.ones((ndevices, 1), dtype=jnp.float_) * ndevices
     self.assertAllClose(ans, expected)
 
   def testGradBasic(self):
-    @partial(pmap, axis_name='i', devices=jax.devices())
+    @partial(pmap, axis_name='i', devices=openarchx.devices())
     def f(x):
       return jnp.sin(x)
 
-    shape = (jax.device_count(), 4)
+    shape = (openarchx.device_count(), 4)
     x = np.arange(math.prod(shape), dtype=np.float32).reshape(shape)
 
     ans = grad(lambda x: jnp.sum(jnp.sin(x)))(x)
@@ -2800,7 +2800,7 @@ class PmapWithDevicesTest(jtu.JaxTestCase):
     @partial(pmap, axis_name='i', static_broadcasted_argnums=1)
     def f(x, y):
       return jnp.sin(x + y())
-    shape = (jax.device_count(), 4)
+    shape = (openarchx.device_count(), 4)
     x = np.arange(math.prod(shape), dtype=np.float32).reshape(shape)
     y = lambda: 3.
 
@@ -2812,9 +2812,9 @@ class PmapWithDevicesTest(jtu.JaxTestCase):
     @partial(pmap, in_axes=(1, 2))
     def f(x, y):
       return jnp.sin(x + y)
-    xshape = (2, jax.device_count(), 4)
+    xshape = (2, openarchx.device_count(), 4)
     x = np.arange(math.prod(xshape)).reshape(xshape)
-    yshape = (2, 4, jax.device_count())
+    yshape = (2, 4, openarchx.device_count())
     y = np.arange(math.prod(yshape)).reshape(yshape)
 
     self.assertAllClose(f(x, y),
@@ -2825,26 +2825,26 @@ class PmapWithDevicesTest(jtu.JaxTestCase):
       return jnp.sin(x + y + z)
     fp = pmap(f, in_axes=(1, 2, None))
     fv = vmap(f, in_axes=(1, 2, None))
-    xshape = (5, jax.device_count(), 7)
+    xshape = (5, openarchx.device_count(), 7)
     x = np.arange(math.prod(xshape), dtype=np.float32).reshape(xshape)
-    yshape = (5, 7, jax.device_count())
+    yshape = (5, 7, openarchx.device_count())
     y = np.arange(math.prod(yshape), dtype=np.float32).reshape(yshape)
     zshape = (5, 7)
     z = np.arange(math.prod(zshape), dtype=np.float32).reshape(zshape)
 
-    dx, dy, dz = jax.grad(lambda args: fp(*args).sum())((x, y, z))
+    dx, dy, dz = openarchx.grad(lambda args: fp(*args).sum())((x, y, z))
     assert dx.shape == xshape
     assert dy.shape == yshape
     assert dz.shape == zshape
 
-    self.assertAllClose(jax.grad(lambda args: fp(*args).sum())((x, y, z)),
-                        jax.grad(lambda args: fv(*args).sum())((x, y, z)))
+    self.assertAllClose(openarchx.grad(lambda args: fp(*args).sum())((x, y, z)),
+                        openarchx.grad(lambda args: fv(*args).sum())((x, y, z)))
 
   def testPmapOutAxesBasic(self):
     @partial(pmap, in_axes=(1, None), out_axes=(2, None))
     def f(x, y):
       return jnp.sin(x + y), y * 2
-    xshape = (2, jax.device_count(), 4)
+    xshape = (2, openarchx.device_count(), 4)
     x = np.arange(math.prod(xshape)).reshape(xshape)
     yshape = (2, 4)
     y = np.arange(math.prod(yshape)).reshape(yshape)
@@ -2857,9 +2857,9 @@ class PmapWithDevicesTest(jtu.JaxTestCase):
     @partial(pmap, out_axes={'a': 0})
     def f(x):
       return {'a': x}
-    device_count = jax.device_count()
+    device_count = openarchx.device_count()
     x = jnp.arange(device_count)
-    jax.tree.map(self.assertAllClose, f(x), {'a': x})
+    openarchx.tree.map(self.assertAllClose, f(x), {'a': x})
 
   @jtu.sample_product(
     in_axes=all_bdims((3, 4), (3, 1), (1, 4), pmap=True),
@@ -2869,7 +2869,7 @@ class PmapWithDevicesTest(jtu.JaxTestCase):
     def f(x, y, z):
       return jnp.sin(x + y) * z
 
-    pmapped_size = jax.device_count()
+    pmapped_size = openarchx.device_count()
     mapped_shapes = [(3, 4), (3, 1), (1, 4)]
     arg_shapes = map(partial(add_bdim, pmapped_size), in_axes, mapped_shapes)
     rng = jtu.rand_default(self.rng())
@@ -2889,10 +2889,10 @@ class PmapWithDevicesTest(jtu.JaxTestCase):
 
     xshape = (5, 7)
     x = np.arange(math.prod(xshape), dtype=np.float32).reshape(xshape)
-    yshape = (5, jax.device_count(), 7)
+    yshape = (5, openarchx.device_count(), 7)
     y = np.arange(math.prod(yshape), dtype=np.float32).reshape(yshape)
-    self.assertAllClose(jax.grad(mk_case(pmap))(x, y),
-                        jax.grad(mk_case(vmap))(x, y))
+    self.assertAllClose(openarchx.grad(mk_case(pmap))(x, y),
+                        openarchx.grad(mk_case(vmap))(x, y))
 
 
 @jtu.pytest_mark_if_available('multiaccelerator')
@@ -2902,12 +2902,12 @@ class ArrayTest(jtu.JaxTestCase):
     if config.pmap_shmap_merge.value:
       # NOTE(dsuo): This passes when not CPU, but fails for all platforms under
       # disable_jit=True.
-      raise SkipTest('TODO(dsuo): See https://github.com/jax-ml/jax/issues/31911')
+      raise SkipTest('TODO(dsuo): See https://github.com/openarchx-ml/openarchx/issues/31911')
     # NOTE(skye): I picked these values to be big enough to cause interesting
     # execution overlap, but small enough to not use too much memory. YMMV.
     shape = (8, 4000, 1000)
 
-    if jax.device_count() < shape[0]:
+    if openarchx.device_count() < shape[0]:
       raise SkipTest(f"requires {shape[0]} devices")
 
     x = jnp.arange(math.prod(shape)).reshape(shape)
@@ -2933,7 +2933,7 @@ class ArrayTest(jtu.JaxTestCase):
   def testNoCopyIndexing1D(self):
     shape = (8, 4)
 
-    if jax.device_count() < shape[0]:
+    if openarchx.device_count() < shape[0]:
       raise SkipTest(f"requires {shape[0]} devices")
 
     x = jnp.arange(math.prod(shape)).reshape(shape)
@@ -2946,15 +2946,15 @@ class ArrayTest(jtu.JaxTestCase):
 
   @jtu.ignore_warning(category=DeprecationWarning)
   def test_device_put_sharded(self):
-    devices = jax.local_devices()
+    devices = openarchx.local_devices()
     n_devices = len(devices)
     x = [np.arange(i, i + 4) for i in range(n_devices)]
-    y = jax.device_put_sharded(x, devices)
+    y = openarchx.device_put_sharded(x, devices)
     self.assertIsInstance(y, array.ArrayImpl)
     if config.pmap_shmap_merge.value:
-      self.assertIsInstance(y.sharding, jax.NamedSharding)
+      self.assertIsInstance(y.sharding, openarchx.NamedSharding)
     else:
-      self.assertIsInstance(y.sharding, jax.sharding.PmapSharding)
+      self.assertIsInstance(y.sharding, openarchx.sharding.PmapSharding)
     for s in y.addressable_shards:
       self.assertArraysEqual(s.data, y[s.index])
       self.assertEqual(s.replica_id, 0)
@@ -2965,10 +2965,10 @@ class ArrayTest(jtu.JaxTestCase):
 
   @jtu.ignore_warning(category=DeprecationWarning)
   def test_device_put_sharded_pytree(self):
-    devices = jax.local_devices()
+    devices = openarchx.local_devices()
     n_devices = len(devices)
     x = [(i, np.arange(i, i + 4)) for i in range(n_devices)]
-    y1, y2 = jax.device_put_sharded(x, devices)
+    y1, y2 = openarchx.device_put_sharded(x, devices)
 
     self.assertIsInstance(y1, array.ArrayImpl)
     self.assertArraysEqual(y1, jnp.array([a for a, _ in x]))
@@ -2982,9 +2982,9 @@ class ArrayTest(jtu.JaxTestCase):
 
   @jtu.ignore_warning(category=DeprecationWarning)
   def test_device_put_replicated(self):
-    devices = jax.local_devices()
+    devices = openarchx.local_devices()
     x = np.arange(1, 5)
-    y = jax.device_put_replicated(x, devices)
+    y = openarchx.device_put_replicated(x, devices)
 
     self.assertIsInstance(y, array.ArrayImpl)
     buffers = getattr(y, '_arrays')
@@ -2994,9 +2994,9 @@ class ArrayTest(jtu.JaxTestCase):
 
   @jtu.ignore_warning(category=DeprecationWarning)
   def test_device_put_replicated_pytree(self):
-    devices = jax.local_devices()
+    devices = openarchx.local_devices()
     xs = {'a': np.arange(1, 5), 'b': np.arange(3)}
-    ys = jax.device_put_replicated(xs, devices)
+    ys = openarchx.device_put_replicated(xs, devices)
     self.assertIsInstance(ys, dict)
     y1, y2 = ys['a'], ys['b']
 
@@ -3014,12 +3014,12 @@ class ArrayTest(jtu.JaxTestCase):
 
   @jtu.ignore_warning(category=DeprecationWarning)
   def test_repr(self):
-    x = jax.device_put_replicated(1, jax.devices())
+    x = openarchx.device_put_replicated(1, openarchx.devices())
     self.assertStartsWith(repr(x), 'Array')
 
   @jtu.ignore_warning(category=DeprecationWarning)
   def test_delete_is_idempotent(self):
-    x = jax.device_put_replicated(1, jax.devices())
+    x = openarchx.device_put_replicated(1, openarchx.devices())
     x.delete()
     x.delete()
 
@@ -3163,7 +3163,7 @@ class ShardArgsTest(jtu.JaxTestCase):
     return x
 
   def device_array(x):
-    return jax.device_put(x)
+    return openarchx.device_put(x)
 
   # TODO(skye): add coverage for Arrays
 
@@ -3197,11 +3197,11 @@ class ShardArgsTest(jtu.JaxTestCase):
   def testShardArgs(self, shape, spec, make_arg):
     indices = sharding_specs.spec_to_indices(shape, spec)
     nshards = len(indices)
-    if jax.device_count() < nshards:
+    if openarchx.device_count() < nshards:
       raise SkipTest
     x = np.arange(math.prod(shape)).reshape(shape)
     arg = make_arg(x)
-    sharding = jax.sharding.PmapSharding(jax.devices()[:nshards], spec)
+    sharding = openarchx.sharding.PmapSharding(openarchx.devices()[:nshards], spec)
     results = pxla.shard_args([sharding], [None],
                               [xc.ArrayCopySemantics.REUSE_INPUT], [arg])
     self.assertEqual(len(results), 1)
@@ -3219,10 +3219,10 @@ class ArrayPmapTest(jtu.JaxTestCase):
 
   @jtu.ignore_warning(category=DeprecationWarning)
   def test_pmap_input_array_output_array(self):
-    input_shape = (jax.device_count(), 2)
+    input_shape = (openarchx.device_count(), 2)
     input_array, input_data = create_input_array_for_pmap(input_shape)
 
-    f = jax.pmap(lambda x, y: x * y)
+    f = openarchx.pmap(lambda x, y: x * y)
     out = f(input_array, input_array)
 
     expected = input_data * input_data
@@ -3234,7 +3234,7 @@ class ArrayPmapTest(jtu.JaxTestCase):
 
   @jtu.ignore_warning(category=DeprecationWarning)
   def test_pmap_double_input_array_output_array(self):
-    input_shape = (jax.device_count(), 2)
+    input_shape = (openarchx.device_count(), 2)
     input_array, input_data = create_input_array_for_pmap(input_shape)
 
     def f(x, y):
@@ -3242,7 +3242,7 @@ class ArrayPmapTest(jtu.JaxTestCase):
       assert y.shape == (2,)
       return x, y
 
-    f = jax.pmap(f)
+    f = openarchx.pmap(f)
     out1, out2 = f(input_array, input_array)
 
     self.assertIsInstance(out1, array.ArrayImpl)
@@ -3255,7 +3255,7 @@ class ArrayPmapTest(jtu.JaxTestCase):
 
   @jtu.ignore_warning(category=DeprecationWarning)
   def test_pmap_array_in_axes_out_axes(self):
-    dc = jax.device_count()
+    dc = openarchx.device_count()
     input_shape = (dc, 2)
     a1, input_data = create_input_array_for_pmap(input_shape, in_axes=0)
     a2, _ = create_input_array_for_pmap(input_shape, in_axes=None,
@@ -3266,7 +3266,7 @@ class ArrayPmapTest(jtu.JaxTestCase):
       assert y.shape == input_shape
       return x, y
 
-    f = jax.pmap(f, in_axes=(0, None), out_axes=(None, 0))
+    f = openarchx.pmap(f, in_axes=(0, None), out_axes=(None, 0))
     out1, out2 = f(a1, a2)
 
     self.assertIsInstance(out1, array.ArrayImpl)
@@ -3282,24 +3282,24 @@ class ArrayPmapTest(jtu.JaxTestCase):
 
   @jtu.ignore_warning(category=DeprecationWarning)
   def test_pmap_array_sharding_mismatch(self):
-    input_shape = (jax.device_count(), 2)
+    input_shape = (openarchx.device_count(), 2)
     a1, inp_data = create_input_array_for_pmap(input_shape, in_axes=None,
                                         sharded_dim_size=input_shape[0])
 
-    f = jax.pmap(lambda x: x, in_axes=0, out_axes=0)
+    f = openarchx.pmap(lambda x: x, in_axes=0, out_axes=0)
     out_array = f(a1)
 
     self.assertArraysEqual(out_array, inp_data)
 
   @jtu.ignore_warning(category=DeprecationWarning)
   def test_pmap_array_devices_mismatch(self):
-    if jax.device_count() <= 1:
+    if openarchx.device_count() <= 1:
       raise unittest.SkipTest('Skipping because this test needs more than '
                               '1 device.')
-    input_shape = (jax.device_count(), 2)
+    input_shape = (openarchx.device_count(), 2)
     a1, inp_data = create_input_array_for_pmap(input_shape)
 
-    f = jax.pmap(lambda x: x, devices=jax.devices()[::-1])
+    f = openarchx.pmap(lambda x: x, devices=openarchx.devices()[::-1])
     out_array = f(a1)
 
     self.assertArraysEqual(out_array, inp_data)
@@ -3308,19 +3308,19 @@ class ArrayPmapTest(jtu.JaxTestCase):
   def test_amap(self):
     # Copied from an example mattjj@ posted in a chat thread.
 
-    if jax.device_count() < 2:
+    if openarchx.device_count() < 2:
       self.skipTest('Test requires >= 2 devices.')
 
     def amap(f, xs):
-      ys = [f(jax.device_put(x, list(x.devices())[0])) for x in xs]
-      return jax.device_put_sharded(ys, jax.local_devices()[:2])
+      ys = [f(openarchx.device_put(x, list(x.devices())[0])) for x in xs]
+      return openarchx.device_put_sharded(ys, openarchx.local_devices()[:2])
 
     # leading axis is batch dim (i.e. mapped/parallel dim), of size 2
     x = jnp.array([[1., 0., 0.],
                    [0., 2., 3.]])
 
     # first pmapped computation
-    y = jax.pmap(jnp.sin)(x)
+    y = openarchx.pmap(jnp.sin)(x)
 
     def dynamic_shape_function(y):
       nonzero_idx = y != 0
@@ -3329,7 +3329,7 @@ class ArrayPmapTest(jtu.JaxTestCase):
     z = amap(dynamic_shape_function, y)
 
     # second pmapped computation
-    w = jax.pmap(jnp.cos)(z)
+    w = openarchx.pmap(jnp.cos)(z)
 
     self.assertArraysEqual(w, jnp.cos(jnp.sin(x) ** 2))
 
@@ -3337,7 +3337,7 @@ class ArrayPmapTest(jtu.JaxTestCase):
   def test_same_out_sharding_id(self):
     if config.disable_jit.value:
       self.skipTest('Skip this under eager pmap mode.')
-    shape = (jax.device_count(), 2)
+    shape = (openarchx.device_count(), 2)
     arr, inp_data = create_input_array_for_pmap(shape)
 
     f = pmap(lambda x: x)
@@ -3372,41 +3372,41 @@ class ArrayPmapTest(jtu.JaxTestCase):
                             o_copy.data.unsafe_buffer_pointer())
 
     if config.pmap_shmap_merge.value:
-      sharding = jax.sharding.NamedSharding(
-          jax.sharding.Mesh(np.array(jax.devices()), 'x'),
-          jax.sharding.PartitionSpec('x'))
-      out = jax.device_put(jnp.ones((jax.device_count(),)), sharding)
+      sharding = openarchx.sharding.NamedSharding(
+          openarchx.sharding.Mesh(np.array(openarchx.devices()), 'x'),
+          openarchx.sharding.PartitionSpec('x'))
+      out = openarchx.device_put(jnp.ones((openarchx.device_count(),)), sharding)
     else:
-      out, _ = create_input_array_for_pmap((jax.device_count(),))
+      out, _ = create_input_array_for_pmap((openarchx.device_count(),))
     out_copy = jnp.copy(out)
     _compare_if_equal(out, out_copy)
 
     if config.pmap_shmap_merge.value:
-      sharding = jax.sharding.NamedSharding(
-          jax.sharding.Mesh(np.array(jax.devices()).reshape(1, -1), ('x', 'y')),
-          jax.sharding.PartitionSpec('x', 'y'))
-      out1 = jax.device_put(jnp.ones((1, jax.device_count())), sharding)
+      sharding = openarchx.sharding.NamedSharding(
+          openarchx.sharding.Mesh(np.array(openarchx.devices()).reshape(1, -1), ('x', 'y')),
+          openarchx.sharding.PartitionSpec('x', 'y'))
+      out1 = openarchx.device_put(jnp.ones((1, openarchx.device_count())), sharding)
     else:
-      out1, _ = create_input_array_for_pmap((1, jax.device_count(),), in_axes=1)
+      out1, _ = create_input_array_for_pmap((1, openarchx.device_count(),), in_axes=1)
     out_copy1 = jnp.copy(out1)
     _compare_if_equal(out1, out_copy1)
 
   @jtu.ignore_warning(category=DeprecationWarning)
   def test_device_put_sharded_transfer_guard(self):
-    inp = jnp.arange(jax.device_count())
-    arr_inp = [jax.device_put(i, d) for i, d in zip(inp, jax.devices())]
+    inp = jnp.arange(openarchx.device_count())
+    arr_inp = [openarchx.device_put(i, d) for i, d in zip(inp, openarchx.devices())]
 
-    with jax.transfer_guard("disallow_explicit"):
-      jax.device_put_sharded(arr_inp, jax.devices())
+    with openarchx.transfer_guard("disallow_explicit"):
+      openarchx.device_put_sharded(arr_inp, openarchx.devices())
 
   def test_jnp_stack(self):
-    @jax.pmap
+    @openarchx.pmap
     def something(x):
       return (x + x).reshape([])
 
-    z = something(np.arange(jax.device_count()))
-    self.assertArraysEqual(jnp.stack([z[i] for i in range(jax.device_count())]),
-                           np.arange(jax.device_count()) * 2)
+    z = something(np.arange(openarchx.device_count()))
+    self.assertArraysEqual(jnp.stack([z[i] for i in range(openarchx.device_count())]),
+                           np.arange(openarchx.device_count()) * 2)
 
 
 class EagerPmapMixin:
@@ -3427,7 +3427,7 @@ class EagerPmapMixin:
 class PythonPmapEagerTest(EagerPmapMixin, PythonPmapTest):
 
   def test_custom_jvp(self):
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def foo(x):
       return jnp.exp(x)
     @foo.defjvp
@@ -3435,14 +3435,14 @@ class PythonPmapEagerTest(EagerPmapMixin, PythonPmapTest):
       (x,), (t,) = xs, ts
       return foo(x), t * 4.
 
-    f = lambda x, t: jax.jvp(foo, (x,), (t,))
+    f = lambda x, t: openarchx.jvp(foo, (x,), (t,))
     x = jnp.arange(
-        jax.local_device_count() * 5, dtype=jnp.dtype('float32')).reshape((
-          jax.local_device_count(), 5))
-    self.assertAllClose(self.pmap(f)(x, x), jax.vmap(f)(x, x))
+        openarchx.local_device_count() * 5, dtype=jnp.dtype('float32')).reshape((
+          openarchx.local_device_count(), 5))
+    self.assertAllClose(self.pmap(f)(x, x), openarchx.vmap(f)(x, x))
 
   def test_custom_vjp(self):
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def foo(x):
       return jnp.exp(x)
 
@@ -3452,9 +3452,9 @@ class PythonPmapEagerTest(EagerPmapMixin, PythonPmapTest):
       return (g * 5.,)
     foo.defvjp(foo_fwd, foo_bwd)
 
-    f = jax.grad(foo)
-    x = jnp.arange(jax.local_device_count(), dtype=jnp.dtype('float32'))
-    self.assertAllClose(self.pmap(f)(x), jax.vmap(f)(x))
+    f = openarchx.grad(foo)
+    x = jnp.arange(openarchx.local_device_count(), dtype=jnp.dtype('float32'))
+    self.assertAllClose(self.pmap(f)(x), openarchx.vmap(f)(x))
 
 
 @jtu.pytest_mark_if_available('multiaccelerator')

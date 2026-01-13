@@ -1,4 +1,4 @@
-# Copyright 2024 The JAX Authors.
+# Copyright 2024 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -15,21 +15,21 @@
 from absl.testing import absltest
 from absl.testing import parameterized
 import functools
-import jax
-from jax import random as jax_random
-from jax._src import test_util as jtu
-from jax._src.pallas.mosaic import random as plrandom
-from jax.experimental import pallas as pl
-from jax._src import shard_map
-from jax.experimental.pallas import tpu as pltpu
-from jax.experimental.pallas.ops.tpu.random import philox  # pylint: disable=unused-import  # noqa: F401
-from jax.experimental.pallas.ops.tpu.random import threefry  # pylint: disable=unused-import  # noqa: F401
-import jax.numpy as jnp
+import openarchx
+from openarchx import random as jax_random
+from openarchx._src import test_util as jtu
+from openarchx._src.pallas.mosaic import random as plrandom
+from openarchx.experimental import pallas as pl
+from openarchx._src import shard_map
+from openarchx.experimental.pallas import tpu as pltpu
+from openarchx.experimental.pallas.ops.tpu.random import philox  # pylint: disable=unused-import  # noqa: F401
+from openarchx.experimental.pallas.ops.tpu.random import threefry  # pylint: disable=unused-import  # noqa: F401
+import openarchx.numpy as jnp
 import numpy as np
 
-P = jax.sharding.PartitionSpec
+P = openarchx.sharding.PartitionSpec
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 
 class PRNGTest(jtu.JaxTestCase):
@@ -40,17 +40,17 @@ class PRNGTest(jtu.JaxTestCase):
     super().setUp()
 
   @parameterized.parameters(True, False)
-  @jax.legacy_prng_key('allow')
+  @openarchx.legacy_prng_key('allow')
   def test_to_pallas_key_under_vmap(self, use_legacy_key: bool):
     if use_legacy_key:
-      key = jax.random.PRNGKey(42)
+      key = openarchx.random.PRNGKey(42)
     else:
-      key = jax.random.key(42, impl="rbg")
-    key = jax.random.split(key, 10)
+      key = openarchx.random.key(42, impl="rbg")
+    key = openarchx.random.split(key, 10)
     batched_key = pltpu.to_pallas_key(key)
-    batched_key_data = jax.random.key_data(batched_key)
-    vmapped_key = jax.vmap(pltpu.to_pallas_key)(key)
-    vmapped_key_data = jax.random.key_data(vmapped_key)
+    batched_key_data = openarchx.random.key_data(batched_key)
+    vmapped_key = openarchx.vmap(pltpu.to_pallas_key)(key)
+    vmapped_key_data = openarchx.random.key_data(vmapped_key)
     np.testing.assert_array_equal(batched_key_data, vmapped_key_data)
 
   def test_pallas_key_raise_not_implemented_outside_of_kernel(self):
@@ -61,7 +61,7 @@ class PRNGTest(jtu.JaxTestCase):
     # TODO(justinfu): Make this error more specific to pallas PRNG usage.
     with self.assertRaisesRegex(NotImplementedError,
                                 "MLIR translation rule .* not found"):
-      jax.random.uniform(
+      openarchx.random.uniform(
           pallas_key, shape=(1,), minval=0.0, maxval=1.0)
 
   def test_seeded_reproducibility(self):
@@ -74,7 +74,7 @@ class PRNGTest(jtu.JaxTestCase):
         o_ref[...] = pltpu.prng_random_bits(o_ref[...].shape)
       return body
 
-    out = jax.ShapeDtypeStruct((8, 128), jnp.int32)
+    out = openarchx.ShapeDtypeStruct((8, 128), jnp.int32)
     result_1a = pl.pallas_call(seeded_body(0), out_shape=out)()
     result_1b = pl.pallas_call(seeded_body(0), out_shape=out)()
     result_2 = pl.pallas_call(seeded_body(1), out_shape=out)()
@@ -97,7 +97,7 @@ class PRNGTest(jtu.JaxTestCase):
       samples = pltpu.prng_random_bits(o_ref[...].shape)
       o_ref[...] = samples
 
-    o_shape = jax.ShapeDtypeStruct(shape, jnp.int32)
+    o_shape = openarchx.ShapeDtypeStruct(shape, jnp.int32)
     result = pl.pallas_call(body, out_shape=o_shape)()
     # Check that random_bits generates (mostly) unique values.
     unique_frac = float(len(jnp.unique(result))) / np.prod(shape)
@@ -110,14 +110,14 @@ class PRNGTest(jtu.JaxTestCase):
       (pltpu.stateful_normal, jnp.float32),
   )
   def test_stateful_sample(self, generator, dtype):
-    # Test stateful RNG using the jax.random API wrappers.
+    # Test stateful RNG using the openarchx.random API wrappers.
     def body(key_ref, o_ref):
       pltpu.prng_seed(key_ref[...])
       o_ref[...] = generator(shape=o_ref[...].shape)
 
     rbg_key = jax_random.key(0, impl="rbg")
     key = pltpu.to_pallas_key(rbg_key)
-    o_shape = jax.ShapeDtypeStruct((8, 128), dtype)
+    o_shape = openarchx.ShapeDtypeStruct((8, 128), dtype)
     result = pl.pallas_call(
         body,
         in_specs=[pl.BlockSpec(memory_space=pltpu.SMEM)],
@@ -133,7 +133,7 @@ class PRNGTest(jtu.JaxTestCase):
       (jax_random.bits, jnp.uint32, None),
   )
   def test_stateless_sample(self, generator, dtype, key_shape):
-    # Test keyed RNG using the jax.random API.
+    # Test keyed RNG using the openarchx.random API.
     def body(key_ref, o_ref):
       if key_shape:
         key_ref = key_ref.at[*((0,) * len(key_shape))]
@@ -145,7 +145,7 @@ class PRNGTest(jtu.JaxTestCase):
     key = pltpu.to_pallas_key(rbg_key)
     if key_shape:
       key = jnp.reshape(key, key_shape)
-    o_shape = jax.ShapeDtypeStruct((8, 128), dtype)
+    o_shape = openarchx.ShapeDtypeStruct((8, 128), dtype)
     result = pl.pallas_call(
         body,
         in_specs=[pl.BlockSpec(memory_space=pltpu.SMEM)],
@@ -161,8 +161,8 @@ class PRNGTest(jtu.JaxTestCase):
       o_ref[0, 1] = x1
     rbg_key = jax_random.key(0, impl="rbg")
     key = pltpu.to_pallas_key(rbg_key)
-    expected_key_data = jax.random.key_data(key)
-    o_shape = jax.ShapeDtypeStruct(expected_key_data.shape,
+    expected_key_data = openarchx.random.key_data(key)
+    o_shape = openarchx.ShapeDtypeStruct(expected_key_data.shape,
                                    expected_key_data.dtype)
     result = pl.pallas_call(
         body,
@@ -180,7 +180,7 @@ class PRNGTest(jtu.JaxTestCase):
             pl.BlockSpec((pl.squeezed,), lambda: (0,), memory_space=pltpu.SMEM)
         ],
         out_specs=pl.BlockSpec((8, 128)),
-        out_shape=jax.ShapeDtypeStruct((8, 128), jnp.float32),
+        out_shape=openarchx.ShapeDtypeStruct((8, 128), jnp.float32),
     )
     def kernel(key_ref, o_ref):
       o_ref[...] = jax_random.uniform(key_ref[...], shape=o_ref.shape)
@@ -204,7 +204,7 @@ class PRNGTest(jtu.JaxTestCase):
 
     rbg_key = jax_random.key(0, impl="rbg")
     key = pltpu.to_pallas_key(rbg_key)
-    o_shape = jax.ShapeDtypeStruct((2, 8, 128), jnp.float32)
+    o_shape = openarchx.ShapeDtypeStruct((2, 8, 128), jnp.float32)
     result = pl.pallas_call(
         body,
         in_specs=[pl.BlockSpec(memory_space=pltpu.SMEM)],
@@ -232,7 +232,7 @@ class PRNGTest(jtu.JaxTestCase):
           )
           pltpu.sync_copy(o_vmem, o_ref)
 
-    @jax.jit
+    @openarchx.jit
     def f(rng_key):
       y = jnp.zeros((8, 128), dtype=jnp.float32)
       _, y = pl.run_state(main)((rng_key, y))
@@ -256,7 +256,7 @@ class BlockInvarianceTest(jtu.JaxTestCase):
       def body(key_ref, o_ref):
         key = key_ref[...]
         samples = pltpu.sample_block(
-            jax.random.uniform,
+            openarchx.random.uniform,
             key,
             block_size=o_ref[...].shape,
             tile_size=(16, 128),
@@ -310,8 +310,8 @@ class ThreefryTest(jtu.JaxTestCase):
       o_ref[...] = generator(key, shape=o_ref[...].shape)
 
     threefry_key = jax_random.key(0, impl="threefry2x32")
-    o_shape = jax.ShapeDtypeStruct(shape, dtype)
-    with jax.threefry_partitionable(True):
+    o_shape = openarchx.ShapeDtypeStruct(shape, dtype)
+    with openarchx.threefry_partitionable(True):
       result = pl.pallas_call(
           body,
           in_specs=[pl.BlockSpec(memory_space=pltpu.VMEM)],
@@ -328,7 +328,7 @@ class ThreefryTest(jtu.JaxTestCase):
       ((),),  # 0D
   )
   def test_threefry_kernel_matches_jax_threefry(self, shape):
-    with jax.threefry_partitionable(True):
+    with openarchx.threefry_partitionable(True):
       key_jax = jax_random.key(0, impl="threefry2x32")
       jax_gen = jax_random.bits(key_jax, shape=shape)
       key_pl = jax_random.key(0, impl="pallas_threefry2x32")
@@ -342,24 +342,24 @@ class ThreefryTest(jtu.JaxTestCase):
       ((331,),),  # 1D
   )
   def test_threefry_kernel_matches_jax_threefry_sharded(self, shape):
-    if jax.device_count() < 2:
+    if openarchx.device_count() < 2:
       self.skipTest("Need at least 2 devices")
-    num_devices = jax.device_count()
+    num_devices = openarchx.device_count()
     partition = P("x")
-    mesh = jax.make_mesh(
+    mesh = openarchx.make_mesh(
         (num_devices,),
         ("x",),
-        axis_types=(jax.sharding.AxisType.Auto,),
+        axis_types=(openarchx.sharding.AxisType.Auto,),
     )
-    sharding = jax.sharding.NamedSharding(mesh, partition)
+    sharding = openarchx.sharding.NamedSharding(mesh, partition)
 
-    with jax.threefry_partitionable(True):
+    with openarchx.threefry_partitionable(True):
       key_jax = jax_random.split(
           jax_random.key(0, impl="threefry2x32"), num_devices)
       key_pallas = jax_random.split(
           jax_random.key(0, impl="pallas_threefry2x32"), num_devices)
-      key_jax = jax.device_put(key_jax, sharding)
-      key_pallas = jax.device_put(key_pallas, sharding)
+      key_jax = openarchx.device_put(key_jax, sharding)
+      key_pallas = openarchx.device_put(key_pallas, sharding)
       generate = shard_map.shard_map(
           lambda x: jax_random.bits(x[0], shape=shape),
           mesh=mesh,
@@ -388,7 +388,7 @@ class PhiloxTest(jtu.JaxTestCase):
     x = jnp.uint32(x)
     y = jnp.uint32(y)
     hi, lo = philox.mul32_hi_lo(x, y)
-    with jax.enable_x64():
+    with openarchx.enable_x64():
       result = (hi.astype(jnp.uint64) << 32) + lo.astype(jnp.uint64)
       ref = x.astype(jnp.uint64) * y.astype(jnp.uint64)
       self.assertEqual(result, ref)
@@ -411,9 +411,9 @@ class PhiloxTest(jtu.JaxTestCase):
   def test_split(self):
     key = jax_random.key(0, impl="pallas_philox4x32")
     key1, key2 = jax_random.split(key)
-    key_data = jax.random.key_data(key)
-    key1_data = jax.random.key_data(key1)
-    key2_data = jax.random.key_data(key2)
+    key_data = openarchx.random.key_data(key)
+    key1_data = openarchx.random.key_data(key1)
+    key2_data = openarchx.random.key_data(key2)
     # Assert all keys are different.
     with self.assertRaises(AssertionError):
       np.testing.assert_array_equal(key_data, key1_data)
@@ -426,9 +426,9 @@ class PhiloxTest(jtu.JaxTestCase):
     key = jax_random.key(0, impl="pallas_philox4x32")
     new_key_1 = jax_random.fold_in(key, 1)
     new_key_2 = jax_random.fold_in(key, 2)
-    key_data = jax.random.key_data(key)
-    key1_data = jax.random.key_data(new_key_1)
-    key2_data = jax.random.key_data(new_key_2)
+    key_data = openarchx.random.key_data(key)
+    key1_data = openarchx.random.key_data(new_key_1)
+    key2_data = openarchx.random.key_data(new_key_2)
     # Assert all keys are different.
     with self.assertRaises(AssertionError):
       np.testing.assert_array_equal(key_data, key1_data)

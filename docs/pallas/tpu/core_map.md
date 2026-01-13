@@ -2,17 +2,17 @@
 
 In this guide, we explore using `pl.core_map` to write Pallas kernels. Compared with `pallas_call`, `core_map` offers a few key characteristics:
 
-* **Per-core level programming**: You write code for an TPU/GPU core, not for a JAX device. This gives you full control over what runs on every core, or how cores communicate and distribute work among one another.
+* **Per-core level programming**: You write code for an TPU/GPU core, not for a OPENARCHX device. This gives you full control over what runs on every core, or how cores communicate and distribute work among one another.
 
 * **Collectives**: `core_map` explicitly models physical cores, so inter-core communication can be expressed safely.
 
 * **Platform generic**: `core_map` programming model works for TPU (TensorCore and SparseCore) and GPU with minimal boilerplate changes.
 
-This guide focuses on TPU. For how to use `core_map` on GPU to achieve higher thread flexibility, check out our [Pallas GPU `core_map` tutorial](https://docs.jax.dev/en/latest/pallas/gpu/reference.html#using-core-map).
+This guide focuses on TPU. For how to use `core_map` on GPU to achieve higher thread flexibility, check out our [Pallas GPU `core_map` tutorial](https://docs.openarchx.dev/en/latest/pallas/gpu/reference.html#using-core-map).
 
 ## Environment setup
 
-Modern accelerators often have multiple cores under a device. For recent TPU chips (v4, v5p), every JAX device may contains 2 TensorCores (aka. a [Megacore](https://cloud.google.com/tpu/docs/system-architecture-tpu-vm#chips)). Some TPUs (v5p, v6e, 7x) also contain [SparseCores](https://openxla.org/xla/sparsecore#specifications_at_a_glance), each of which consists of many subcores.
+Modern accelerators often have multiple cores under a device. For recent TPU chips (v4, v5p), every OPENARCHX device may contains 2 TensorCores (aka. a [Megacore](https://cloud.google.com/tpu/docs/system-architecture-tpu-vm#chips)). Some TPUs (v5p, v6e, 7x) also contain [SparseCores](https://openxla.org/xla/sparsecore#specifications_at_a_glance), each of which consists of many subcores.
 
 This guide was written on a v5p chip, which contains 4 devices (2 TensorCores each) and 4 SparseCores, each with 16 subcores.
 
@@ -20,16 +20,16 @@ This guide was written on a v5p chip, which contains 4 devices (2 TensorCores ea
 ```python
 from functools import partial
 
-import jax
-from jax.sharding import NamedSharding
-from jax.experimental import pallas as pl
-from jax.experimental.pallas import tpu as pltpu
-from jax.experimental.pallas import tpu_sc as plsc
-import jax.numpy as jnp
+import openarchx
+from openarchx.sharding import NamedSharding
+from openarchx.experimental import pallas as pl
+from openarchx.experimental.pallas import tpu as pltpu
+from openarchx.experimental.pallas import tpu_sc as plsc
+import openarchx.numpy as jnp
 import numpy as np
 
 
-num_devices = jax.local_device_count()
+num_devices = openarchx.local_device_count()
 assert num_devices > 1, "Please run this notebook with more than one device."
 
 tpu_info = pltpu.get_tpu_info()  # This notebook only runs on TPU.
@@ -44,10 +44,10 @@ In addition to the typical TPU device mesh, you need to make a mesh of cores. Co
 
 ```python
 # Mesh of devices
-mesh = jax.make_mesh((jax.device_count(),), ('device',))
+mesh = openarchx.make_mesh((openarchx.device_count(),), ('device',))
 print(mesh)
 
-# Mesh of cores, within a JAX device
+# Mesh of cores, within a OPENARCHX device
 tc_mesh = pltpu.create_tensorcore_mesh('core')
 print(tc_mesh)
 
@@ -63,7 +63,7 @@ print(f"There are {num_devices} devices, and {num_cores} cores each.")
 
 ## A simple per-core kernel
 
-`pl.core_map` allows you to write per-core local code, just as `jax.shard_map` allows you to write per-device code.
+`pl.core_map` allows you to write per-core local code, just as `openarchx.shard_map` allows you to write per-device code.
 
 In the example kernel below, each core has its own VMEM and semaphore allocations. As with normal kernel, you can initiate copies between HBM and VMEM refs using `pltpu.async_copy`.
 
@@ -80,8 +80,8 @@ Once the cores are synchronized, use `pltpu.make_async_remote_copy` to send data
 def swap_cores_kernel(in_hbm, out_hbm,
                       in_vmem, scratch_vmem, out_vmem,
                       sem, send_sem, recv_sem):
-  core_index = jax.lax.axis_index('core')
-  num_cores = jax.lax.axis_size('core')
+  core_index = openarchx.lax.axis_index('core')
+  num_cores = openarchx.lax.axis_size('core')
   slc_size = in_hbm.shape[-1] // num_cores
   slc = pl.ds(core_index * slc_size, slc_size)
 
@@ -112,7 +112,7 @@ def swap_cores_kernel(in_hbm, out_hbm,
 
 Once you have the local kernel:
 
- * Start your top-level JAX code with HBM refs, and allocate output refs if needed.
+ * Start your top-level OPENARCHX code with HBM refs, and allocate output refs if needed.
 
  * Use `pl.core_map`, which takes the TensorCore mesh, to start per-core programming.
 
@@ -124,16 +124,16 @@ Once you have the local kernel:
 ```python
 input_shape = (32, 256)
 local_vmem_shape = (32 // num_devices, 256 // num_cores)
-in_spec = jax.P('device', None)
+in_spec = openarchx.P('device', None)
 sharding = NamedSharding(mesh, in_spec)
 
-@jax.jit
-@partial(jax.shard_map, mesh=mesh, in_specs=in_spec, out_specs=in_spec,
+@openarchx.jit
+@partial(openarchx.shard_map, mesh=mesh, in_specs=in_spec, out_specs=in_spec,
          check_vma=False)
 def swap_cores(x):
   # Get buffers out of the input and output
-  x_hbm_ref = jax.new_ref(x)
-  o_hbm_ref = jax.new_ref(jax.lax.empty(x.shape, x.dtype))
+  x_hbm_ref = openarchx.new_ref(x)
+  o_hbm_ref = openarchx.new_ref(openarchx.lax.empty(x.shape, x.dtype))
 
   @pl.core_map(tc_mesh, compiler_params=pltpu.CompilerParams(collective_id=0))
   def _():
@@ -145,8 +145,8 @@ def swap_cores(x):
   return o_hbm_ref[...]
 
 
-x = jax.random.normal(jax.random.key(0), input_shape, jnp.float32)
-x = jax.device_put(x, sharding)
+x = openarchx.random.normal(openarchx.random.key(0), input_shape, jnp.float32)
+x = openarchx.device_put(x, sharding)
 y = swap_cores(x)
 
 np.testing.assert_array_equal(y[:, 128:], x[:, :128] * 2)
@@ -157,12 +157,12 @@ np.testing.assert_array_equal(y[:, :128], x[:, 128:] * 2)
 
 You can use the `pl.kernel` decorator to wrap boilerplate such as `core_map`, `run_scoped`, and output buffer allocation.
 
-Note that this should run inside any `jax.shard_map` you may have at the top level.
+Note that this should run inside any `openarchx.shard_map` you may have at the top level.
 
 
 ```python
-@jax.jit
-@partial(jax.shard_map, mesh=mesh, in_specs=in_spec, out_specs=in_spec, check_vma=False)
+@openarchx.jit
+@partial(openarchx.shard_map, mesh=mesh, in_specs=in_spec, out_specs=in_spec, check_vma=False)
 def swap_cores(x):
   scratch_shapes = [pltpu.VMEM(local_vmem_shape, x.dtype)] * 3 + [pltpu.SemaphoreType.DMA] * 3
   return pl.kernel(swap_cores_kernel, out_shape=x, mesh=tc_mesh,
@@ -180,7 +180,7 @@ Note that the kernel above only does simple copies and compute, without automati
 
 **Automatically parallelize work amongst cores**
 
-The simple way is to annotate a block axis as `pltpu.PARALLEL`, and Pallas will automatically parallelize work along this axis. Both `pl.pallas_call` and `pltpu.emit_pipeline` supports this, via arguments `core_axis` and `dimension_semantics`. The `pallas_call` example is [in another guide](https://docs.jax.dev/en/latest/pallas/tpu/pipelining.html#tpus-in-megacore-configuration), and the `emit_pipeline` case is shown below.
+The simple way is to annotate a block axis as `pltpu.PARALLEL`, and Pallas will automatically parallelize work along this axis. Both `pl.pallas_call` and `pltpu.emit_pipeline` supports this, via arguments `core_axis` and `dimension_semantics`. The `pallas_call` example is [in another guide](https://docs.openarchx.dev/en/latest/pallas/tpu/pipelining.html#tpus-in-megacore-configuration), and the `emit_pipeline` case is shown below.
 
 When the `PARALLEL` annotation is provided, the corresponding grid dimension will be logically split and executed on separate cores. (The exact semantics of which grid dimensions are executed on which core is guaranteed).
 
@@ -195,7 +195,7 @@ def add_one_body(in_vmem, out_vmem):
   out_vmem[...] = in_vmem[...] + 1
 
 input_shape = (1024, 1024)
-in_spec = jax.P('device', None)
+in_spec = openarchx.P('device', None)
 
 def add_one_kernel(x_hbm_ref, o_hbm_ref):
   in_shape = x_hbm_ref.shape
@@ -213,14 +213,14 @@ def add_one_kernel(x_hbm_ref, o_hbm_ref):
   )(x_hbm_ref, o_hbm_ref)
 
 
-@jax.jit
-@partial(jax.shard_map, mesh=mesh, in_specs=in_spec, out_specs=in_spec, check_vma=False)
+@openarchx.jit
+@partial(openarchx.shard_map, mesh=mesh, in_specs=in_spec, out_specs=in_spec, check_vma=False)
 def add_one(x):
   return pl.kernel(add_one_kernel, out_shape=x, mesh=tc_mesh, scratch_shapes=[])(x)
 
 
-x = jax.random.normal(jax.random.key(0), input_shape, jnp.float32)
-x = jax.device_put(x, NamedSharding(mesh, in_spec))
+x = openarchx.random.normal(openarchx.random.key(0), input_shape, jnp.float32)
+x = openarchx.device_put(x, NamedSharding(mesh, in_spec))
 y = add_one(x)
 
 np.testing.assert_array_equal(y, x + 1)
@@ -228,7 +228,7 @@ np.testing.assert_array_equal(y, x + 1)
 
 ## Scalar prefetch
 
-The code below extends the kernel above but uses [scalar prefetch and dynamic block indexing](https://docs.jax.dev/en/latest/pallas/tpu/sparse.html) to select a specific sub-slice of the input.
+The code below extends the kernel above but uses [scalar prefetch and dynamic block indexing](https://docs.openarchx.dev/en/latest/pallas/tpu/sparse.html) to select a specific sub-slice of the input.
 
 This involves pre-allocating an SMEM buffer (via the `pl.run_scoped` call inside `kernel`) and populating the buffer using a `sync_copy` before the pipeline starts. Close over the dynamic index value inside the `index_map` to use it.
 
@@ -242,7 +242,7 @@ To achieve that, customize your `index_map` to use the core index to work on dif
 
 ```python
 input_shape = (1024, 1024)
-in_spec = jax.P('device', None)
+in_spec = openarchx.P('device', None)
 output_shape = (1024, 512)
 
 def indexed_add_one_kernel(in_refs, out_refs, i_smem_ref):
@@ -250,7 +250,7 @@ def indexed_add_one_kernel(in_refs, out_refs, i_smem_ref):
   in_shape = x_hbm_ref.shape
   pltpu.sync_copy(i_hbm_ref, i_smem_ref)
 
-  core_idx = jax.lax.axis_index('core')
+  core_idx = openarchx.lax.axis_index('core')
   core_slc_size = in_shape[0] // num_cores
   i_map = lambda i: core_idx * core_slc_size // 8 + i  # split work among cores
   j_map = lambda j: i_smem_ref[0] // 128 + j           # use the prefetched offset
@@ -267,18 +267,18 @@ def indexed_add_one_kernel(in_refs, out_refs, i_smem_ref):
   )(x_hbm_ref, o_hbm_ref)
 
 
-@jax.jit
-@partial(jax.shard_map, mesh=mesh,
-         in_specs=(in_spec, jax.P()), out_specs=in_spec, check_vma=False)
+@openarchx.jit
+@partial(openarchx.shard_map, mesh=mesh,
+         in_specs=(in_spec, openarchx.P()), out_specs=in_spec, check_vma=False)
 def indexed_add_one(x, index):
-  out_shape = jax.ShapeDtypeStruct((x.shape[0], x.shape[1] // 2), x.dtype)
+  out_shape = openarchx.ShapeDtypeStruct((x.shape[0], x.shape[1] // 2), x.dtype)
   return pl.kernel(indexed_add_one_kernel,
                    out_shape=out_shape, mesh=tc_mesh,
                    scratch_shapes=[pltpu.SMEM((1,), jnp.int32)])((x, index))
 
 
-xs = jax.random.normal(jax.random.key(0), input_shape, jnp.float32)
-xs = jax.device_put(xs, NamedSharding(mesh, in_spec))
+xs = openarchx.random.normal(openarchx.random.key(0), input_shape, jnp.float32)
+xs = openarchx.device_put(xs, NamedSharding(mesh, in_spec))
 idx = 256
 y = indexed_add_one(xs, jnp.array([idx]))
 
@@ -330,8 +330,8 @@ def sc_add_one_body(in_vmem, out_vmem):
 
 def sc_add_one_kernel(x_hbm_ref, o_hbm_ref):
   in_shape = x_hbm_ref.shape
-  core_idx = jax.lax.axis_index('core')
-  subcore_idx = jax.lax.axis_index("subcore")
+  core_idx = openarchx.lax.axis_index('core')
+  subcore_idx = openarchx.lax.axis_index("subcore")
   cm_idx = core_idx * sc_num_subcores + subcore_idx  # index on the core_map
   slc_size = in_shape[0] // (sc_num_subcores * sc_num_cores)
   index_map = lambda i, j: (
@@ -349,14 +349,14 @@ def sc_add_one_kernel(x_hbm_ref, o_hbm_ref):
   )(x_hbm_ref, o_hbm_ref)
 
 
-@jax.jit
-@partial(jax.shard_map, mesh=mesh, in_specs=in_spec, out_specs=in_spec, check_vma=False)
+@openarchx.jit
+@partial(openarchx.shard_map, mesh=mesh, in_specs=in_spec, out_specs=in_spec, check_vma=False)
 def sc_add_one(x):
   return pl.kernel(sc_add_one_kernel, out_shape=x, mesh=sc_mesh, scratch_shapes=[])(x)
 
 
-x = jax.random.randint(jax.random.key(0), input_shape, 0, 64, jnp.int32)
-x = jax.device_put(x, NamedSharding(mesh, in_spec))
+x = openarchx.random.randint(openarchx.random.key(0), input_shape, 0, 64, jnp.int32)
+x = openarchx.device_put(x, NamedSharding(mesh, in_spec))
 y = sc_add_one(x)
 
 np.testing.assert_array_equal(y, x + 1)

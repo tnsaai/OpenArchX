@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors.
+# Copyright 2025 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -14,9 +14,9 @@
 
 """Wait barrier test."""
 
-import jax
-from jax._src import distributed
-from jax._src import test_multiprocess as jt_multiprocess
+import openarchx
+from openarchx._src import distributed
+from openarchx._src import test_multiprocess as jt_multiprocess
 
 
 class WaitBarrierTest(jt_multiprocess.MultiProcessTest):
@@ -27,11 +27,11 @@ class WaitBarrierTest(jt_multiprocess.MultiProcessTest):
 
     # Only even process ids will participate in the barrier.
     barrier_participants = []
-    for process_index in range(jax.process_count()):
+    for process_index in range(openarchx.process_count()):
       if process_index % 2 == 0:
         barrier_participants.append(process_index)
 
-    if jax.process_index() % 2 == 0:
+    if openarchx.process_index() % 2 == 0:
       client.wait_at_barrier(
           'only_even_participants_call',
           timeout_in_ms,
@@ -46,13 +46,13 @@ class WaitBarrierTest(jt_multiprocess.MultiProcessTest):
     timeout_in_ms = 1000
 
     process_group = []
-    for process_index in range(jax.process_count()):
+    for process_index in range(openarchx.process_count()):
       if process_index % 2 == 0:
         process_group.append(process_index)
 
     # Processes 0, 2, 4 ... wait here.
     # Processes 1, 3, 5 ... go ahead to the barrier call.
-    if jax.process_index() % 2 == 0:
+    if openarchx.process_index() % 2 == 0:
       client.blocking_key_value_get('sync', timeout_in_ms=1000)
 
     # 1, 3, 5 ... arrive and hit an error as they are non-participating.
@@ -60,7 +60,7 @@ class WaitBarrierTest(jt_multiprocess.MultiProcessTest):
     # them after leaving the barrier. But when they arrive at the barrier, they
     # would see the error state even though they are participating.
     with self.assertRaisesRegex(
-        jax.errors.JaxRuntimeError,
+        openarchx.errors.JaxRuntimeError,
         r'INVALID_ARGUMENT: A non-participating task.*'
     ):
       client.wait_at_barrier(
@@ -68,7 +68,7 @@ class WaitBarrierTest(jt_multiprocess.MultiProcessTest):
       )
 
     # 1 unblocks 0, 2 and 4.
-    if jax.process_index() == 1:
+    if openarchx.process_index() == 1:
       client.key_value_set('sync', 'process 1 exiting')
 
   def test_all_participate_succeeds(self):
@@ -82,9 +82,9 @@ class WaitBarrierTest(jt_multiprocess.MultiProcessTest):
     client = distributed.global_state.client
     timeout_in_ms = 1000
 
-    if jax.process_index() != 0:
+    if openarchx.process_index() != 0:
       with self.assertRaisesRegex(
-          jax.errors.JaxRuntimeError, r'DEADLINE_EXCEEDED: Barrier timed out.*'
+          openarchx.errors.JaxRuntimeError, r'DEADLINE_EXCEEDED: Barrier timed out.*'
       ):
         client.wait_at_barrier('one_participant_never_calls', timeout_in_ms)
 

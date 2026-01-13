@@ -3,12 +3,12 @@
 Developer notes
 ===============
 
-JAX welcomes contributions from the community.
+OPENARCHX welcomes contributions from the community.
 These are guides to get set up as a developer, as well as
-developer-focused resources, such as JAX Enhancement Proposals.
+developer-focused resources, such as OPENARCHX Enhancement Proposals.
 
 See also the :doc:`extension guides<../extensions>`, which document
-some of JAX's (extensible) internals.
+some of OPENARCHX's (extensible) internals.
 
 
 .. toctree::

@@ -1,4 +1,4 @@
-# Copyright 2023 The JAX Authors.
+# Copyright 2023 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -17,16 +17,16 @@ import sys
 
 from absl.testing import absltest
 from absl.testing import parameterized
-import jax
-from jax import random
-from jax._src import config
-from jax._src import test_util as jtu
+import openarchx
+from openarchx import random
+from openarchx._src import config
+from openarchx._src import test_util as jtu
 
 if sys.platform != "win32":
-  from jax.experimental.pallas.ops.gpu import decode_attention
+  from openarchx.experimental.pallas.ops.gpu import decode_attention
 else:
   decode_attention = None
-import jax.numpy as jnp
+import openarchx.numpy as jnp
 import numpy as np
 
 
@@ -47,7 +47,7 @@ class PallasBaseTest(jtu.JaxTestCase):
       self.skipTest("Must only run on GPUs, or CPUs")
     if jtu.test_device_matches(["cpu"]) and not self.INTERPRET:
       self.skipTest("On CPU, the test works only in interpret mode")
-    if jax.config.x64_enabled:
+    if openarchx.config.x64_enabled:
       self.skipTest("The test works only in 32-bit")
     if jtu.test_device_matches(
         ["cuda"]
@@ -92,7 +92,7 @@ class DecodeAttentionTest(PallasBaseTest):
       for kv_seq_len in [None, 250]
       for return_residuals in [False, True]
   ])
-  @jax.numpy_dtype_promotion("standard")
+  @openarchx.numpy_dtype_promotion("standard")
   def test_mqa(
       self,
       batch_size,
@@ -176,7 +176,7 @@ class DecodeAttentionTest(PallasBaseTest):
       for kv_seq_len in [None, 250]
       for return_residuals in [False, True]
   ])
-  @jax.numpy_dtype_promotion("standard")
+  @openarchx.numpy_dtype_promotion("standard")
   def test_gqa(
       self,
       batch_size,

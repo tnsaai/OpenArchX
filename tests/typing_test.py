@@ -1,4 +1,4 @@
-# Copyright 2022 The JAX Authors.
+# Copyright 2022 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -22,28 +22,28 @@ from __future__ import annotations
 
 from typing import Any, TYPE_CHECKING
 
-import jax
-from jax._src import core
-from jax._src import dtypes
-from jax._src import test_util as jtu
-from jax._src import typing
-from jax import lax
-import jax.numpy as jnp
+import openarchx
+from openarchx._src import core
+from openarchx._src import dtypes
+from openarchx._src import test_util as jtu
+from openarchx._src import typing
+from openarchx import lax
+import openarchx.numpy as jnp
 
-from jax._src.array import ArrayImpl
+from openarchx._src.array import ArrayImpl
 
 from absl.testing import absltest
 import numpy as np
 
 
 # DTypeLike is meant to annotate inputs to np.dtype that return
-# a valid JAX dtype, so we test with np.dtype.
+# a valid OPENARCHX dtype, so we test with np.dtype.
 def dtypelike_to_dtype(x: typing.DTypeLike) -> typing.DType:
   return np.dtype(x)
 
 
 # ArrayLike is meant to annotate object that are valid as array
-# inputs to jax primitive functions; use convert_element_type here
+# inputs to openarchx primitive functions; use convert_element_type here
 # for simplicity.
 def arraylike_to_array(x: typing.ArrayLike) -> typing.Array:
   return lax.convert_element_type(x, dtypes.dtype(x))
@@ -81,7 +81,7 @@ class TypingTest(jtu.JaxTestCase):
     out1: typing.Array = arraylike_to_array(jnp.arange(4))
     self.assertArraysEqual(out1, jnp.arange(4))
 
-    out2: typing.Array = jax.jit(arraylike_to_array)(jnp.arange(4))
+    out2: typing.Array = openarchx.jit(arraylike_to_array)(jnp.arange(4))
     self.assertArraysEqual(out2, jnp.arange(4))
 
     out3: typing.Array = arraylike_to_array(np.arange(4, dtype=np.int32))
@@ -112,10 +112,10 @@ class TypingTest(jtu.JaxTestCase):
     x = jnp.arange(5)
 
     self.assertFalse(is_array(1.0))
-    self.assertTrue(jax.jit(is_array)(1.0))
+    self.assertTrue(openarchx.jit(is_array)(1.0))
     self.assertTrue(is_array(x))
-    self.assertTrue(jax.jit(is_array)(x))
-    self.assertTrue(jnp.all(jax.vmap(is_array)(x)))
+    self.assertTrue(openarchx.jit(is_array)(x))
+    self.assertTrue(jnp.all(openarchx.vmap(is_array)(x)))
 
   def testAnnotations(self):
     # This test is mainly meant for static type checking: we want to ensure that
@@ -152,32 +152,32 @@ if TYPE_CHECKING:
   vals = jnp.arange(5)
   mask = jnp.array([True, False, True, False])
 
-  assert_type(mat, jax.Array)
-  assert_type(vals, jax.Array)
-  assert_type(mask, jax.Array)
+  assert_type(mat, openarchx.Array)
+  assert_type(vals, openarchx.Array)
+  assert_type(mask, openarchx.Array)
 
   # Functions with non-trivial typing overloads:
   # jnp.linspace
-  assert_type(jnp.linspace(0, 10), jax.Array)
-  assert_type(jnp.linspace(0, 10, retstep=False), jax.Array)
-  assert_type(jnp.linspace(0, 10, retstep=True), tuple[jax.Array, jax.Array])
+  assert_type(jnp.linspace(0, 10), openarchx.Array)
+  assert_type(jnp.linspace(0, 10, retstep=False), openarchx.Array)
+  assert_type(jnp.linspace(0, 10, retstep=True), tuple[openarchx.Array, openarchx.Array])
 
   # jnp.where
-  assert_type(mask, jax.Array)
-  assert_type(jnp.where(mask, 0, 1), jax.Array)
-  assert_type(jnp.where(mask), tuple[jax.Array, ...])
+  assert_type(mask, openarchx.Array)
+  assert_type(jnp.where(mask, 0, 1), openarchx.Array)
+  assert_type(jnp.where(mask), tuple[openarchx.Array, ...])
 
   # jnp.einsum
-  assert_type(jnp.einsum('ij', mat), jax.Array)
-  assert_type(jnp.einsum('ij,j->i', mat, vals), jax.Array)
-  assert_type(jnp.einsum(mat, (0, 0)), jax.Array)
+  assert_type(jnp.einsum('ij', mat), openarchx.Array)
+  assert_type(jnp.einsum('ij,j->i', mat, vals), openarchx.Array)
+  assert_type(jnp.einsum(mat, (0, 0)), openarchx.Array)
 
   # jnp.indices
-  assert_type(jnp.indices([2, 3]), jax.Array)
-  assert_type(jnp.indices([2, 3], sparse=False), jax.Array)
-  assert_type(jnp.indices([2, 3], sparse=True), tuple[jax.Array, ...])
+  assert_type(jnp.indices([2, 3]), openarchx.Array)
+  assert_type(jnp.indices([2, 3], sparse=False), openarchx.Array)
+  assert_type(jnp.indices([2, 3], sparse=True), tuple[openarchx.Array, ...])
 
   # jnp.average
-  assert_type(jnp.average(vals), jax.Array)
-  assert_type(jnp.average(vals, returned=False), jax.Array)
-  assert_type(jnp.average(vals, returned=True), tuple[jax.Array, jax.Array])
+  assert_type(jnp.average(vals), openarchx.Array)
+  assert_type(jnp.average(vals, returned=False), openarchx.Array)
+  assert_type(jnp.average(vals, returned=True), tuple[openarchx.Array, openarchx.Array])

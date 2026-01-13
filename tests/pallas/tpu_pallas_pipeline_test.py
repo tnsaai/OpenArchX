@@ -1,4 +1,4 @@
-# Copyright 2023 The JAX Authors.
+# Copyright 2023 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -20,18 +20,18 @@ from absl.testing import absltest
 from absl.testing import parameterized
 import hypothesis as hp
 import hypothesis.strategies as hps
-import jax
-from jax import lax
-from jax._src import hijax
-from jax._src import shard_map
-from jax._src import state
-from jax._src import test_util as jtu
-from jax._src.state import indexing
-from jax._src.state import primitives as state_primitives
-from jax.experimental import mesh_utils
-from jax.experimental import pallas as pl
-from jax.experimental.pallas import tpu as pltpu
-import jax.numpy as jnp
+import openarchx
+from openarchx import lax
+from openarchx._src import hijax
+from openarchx._src import shard_map
+from openarchx._src import state
+from openarchx._src import test_util as jtu
+from openarchx._src.state import indexing
+from openarchx._src.state import primitives as state_primitives
+from openarchx.experimental import mesh_utils
+from openarchx.experimental import pallas as pl
+from openarchx.experimental.pallas import tpu as pltpu
+import openarchx.numpy as jnp
 import numpy as np
 
 
@@ -47,8 +47,8 @@ hp.settings.register_profile(
 hp.settings.load_profile('deterministic')
 
 
-jax.config.parse_flags_with_absl()
-P = jax.sharding.PartitionSpec
+openarchx.config.parse_flags_with_absl()
+P = openarchx.sharding.PartitionSpec
 partial = functools.partial
 
 
@@ -67,7 +67,7 @@ def _grid_size(grid):
   return size
 
 
-@jax.named_scope('compute')
+@openarchx.named_scope('compute')
 def basic_matmul_kernel(
     lhs_ref,
     rhs_ref,
@@ -95,11 +95,11 @@ def basic_matmul_kernel(
     def _last_block():
       accum_dtype = acc_scratch_ref.dtype
       lhs_mask = (
-          k_index * bk + jax.lax.broadcasted_iota(jnp.int32, lhs_ref.shape, 1)
+          k_index * bk + openarchx.lax.broadcasted_iota(jnp.int32, lhs_ref.shape, 1)
           < k
       )
       rhs_mask = (
-          k_index * bk + jax.lax.broadcasted_iota(jnp.int32, rhs_ref.shape, 0)
+          k_index * bk + openarchx.lax.broadcasted_iota(jnp.int32, rhs_ref.shape, 0)
           < k
       )
       dtype = lhs_ref.dtype
@@ -115,7 +115,7 @@ def basic_matmul_kernel(
           rhs_ref[...],
           preferred_element_type=acc_scratch_ref.dtype,
       )
-    jax.lax.cond(
+    openarchx.lax.cond(
        k_index == num_k - 1, _last_block, _not_last_block
     )
 
@@ -143,7 +143,7 @@ class PallasCallPipelineTest(parameterized.TestCase):
 
     out = pl.pallas_call(
         kernel,
-        out_shape=jax.ShapeDtypeStruct((8, 512), jnp.int32),
+        out_shape=openarchx.ShapeDtypeStruct((8, 512), jnp.int32),
         out_specs=pl.BlockSpec(memory_space=pl.ANY),
     )()
     np.testing.assert_allclose(out, jnp.full_like(out, 42))
@@ -151,7 +151,7 @@ class PallasCallPipelineTest(parameterized.TestCase):
   def test_hbm_output(self):
     @functools.partial(
         pl.pallas_call,
-        out_shape=jax.ShapeDtypeStruct((8, 512), jnp.int32),
+        out_shape=openarchx.ShapeDtypeStruct((8, 512), jnp.int32),
         in_specs=[pl.BlockSpec(memory_space=pltpu.HBM)],
         out_specs=pl.BlockSpec(memory_space=pltpu.HBM),
     )
@@ -177,9 +177,9 @@ class PallasCallPipelineTest(parameterized.TestCase):
       no_pipelining=[False, True],
   )
   def test_pipeline_matmul(self, no_pipelining):
-    k1, k2 = jax.random.split(jax.random.key(0))
-    x = jax.random.uniform(k1, (512, 512))
-    y = jax.random.uniform(k2, (512, 512))
+    k1, k2 = openarchx.random.split(openarchx.random.key(0))
+    x = openarchx.random.uniform(k1, (512, 512))
+    y = openarchx.random.uniform(k2, (512, 512))
 
     def matmul_pipeline(x_ref, y_ref, z_ref):
       @pl.when(pl.program_id(2) == 0)
@@ -202,7 +202,7 @@ class PallasCallPipelineTest(parameterized.TestCase):
 
     z = pl.pallas_call(
         matmul_kernel,
-        out_shape=jax.ShapeDtypeStruct((512, 512), jnp.float32),
+        out_shape=openarchx.ShapeDtypeStruct((512, 512), jnp.float32),
         in_specs=[
             pl.BlockSpec(memory_space=pl.ANY),
             pl.BlockSpec(memory_space=pl.ANY),
@@ -210,11 +210,11 @@ class PallasCallPipelineTest(parameterized.TestCase):
         out_specs=pl.BlockSpec(memory_space=pl.ANY),
     )
 
-    jax.block_until_ready(z(x, y))
-    jax.block_until_ready(jnp.dot(x, y))
+    openarchx.block_until_ready(z(x, y))
+    openarchx.block_until_ready(jnp.dot(x, y))
 
-    out = jax.block_until_ready(z(x, y))
-    expected_out = jax.block_until_ready(jnp.dot(x, y))
+    out = openarchx.block_until_ready(z(x, y))
+    expected_out = openarchx.block_until_ready(jnp.dot(x, y))
 
     np.testing.assert_allclose(out, expected_out, atol=5e-5)
 
@@ -225,9 +225,9 @@ class PallasCallPipelineTest(parameterized.TestCase):
   def test_double_pipeline_matmul(self, memory_space):
     # TODO(b/358121809): Re-enable this test once the bug is fixed.
     self.skipTest('Broken test.')
-    k1, k2 = jax.random.split(jax.random.key(0))
-    x = jax.random.uniform(k1, (512, 512))
-    y = jax.random.uniform(k2, (512, 512))
+    k1, k2 = openarchx.random.split(openarchx.random.key(0))
+    x = openarchx.random.uniform(k1, (512, 512))
+    y = openarchx.random.uniform(k2, (512, 512))
 
     def matmul_pipeline(x_ref, y_ref, z_ref):
       @pl.when(pl.program_id(2) == 0)
@@ -255,7 +255,7 @@ class PallasCallPipelineTest(parameterized.TestCase):
 
     z = pl.pallas_call(
         matmul_kernel,
-        out_shape=jax.ShapeDtypeStruct((512, 512), jnp.float32),
+        out_shape=openarchx.ShapeDtypeStruct((512, 512), jnp.float32),
         in_specs=[
             pl.BlockSpec(memory_space=memory_space),
             pl.BlockSpec(memory_space=memory_space),
@@ -269,7 +269,7 @@ class PallasCallPipelineTest(parameterized.TestCase):
 class PallasCallMultipleBufferedPipelineTest(parameterized.TestCase):
 
   def setUp(self):
-    if jax.device_count() > 1:
+    if openarchx.device_count() > 1:
       self.skipTest('Only 1 device is supported.')
     if not jtu.is_device_tpu_at_least(5):
       self.skipTest('Only works with TPU v5+')
@@ -296,7 +296,7 @@ class PallasCallMultipleBufferedPipelineTest(parameterized.TestCase):
       )(x_hbm_ref, o_hbm_ref)
     fn = pl.pallas_call(
         copy_kernel,
-        out_shape=jax.ShapeDtypeStruct(x.shape, jnp.int32),
+        out_shape=openarchx.ShapeDtypeStruct(x.shape, jnp.int32),
         in_specs=[
             pl.BlockSpec(memory_space=pl.ANY),
         ],
@@ -312,8 +312,8 @@ class PallasCallMultipleBufferedPipelineTest(parameterized.TestCase):
   )
   def test_matmul(self, x_buffer_count, y_buffer_count, out_buffer_count):
     block_shape = (128, 128)
-    x = jax.random.uniform(jax.random.key(0), (512, 512))
-    y = jax.random.uniform(jax.random.key(1), (512, 512))
+    x = openarchx.random.uniform(openarchx.random.key(0), (512, 512))
+    y = openarchx.random.uniform(openarchx.random.key(1), (512, 512))
     def matmul_kernel(x_hbm_ref, y_hbm_ref, o_hbm_ref):
       def pipeline_step(x_ref, y_ref, o_ref):
         @pl.when(pl.program_id(2) == 0)
@@ -347,7 +347,7 @@ class PallasCallMultipleBufferedPipelineTest(parameterized.TestCase):
       )(x_hbm_ref, y_hbm_ref, o_hbm_ref)
     fn = pl.pallas_call(
         matmul_kernel,
-        out_shape=jax.ShapeDtypeStruct(x.shape, jnp.float32),
+        out_shape=openarchx.ShapeDtypeStruct(x.shape, jnp.float32),
         in_specs=[
             pl.BlockSpec(memory_space=pl.ANY),
             pl.BlockSpec(memory_space=pl.ANY),
@@ -365,8 +365,8 @@ class PallasCallMultipleBufferedPipelineTest(parameterized.TestCase):
   def test_matmul_megacore(self,
                            x_buffer_count, y_buffer_count, out_buffer_count):
     block_shape = (128, 128)
-    x = jax.random.uniform(jax.random.key(0), (512, 512))
-    y = jax.random.uniform(jax.random.key(1), (512, 512))
+    x = openarchx.random.uniform(openarchx.random.key(0), (512, 512))
+    y = openarchx.random.uniform(openarchx.random.key(1), (512, 512))
     def matmul_kernel(x_hbm_ref, y_hbm_ref, o_hbm_ref):
       def pipeline_step(x_ref, y_ref, o_ref):
         @pl.when(pl.program_id(2) == 0)
@@ -390,7 +390,7 @@ class PallasCallMultipleBufferedPipelineTest(parameterized.TestCase):
     fn = pl.pallas_call(
         matmul_kernel,
         grid=(2,),
-        out_shape=jax.ShapeDtypeStruct(x.shape, jnp.float32),
+        out_shape=openarchx.ShapeDtypeStruct(x.shape, jnp.float32),
         in_specs=[
             pl.BlockSpec(memory_space=pl.ANY),
             pl.BlockSpec(memory_space=pl.ANY),
@@ -444,7 +444,7 @@ class PallasCallMultipleBufferedPipelineTest(parameterized.TestCase):
       )(x_hbm_ref, o_hbm_ref)
     fn = pl.pallas_call(
         copy_kernel,
-        out_shape=jax.ShapeDtypeStruct((len(in_block_indices) * 128, 128), jnp.int32),
+        out_shape=openarchx.ShapeDtypeStruct((len(in_block_indices) * 128, 128), jnp.int32),
         in_specs=[
             pl.BlockSpec(memory_space=pl.ANY),
             pl.BlockSpec(memory_space=pltpu.SMEM),
@@ -497,7 +497,7 @@ class PallasCallMultipleBufferedPipelineTest(parameterized.TestCase):
       )(x_hbm_ref, o_hbm_ref)
     fn = pl.pallas_call(
         copy_kernel,
-        out_shape=jax.ShapeDtypeStruct((1024, 128), jnp.int32),
+        out_shape=openarchx.ShapeDtypeStruct((1024, 128), jnp.int32),
         in_specs=[
             pl.BlockSpec(memory_space=pl.ANY),
             pl.BlockSpec(memory_space=pltpu.SMEM),
@@ -558,7 +558,7 @@ class PallasCallMultipleBufferedPipelineTest(parameterized.TestCase):
         )
     fn = pl.pallas_call(
         copy_kernel,
-        out_shape=jax.ShapeDtypeStruct(x.shape, jnp.int32),
+        out_shape=openarchx.ShapeDtypeStruct(x.shape, jnp.int32),
         in_specs=[
             pl.BlockSpec(memory_space=pl.ANY),
         ],
@@ -636,7 +636,7 @@ class PallasCallMultipleBufferedPipelineTest(parameterized.TestCase):
         )
     fn = pl.pallas_call(
         copy_kernel,
-        out_shape=jax.ShapeDtypeStruct((blk_len * 2 * 128, 128), jnp.int32),
+        out_shape=openarchx.ShapeDtypeStruct((blk_len * 2 * 128, 128), jnp.int32),
         in_specs=[
             pl.BlockSpec(memory_space=pl.ANY),
             pl.BlockSpec(memory_space=pltpu.SMEM),
@@ -644,13 +644,13 @@ class PallasCallMultipleBufferedPipelineTest(parameterized.TestCase):
         out_specs=pl.BlockSpec(memory_space=pl.ANY),
         scratch_shapes = [pltpu.SMEM((1,), dtype=jnp.int32)]
     )
-    result = jax.block_until_ready(fn(x, jnp.array(in_block_indices)))
+    result = openarchx.block_until_ready(fn(x, jnp.array(in_block_indices)))
 
     expected = []
     for blk_idx in [*in_block_indices, *in_block_indices]:
       x_block = x[blk_idx * block_size:(blk_idx + 1) * block_size, :]
       expected.append(x_block)
-    expected = jax.block_until_ready(jnp.concatenate(expected, axis=0))
+    expected = openarchx.block_until_ready(jnp.concatenate(expected, axis=0))
     np.testing.assert_allclose(result, expected)
 
   @parameterized.product(
@@ -708,7 +708,7 @@ class PallasCallMultipleBufferedPipelineTest(parameterized.TestCase):
         )
     fn = pl.pallas_call(
         copy_kernel,
-        out_shape=jax.ShapeDtypeStruct((128, 128), jnp.int32),
+        out_shape=openarchx.ShapeDtypeStruct((128, 128), jnp.int32),
         in_specs=[
             pl.BlockSpec(memory_space=pl.ANY),
         ],
@@ -749,11 +749,11 @@ class PallasCallMultipleBufferedPipelineTest(parameterized.TestCase):
         allocations=[x_bref, y_bref, o_bref]
       )
 
-    x = jax.random.uniform(jax.random.key(0), (M, K), jnp.float32)
-    y = jax.random.uniform(jax.random.key(1), (K, N), jnp.float32)
+    x = openarchx.random.uniform(openarchx.random.key(0), (M, K), jnp.float32)
+    y = openarchx.random.uniform(openarchx.random.key(1), (K, N), jnp.float32)
     fn = pl.pallas_call(
         matmul_kernel,
-        out_shape=jax.ShapeDtypeStruct((M, N), jnp.float32),
+        out_shape=openarchx.ShapeDtypeStruct((M, N), jnp.float32),
         in_specs=[
             pl.BlockSpec(memory_space=pl.ANY),
             pl.BlockSpec(memory_space=pl.ANY),
@@ -768,9 +768,9 @@ class PallasCallMultipleBufferedPipelineTest(parameterized.TestCase):
 class PallasCallCollectivePipelineTest(parameterized.TestCase):
 
   def setUp(self):
-    if jax.device_count() < 2:
+    if openarchx.device_count() < 2:
       self.skipTest('Only >=2 devices are supported.')
-    if jtu.is_device_tpu(7, variant='x') and jax.device_count() < 4:
+    if jtu.is_device_tpu(7, variant='x') and openarchx.device_count() < 4:
       # v7x consists of pairs of chips that share the same ICI connection,
       # so we need at least 4 chips to test collectives.
       self.skipTest('Only >=4 devices are supported on TPU v7x.')
@@ -790,7 +790,7 @@ class PallasCallCollectivePipelineTest(parameterized.TestCase):
       self, memory_space, out_dtype, n_tiles, m_tiles, k_tiles):
     input_dtype = jnp.float32
 
-    num_devices = jax.local_device_count()
+    num_devices = openarchx.local_device_count()
 
     tn = 128 * 1
     tm = 128 * 1
@@ -947,7 +947,7 @@ class PallasCallCollectivePipelineTest(parameterized.TestCase):
 
       # Outer loop prologue
       @pl.when(is_start)
-      @jax.named_scope('sync_and_bwd_init')
+      @openarchx.named_scope('sync_and_bwd_init')
       def _sync_and_bwd_init():
         # barrier at start
         barrier_sem = pltpu.get_barrier_semaphore()
@@ -961,7 +961,7 @@ class PallasCallCollectivePipelineTest(parameterized.TestCase):
         initial_bwd_copy.wait()
 
       @pl.when(jnp.logical_and(outer_step != outer_steps - 1, phase == 0))
-      @jax.named_scope('send_next_dma')
+      @openarchx.named_scope('send_next_dma')
       def _send_next_dma():
         bwd_copy.start()
         @pl.when(jnp.logical_not(is_start))
@@ -971,13 +971,13 @@ class PallasCallCollectivePipelineTest(parameterized.TestCase):
       # Cross-loop prefetch
       def prefetch(lhs_bref, rhs_bref, out_bref, scheduler):
         @pl.when(is_start)
-        @jax.named_scope('fwd_init')
+        @openarchx.named_scope('fwd_init')
         def _fwd_init():
           initial_fwd_copy.wait()
           fwd_copy.start()
 
         @pl.when(jnp.logical_and(outer_step != outer_steps - 1, phase == 1))
-        @jax.named_scope('wait_on_prev_dma')
+        @openarchx.named_scope('wait_on_prev_dma')
         def _wait_on_prev_dma():
           bwd_copy.wait()
           fwd_copy.wait()
@@ -1009,8 +1009,8 @@ class PallasCallCollectivePipelineTest(parameterized.TestCase):
     kernel = pl.pallas_call(
         all_gather_lhs_matmul_kernel,
         out_shape=[
-            jax.ShapeDtypeStruct((m, n), out_dtype),
-            jax.ShapeDtypeStruct((2, 2, m, sharded_k), input_dtype),
+            openarchx.ShapeDtypeStruct((m, n), out_dtype),
+            openarchx.ShapeDtypeStruct((2, 2, m, sharded_k), input_dtype),
         ],
         grid_spec=pltpu.PrefetchScalarGridSpec(
             num_scalar_prefetch=0,
@@ -1036,8 +1036,8 @@ class PallasCallCollectivePipelineTest(parameterized.TestCase):
 
     shard = partial(
         shard_map.shard_map,
-        mesh=jax.sharding.Mesh(
-            mesh_utils.create_device_mesh((num_devices,), jax.devices()),
+        mesh=openarchx.sharding.Mesh(
+            mesh_utils.create_device_mesh((num_devices,), openarchx.devices()),
             ['x'],
         ),
         in_specs=(P(None, 'x'), P(None, None)),
@@ -1045,23 +1045,23 @@ class PallasCallCollectivePipelineTest(parameterized.TestCase):
         check_vma=False,
     )
 
-    test = jax.jit(shard(kernel))
+    test = openarchx.jit(shard(kernel))
 
-    @jax.jit
+    @openarchx.jit
     @shard
     def reference(x, y):
-      x = jax.lax.all_gather(x, 'x', axis=1, tiled=True)
+      x = openarchx.lax.all_gather(x, 'x', axis=1, tiled=True)
       return jnp.dot(x, y, preferred_element_type=out_dtype)
 
-    k1, k2 = jax.random.split(jax.random.key(42))
-    x = jax.random.uniform(
+    k1, k2 = openarchx.random.split(openarchx.random.key(42))
+    x = openarchx.random.uniform(
         k1, (m, k), dtype=input_dtype, minval=-1, maxval=1)
-    y = jax.random.uniform(
+    y = openarchx.random.uniform(
         k2, (k, n), dtype=input_dtype, minval=-1, maxval=1
     )
 
-    out = jax.block_until_ready(test(x, y)[0])
-    expected_out = jax.block_until_ready(reference(x, y))
+    out = openarchx.block_until_ready(test(x, y)[0])
+    expected_out = openarchx.block_until_ready(reference(x, y))
 
     np.testing.assert_allclose(
         out.astype(jnp.float32),
@@ -1081,7 +1081,7 @@ class PallasCallCollectivePipelineTest(parameterized.TestCase):
     # TODO(b/358121809): Re-enable this test once the bug is fixed.
     self.skipTest('Broken test.')
     input_dtype = out_dtype
-    num_devices = jax.local_device_count()
+    num_devices = openarchx.local_device_count()
 
     tn = 128
     tm = 128
@@ -1190,7 +1190,7 @@ class PallasCallCollectivePipelineTest(parameterized.TestCase):
 
       # Loop Prologue
       @pl.when(is_start)
-      @jax.named_scope('sync_and_bwd_init')
+      @openarchx.named_scope('sync_and_bwd_init')
       def _sync_and_bwd_init():
         # barrier at start
         barrier_sem = pltpu.get_barrier_semaphore()
@@ -1203,7 +1203,7 @@ class PallasCallCollectivePipelineTest(parameterized.TestCase):
         initial_bwd_copy.wait()
 
       @pl.when(jnp.logical_and(outer_step != outer_steps - 1, phase == 0))
-      @jax.named_scope('send_next_dma')
+      @openarchx.named_scope('send_next_dma')
       def _send_next_dma():
         bwd_copy.start()
         @pl.when(jnp.logical_not(is_start))
@@ -1213,13 +1213,13 @@ class PallasCallCollectivePipelineTest(parameterized.TestCase):
       # Loop Prefetch
       def prefetch(lhs_bref, rhs_bref, out_bref, scheduler):
         @pl.when(is_start)
-        @jax.named_scope('fwd_init')
+        @openarchx.named_scope('fwd_init')
         def _fwd_init():
           initial_fwd_copy.wait()
           fwd_copy.start()
 
         @pl.when(jnp.logical_and(outer_step != outer_steps - 1, phase == 1))
-        @jax.named_scope('wait_on_prev_dma')
+        @openarchx.named_scope('wait_on_prev_dma')
         def _wait_on_prev_dma():
           bwd_copy.wait()
           fwd_copy.wait()
@@ -1251,8 +1251,8 @@ class PallasCallCollectivePipelineTest(parameterized.TestCase):
     kernel = pl.pallas_call(
         all_gather_lhs_matmul_kernel,
         out_shape=[
-            jax.ShapeDtypeStruct((m, n), out_dtype),
-            jax.ShapeDtypeStruct((2, 2, half_m, sharded_k), input_dtype),
+            openarchx.ShapeDtypeStruct((m, n), out_dtype),
+            openarchx.ShapeDtypeStruct((2, 2, half_m, sharded_k), input_dtype),
         ],
         grid_spec=pltpu.PrefetchScalarGridSpec(
             num_scalar_prefetch=0,
@@ -1279,8 +1279,8 @@ class PallasCallCollectivePipelineTest(parameterized.TestCase):
 
     shard = partial(
         shard_map.shard_map,
-        mesh=jax.sharding.Mesh(
-            mesh_utils.create_device_mesh((num_devices,), jax.devices()),
+        mesh=openarchx.sharding.Mesh(
+            mesh_utils.create_device_mesh((num_devices,), openarchx.devices()),
             ['x'],
         ),
         in_specs=(P(None, 'x'), P(None, None)),
@@ -1288,23 +1288,23 @@ class PallasCallCollectivePipelineTest(parameterized.TestCase):
         check_vma=False,
     )
 
-    test = jax.jit(shard(kernel))
+    test = openarchx.jit(shard(kernel))
 
-    @jax.jit
+    @openarchx.jit
     @shard
     def reference(x, y):
-      x = jax.lax.all_gather(x, 'x', axis=1, tiled=True)
+      x = openarchx.lax.all_gather(x, 'x', axis=1, tiled=True)
       return jnp.dot(x, y, preferred_element_type=out_dtype)
 
-    k1, k2 = jax.random.split(jax.random.key(42))
-    x = jax.random.uniform(
+    k1, k2 = openarchx.random.split(openarchx.random.key(42))
+    x = openarchx.random.uniform(
         k1, (m, k), dtype=input_dtype, minval=-1, maxval=1)
-    y = jax.random.uniform(
+    y = openarchx.random.uniform(
         k2, (k, n), dtype=input_dtype, minval=-1, maxval=1
     )
 
-    out = jax.block_until_ready(test(x, y)[0])
-    expected_out = jax.block_until_ready(reference(x, y))
+    out = openarchx.block_until_ready(test(x, y)[0])
+    expected_out = openarchx.block_until_ready(reference(x, y))
 
     np.testing.assert_allclose(
         out.astype(jnp.float32),
@@ -1322,7 +1322,7 @@ class PallasCallCollectivePipelineTest(parameterized.TestCase):
   def test_pipeline_latency_optimized_matmul_reducescatter(
       self, memory_space, out_dtype, n_tiles, m_tiles, k_tiles):
     input_dtype = jnp.float32
-    num_devices = jax.device_count()
+    num_devices = openarchx.device_count()
 
     tn = 128 * 1
     tm = 128 * 1
@@ -1432,7 +1432,7 @@ class PallasCallCollectivePipelineTest(parameterized.TestCase):
 
       # Outer Loop Prologue
       @pl.when(is_start)
-      @jax.named_scope('sync')
+      @openarchx.named_scope('sync')
       def _sync_barrier():
         # barrier at start
         barrier_sem = pltpu.get_barrier_semaphore()
@@ -1447,11 +1447,11 @@ class PallasCallCollectivePipelineTest(parameterized.TestCase):
         @pl.when(~is_start)
         def _rdmas():
           @pl.when(phase == 1)
-          @jax.named_scope('send_prev_fwd_dma')
+          @openarchx.named_scope('send_prev_fwd_dma')
           def _send_prev_fwd_dma():
             fwd_copy.start()
           @pl.when(phase == 0)
-          @jax.named_scope('send_prev_bwd_dma')
+          @openarchx.named_scope('send_prev_bwd_dma')
           def _send_prev_bwd_dma():
             bwd_copy.start()
 
@@ -1462,11 +1462,11 @@ class PallasCallCollectivePipelineTest(parameterized.TestCase):
           @pl.when(~is_start)
           def _rdmas():
             @pl.when(phase == 1)
-            @jax.named_scope('send_prev_fwd_dma')
+            @openarchx.named_scope('send_prev_fwd_dma')
             def _send_prev_fwd_dma():
               fwd_copy.wait()
             @pl.when(phase == 0)
-            @jax.named_scope('send_prev_bwd_dma')
+            @openarchx.named_scope('send_prev_bwd_dma')
             def _send_prev_bwd_dma():
               bwd_copy.wait()
 
@@ -1484,11 +1484,11 @@ class PallasCallCollectivePipelineTest(parameterized.TestCase):
         @pl.when(~is_start & ~trivial_loop)
         def _wait_dmas():
           @pl.when(phase == 1)
-          @jax.named_scope('wait_prev_fwd_dma')
+          @openarchx.named_scope('wait_prev_fwd_dma')
           def _wait_prev_fwd_dma():
             fwd_copy.wait()
           @pl.when(phase == 0)
-          @jax.named_scope('wait_prev_bwd_dma')
+          @openarchx.named_scope('wait_prev_bwd_dma')
           def _wait_prev_bwd_dma():
             bwd_copy.wait()
 
@@ -1539,7 +1539,7 @@ class PallasCallCollectivePipelineTest(parameterized.TestCase):
 
     kernel = pl.pallas_call(
         reduce_scatter_lhs_matmul_kernel,
-        out_shape=jax.ShapeDtypeStruct((2, 2, sharded_m, n), out_dtype),
+        out_shape=openarchx.ShapeDtypeStruct((2, 2, sharded_m, n), out_dtype),
         grid_spec=pltpu.PrefetchScalarGridSpec(
             num_scalar_prefetch=0,
             in_specs=[
@@ -1562,9 +1562,9 @@ class PallasCallCollectivePipelineTest(parameterized.TestCase):
 
     shard = partial(
         shard_map.shard_map,
-        mesh=jax.sharding.Mesh(
+        mesh=openarchx.sharding.Mesh(
             mesh_utils.create_device_mesh(
-                (num_devices,), jax.devices()[:num_devices]),
+                (num_devices,), openarchx.devices()[:num_devices]),
             ['x'],
         ),
         in_specs=(P(None, 'x'), P('x', None)),
@@ -1572,24 +1572,24 @@ class PallasCallCollectivePipelineTest(parameterized.TestCase):
         check_vma=False,
     )
 
-    test = jax.jit(shard(lambda x, y: kernel(x, y)[0, 0]))
+    test = openarchx.jit(shard(lambda x, y: kernel(x, y)[0, 0]))
 
-    @jax.jit
+    @openarchx.jit
     @shard
     def reference(x, y):
       unreduced = jnp.dot(x, y, preferred_element_type=out_dtype)
       return lax.psum_scatter(
           unreduced, 'x', scatter_dimension=0, tiled=True)
 
-    k1, k2 = jax.random.split(jax.random.key(42))
-    x = jax.random.uniform(
+    k1, k2 = openarchx.random.split(openarchx.random.key(42))
+    x = openarchx.random.uniform(
         k1, (m, k), dtype=input_dtype, minval=-1, maxval=1)
-    y = jax.random.uniform(
+    y = openarchx.random.uniform(
         k2, (k, n), dtype=input_dtype, minval=-1, maxval=1
     )
 
-    out = jax.block_until_ready(test(x, y))
-    expected_out = jax.block_until_ready(reference(x, y))
+    out = openarchx.block_until_ready(test(x, y))
+    expected_out = openarchx.block_until_ready(reference(x, y))
 
     np.testing.assert_allclose(
         out.astype(jnp.float32),
@@ -1611,7 +1611,7 @@ class PallasCallCollectivePipelineTest(parameterized.TestCase):
     # TODO(b/358121809): Re-enable this test once the bug is fixed.
     self.skipTest('Broken test.')
     input_dtype = jnp.float32
-    num_devices = jax.device_count()
+    num_devices = openarchx.device_count()
 
     tn = 128 * 1
     tm = 128 * 1
@@ -1709,7 +1709,7 @@ class PallasCallCollectivePipelineTest(parameterized.TestCase):
 
       # Outer Loop Prologue
       @pl.when(is_start)
-      @jax.named_scope('sync')
+      @openarchx.named_scope('sync')
       def _sync_and_bwd_init():
         # barrier at start
         barrier_sem = pltpu.get_barrier_semaphore()
@@ -1723,11 +1723,11 @@ class PallasCallCollectivePipelineTest(parameterized.TestCase):
         @pl.when(~is_start & ~is_end)
         def _rdmas():
           @pl.when(phase == 1)
-          @jax.named_scope('send_prev_fwd_dma')
+          @openarchx.named_scope('send_prev_fwd_dma')
           def _send_prev_fwd_dma():
             fwd_copy.start()
           @pl.when(phase == 0)
-          @jax.named_scope('send_prev_bwd_dma')
+          @openarchx.named_scope('send_prev_bwd_dma')
           def _send_prev_bwd_dma():
             bwd_copy.start()
 
@@ -1738,11 +1738,11 @@ class PallasCallCollectivePipelineTest(parameterized.TestCase):
           @pl.when(~is_start & ~is_end)
           def _wait_dmas():
             @pl.when(phase == 1)
-            @jax.named_scope('wait_prev_fwd_dma')
+            @openarchx.named_scope('wait_prev_fwd_dma')
             def _wait_prev_fwd_dma():
               fwd_copy.wait()
             @pl.when(phase == 0)
-            @jax.named_scope('wait_prev_bwd_dma')
+            @openarchx.named_scope('wait_prev_bwd_dma')
             def _wait_prev_bwd_dma():
               bwd_copy.wait()
           # deferred "prefetch"
@@ -1761,11 +1761,11 @@ class PallasCallCollectivePipelineTest(parameterized.TestCase):
         @pl.when(~is_start & ~is_end & ~trivial_loop)
         def _wait_dmas():
           @pl.when(phase == 1)
-          @jax.named_scope('wait_prev_fwd_dma')
+          @openarchx.named_scope('wait_prev_fwd_dma')
           def _wait_prev_fwd_dma():
             fwd_copy.wait()
           @pl.when(phase == 0)
-          @jax.named_scope('wait_prev_bwd_dma')
+          @openarchx.named_scope('wait_prev_bwd_dma')
           def _wait_prev_bwd_dma():
             bwd_copy.wait()
 
@@ -1800,7 +1800,7 @@ class PallasCallCollectivePipelineTest(parameterized.TestCase):
 
     kernel = pl.pallas_call(
         reduce_scatter_lhs_matmul_kernel,
-        out_shape=jax.ShapeDtypeStruct((2, sharded_m, n), out_dtype),
+        out_shape=openarchx.ShapeDtypeStruct((2, sharded_m, n), out_dtype),
         grid_spec=pltpu.PrefetchScalarGridSpec(
             num_scalar_prefetch=0,
             in_specs=[
@@ -1823,9 +1823,9 @@ class PallasCallCollectivePipelineTest(parameterized.TestCase):
 
     shard = partial(
         shard_map.shard_map,
-        mesh=jax.sharding.Mesh(
+        mesh=openarchx.sharding.Mesh(
             mesh_utils.create_device_mesh(
-                (num_devices,), jax.devices()[:num_devices]),
+                (num_devices,), openarchx.devices()[:num_devices]),
             ['x'],
         ),
         in_specs=(P(None, 'x'), P('x', None)),
@@ -1833,24 +1833,24 @@ class PallasCallCollectivePipelineTest(parameterized.TestCase):
         check_vma=False,
     )
 
-    test = jax.jit(shard(lambda x, y: kernel(x, y)[1]))
+    test = openarchx.jit(shard(lambda x, y: kernel(x, y)[1]))
 
-    @jax.jit
+    @openarchx.jit
     @shard
     def reference(x, y):
       unreduced = jnp.dot(x, y, preferred_element_type=out_dtype)
       return lax.psum_scatter(
           unreduced, 'x', scatter_dimension=0, tiled=True)
 
-    k1, k2 = jax.random.split(jax.random.key(42))
-    x = jax.random.uniform(
+    k1, k2 = openarchx.random.split(openarchx.random.key(42))
+    x = openarchx.random.uniform(
         k1, (m, k), dtype=input_dtype, minval=-1, maxval=1)
-    y = jax.random.uniform(
+    y = openarchx.random.uniform(
         k2, (k, n), dtype=input_dtype, minval=-1, maxval=1
     )
 
-    out = jax.block_until_ready(test(x, y))
-    expected_out = jax.block_until_ready(reference(x, y))
+    out = openarchx.block_until_ready(test(x, y))
+    expected_out = openarchx.block_until_ready(reference(x, y))
 
     np.testing.assert_allclose(
         out.astype(jnp.float32),
@@ -1886,10 +1886,10 @@ class PallasCallMegacoreTest(parameterized.TestCase):
           dimension_semantics=(pltpu.PARALLEL, pltpu.PARALLEL),
       )(x_ref, y_ref)
 
-    num_cores = jax.devices()[0].num_cores
+    num_cores = openarchx.devices()[0].num_cores
     func = pl.pallas_call(
         mul_kernel,
-        out_shape=jax.ShapeDtypeStruct((640, 640), jnp.float32),
+        out_shape=openarchx.ShapeDtypeStruct((640, 640), jnp.float32),
         grid_spec=pltpu.PrefetchScalarGridSpec(
             num_scalar_prefetch=1,
             in_specs=[
@@ -1902,13 +1902,13 @@ class PallasCallMegacoreTest(parameterized.TestCase):
             dimension_semantics=('parallel',)
         ),
     )
-    x = jax.random.uniform(jax.random.key(0), (640, 640))
+    x = openarchx.random.uniform(openarchx.random.key(0), (640, 640))
     np.testing.assert_allclose(func(jnp.array([5]), x), x * 2)
 
   def test_megacore_mul(self):
     # TODO(b/358121809): Re-enable this test once the bug is fixed.
     self.skipTest('Broken test.')
-    x = jax.random.uniform(jax.random.key(0), (512, 512))
+    x = openarchx.random.uniform(openarchx.random.key(0), (512, 512))
 
     def matmul_pipeline(x_ref, y_ref):
       y_ref[...] = x_ref[...] * 2
@@ -1925,10 +1925,10 @@ class PallasCallMegacoreTest(parameterized.TestCase):
           dimension_semantics=(pltpu.ARBITRARY, pltpu.PARALLEL)
       )(x_ref, y_ref)
 
-    num_cores = jax.devices()[0].num_cores
+    num_cores = openarchx.devices()[0].num_cores
     func = pl.pallas_call(
         matmul_kernel,
-        out_shape=jax.ShapeDtypeStruct((512, 512), jnp.float32),
+        out_shape=openarchx.ShapeDtypeStruct((512, 512), jnp.float32),
         in_specs=[
             pl.BlockSpec(memory_space=pl.ANY),
         ],
@@ -1949,9 +1949,9 @@ class PallasCallMegacoreTest(parameterized.TestCase):
   def test_megacore_matmul(self, m, k, n, bm, bk, bn):
     # TODO(b/358121809): Re-enable this test once the bug is fixed.
     self.skipTest('Broken test.')
-    k1, k2 = jax.random.split(jax.random.key(42))
-    x = jax.random.uniform(k1, (m, k))
-    y = jax.random.uniform(k2, (k, n))
+    k1, k2 = openarchx.random.split(openarchx.random.key(42))
+    x = openarchx.random.uniform(k1, (m, k))
+    y = openarchx.random.uniform(k2, (k, n))
 
     def matmul_pipeline(x_ref, y_ref, z_ref):
       @pl.when(pl.program_id(2) == 0)
@@ -1975,10 +1975,10 @@ class PallasCallMegacoreTest(parameterized.TestCase):
           dimension_semantics=(pltpu.PARALLEL, pltpu.PARALLEL, pltpu.ARBITRARY)
       )(x_ref, y_ref, z_ref)
 
-    num_cores = jax.devices()[0].num_cores
+    num_cores = openarchx.devices()[0].num_cores
     func = pl.pallas_call(
         functools.partial(matmul_kernel, bm=bm, bk=bk, bn=bn),
-        out_shape=jax.ShapeDtypeStruct((m, n), jnp.float32),
+        out_shape=openarchx.ShapeDtypeStruct((m, n), jnp.float32),
         in_specs=[
             pl.BlockSpec(memory_space=pl.ANY),
             pl.BlockSpec(memory_space=pl.ANY),
@@ -1992,8 +1992,8 @@ class PallasCallMegacoreTest(parameterized.TestCase):
     np.testing.assert_allclose(func(x, y), x @ y, atol=7e-5)
 
 
-@partial(jax.jit, static_argnames=['bm', 'bk', 'bn'])
-def matmul(x: jax.Array, y: jax.Array, *, bm: int, bk: int, bn: int):
+@partial(openarchx.jit, static_argnames=['bm', 'bk', 'bn'])
+def matmul(x: openarchx.Array, y: openarchx.Array, *, bm: int, bk: int, bn: int):
 
   m, k = x.shape
   _, n = y.shape
@@ -2024,10 +2024,10 @@ def matmul(x: jax.Array, y: jax.Array, *, bm: int, bk: int, bn: int):
     )
     pl.run_scoped(run, pltpu.VMEM((bm, bn), accum_dtype))
 
-  num_cores = jax.devices()[0].num_cores
+  num_cores = openarchx.devices()[0].num_cores
   return pl.pallas_call(
       kernel,
-      out_shape=jax.ShapeDtypeStruct((m, n), x.dtype),
+      out_shape=openarchx.ShapeDtypeStruct((m, n), x.dtype),
       in_specs=[
           pl.BlockSpec(memory_space=pl.ANY),
           pl.BlockSpec(memory_space=pl.ANY),
@@ -2069,9 +2069,9 @@ class PaddedPipelineEmitterTest(parameterized.TestCase):
       if not jtu.is_device_tpu_at_least(5):
         self.skipTest('Only TPU v5+ allowed for int8.')
       hp.assume(bm >= 32)
-    k1, k2 = jax.random.split(jax.random.key(seed))
-    x = jax.random.normal(k1, (m, k), jnp.float32).astype(dtype)
-    y = jax.random.normal(k2, (k, n), jnp.float32).astype(dtype)
+    k1, k2 = openarchx.random.split(openarchx.random.key(seed))
+    x = openarchx.random.normal(k1, (m, k), jnp.float32).astype(dtype)
+    y = openarchx.random.normal(k2, (k, n), jnp.float32).astype(dtype)
 
     out = matmul(x, y, bm=bm, bk=bk, bn=bn)
     expected = x @ y
@@ -2113,7 +2113,7 @@ class PallasCallBoundedSliceIndexingTest(parameterized.TestCase):
             ),
         )(x_ref, y_ref)
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       y = jnp.ones((8, 8, 128), dtype=jnp.int32)
       _, y = pl.run_state(main)((x, y))
@@ -2122,7 +2122,7 @@ class PallasCallBoundedSliceIndexingTest(parameterized.TestCase):
         ValueError,
         'Must return a pl.ds from the index_map for a BoundedSlice dimension.'
     ):
-      f.trace(jax.ShapeDtypeStruct(shape, jnp.int32))
+      f.trace(openarchx.ShapeDtypeStruct(shape, jnp.int32))
 
   def test_block_spec_bounded_slice_static(self):
     if not jtu.is_device_tpu():
@@ -2156,7 +2156,7 @@ class PallasCallBoundedSliceIndexingTest(parameterized.TestCase):
 
     x = jnp.arange(np.prod(shape), dtype=np.int32).reshape(shape)
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       y = jnp.ones((8, 8, 128), dtype=jnp.int32)
       _, y = pl.run_state(main)((x, y))
@@ -2209,7 +2209,7 @@ class PallasCallBoundedSliceIndexingTest(parameterized.TestCase):
 
     x = jnp.arange(np.prod(shape), dtype=np.int32).reshape(shape)
 
-    @jax.jit
+    @openarchx.jit
     def f(x, slices):
       y = pl.empty_like(x)
       _, y, _ = pl.run_state(main)((x, y, slices))
@@ -2229,8 +2229,8 @@ class PipelineHijaxTest(parameterized.TestCase):
   def test_emit_pipeline_hijax(self):
     @dataclasses.dataclass(frozen=True)
     class ArrayTuple:
-      x0: jax.Array
-      x1: jax.Array
+      x0: openarchx.Array
+      x1: openarchx.Array
 
       @property
       def shape(self):
@@ -2252,7 +2252,7 @@ class PipelineHijaxTest(parameterized.TestCase):
       def lo_ty(self) -> list[hijax.ShapedArray]:
         return [hijax.ShapedArray(self.shape, self.dtype)] * 2
 
-      def lower_val(self, hi_val: ArrayTuple) -> list[jax.Array]:
+      def lower_val(self, hi_val: ArrayTuple) -> list[openarchx.Array]:
         return [hi_val.x0, hi_val.x1]
 
       def raise_val(self, x0, x1) -> ArrayTuple:
@@ -2268,13 +2268,13 @@ class PipelineHijaxTest(parameterized.TestCase):
         return ShapedArrayTuple(out.shape, out.dtype), effects
 
       def ref_get_to_lojax(
-          self, ref: state.TransformedRef | jax.Ref, idx: indexing.NDIndexer
+          self, ref: state.TransformedRef | openarchx.Ref, idx: indexing.NDIndexer
       ):
         tup_ref, transforms = ref._refs, ref.transforms  # pylint: disable=protected-access
         assert isinstance(transforms, tuple)
         transforms += (idx,)
 
-        flat_transforms, tree = jax.tree.flatten(transforms)
+        flat_transforms, tree = openarchx.tree.flatten(transforms)
         x0_out = state_primitives.get_p.bind(
             tup_ref.x0, *flat_transforms, tree=tree
         )
@@ -2295,7 +2295,7 @@ class PipelineHijaxTest(parameterized.TestCase):
 
       def ref_swap_to_lojax(
           self,
-          ref: state.TransformedRef | jax.Ref,
+          ref: state.TransformedRef | openarchx.Ref,
           val: ArrayTuple,
           idx: indexing.NDIndexer,
       ):
@@ -2303,7 +2303,7 @@ class PipelineHijaxTest(parameterized.TestCase):
         assert isinstance(transforms, tuple)
         transforms += (idx,)
 
-        flat_transforms, tree = jax.tree.flatten(transforms)
+        flat_transforms, tree = openarchx.tree.flatten(transforms)
         x0_out = state_primitives.swap_p.bind(
             tup_ref.x0, val.x0, *flat_transforms, tree=tree
         )
@@ -2323,15 +2323,15 @@ class PipelineHijaxTest(parameterized.TestCase):
           dst_ref: state.TransformedRef,
           src_sem: state.TransformedRef,
           dst_sem: state.TransformedRef,
-          device_id: jax.Array | int | None,
+          device_id: openarchx.Array | int | None,
           device_id_type: pl.DeviceIdType,
           priority: int,
           add: bool,
       ) -> None:
         del add
-        src_aval = jax.typeof(src_ref.ref).inner_aval
+        src_aval = openarchx.typeof(src_ref.ref).inner_aval
         assert isinstance(src_aval, ShapedArrayTuple)
-        dst_aval = jax.typeof(dst_ref.ref).inner_aval
+        dst_aval = openarchx.typeof(dst_ref.ref).inner_aval
         assert isinstance(dst_aval, ShapedArrayTuple)
 
         src_ref, src_transforms = src_ref.ref._refs, src_ref.transforms  # pylint: disable=protected-access
@@ -2385,8 +2385,8 @@ class PipelineHijaxTest(parameterized.TestCase):
       def dma_wait(
           self, src_ref, dst_ref, src_sem, dst_sem, device_id, device_id_type
       ):
-        assert isinstance(jax.typeof(src_ref.ref).inner_aval, ShapedArrayTuple)
-        assert isinstance(jax.typeof(dst_ref.ref).inner_aval, ShapedArrayTuple)
+        assert isinstance(openarchx.typeof(src_ref.ref).inner_aval, ShapedArrayTuple)
+        assert isinstance(openarchx.typeof(dst_ref.ref).inner_aval, ShapedArrayTuple)
 
         src_ref, src_transforms = src_ref.ref._refs, src_ref.transforms  # pylint: disable=protected-access
         dst_ref, dst_transforms = dst_ref.ref._refs, dst_ref.transforms  # pylint: disable=protected-access

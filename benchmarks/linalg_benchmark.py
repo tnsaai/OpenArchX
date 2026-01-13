@@ -1,4 +1,4 @@
-# Copyright 2020 The JAX Authors.
+# Copyright 2020 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -12,11 +12,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Benchmarks for JAX linear algebra functions."""
+"""Benchmarks for OPENARCHX linear algebra functions."""
 
 import google_benchmark
-import jax
-import jax.numpy as jnp
+import openarchx
+import openarchx.numpy as jnp
 import numpy as np
 
 
@@ -29,9 +29,9 @@ def svd(state):
   np.random.seed(1234)
   m, n = state.range(0), state.range(1)
   x = np.random.randn(m, n).astype(np.float32)
-  jax.block_until_ready(jnp.linalg.svd(x)[0])
+  openarchx.block_until_ready(jnp.linalg.svd(x)[0])
   while state:
-    jax.block_until_ready(jnp.linalg.svd(x)[0])
+    openarchx.block_until_ready(jnp.linalg.svd(x)[0])
 
 
 if __name__ == '__main__':

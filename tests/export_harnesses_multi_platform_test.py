@@ -1,4 +1,4 @@
-# Copyright 2020 The JAX Authors.
+# Copyright 2020 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -11,7 +11,7 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-"""Tests for multi-platform and cross-platform JAX export.
+"""Tests for multi-platform and cross-platform OPENARCHX export.
 
 This module contains the tests parameterized by test_harnesses. These tests
 verify that the primitive lowering rules work properly in multi-platform and
@@ -26,13 +26,13 @@ import math
 
 from absl import logging
 from absl.testing import absltest
-import jax
-from jax import export
-from jax import lax
-from jax import random
-from jax._src import config
-from jax._src import test_util as jtu
-from jax._src.internal_test_util import test_harnesses
+import openarchx
+from openarchx import export
+from openarchx import lax
+from openarchx import random
+from openarchx._src import config
+from openarchx._src import test_util as jtu
+from openarchx._src.internal_test_util import test_harnesses
 import numpy as np
 
 
@@ -45,7 +45,7 @@ class PrimitiveTest(jtu.JaxTestCase):
     self.platforms = []
     for backend in ["cpu", "gpu", "tpu"]:
       try:
-        devices = jax.devices(backend)
+        devices = openarchx.devices(backend)
       except RuntimeError:
         devices = []
 
@@ -101,7 +101,7 @@ class PrimitiveTest(jtu.JaxTestCase):
 
   def export_and_compare_to_native(
       self, func_jax: Callable,
-      *args: jax.Array,
+      *args: openarchx.Array,
       is_pmap: bool = False,
       unimplemented_platforms: set[str] = set(),
       skip_run_on_platforms: set[str] = set(),
@@ -135,23 +135,23 @@ class PrimitiveTest(jtu.JaxTestCase):
     #    test, we subsequently change which devices the args are put on.
     # In both cases, we get a `stages.DeviceAssignmentMismatchError`.
     if is_pmap:
-      fn = jax.pmap(func_jax, axis_name="i")
+      fn = openarchx.pmap(func_jax, axis_name="i")
     logging.info("Exporting harness for %s", lowering_platforms)
-    exp = export.export(jax.jit(fn),
+    exp = export.export(openarchx.jit(fn),
                         platforms=lowering_platforms)(*args)
 
     for device in devices:
       logging.info("Exporting harness for %s", device)
       if is_pmap:
-        fn = jax.pmap(func_jax, axis_name="i", devices=[device])
+        fn = openarchx.pmap(func_jax, axis_name="i", devices=[device])
       if device.platform in skip_run_on_platforms:
         logging.info("Skipping running on %s", device)
         continue
-      device_args = jax.tree.map(
-          lambda x: jax.device_put(x, device), args
+      device_args = openarchx.tree.map(
+          lambda x: openarchx.device_put(x, device), args
       )
       logging.info("Running harness natively on %s", device)
-      native_res = jax.jit(fn)(*device_args)
+      native_res = openarchx.jit(fn)(*device_args)
       logging.info("Running exported harness on %s", device)
       exported_res = exp.call(*device_args)
       if tol is not None:

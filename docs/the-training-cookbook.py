@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors.
+# Copyright 2025 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -18,10 +18,10 @@ import time
 from dataclasses import dataclass
 from typing import Iterator
 
-import jax
-import jax.numpy as jnp
+import openarchx
+import openarchx.numpy as jnp
 import numpy as np
-from jax.sharding import AxisType
+from openarchx.sharding import AxisType
 
 ode = """
 We are the music makers
@@ -35,7 +35,7 @@ Yet we are the movers and shaker
 """
 
 # tag: config
-@jax.tree_util.register_static
+@openarchx.tree_util.register_static
 @dataclass(kw_only=True, frozen=True)
 class Config:
   mesh_axis_names: tuple[str, ...] = ("fsdp",)
@@ -59,36 +59,36 @@ class Config:
   head_dim: int = 128
   dtype: str = "bfloat16"
 
-  embed: jax.P = jax.P(None, None)
-  pos_embed: jax.P = jax.P(None, None)
-  att_qkv: jax.P = jax.P(None, "fsdp", None, None)
-  att_out: jax.P = jax.P("fsdp", None, None)
-  mlp_in: jax.P = jax.P("fsdp", None)
-  mlp_out: jax.P = jax.P(None, "fsdp")
-  in_kernel: jax.P = jax.P(None, None)
-  in_bias: jax.P = jax.P(None)
-  out_kernel: jax.P = jax.P("fsdp", None)
-  out_bias: jax.P = jax.P(None)
+  embed: openarchx.P = openarchx.P(None, None)
+  pos_embed: openarchx.P = openarchx.P(None, None)
+  att_qkv: openarchx.P = openarchx.P(None, "fsdp", None, None)
+  att_out: openarchx.P = openarchx.P("fsdp", None, None)
+  mlp_in: openarchx.P = openarchx.P("fsdp", None)
+  mlp_out: openarchx.P = openarchx.P(None, "fsdp")
+  in_kernel: openarchx.P = openarchx.P(None, None)
+  in_bias: openarchx.P = openarchx.P(None)
+  out_kernel: openarchx.P = openarchx.P("fsdp", None)
+  out_bias: openarchx.P = openarchx.P(None)
 
-  act_ids: jax.P = jax.P("fsdp")
-  act_seq: jax.P = jax.P("fsdp", None, None)
-  act_att: jax.P = jax.P("fsdp", None, None, None)
-  act_hidden: jax.P = jax.P("fsdp", None, None)
+  act_ids: openarchx.P = openarchx.P("fsdp")
+  act_seq: openarchx.P = openarchx.P("fsdp", None, None)
+  act_att: openarchx.P = openarchx.P("fsdp", None, None, None)
+  act_hidden: openarchx.P = openarchx.P("fsdp", None, None)
 
   def __post_init__(self):
-    mesh = jax.make_mesh(self.mesh_shape, self.mesh_axis_names, len(self.mesh_shape) * (AxisType.Explicit,))
-    jax.sharding.set_mesh(mesh)
+    mesh = openarchx.make_mesh(self.mesh_shape, self.mesh_axis_names, len(self.mesh_shape) * (AxisType.Explicit,))
+    openarchx.sharding.set_mesh(mesh)
   # tag: config
 
 
-@jax.tree_util.register_pytree_with_keys_class
+@openarchx.tree_util.register_pytree_with_keys_class
 class dot_dict(dict):
   __setattr__ = dict.__setitem__
   __getattr__ = dict.__getitem__
 
   def tree_flatten_with_keys(self):
     keys = tuple(sorted(self))
-    return tuple((jax.tree_util.DictKey(k), self[k]) for k in keys), keys
+    return tuple((openarchx.tree_util.DictKey(k), self[k]) for k in keys), keys
 
   @classmethod
   def tree_unflatten(cls, keys, values):
@@ -97,10 +97,10 @@ class dot_dict(dict):
 
 # tag: get-param-state
 def init_param_state(config: Config) -> dot_dict:
-  root_key = jax.random.key(config.param_seed)
-  key = map(ft.partial(jax.random.fold_in, root_key), it.count())
-  zero_init = jax.nn.initializers.constant(0.0)
-  he_init = jax.nn.initializers.he_normal(1, 1)
+  root_key = openarchx.random.key(config.param_seed)
+  key = map(ft.partial(openarchx.random.fold_in, root_key), it.count())
+  zero_init = openarchx.nn.initializers.constant(0.0)
+  he_init = openarchx.nn.initializers.he_normal(1, 1)
   dtype = config.dtype
 
   params = dot_dict(
@@ -132,7 +132,7 @@ def init_param_state(config: Config) -> dot_dict:
 
 
 # tag: model-apply
-def model_apply(config: Config, params: dot_dict, tokens: jax.Array) -> jax.Array:
+def model_apply(config: Config, params: dot_dict, tokens: openarchx.Array) -> openarchx.Array:
   out = params.embedding.at[tokens].get(out_sharding=config.act_seq)
   out += params.pos_embed
   del tokens
@@ -141,30 +141,30 @@ def model_apply(config: Config, params: dot_dict, tokens: jax.Array) -> jax.Arra
     block = params.layers[layer]
     att_skip = out  # 1 billion dollars in venture capital funding please
     qkv = jnp.einsum("bsd,3dkh->bs3kh", out, block.attention.qkv, out_sharding=config.act_att)
-    out = jax.nn.dot_product_attention(qkv[:, :, 0, :], qkv[:, :, 1, :], qkv[:, :, 2, :], is_causal=True)
+    out = openarchx.nn.dot_product_attention(qkv[:, :, 0, :], qkv[:, :, 1, :], qkv[:, :, 2, :], is_causal=True)
     out = jnp.einsum("bskh,khd->bsd", out, block.attention.out, out_sharding=config.act_seq)
     out += att_skip
-    out *= jax.lax.rsqrt(jnp.linalg.norm(out, axis=-1, keepdims=True) + 1e-6)
+    out *= openarchx.lax.rsqrt(jnp.linalg.norm(out, axis=-1, keepdims=True) + 1e-6)
 
     mlp_skip = out  # machine learning circa 1986
     out = jnp.einsum("bsd,dh->bsh", out, block.mlp.in_kernel, out_sharding=config.act_hidden)
-    out = jax.nn.gelu(out)
+    out = openarchx.nn.gelu(out)
     out = jnp.einsum("bsh,hd->bsd", out, block.mlp.out_kernel, out_sharding=config.act_seq)
     out += mlp_skip
-    out *= jax.lax.rsqrt(jnp.linalg.norm(out, axis=-1, keepdims=True) + 1e-6)
+    out *= openarchx.lax.rsqrt(jnp.linalg.norm(out, axis=-1, keepdims=True) + 1e-6)
 
   logits = jnp.einsum("bsd,dl->bsl", out, params.linear_out.kernel, out_sharding=config.act_seq)
   return logits  # tag: model-apply
 
 
 # tag: get-adam-state
-def init_adam_state(param: jax.Array) -> dot_dict:
+def init_adam_state(param: openarchx.Array) -> dot_dict:
   adam_state = dot_dict(mu=jnp.zeros_like(param), nu=jnp.zeros_like(param), count=jnp.array(0))
   return adam_state  # tag: get-adam-state
 
 
 # tag: adam-apply
-def adam_update(config: Config, param: jax.Ref, grad: jax.Array, adam_state: dot_dict):
+def adam_update(config: Config, param: openarchx.Ref, grad: openarchx.Array, adam_state: dot_dict):
   adam_state.mu[...] = (1 - config.beta_1) * adam_state.mu[...] + config.beta_1 * grad
   adam_state.nu[...] = (1 - config.beta_2) * adam_state.nu[...] + config.beta_2 * grad**2
   adam_state.count[...] += 1
@@ -176,25 +176,25 @@ def adam_update(config: Config, param: jax.Ref, grad: jax.Array, adam_state: dot
 
 
 # tag: get-train-state
-@jax.jit
+@openarchx.jit
 def init_train_state(config: Config) -> dot_dict:
   train_state = dot_dict()
   train_state.params = init_param_state(config)
-  train_state.opt = jax.tree.map(init_adam_state, train_state.params)
+  train_state.opt = openarchx.tree.map(init_adam_state, train_state.params)
   return train_state  # tag: get-train-state
 
 
 # tag: train-step
-@jax.jit
+@openarchx.jit
 def train_step(config: Config, train_state: dot_dict, batch: dict) -> dict:
   def loss_fn(params):
     logits = model_apply(config, params, batch["observed_ids"])
-    labels = jax.nn.one_hot(batch["target_ids"], config.vocab_size)
-    return -(labels * jax.nn.log_softmax(logits)).mean()
+    labels = openarchx.nn.one_hot(batch["target_ids"], config.vocab_size)
+    return -(labels * openarchx.nn.log_softmax(logits)).mean()
 
-  params = jax.tree.map(jax.ref.get, train_state.params)
-  loss, grad = jax.value_and_grad(loss_fn)(params)
-  jax.tree.map(ft.partial(adam_update, config), train_state.params, grad, train_state.opt)
+  params = openarchx.tree.map(openarchx.ref.get, train_state.params)
+  loss, grad = openarchx.value_and_grad(loss_fn)(params)
+  openarchx.tree.map(ft.partial(adam_update, config), train_state.params, grad, train_state.opt)
   metrics = {"train_loss": loss}
   return metrics  # tag: train-step
 
@@ -225,10 +225,10 @@ def get_dataset(config: Config, single_batch=ode) -> Iterator[dict[str, np.ndarr
 
 
 # tag: get-dataset-on-device
-def get_dataset_on_device(config: Config) -> Iterator[dict[str, jax.Array]]:
+def get_dataset_on_device(config: Config) -> Iterator[dict[str, openarchx.Array]]:
   datset = get_dataset(config)
-  sharding = jax.P(config.mesh_axis_names)
-  return map(ft.partial(jax.make_array_from_process_local_data, sharding), datset)
+  sharding = openarchx.P(config.mesh_axis_names)
+  return map(ft.partial(openarchx.make_array_from_process_local_data, sharding), datset)
   # tag: get-dataset-on-device
 
 
@@ -236,7 +236,7 @@ def get_dataset_on_device(config: Config) -> Iterator[dict[str, jax.Array]]:
 def train_loop(config: Config):
   record_writer = RecordWriter()
   train_state = init_train_state(config)
-  train_state = jax.tree.map(jax.ref.new_ref, train_state)
+  train_state = openarchx.tree.map(openarchx.ref.new_ref, train_state)
   batch = iter(get_dataset_on_device(config))
   for step in range(config.num_train_steps):
     metrics = train_step(config, train_state, next(batch))
@@ -245,6 +245,6 @@ def train_loop(config: Config):
 
 
 if __name__ == "__main__":
-  jax.config.update("jax_platform_name", "cpu")
-  jax.config.update("jax_num_cpu_devices", 8)
+  openarchx.config.update("jax_platform_name", "cpu")
+  openarchx.config.update("jax_num_cpu_devices", 8)
   train_loop(config=Config())

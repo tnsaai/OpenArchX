@@ -1,4 +1,4 @@
-# Copyright 2018 The JAX Authors.
+# Copyright 2018 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -42,34 +42,34 @@ import weakref
 
 from absl import logging
 from absl.testing import absltest, parameterized
-import jax
-from jax import device_put, float0, grad, hessian, jacfwd, jacrev, jit
-from jax import lax
-from jax import tree_util
-from jax._src import api, api_util, dtypes, lib
-from jax._src import array
-from jax._src import config
-from jax._src import core
-from jax._src import dispatch
-from jax._src import linear_util as lu
-from jax._src import literals
-from jax._src import test_util as jtu
-from jax._src import xla_bridge
-from jax._src import debugging
-from jax._src import sharding_impls
-from jax._src.ad_checkpoint import saved_residuals
-from jax._src.interpreters import ad as ad_internal
-from jax._src.interpreters import mlir
-from jax._src.interpreters import partial_eval as pe
-from jax._src.compilation_cache import is_persistent_cache_enabled
-import jax._src.util as jax_util
-from jax.ad_checkpoint import checkpoint_name
-from jax.errors import (UnexpectedTracerError, TracerIntegerConversionError,
+import openarchx
+from openarchx import device_put, float0, grad, hessian, jacfwd, jacrev, jit
+from openarchx import lax
+from openarchx import tree_util
+from openarchx._src import api, api_util, dtypes, lib
+from openarchx._src import array
+from openarchx._src import config
+from openarchx._src import core
+from openarchx._src import dispatch
+from openarchx._src import linear_util as lu
+from openarchx._src import literals
+from openarchx._src import test_util as jtu
+from openarchx._src import xla_bridge
+from openarchx._src import debugging
+from openarchx._src import sharding_impls
+from openarchx._src.ad_checkpoint import saved_residuals
+from openarchx._src.interpreters import ad as ad_internal
+from openarchx._src.interpreters import mlir
+from openarchx._src.interpreters import partial_eval as pe
+from openarchx._src.compilation_cache import is_persistent_cache_enabled
+import openarchx._src.util as jax_util
+from openarchx.ad_checkpoint import checkpoint_name
+from openarchx.errors import (UnexpectedTracerError, TracerIntegerConversionError,
                         ConcretizationTypeError, TracerBoolConversionError)
-from jax.interpreters import ad
-from jax.interpreters import batching
-import jax.numpy as jnp
-from jax.sharding import PartitionSpec as P
+from openarchx.interpreters import ad
+from openarchx.interpreters import batching
+import openarchx.numpy as jnp
+from openarchx.sharding import PartitionSpec as P
 import numpy as np
 
 config.parse_flags_with_absl()
@@ -80,7 +80,7 @@ def _check_instance(self, x):
 
 
 class JitTest(jtu.BufferDonationTestCase):
-  """Shared tests between the Python and the C++ jax,jit implementations.
+  """Shared tests between the Python and the C++ openarchx,jit implementations.
 
   Because the Python implementation supports more features, we need to have the
   Python tests that extend the C++ tests (and not the other way around).
@@ -266,7 +266,7 @@ class JitTest(jtu.BufferDonationTestCase):
       assert len(side) == 3
 
   def test_jit_device(self):
-    device = jax.devices()[-1]
+    device = openarchx.devices()[-1]
     with jtu.ignore_warning(category=DeprecationWarning,
                             message="backend and device argument"):
       x = jit(lambda x: x, device=device)(3.)
@@ -275,42 +275,42 @@ class JitTest(jtu.BufferDonationTestCase):
 
   @jtu.skip_on_devices("cpu")
   def test_jit_default_device(self):
-    if jax.device_count() == 1:
+    if openarchx.device_count() == 1:
       raise unittest.SkipTest("Test requires multiple devices")
 
     system_default_devices = jnp.add(1, 1).devices()
     self.assertLen(system_default_devices, 1)
     system_default_device = list(system_default_devices)[0]
-    test_device = jax.devices()[-1]
+    test_device = openarchx.devices()[-1]
     self.assertNotEqual(system_default_device, test_device)
 
-    f = jax.jit(lambda x: x + 1)
+    f = openarchx.jit(lambda x: x + 1)
     self.assertEqual(f(1).devices(), system_default_devices)
 
-    with jax.default_device(test_device):
+    with openarchx.default_device(test_device):
       self.assertEqual(jnp.add(1, 1).devices(), {test_device})
       self.assertEqual(f(1).devices(), {test_device})
 
     self.assertEqual(jnp.add(1, 1).devices(), system_default_devices)
     self.assertEqual(f(1).devices(), system_default_devices)
 
-    with jax.default_device(test_device):
+    with openarchx.default_device(test_device):
       # Explicit `device` or `backend` argument to jit overrides default_device
       with jtu.ignore_warning(category=DeprecationWarning,
                               message="backend and device argument"):
         self.assertEqual(
-            jax.jit(f, device=system_default_device)(1).devices(),
+            openarchx.jit(f, device=system_default_device)(1).devices(),
             system_default_devices)
-        out = jax.jit(f, backend="cpu")(1)
+        out = openarchx.jit(f, backend="cpu")(1)
       self.assertEqual(next(iter(out.devices())).platform, "cpu")
 
       # Sticky input device overrides default_device
-      sticky = jax.device_put(1, system_default_device)
+      sticky = openarchx.device_put(1, system_default_device)
       self.assertEqual(jnp.add(sticky, 1).devices(), system_default_devices)
       self.assertEqual(f(sticky).devices(), system_default_devices)
 
       # Test nested default_devices
-      with jax.default_device(system_default_device):
+      with openarchx.default_device(system_default_device):
         self.assertEqual(f(1).devices(), system_default_devices)
       self.assertEqual(f(1).devices(), {test_device})
 
@@ -320,14 +320,14 @@ class JitTest(jtu.BufferDonationTestCase):
     self.assertEqual(f(1).devices(), system_default_devices)
 
   def test_jit_default_platform(self):
-    with jax.default_device("cpu"):
-      result = jax.jit(lambda x: x + 1)(1)
+    with openarchx.default_device("cpu"):
+      result = openarchx.jit(lambda x: x + 1)(1)
     self.assertEqual(result.device.platform, "cpu")
-    self.assertEqual(result.device, jax.local_devices(backend="cpu")[0])
+    self.assertEqual(result.device, openarchx.local_devices(backend="cpu")[0])
 
-    result = jax.jit(lambda x: x + 1)(1)
-    self.assertEqual(result.device.platform, jax.default_backend())
-    self.assertEqual(result.device, jax.local_devices()[0])
+    result = openarchx.jit(lambda x: x + 1)(1)
+    self.assertEqual(result.device.platform, openarchx.default_backend())
+    self.assertEqual(result.device, openarchx.local_devices()[0])
 
   def test_complex_support(self):
     self.assertEqual(jit(lambda x: x + 1)(1 + 1j), 2 + 1j)
@@ -428,7 +428,7 @@ class JitTest(jtu.BufferDonationTestCase):
         ValueError,
         "Getting the signature of function.*failed. Pass donate_argnums "
         "instead of donate_argnames."):
-      jax.jit(fun, donate_argnames='a')(inp, inp)
+      openarchx.jit(fun, donate_argnames='a')(inp, inp)
 
   @parameterized.named_parameters(
       ("argnums", "donate_argnums", (0, 1)),
@@ -448,7 +448,7 @@ class JitTest(jtu.BufferDonationTestCase):
   )
   @jtu.device_supports_buffer_donation()
   def test_jit_donate_invalidates_input(self, argnum_type, argnum_val):
-    # We can't just use `lambda x: x` because JAX simplifies this away to an
+    # We can't just use `lambda x: x` because OPENARCHX simplifies this away to an
     # empty XLA computation.
     move = jit(lambda x: x + x - x, **{argnum_type: argnum_val})
     x = jnp.ones([])
@@ -467,8 +467,8 @@ class JitTest(jtu.BufferDonationTestCase):
         static_argnums=(0, 1),
         **{argnum_type: argnum_val})
 
-    c = jax.device_put(jnp.array([2., 2.]))
-    d = jax.device_put(jnp.array([1., 1., 1., 1.]))
+    c = openarchx.device_put(jnp.array([2., 2.]))
+    d = openarchx.device_put(jnp.array([1., 1., 1., 1.]))
     e, f = jit_fun(1, 2, c, d)
     np.testing.assert_allclose(e, jnp.array([5., 5.]))
     np.testing.assert_allclose(f, jnp.array([4., 4., 4., 4.]))
@@ -482,9 +482,9 @@ class JitTest(jtu.BufferDonationTestCase):
         static_argnums=(0, 1),
         donate_argnames=('d', 'e'))
 
-    c = jax.device_put(jnp.array([2., 2.]))
-    d = jax.device_put(jnp.array([1., 1., 1., 1.]))
-    e = jax.device_put(jnp.array([3., 3., 3., 3.]))
+    c = openarchx.device_put(jnp.array([2., 2.]))
+    d = openarchx.device_put(jnp.array([1., 1., 1., 1.]))
+    e = openarchx.device_put(jnp.array([3., 3., 3., 3.]))
     f, g, h = jit_fun(1, 2, c, d=d, e=e)
     np.testing.assert_allclose(f, jnp.array([5., 5.]))
     np.testing.assert_allclose(g, jnp.array([4., 4., 4., 4.]))
@@ -494,46 +494,46 @@ class JitTest(jtu.BufferDonationTestCase):
     self.assertDeleted(e)
 
   def test_device_put_aliasing(self):
-    arr = jax.device_put(np.arange(8), jax.devices()[0])
-    out = jax.device_put(arr, may_alias=True, donate=False)
+    arr = openarchx.device_put(np.arange(8), openarchx.devices()[0])
+    out = openarchx.device_put(arr, may_alias=True, donate=False)
     self.assertEqual(id(arr), id(out))
 
-    out = jax.device_put(arr, may_alias=False, donate=False)
+    out = openarchx.device_put(arr, may_alias=False, donate=False)
     self.assertNotEqual(id(arr), id(out))
 
     with self.assertRaisesRegex(
         ValueError, "may_alias and donate cannot be True at the same time."):
-      jax.device_put(arr, may_alias=True, donate=True)
+      openarchx.device_put(arr, may_alias=True, donate=True)
 
-    out = jax.device_put(arr,
-                         jax.sharding.SingleDeviceSharding(jax.devices()[0]),
+    out = openarchx.device_put(arr,
+                         openarchx.sharding.SingleDeviceSharding(openarchx.devices()[0]),
                          may_alias=True, donate=False)
     self.assertEqual(id(arr), id(out))
 
-    out = jax.device_put(arr,
-                         jax.sharding.SingleDeviceSharding(jax.devices()[0]),
+    out = openarchx.device_put(arr,
+                         openarchx.sharding.SingleDeviceSharding(openarchx.devices()[0]),
                          may_alias=False, donate=False)
     self.assertNotEqual(id(arr), id(out))
 
   def test_device_put_aliasing_with_diff_compatible_sharding(self):
-    if jax.device_count() < 2:
+    if openarchx.device_count() < 2:
       raise unittest.SkipTest("Test requires >= 2 devices")
 
-    mesh = jax.sharding.Mesh(
-        np.array(jax.devices()[:2]).reshape((2, 1)), ("x", "y")
+    mesh = openarchx.sharding.Mesh(
+        np.array(openarchx.devices()[:2]).reshape((2, 1)), ("x", "y")
     )
-    x = jax.device_put(
+    x = openarchx.device_put(
         np.arange(16).reshape((4, 4)),
-        jax.NamedSharding(mesh, P("x", None)),
+        openarchx.NamedSharding(mesh, P("x", None)),
     )
-    expanded_mesh = jax.sharding.Mesh(
-        np.array(jax.devices()[:2]).reshape((1, 2, 1)), ("replicas", "x", "y")
+    expanded_mesh = openarchx.sharding.Mesh(
+        np.array(openarchx.devices()[:2]).reshape((1, 2, 1)), ("replicas", "x", "y")
     )
-    dst_sharding = jax.NamedSharding(expanded_mesh, P("x", None))
+    dst_sharding = openarchx.NamedSharding(expanded_mesh, P("x", None))
     # No transfer should happen because the array is aliased to compatible
     # sharding that only has a mesh with an additional dimension of size 1.
-    with jax.transfer_guard_device_to_device("disallow_explicit"):
-      res = jax.device_put(x, dst_sharding, may_alias=True)
+    with openarchx.transfer_guard_device_to_device("disallow_explicit"):
+      res = openarchx.device_put(x, dst_sharding, may_alias=True)
     self.assertEqual(dst_sharding, res.sharding)
 
   @parameterized.named_parameters(
@@ -553,7 +553,7 @@ class JitTest(jtu.BufferDonationTestCase):
       ("argnames", "donate_argnames", ('array',)),
   )
   def test_jnp_array_copy(self, argnum_type, argnum_val):
-    # https://github.com/jax-ml/jax/issues/3412
+    # https://github.com/openarchx-ml/openarchx/issues/3412
 
     @jit(**{argnum_type: argnum_val})
     def _test(array):
@@ -569,7 +569,7 @@ class JitTest(jtu.BufferDonationTestCase):
 
   @jtu.device_supports_buffer_donation()
   def test_specify_donate_argnums_and_argnames(self):
-    @jax.jit(donate_argnums=0, donate_argnames=('inp2', 'inp3'))
+    @openarchx.jit(donate_argnums=0, donate_argnames=('inp2', 'inp3'))
     def f(inp1, inp2, inp3):
       return inp1 * 2, inp2 * 2, inp3 * 2
 
@@ -587,33 +587,33 @@ class JitTest(jtu.BufferDonationTestCase):
 
   @jtu.device_supports_buffer_donation()
   def test_donate_argnames_with_args(self):
-    @jax.jit(donate_argnames='inp1')
+    @openarchx.jit(donate_argnames='inp1')
     def f(inp1):
       return inp1 * 2
 
-    x = jax.device_put(jnp.ones((2, 5)) * 4, jax.devices()[0])
+    x = openarchx.device_put(jnp.ones((2, 5)) * 4, openarchx.devices()[0])
     f(x)
     self.assertDeleted(x)
 
   @jtu.device_supports_buffer_donation()
   def test_donate_argnums_with_kwargs(self):
-    @jax.jit(donate_argnums=0)
+    @openarchx.jit(donate_argnums=0)
     def f(inp1):
       return inp1 * 2
 
-    x = jax.device_put(jnp.ones((2, 5)) * 4, jax.devices()[0])
+    x = openarchx.device_put(jnp.ones((2, 5)) * 4, openarchx.devices()[0])
     f(inp1=x)
     self.assertDeleted(x)
 
   def test_donate_args_info_aot(self):
     def fn(x, y):
-      return jax.tree.map(lambda i: i * 2, x), y * 2
+      return openarchx.tree.map(lambda i: i * 2, x), y * 2
 
-    x = jax.device_put({"A": np.array(1.0), "B": np.array(2.0)},
-                       jax.devices()[0])
-    y = jax.device_put(np.array(3.0), jax.devices()[0])
+    x = openarchx.device_put({"A": np.array(1.0), "B": np.array(2.0)},
+                       openarchx.devices()[0])
+    y = openarchx.device_put(np.array(3.0), openarchx.devices()[0])
 
-    f = jax.jit(fn, donate_argnums=1)
+    f = openarchx.jit(fn, donate_argnums=1)
     lowered = f.lower(x, y)
     args_info = lowered.args_info[0]
     # x is not donated.
@@ -622,7 +622,7 @@ class JitTest(jtu.BufferDonationTestCase):
     # y is donated.
     self.assertTrue(args_info[1].donated)
 
-    g = jax.jit(fn, donate_argnums=0)
+    g = openarchx.jit(fn, donate_argnums=0)
     lowered = g.lower(x, y)
     args_info = lowered.args_info[0]
     # x is donated.
@@ -635,7 +635,7 @@ class JitTest(jtu.BufferDonationTestCase):
     def add(x, y):
       return x + y
 
-    f = jax.jit(add, donate_argnums=(0,))
+    f = openarchx.jit(add, donate_argnums=(0,))
     x = jnp.zeros((10,), jnp.float32)
 
     with self.assertRaises(RuntimeError):
@@ -647,7 +647,7 @@ class JitTest(jtu.BufferDonationTestCase):
       ('argnums', {'donate_argnums': (0, 1)})
   )
   def test_dict_donation(self, jit_kwargs):
-    @jax.jit(**jit_kwargs)
+    @openarchx.jit(**jit_kwargs)
     def f(z, y, x):
       return z, y, x
 
@@ -665,7 +665,7 @@ class JitTest(jtu.BufferDonationTestCase):
       ('argnums', {'donate_argnums': (0, 1)})
   )
   def test_dict_donation_args_kwargs(self, jit_kwargs):
-    @jax.jit(**jit_kwargs)
+    @openarchx.jit(**jit_kwargs)
     def f(z, y, x):
       return z, y, x
 
@@ -681,7 +681,7 @@ class JitTest(jtu.BufferDonationTestCase):
   def test_intersecting_static_and_donate_argnames(self):
     with self.assertRaisesRegex(
         ValueError, "static_argnames and donate_argnames cannot intersect"):
-      jax.jit(lambda x: x, static_argnames='x', donate_argnames='x')
+      openarchx.jit(lambda x: x, static_argnames='x', donate_argnames='x')
 
   def test_jit_global_cache(self):
     def f(x):
@@ -699,7 +699,7 @@ class JitTest(jtu.BufferDonationTestCase):
     def f(x, y):
       return x + y
 
-    client = jax.devices()[0].client
+    client = openarchx.devices()[0].client
     gc.collect()
     num_live_initial = len(client.live_executables())
     f(1, 2).block_until_ready()
@@ -716,7 +716,7 @@ class JitTest(jtu.BufferDonationTestCase):
 
   @jtu.thread_unsafe_test()  # close_jaxpr cache is shared across threads
   def test_pe_close_jaxpr_cache_leak(self):
-    @jax.jit
+    @openarchx.jit
     def f(x):
       return lax.cond(x, lambda: x, lambda: ~ x)
 
@@ -817,7 +817,7 @@ class JitTest(jtu.BufferDonationTestCase):
     self.assertEqual(z2, 1)
 
   def test_print_token_buffer_error(self):
-    token = jax.lax.create_token()
+    token = openarchx.lax.create_token()
     with self.assertRaisesRegex(
         RuntimeError, "Cannot convert a token-shape buffer to a numpy array."
     ):
@@ -829,7 +829,7 @@ class JitTest(jtu.BufferDonationTestCase):
       return arr, token
 
     arr = jnp.ones(10)
-    token = jax.lax.create_token()
+    token = openarchx.lax.create_token()
     _, out_token = noop(arr, token)
 
     self.assertIsInstance(token, core.Token)
@@ -846,7 +846,7 @@ class JitTest(jtu.BufferDonationTestCase):
     with self.assertRaisesRegex(TypeError, err_str):
       jit(f)("foo")
 
-    # Jax type objects aren't valid data arguments.
+    # OpenArchX type objects aren't valid data arguments.
     with self.assertRaisesRegex(TypeError, err_str):
       jit(f)(jnp.int32)
 
@@ -861,13 +861,13 @@ class JitTest(jtu.BufferDonationTestCase):
     # if they are, for example, different models of GPU.
     data = self.rng().rand(1000).astype(np.float32)
     f = jit(jnp.negative)
-    for device in jax.local_devices():
+    for device in openarchx.local_devices():
       x = device_put(data, device=device)
       np.testing.assert_array_equal(-data, f(x))
 
   def test_jit_nested_donate_ignored(self):
     jit_fun = jit(lambda x: jit(lambda y: y**2, donate_argnums=0)(x))
-    a = jax.device_put(jnp.array(1))
+    a = openarchx.device_put(jnp.array(1))
 
     # NOTE(mattjj): stopped raising error here and instead just ignored
     # with self.assertRaisesRegex(ValueError, "nested.*not supported"):
@@ -948,7 +948,7 @@ class JitTest(jtu.BufferDonationTestCase):
       def __hash__(self):
         raise ValueError
 
-    f = jax.jit(lambda x: x + 1, static_argnums=(0,))
+    f = openarchx.jit(lambda x: x + 1, static_argnums=(0,))
     a = A()
     with self.assertRaisesRegex(ValueError, '^$'):  # no extra message
       f(a)
@@ -957,7 +957,7 @@ class JitTest(jtu.BufferDonationTestCase):
     jitted_f = jit(lambda a: a + 1)
     jitted_f(1)
     out = jitted_f(2)
-    self.assertIsInstance(out.sharding, jax.sharding.SingleDeviceSharding)
+    self.assertIsInstance(out.sharding, openarchx.sharding.SingleDeviceSharding)
     self.assertIsInstance(out, array.ArrayImpl)
 
   @jtu.skip_on_devices("cpu")
@@ -965,8 +965,8 @@ class JitTest(jtu.BufferDonationTestCase):
     f = lambda x: x + 1
     with jtu.ignore_warning(category=DeprecationWarning,
                             message="backend and device argument"):
-      jitted_f = jax.jit(f, backend=jtu.device_under_test())
-      jitted_f_cpu = jax.jit(f, backend="cpu")
+      jitted_f = openarchx.jit(f, backend=jtu.device_under_test())
+      jitted_f_cpu = openarchx.jit(f, backend="cpu")
 
     result = jitted_f(1.)
     result_cpu = jitted_f_cpu(1.)
@@ -979,8 +979,8 @@ class JitTest(jtu.BufferDonationTestCase):
     f = lambda x: x + 1
     with jtu.ignore_warning(category=DeprecationWarning,
                             message="backend and device argument"):
-      jitted_f = jax.jit(f, backend=jtu.device_under_test())
-      jitted_f_cpu = jax.jit(f, backend="cpu")
+      jitted_f = openarchx.jit(f, backend=jtu.device_under_test())
+      jitted_f_cpu = openarchx.jit(f, backend="cpu")
 
     x = np.arange(30).reshape(1, 10, 3)
     result = jitted_f(x)
@@ -994,32 +994,32 @@ class JitTest(jtu.BufferDonationTestCase):
   @jtu.ignore_warning(category=DeprecationWarning,
                       message="backend and device argument")
   def test_mismatched_nested_backends(self):
-    @jax.jit(backend=jtu.device_under_test())
+    @openarchx.jit(backend=jtu.device_under_test())
     def f(x):
-      return jax.jit(lambda x: x + 1, backend="cpu")(x)
+      return openarchx.jit(lambda x: x + 1, backend="cpu")(x)
 
     msg = 'Received incompatible devices for jitted computation'
     with self.assertRaisesRegex(ValueError, msg):
       f(1.)
 
-  @jax.legacy_prng_key('allow')
+  @openarchx.legacy_prng_key('allow')
   def test_omnistaging(self):
-    # See https://github.com/jax-ml/jax/issues/5206
+    # See https://github.com/openarchx-ml/openarchx/issues/5206
 
     # TODO(frostig): remove `wrap` once we always enable_custom_prng
     def wrap(arr):
       arr = np.array(arr, dtype=np.uint32)
       if config.enable_custom_prng.value:
-        return jax.random.wrap_key_data(arr)
+        return openarchx.random.wrap_key_data(arr)
       else:
         return arr
 
     key_list = [None]
 
     def init():
-      key, subkey = jax.random.split(key_list[0])
+      key, subkey = openarchx.random.split(key_list[0])
       key_list[0] = key
-      return jax.random.normal(subkey, ())
+      return openarchx.random.normal(subkey, ())
 
     key_list[0] = wrap([2384771982, 3928867769])
     init()
@@ -1192,11 +1192,11 @@ class JitTest(jtu.BufferDonationTestCase):
       self.assertEqual(
           obj.in_avals,
           ((core.ShapedArray([], expected_dtype, weak_type=True),), {}))
-      self.assertEqual(obj.in_tree, jax.tree.flatten(((0,), {}))[1])
+      self.assertEqual(obj.in_tree, openarchx.tree.flatten(((0,), {}))[1])
 
   def test_jit_lower_duck_typing(self):
     f_jit = jit(lambda x: 2 * x)
-    f_low = f_jit.lower(jax.ShapeDtypeStruct((), 'float32'))  # doesn't crash
+    f_low = f_jit.lower(openarchx.ShapeDtypeStruct((), 'float32'))  # doesn't crash
     f_exe = f_low.compile()
     self.assertAllClose(f_exe(jnp.float32(1.)), jnp.float32(2.))
 
@@ -1219,8 +1219,8 @@ class JitTest(jtu.BufferDonationTestCase):
     self.assertAllClose(out, 4.)
 
   def test_jit_lower_compile_sharding_computation(self):
-    s = jax.sharding.SingleDeviceSharding(jax.devices()[0])
-    def f(x): return jax.lax.with_sharding_constraint(x, s)
+    s = openarchx.sharding.SingleDeviceSharding(openarchx.devices()[0])
+    def f(x): return openarchx.lax.with_sharding_constraint(x, s)
     out = jit(f).lower(1.).compile()(4.)
     self.assertAllClose(out, 4.)
 
@@ -1274,10 +1274,10 @@ class JitTest(jtu.BufferDonationTestCase):
   def test_jit_lower_compile_vmap(self):
     f = jit(lambda x: x + 4).lower(1.).compile()
     def err():
-      return jax.vmap(lambda x: f(x) + 2)(jnp.ones(3))
+      return openarchx.vmap(lambda x: f(x) + 2)(jnp.ones(3))
     self.assertRaisesRegex(
         TypeError,
-        "Cannot apply JAX transformations to a function lowered and compiled "
+        "Cannot apply OPENARCHX transformations to a function lowered and compiled "
         "for a particular signature. Detected .*BatchTracer",
         err)
 
@@ -1317,7 +1317,7 @@ class JitTest(jtu.BufferDonationTestCase):
         1., 2.).compile()
     self.assertEqual(compiled._executable._kept_var_idx, {0, 1})
     self.assertLen(compiled._executable.in_avals, 2)
-    # Also works with jax.jit
+    # Also works with openarchx.jit
     jitted_f = jit(lambda x, y: x, keep_unused=True)
     with jtu.count_pjit_cpp_cache_miss() as count:
       _ = jitted_f(1, 2)
@@ -1400,7 +1400,7 @@ class JitTest(jtu.BufferDonationTestCase):
             "exec_time_optimization_effort": 0.0,
         })(1.0)  # doesn't crash.
 
-    with self.assertRaisesRegex(jax.errors.JaxRuntimeError, "No such"):
+    with self.assertRaisesRegex(openarchx.errors.JaxRuntimeError, "No such"):
       f_jit = jit(
           f,
           compiler_options={
@@ -1441,12 +1441,12 @@ class JitTest(jtu.BufferDonationTestCase):
     lowered = f_jit.lower(1.)
 
     self.assertRaisesRegex(
-        jax.errors.JaxRuntimeError, "No such compile option: 'invalid_key'",
+        openarchx.errors.JaxRuntimeError, "No such compile option: 'invalid_key'",
         lambda: lowered.compile(
             compiler_options={"invalid_key": "invalid_value"}))
 
     self.assertRaisesRegex(
-        jax.errors.JaxRuntimeError, "is not a valid bool value.",
+        openarchx.errors.JaxRuntimeError, "is not a valid bool value.",
         lambda: lowered.compile(
             compiler_options={"xla_embed_ir_in_executable": "invalid_value"}))
 
@@ -1461,7 +1461,7 @@ class JitTest(jtu.BufferDonationTestCase):
 
     # We should still error on invalid options after some valid compiles
     with self.assertRaisesRegex(
-        jax.errors.JaxRuntimeError, "No such compile option: 'invalid_key'"):
+        openarchx.errors.JaxRuntimeError, "No such compile option: 'invalid_key'"):
       jit(f, compiler_options={"invalid_key": "invalid_value"})(1.)
 
   def test_lower_compile_with_compiler_options_multiple(self):
@@ -1486,7 +1486,7 @@ class JitTest(jtu.BufferDonationTestCase):
 
     # We should still error on invalid options after some valid compiles
     self.assertRaisesRegex(
-        jax.errors.JaxRuntimeError, "No such compile option: 'invalid_key'",
+        openarchx.errors.JaxRuntimeError, "No such compile option: 'invalid_key'",
         lambda: lowered.compile(
             compiler_options={"invalid_key": "invalid_value"}))
 
@@ -1505,7 +1505,7 @@ class JitTest(jtu.BufferDonationTestCase):
       f({E.A: 1.0, E.B: 2.0})
 
   def test_jit_static_argnums_requires_type_equality(self):
-    # See: https://github.com/jax-ml/jax/pull/9311
+    # See: https://github.com/openarchx-ml/openarchx/pull/9311
     @jit(static_argnums=(0,))
     def f(k):
       assert python_should_be_executing
@@ -1520,31 +1520,31 @@ class JitTest(jtu.BufferDonationTestCase):
       self.assertEqual(x, f(x))
 
   def test_caches_depend_on_axis_env(self):
-    # https://github.com/jax-ml/jax/issues/9187
+    # https://github.com/openarchx-ml/openarchx/issues/9187
     f = lambda: lax.axis_size("i")
-    g = jax.jit(f)
-    expected = jax.vmap(f, axis_name="i", axis_size=2, out_axes=None)()
-    ans = jax.vmap(g, axis_name="i", axis_size=2, out_axes=None)()
+    g = openarchx.jit(f)
+    expected = openarchx.vmap(f, axis_name="i", axis_size=2, out_axes=None)()
+    ans = openarchx.vmap(g, axis_name="i", axis_size=2, out_axes=None)()
     self.assertEqual(ans, expected)
 
     # This second call to g could erroneously get a cache hit.
-    expected = jax.vmap(f, axis_name="i", axis_size=3, out_axes=None)()
-    ans = jax.vmap(g, axis_name="i", axis_size=3, out_axes=None)()
+    expected = openarchx.vmap(f, axis_name="i", axis_size=3, out_axes=None)()
+    ans = openarchx.vmap(g, axis_name="i", axis_size=3, out_axes=None)()
     self.assertEqual(ans, expected)
 
   # Since stackless, the vmap(f) version gets compiled a second time
   @unittest.skip
   def test_caches_dont_depend_on_unnamed_axis_env(self):
-    # https://github.com/jax-ml/jax/issues/9187
-    f = jax.jit(lambda: jnp.sin(1))
+    # https://github.com/openarchx-ml/openarchx/issues/9187
+    f = openarchx.jit(lambda: jnp.sin(1))
     expected = f()
     with jtu.count_jit_and_pmap_lowerings() as count:  # noqa: F841
-      ans = jax.vmap(f, axis_size=2, out_axes=None)()
+      ans = openarchx.vmap(f, axis_size=2, out_axes=None)()
     self.assertEqual(count(), 0)  # no compiles
     self.assertArraysAllClose(ans, expected, check_dtypes=True)
 
   def test_cache_key_defaults(self):
-    # https://github.com/jax-ml/jax/discussions/11875
+    # https://github.com/openarchx-ml/openarchx/discussions/11875
     f = jit(lambda x: (x ** 2).sum())
     self.assertEqual(f._cache_size(), 0)
     x = jnp.arange(5.0)
@@ -1553,14 +1553,14 @@ class JitTest(jtu.BufferDonationTestCase):
     self.assertEqual(f._cache_size(), 1)
 
   def test_jit_nan_times_zero(self):
-    # https://github.com/jax-ml/jax/issues/4780
+    # https://github.com/openarchx-ml/openarchx/issues/4780
     def f(x):
       return 1 + x * 0
     self.assertAllClose(f(np.nan), np.nan)
     self.assertAllClose(jit(f)(np.nan), np.nan)
 
   def test_no_tracing(self):
-    @jax.jit
+    @openarchx.jit
     def f(x):
       return x
 
@@ -1570,17 +1570,17 @@ class JitTest(jtu.BufferDonationTestCase):
     _ = f(x)  # no crash
 
     with self.assertRaisesRegex(RuntimeError, 'no_tracing'):
-      with jax.no_tracing():
+      with openarchx.no_tracing():
         _ = f(y)  # crash!
 
   def test_no_execution(self):
-    @jax.jit
+    @openarchx.jit
     def f():
       return jnp.ones(3)
 
     f()  # no crash
     with self.assertRaisesRegex(RuntimeError, 'no_execution'):
-      with jax.no_execution():
+      with openarchx.no_execution():
         f()  # crash
     f()  # no crash
 
@@ -1593,7 +1593,7 @@ class APITest(jtu.JaxTestCase):
         return x ** 2
       else:
         return x
-    out = jax.grad(f)(2.0)
+    out = openarchx.grad(f)(2.0)
     self.assertEqual(out, 4)
 
   def test_jit_item(self):
@@ -1602,12 +1602,12 @@ class APITest(jtu.JaxTestCase):
     x = jnp.array(1.0)
     self.assertEqual(f(x), x)
     with self.assertRaisesRegex(core.ConcretizationTypeError, "Abstract tracer value"):
-      jax.jit(f)(x)
+      openarchx.jit(f)(x)
 
   @parameterized.named_parameters(
-      ('grad', jax.grad),
-      ('jacfwd', jax.jacfwd),
-      ('jacref', jax.jacrev),
+      ('grad', openarchx.grad),
+      ('jacfwd', openarchx.jacfwd),
+      ('jacref', openarchx.jacrev),
   )
   def test_grad_wrap(self, transform):
     # Ensures that transforms wrap transformed functions with the correct signature.
@@ -1625,7 +1625,7 @@ class APITest(jtu.JaxTestCase):
       return x
 
     self.assertRaisesRegex(
-        TypeError, ".* 'foo' of type <.*'str'> is not a valid JAX type",
+        TypeError, ".* 'foo' of type <.*'str'> is not a valid OPENARCHX type",
         lambda: grad(f)("foo"))
 
   def test_grad_argnums(self):
@@ -1693,7 +1693,7 @@ class APITest(jtu.JaxTestCase):
     self.assertArraysAllClose(cot_x, expected_cot_x)
     self.assertArraysAllClose(cot_W, expected_cot_W)
 
-    with jax.no_tracing():
+    with openarchx.no_tracing():
       y, residuals = fwd(x, W)
       cot_x, cot_W = bwd(residuals, cot_out)  # no recompilation
 
@@ -1708,7 +1708,7 @@ class APITest(jtu.JaxTestCase):
     def f(x):
       return x
 
-    with self.assertRaisesRegex(TypeError, ".* 'foo' of type <.*'str'> is not a valid JAX type"):
+    with self.assertRaisesRegex(TypeError, ".* 'foo' of type <.*'str'> is not a valid OPENARCHX type"):
       grad(f)("foo")
 
 
@@ -1868,24 +1868,24 @@ class APITest(jtu.JaxTestCase):
                      "foo2.abstract_eval() method should return a tuple or")
 
   def test_is_subclass(self):
-    self.assertFalse(issubclass(np.ndarray, jax.Array))
+    self.assertFalse(issubclass(np.ndarray, openarchx.Array))
 
   def test_is_instance(self):
     def f(x):
-      self.assertIsInstance(x, jax.Array)
+      self.assertIsInstance(x, openarchx.Array)
       self.assertNotIsInstance(x, np.ndarray)
       return x + 2
     jit(f)(3)
-    jax.vmap(f)(np.arange(3))
+    openarchx.vmap(f)(np.arange(3))
 
   def test_device_put_and_get(self):
     x = np.arange(12.).reshape((3, 4)).astype("float32")
     dx = api.device_put(x)
     _check_instance(self, dx)
-    self.assertIsInstance(dx, jax.Array)
+    self.assertIsInstance(dx, openarchx.Array)
     self.assertNotIsInstance(dx, np.ndarray)
     x2 = api.device_get(dx)
-    self.assertNotIsInstance(x2, jax.Array)
+    self.assertNotIsInstance(x2, openarchx.Array)
     self.assertIsInstance(x2, np.ndarray)
     self.assertArraysEqual(x2, x)
 
@@ -1902,42 +1902,42 @@ class APITest(jtu.JaxTestCase):
     self.assertArraysEqual(y2[1][1], 3 * x)
 
   def test_device_put_sharding(self):
-    mesh = jax.sharding.Mesh(jax.devices(), ('x',))
-    s = jax.NamedSharding(mesh, P('x'))
-    x = jnp.arange(len(jax.devices()))
+    mesh = openarchx.sharding.Mesh(openarchx.devices(), ('x',))
+    s = openarchx.NamedSharding(mesh, P('x'))
+    x = jnp.arange(len(openarchx.devices()))
 
-    y = jax.device_put(x, s)
+    y = openarchx.device_put(x, s)
     self.assertEqual(y.sharding, s)
     self.assertArraysAllClose(y, x)
 
     # this might hit a special fast path
-    z = jax.device_put(y, s)
+    z = openarchx.device_put(y, s)
     self.assertEqual(z.sharding, s)
     self.assertArraysAllClose(z, x)
     self.assertIs(z, y)  # no copy
 
-    w = jax.device_put(z)
+    w = openarchx.device_put(z)
     self.assertIs(w, z)
 
-    u = jax.device_put(y, jax.devices()[0])
+    u = openarchx.device_put(y, openarchx.devices()[0])
     self.assertArraysAllClose(u, y)
-    self.assertEqual(u.devices(), {jax.devices()[0]})
+    self.assertEqual(u.devices(), {openarchx.devices()[0]})
 
   def test_device_put_sharding_tree(self):
-    if jax.device_count() < 2:
+    if openarchx.device_count() < 2:
       raise unittest.SkipTest("Test requires >= 2 devices")
 
-    mesh = jax.sharding.Mesh(np.array(jax.devices()[:2]).reshape((2, 1)),
+    mesh = openarchx.sharding.Mesh(np.array(openarchx.devices()[:2]).reshape((2, 1)),
                              ("x", "y"))
-    s1 = jax.NamedSharding(mesh, P("x"))
-    s2 = jax.NamedSharding(mesh, P("y"))
-    s3 = jax.NamedSharding(mesh, P("x", "y"))
+    s1 = openarchx.NamedSharding(mesh, P("x"))
+    s2 = openarchx.NamedSharding(mesh, P("y"))
+    s3 = openarchx.NamedSharding(mesh, P("x", "y"))
 
     x = jnp.arange(2)
     y = jnp.arange(2) + 10
     z = (jnp.arange(2) + 100).reshape((2, 1))
 
-    out = jax.device_put((x, (y, z)), device=(s1, (s2, s3)))
+    out = openarchx.device_put((x, (y, z)), device=(s1, (s2, s3)))
     self.assertEqual(out[0].sharding, s1)
     self.assertEqual(out[1][0].sharding, s2)
     self.assertEqual(out[1][1].sharding, s3)
@@ -1947,18 +1947,18 @@ class APITest(jtu.JaxTestCase):
     self.assertArraysAllClose(out[1][1], z)
 
   def test_device_put_sharding_tree_prefix(self):
-    if jax.device_count() < 2:
+    if openarchx.device_count() < 2:
       raise unittest.SkipTest("Test requires >= 2 devices")
 
-    mesh = jax.sharding.Mesh(np.array(jax.devices()[:2]).reshape((2, 1)), ("x", "y"))
-    s1 = jax.sharding.NamedSharding(mesh, P("x"))
-    s2 = jax.sharding.NamedSharding(mesh, P("y"))
+    mesh = openarchx.sharding.Mesh(np.array(openarchx.devices()[:2]).reshape((2, 1)), ("x", "y"))
+    s1 = openarchx.sharding.NamedSharding(mesh, P("x"))
+    s2 = openarchx.sharding.NamedSharding(mesh, P("y"))
 
     x = jnp.arange(2)
     y = jnp.arange(2) + 10
     z = jnp.arange(2) + 100
 
-    out = jax.device_put((x, (y, z)), device=(s1, s2))
+    out = openarchx.device_put((x, (y, z)), device=(s1, s2))
     self.assertEqual(out[0].sharding, s1)
     self.assertEqual(out[1][0].sharding, s2)
     self.assertEqual(out[1][1].sharding, s2)
@@ -1968,12 +1968,12 @@ class APITest(jtu.JaxTestCase):
     self.assertArraysAllClose(out[1][1], z)
 
   def test_device_put_sharding_mismatched_tree_same_leaf_count(self):
-    if jax.device_count() < 2:
+    if openarchx.device_count() < 2:
       raise unittest.SkipTest("Test requires >= 2 devices")
 
-    mesh = jax.sharding.Mesh(np.array(jax.devices()[:2]).reshape((2, 1)), ("x", "y"))
-    s1 = jax.sharding.NamedSharding(mesh, P("x"))
-    s2 = jax.sharding.NamedSharding(mesh, P("y"))
+    mesh = openarchx.sharding.Mesh(np.array(openarchx.devices()[:2]).reshape((2, 1)), ("x", "y"))
+    s1 = openarchx.sharding.NamedSharding(mesh, P("x"))
+    s2 = openarchx.sharding.NamedSharding(mesh, P("y"))
 
     x = jnp.arange(2)
     y = jnp.arange(2) + 10
@@ -1986,15 +1986,15 @@ class APITest(jtu.JaxTestCase):
         r"NamedSharding\(.*\)\), NamedSharding\(.*\)\) for value tree "
         r"PyTreeDef\(\(\*, \(\*, \*\)\)\)."
     ):
-      jax.device_put((x, (y, z)), device=((s1, s2), s2))
+      openarchx.device_put((x, (y, z)), device=((s1, s2), s2))
 
   def test_device_put_sharding_mismatched_tree_different_leaf_count(self):
-    if jax.device_count() < 2:
+    if openarchx.device_count() < 2:
       raise unittest.SkipTest("Test requires >= 2 devices")
 
-    mesh = jax.sharding.Mesh(np.array(jax.devices()[:2]).reshape((2, 1)), ("x", "y"))
-    s1 = jax.sharding.NamedSharding(mesh, P("x"))
-    s2 = jax.sharding.NamedSharding(mesh, P("y"))
+    mesh = openarchx.sharding.Mesh(np.array(openarchx.devices()[:2]).reshape((2, 1)), ("x", "y"))
+    s1 = openarchx.sharding.NamedSharding(mesh, P("x"))
+    s2 = openarchx.sharding.NamedSharding(mesh, P("y"))
 
     x = jnp.arange(2)
     y = jnp.arange(2) + 10
@@ -2006,12 +2006,12 @@ class APITest(jtu.JaxTestCase):
         r"corresponding value, got specification \(NamedSharding\(.*\), "
         r"NamedSharding\(.*\)\) for value tree PyTreeDef\(\(\*, \*, \*\)\)."
     ):
-      jax.device_put((x, y, z), device=(s1, s2))
+      openarchx.device_put((x, y, z), device=(s1, s2))
 
   def test_internal_device_put_with_device(self):
     # Hitting the cache for a single-device jitted execution while using a numpy
     # array calls internal `DevicePutWithDevice`.
-    f = jax.jit(lambda x: x + 1)
+    f = openarchx.jit(lambda x: x + 1)
     f(np.arange(8))
 
     with jtu.count_internal_device_puts() as counts:
@@ -2019,47 +2019,47 @@ class APITest(jtu.JaxTestCase):
     self.assertEqual(counts(), {"device_put_with_device": 1})
 
   def test_internal_device_put_fully_replicated(self):
-    if jax.device_count() < 2:
+    if openarchx.device_count() < 2:
       raise unittest.SkipTest("Test requires >= 2 devices")
 
     # Creating an array from a numpy array with a fully-replicated sharding
     # calls internal `DevicePutWithSharding`, taking the fully-replicated sub
     # case.
-    mesh = jax.sharding.Mesh(np.array(jax.devices()[:2]), "x")
-    sharding = jax.NamedSharding(mesh, P())
+    mesh = openarchx.sharding.Mesh(np.array(openarchx.devices()[:2]), "x")
+    sharding = openarchx.NamedSharding(mesh, P())
 
     with jtu.count_internal_device_puts() as counts:
-      jax.device_put(np.arange(8), sharding)
+      openarchx.device_put(np.arange(8), sharding)
     self.assertEqual(
         counts(),
         {"device_put_with_sharding": 1, "device_put_fully_replicated": 1},
     )
 
   def test_internal_device_put_batched(self):
-    if jax.device_count() < 2:
+    if openarchx.device_count() < 2:
       raise unittest.SkipTest("Test requires >= 2 devices")
 
     # Creating an array from a numpy array with a non-fully-replicated sharding
     # calls internal `DevicePutWithSharding`, performing batched creation of a
     # multi-shard array.
-    mesh = jax.sharding.Mesh(np.array(jax.devices()[:2]), "x")
-    sharding = jax.NamedSharding(mesh, P("x"))
+    mesh = openarchx.sharding.Mesh(np.array(openarchx.devices()[:2]), "x")
+    sharding = openarchx.NamedSharding(mesh, P("x"))
 
     with jtu.count_internal_device_puts() as counts:
-      jax.device_put(np.arange(8), sharding)
+      openarchx.device_put(np.arange(8), sharding)
     self.assertEqual(
         counts(), {"device_put_with_sharding": 1, "device_put_batched": 1}
     )
 
   def test_internal_device_put_assembled(self):
-    if jax.device_count() < 2:
+    if openarchx.device_count() < 2:
       raise unittest.SkipTest("Test requires >= 2 devices")
 
-    # Creating an array from per-device JAX arrays calls internal
+    # Creating an array from per-device OPENARCHX arrays calls internal
     # `DevicePutWithSharding`, performing per-shard array adoption followed by
     # assembly.
-    mesh = jax.sharding.Mesh(np.array(jax.devices()[:2]), "x")
-    sharding = jax.NamedSharding(mesh, P("x"))
+    mesh = openarchx.sharding.Mesh(np.array(openarchx.devices()[:2]), "x")
+    sharding = openarchx.NamedSharding(mesh, P("x"))
 
     arr = np.arange(8)
     per_device_arrs = {
@@ -2072,7 +2072,7 @@ class APITest(jtu.JaxTestCase):
         sharding_impls.hashed_index(index)
     ]
     with jtu.count_internal_device_puts() as counts:
-      jax.make_array_from_callback(arr.shape, sharding, data_callback)
+      openarchx.make_array_from_callback(arr.shape, sharding, data_callback)
     self.assertEqual(
         counts(), {"device_put_with_sharding": 1, "device_put_assembled": 1}
     )
@@ -2087,38 +2087,38 @@ class APITest(jtu.JaxTestCase):
       return CustomNode(children)
 
     tree_util.register_pytree_node(CustomNode, lambda x: (x, None), unflatten)
-    jax.device_put(CustomNode([0.1]))
+    openarchx.device_put(CustomNode([0.1]))
 
   def test_device_put_literals(self):
     self.assertEqual(
         np.dtype(np.int32),
-        jax.device_put(literals.TypedInt(1, np.dtype(np.int32))).dtype)
+        openarchx.device_put(literals.TypedInt(1, np.dtype(np.int32))).dtype)
     self.assertEqual(
         np.dtype(np.int64),
-        jax.device_put(literals.TypedInt(1, np.dtype(np.int64))).dtype)
+        openarchx.device_put(literals.TypedInt(1, np.dtype(np.int64))).dtype)
     self.assertEqual(
         np.dtype(np.float32),
-        jax.device_put(literals.TypedFloat(1, np.dtype(np.float32))).dtype)
+        openarchx.device_put(literals.TypedFloat(1, np.dtype(np.float32))).dtype)
     self.assertEqual(
         np.dtype(np.float64),
-        jax.device_put(literals.TypedFloat(1, np.dtype(np.float64))).dtype)
+        openarchx.device_put(literals.TypedFloat(1, np.dtype(np.float64))).dtype)
     self.assertEqual(
         np.dtype(np.complex64),
-        jax.device_put(literals.TypedComplex(
+        openarchx.device_put(literals.TypedComplex(
             1,np.dtype(np.complex64))).dtype)
     if jtu.device_under_test() != "tpu":
       # The TPU compiler does not support complex128.
       self.assertEqual(
           np.dtype(np.complex128),
-          jax.device_put(literals.TypedComplex(
+          openarchx.device_put(literals.TypedComplex(
               1, np.dtype(np.complex128))).dtype)
     self.assertEqual(
         np.dtype(np.int32),
-        jax.device_put(literals.TypedNdArray(np.array([1], dtype=np.int32),
+        openarchx.device_put(literals.TypedNdArray(np.array([1], dtype=np.int32),
                                              weak_type=False)).dtype)
     self.assertEqual(
         np.dtype(np.int64),
-        jax.device_put(literals.TypedNdArray(np.array([1], dtype=np.int64),
+        openarchx.device_put(literals.TypedNdArray(np.array([1], dtype=np.int64),
                                              weak_type=False)).dtype)
 
 
@@ -2130,10 +2130,10 @@ class APITest(jtu.JaxTestCase):
         ValueError,
         "vmap got inconsistent sizes for array axes to be mapped:"
     ):
-      jax.vmap(f, (0, 0, None))(jnp.ones(2), jnp.ones(3), jnp.add)
+      openarchx.vmap(f, (0, 0, None))(jnp.ones(2), jnp.ones(3), jnp.add)
 
   def test_vmap_inconsistent_sizes_constructs_proper_error_message_kwargs(self):
-    # regression test for https://github.com/jax-ml/jax/issues/24406
+    # regression test for https://github.com/openarchx-ml/openarchx/issues/24406
     def f(x1, x2, a3):
       return x1 + x2 + a3
 
@@ -2143,14 +2143,14 @@ class APITest(jtu.JaxTestCase):
       r"  \* most axes \(2 of them\) had size 2, e.g. axis 0 of argument x1 of type float32\[2\];\n"
       r"  \* one axis had size 1: axis 0 of kwargs\['a3'\] of type float32\[1\]",
     ):
-      jax.vmap(f)(
+      openarchx.vmap(f)(
         jnp.ones(2, dtype=jnp.float32),
         a3=jnp.ones(1, dtype=jnp.float32),
         x2=jnp.ones(2, dtype=jnp.float32)
       )
 
   def test_vmap_inconsistent_sizes_constructs_proper_error_message_starargs(self):
-    # regression test for https://github.com/jax-ml/jax/issues/26908
+    # regression test for https://github.com/openarchx-ml/openarchx/issues/26908
     def f(x, *args):
       return x - sum(args)
 
@@ -2158,13 +2158,13 @@ class APITest(jtu.JaxTestCase):
       ValueError,
       "vmap got inconsistent sizes for array axes to be mapped:"
     ):
-      jax.vmap(f)(jnp.ones(4), jnp.ones(2), jnp.ones(2))
+      openarchx.vmap(f)(jnp.ones(4), jnp.ones(2), jnp.ones(2))
 
   def test_device_get_scalar(self):
     x = np.arange(12.).reshape((3, 4)).astype("float32")
     x = api.device_put(x)
     _check_instance(self, x)
-    self.assertIsInstance(x.sharding, jax.sharding.SingleDeviceSharding)
+    self.assertIsInstance(x.sharding, openarchx.sharding.SingleDeviceSharding)
     for s in x.addressable_shards:
       self.assertArraysEqual(s.data, x)
       self.assertEqual(s.replica_id, 0)
@@ -2179,9 +2179,9 @@ class APITest(jtu.JaxTestCase):
 
   @parameterized.parameters([(3,)], [(2, 0)])
   def test_device_put_across_devices(self, shape):
-    if len(jax.local_devices()) < 2:
+    if len(openarchx.local_devices()) < 2:
       raise unittest.SkipTest("this test requires multiple devices")
-    d1, d2 = jax.local_devices()[:2]
+    d1, d2 = openarchx.local_devices()[:2]
     data = self.rng().randn(*shape).astype(np.float32)
     x = api.device_put(data, device=d1)
     self.assertEqual(x.devices(), {d1})
@@ -2196,8 +2196,8 @@ class APITest(jtu.JaxTestCase):
 
   @jtu.skip_on_devices("cpu")
   def test_device_put_across_platforms(self):
-    default_device = jax.devices()[0]
-    cpu_device = jax.devices("cpu")[0]
+    default_device = openarchx.devices()[0]
+    cpu_device = openarchx.devices("cpu")[0]
 
     np_arr = np.array([1,2,3])
     scalar = 1
@@ -2209,7 +2209,7 @@ class APITest(jtu.JaxTestCase):
       self.assertEqual(x.devices(), {cpu_device})
 
   def test_device_put_on_single_device_donated_buffer_fails(self):
-    @jax.jit(donate_argnums=0)
+    @openarchx.jit(donate_argnums=0)
     def f(inp1):
       return inp1 * 2
 
@@ -2217,37 +2217,37 @@ class APITest(jtu.JaxTestCase):
     f(x)
 
     with self.assertRaises(RuntimeError):
-      result = jax.device_put(x, jax.devices()[0])
+      result = openarchx.device_put(x, openarchx.devices()[0])
       result.block_until_ready()
 
     with self.assertRaises(RuntimeError):
-      result = jax.device_put(x, jax.devices()[-1])
+      result = openarchx.device_put(x, openarchx.devices()[-1])
       result.block_until_ready()
 
   def test_device_put_on_multi_device_donated_buffer_fails(self):
-    @jax.jit(donate_argnums=0)
+    @openarchx.jit(donate_argnums=0)
     def f(inp1):
       return inp1 * 2
 
-    mesh1 = jax.sharding.Mesh(jax.devices(), ("x",))
-    s1 = jax.NamedSharding(mesh1, P("x"))
+    mesh1 = openarchx.sharding.Mesh(openarchx.devices(), ("x",))
+    s1 = openarchx.NamedSharding(mesh1, P("x"))
 
-    mesh2 = jax.sharding.Mesh(tuple(reversed(jax.devices())), ("x",))
-    s2 = jax.NamedSharding(mesh2, P("x"))
+    mesh2 = openarchx.sharding.Mesh(tuple(reversed(openarchx.devices())), ("x",))
+    s2 = openarchx.NamedSharding(mesh2, P("x"))
 
-    x = jax.device_put(np.arange(len(jax.devices()), dtype=jnp.float32), s1)
+    x = openarchx.device_put(np.arange(len(openarchx.devices()), dtype=jnp.float32), s1)
     f(x)
 
     with self.assertRaises(RuntimeError):
-      result = jax.device_put(x, s1)
+      result = openarchx.device_put(x, s1)
       result.block_until_ready()
 
     with self.assertRaises(RuntimeError):
-      result = jax.device_put(x, s2)
+      result = openarchx.device_put(x, s2)
       result.block_until_ready()
 
 
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def test_jacobian(self):
     R = self.rng().randn
     A = R(4, 3)
@@ -2260,7 +2260,7 @@ class APITest(jtu.JaxTestCase):
     f = lambda x: jnp.tanh(jnp.dot(A, x))
     self.assertAllClose(jacfwd(f)(x), jacrev(f)(x))
 
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def test_hessian(self):
     R = self.rng().randn
     A = R(4, 4)
@@ -2269,7 +2269,7 @@ class APITest(jtu.JaxTestCase):
     f = lambda x: jnp.dot(x, jnp.dot(A, x))
     self.assertAllClose(hessian(f)(x), A + A.T)
 
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def test_hessian_holomorphic(self):
     R = self.rng().randn
     A = R(4, 4)
@@ -2279,7 +2279,7 @@ class APITest(jtu.JaxTestCase):
     self.assertAllClose(
         hessian(f, holomorphic=True)(x), (A + A.T).astype(x.dtype))
 
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def test_hessian_aux(self):
     R = self.rng().randn
     A = R(4, 4)
@@ -2427,12 +2427,12 @@ class APITest(jtu.JaxTestCase):
     self.assertEqual(aux, [4.**2, 4.])
 
   def test_grad_and_aux_no_tracers(self):
-    # see https://github.com/jax-ml/jax/issues/1950
+    # see https://github.com/openarchx-ml/openarchx/issues/1950
     def f(x):
       aux = dict(identity=x, p1=x+1)
       return x ** 2, aux
 
-    _, aux = jax.grad(f, has_aux=True)(3.)
+    _, aux = openarchx.grad(f, has_aux=True)(3.)
     self.assertIsInstance(aux, dict)
     for val in aux.values():
       self.assertNotIsInstance(val, core.Tracer)
@@ -2500,18 +2500,18 @@ class APITest(jtu.JaxTestCase):
   def test_jvp_mismatched_arguments(self):
     self.assertRaisesRegex(
       TypeError,
-      ("primal and tangent arguments to jax.jvp must have the same tree "
+      ("primal and tangent arguments to openarchx.jvp must have the same tree "
        "structure"),
       lambda: api.jvp(lambda x, y: x * y, (np.float32(2),), ()))
     # If primals and tangents must both be tuples or both lists
     self.assertRaisesRegex(
       TypeError,
-      ("primal and tangent arguments to jax.jvp must have the same tree "
+      ("primal and tangent arguments to openarchx.jvp must have the same tree "
        "structure"),
       lambda: api.jvp(lambda x, y: x * y, (np.float32(2),), [np.float32(2)]))
     self.assertRaisesRegex(
       TypeError,
-      "primal and tangent arguments to jax.jvp do not match.",
+      "primal and tangent arguments to openarchx.jvp do not match.",
       lambda: api.jvp(lambda x: -x, (np.float16(2),), (np.float32(4),)))
     # If primals and tangents are not of the same shape then raise error
     fun = lambda x: x+1
@@ -2532,11 +2532,11 @@ class APITest(jtu.JaxTestCase):
     def f(x, y): return x + y
     self.assertRaisesRegex(
         TypeError,
-        "primal and tangent arguments to jax.jvp must be tuples or lists; found float and tuple.",
+        "primal and tangent arguments to openarchx.jvp must be tuples or lists; found float and tuple.",
         lambda: api.jvp(f, 0., (1.,)))
     self.assertRaisesRegex(
         TypeError,
-        "primal and tangent arguments to jax.jvp must be tuples or lists; found tuple and ndarray.",
+        "primal and tangent arguments to openarchx.jvp must be tuples or lists; found tuple and ndarray.",
         lambda: api.jvp(f, (0.,), np.array([1., 2.])))
 
   def test_vjp_mismatched_arguments(self):
@@ -2545,7 +2545,7 @@ class APITest(jtu.JaxTestCase):
       ValueError, "unexpected tree structure",
       lambda: pullback((np.float32(7), np.float32(100))))
     self.assertRaisesRegex(
-      ValueError, "unexpected JAX type",
+      ValueError, "unexpected OPENARCHX type",
       lambda: pullback(np.float16(42)))
 
   def test_vjp_bad_cotangent_shape(self):
@@ -2553,8 +2553,8 @@ class APITest(jtu.JaxTestCase):
     y = np.ones((5, 3), dtype=np.float32)
     def f_jax(x, y):
       return jnp.matmul(x, y)
-    res, pullback = jax.vjp(f_jax, x, y)
-    with self.assertRaisesRegex(ValueError, "unexpected JAX type"):
+    res, pullback = openarchx.vjp(f_jax, x, y)
+    with self.assertRaisesRegex(ValueError, "unexpected OPENARCHX type"):
       pullback(np.ones((2, 4), dtype=np.float32))
 
   def test_jvp_jit_cached(self):
@@ -2586,7 +2586,7 @@ class APITest(jtu.JaxTestCase):
     self.assertEqual(actual, expected)
 
   def test_linear_transpose_dce(self):
-    # https://github.com/jax-ml/jax/issues/15660
+    # https://github.com/openarchx-ml/openarchx/issues/15660
     f = jit(lambda x: (2 * x, x > 0))
     g = lambda x: f(x)[0]
     api.linear_transpose(g, 1.)(1.)
@@ -2653,7 +2653,7 @@ class APITest(jtu.JaxTestCase):
     self.assertRaises(TypeError, lambda: jacrev(lambda x: jnp.sin(x))(1 + 2j))
 
   def test_nonholomorphic_jacrev(self):
-    # code based on https://github.com/jax-ml/jax/issues/603
+    # code based on https://github.com/openarchx-ml/openarchx/issues/603
     zs = 0.5j * np.arange(5) + np.arange(5)
 
     def f(z):
@@ -2663,10 +2663,10 @@ class APITest(jtu.JaxTestCase):
     expected = grad(f)(zs)
     self.assertAllClose(ans, expected)
 
-  @jax.numpy_dtype_promotion('standard')  # Test explicitly exercises implicit dtype promotion.
+  @openarchx.numpy_dtype_promotion('standard')  # Test explicitly exercises implicit dtype promotion.
   def test_heterogeneous_jacfwd(self):
-    # See https://github.com/jax-ml/jax/issues/7157
-    # See https://github.com/jax-ml/jax/issues/7780
+    # See https://github.com/openarchx-ml/openarchx/issues/7157
+    # See https://github.com/openarchx-ml/openarchx/issues/7780
     x = np.array([2.0], dtype=np.float16)
     y = np.array([3.0], dtype=np.float32)
     a = (x, y)
@@ -2683,10 +2683,10 @@ class APITest(jtu.JaxTestCase):
     jtu._check_dtypes_match(actual, desired)
     jtu.check_eq(actual, desired)
 
-  @jax.numpy_dtype_promotion('standard')  # Test explicitly exercises implicit dtype promotion.
+  @openarchx.numpy_dtype_promotion('standard')  # Test explicitly exercises implicit dtype promotion.
   def test_heterogeneous_jacrev(self):
-    # See https://github.com/jax-ml/jax/issues/7157
-    # See https://github.com/jax-ml/jax/issues/7780
+    # See https://github.com/openarchx-ml/openarchx/issues/7157
+    # See https://github.com/openarchx-ml/openarchx/issues/7780
     x = np.array([2.0], dtype=np.float16)
     y = np.array([3.0], dtype=np.float32)
     a = (x, y)
@@ -2704,7 +2704,7 @@ class APITest(jtu.JaxTestCase):
     jtu.check_eq(actual, desired)
 
   def test_heterogeneous_grad(self):
-    # See https://github.com/jax-ml/jax/issues/7157
+    # See https://github.com/openarchx-ml/openarchx/issues/7157
     x = np.array(1.0+1j)
     y = np.array(2.0)
     a = (x, y)
@@ -2750,19 +2750,19 @@ class APITest(jtu.JaxTestCase):
   def test_block_until_ready_function(self):
     # Just tests that we don't error...
     pytree = (device_put(1.), np.ones(3))
-    pytree = jax.block_until_ready(pytree)
+    pytree = openarchx.block_until_ready(pytree)
     self.assertAllClose(pytree[0], jnp.array(1.), check_dtypes=False)
     self.assertAllClose(pytree[1], np.ones(3), check_dtypes=False)
 
   def test_block_until_ready_numpy_arrays(self):
     pytree = (np.ones(1), np.ones(2))
-    pytree = jax.block_until_ready(pytree)
+    pytree = openarchx.block_until_ready(pytree)
     self.assertAllClose(pytree[0], np.ones(1), check_dtypes=False)
     self.assertAllClose(pytree[1], np.ones(2), check_dtypes=False)
 
   def test_block_until_ready_mixed(self):
     pytree = (device_put(1.), device_put(2.), np.ones(3), 4)
-    pytree = jax.block_until_ready(pytree)
+    pytree = openarchx.block_until_ready(pytree)
     self.assertAllClose(pytree[0], jnp.array(1.), check_dtypes=False)
     self.assertAllClose(pytree[1], jnp.array(2.), check_dtypes=False)
     self.assertAllClose(pytree[2], np.ones(3), check_dtypes=False)
@@ -2770,7 +2770,7 @@ class APITest(jtu.JaxTestCase):
 
   def test_copy_to_host_async(self):
     x = device_put(1.)
-    y = jax.copy_to_host_async(x)
+    y = openarchx.copy_to_host_async(x)
     # Tests mostly that copy_to_host_async() does not produce an error.
     self.assertIs(y, x)
     self.assertEqual(np.asarray(y), 1.)
@@ -2781,7 +2781,7 @@ class APITest(jtu.JaxTestCase):
     mock_array = unittest.mock.Mock()
     mock_array.copy_to_host_async.return_value = None
     x = [o, 1, 2, 3, mock_array]
-    y = jax.copy_to_host_async(x)
+    y = openarchx.copy_to_host_async(x)
     self.assertIs(y, x)
     self.assertEqual(y, [o, 1, 2, 3, mock_array])
     mock_array.copy_to_host_async.assert_called_once()
@@ -2790,7 +2790,7 @@ class APITest(jtu.JaxTestCase):
     x = unittest.mock.Mock()
     x.copy_to_host_async.side_effect = AttributeError("foo")
     with self.assertRaisesRegex(AttributeError, "foo"):
-      jax.copy_to_host_async(x)
+      openarchx.copy_to_host_async(x)
 
   @jtu.thread_unsafe_test()  # Weakref destruction seems unpredictable with threads
   def test_devicearray_weakref_friendly(self):
@@ -2801,7 +2801,7 @@ class APITest(jtu.JaxTestCase):
     self.assertIsNone(y())
 
   def test_namedtuple_transparency(self):
-    # See https://github.com/jax-ml/jax/issues/446
+    # See https://github.com/openarchx-ml/openarchx/issues/446
     Point = collections.namedtuple("Point", ["x", "y"])
 
     def f(pt):
@@ -2817,7 +2817,7 @@ class APITest(jtu.JaxTestCase):
     self.assertAllClose(f(pt), f_jit(pt), check_dtypes=False)
 
   def test_namedtuple_subclass_transparency(self):
-    # See https://github.com/jax-ml/jax/issues/806
+    # See https://github.com/openarchx-ml/openarchx/issues/806
     Point = collections.namedtuple("Point", ["x", "y"])
 
     class ZeroPoint(Point):
@@ -2916,7 +2916,7 @@ class APITest(jtu.JaxTestCase):
     x = (jnp.ones(2), jnp.ones(2))
     y = 3.
     out_shape = api.eval_shape(fun, x, y)
-    out_shape = jax.tree.map(np.shape, out_shape)
+    out_shape = openarchx.tree.map(np.shape, out_shape)
 
     self.assertEqual(out_shape, {'hi': (2,)})
 
@@ -2936,15 +2936,15 @@ class APITest(jtu.JaxTestCase):
     inp = np.arange(8)
 
     with jtu.count_jit_tracing_cache_miss() as count:
-      jax.eval_shape(f, inp)
-      jax.jit(f)(inp)
+      openarchx.eval_shape(f, inp)
+      openarchx.jit(f)(inp)
 
     self.assertEqual(count(), 1)
 
   def test_eval_shape_out_shardings(self):
-    s = jax.sharding.SingleDeviceSharding(jax.devices()[0])
+    s = openarchx.sharding.SingleDeviceSharding(openarchx.devices()[0])
 
-    @jax.jit(out_shardings=s)
+    @openarchx.jit(out_shardings=s)
     def f(x):
       return x * 2
 
@@ -2970,7 +2970,7 @@ class APITest(jtu.JaxTestCase):
     self.assertEqual(out_shape.shape, (3, 5))
 
   def test_eval_shape_duck_typing2(self):
-    # https://github.com/jax-ml/jax/issues/5683
+    # https://github.com/openarchx-ml/openarchx/issues/5683
     class EasyDict(dict):
       def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -3021,12 +3021,12 @@ class APITest(jtu.JaxTestCase):
     primals = (2,)
     tangents = (np.zeros(shape=(), dtype=float0),)
 
-    _, out_tangent = api.jvp(jax.jit(lambda x: x+1), primals, tangents)
+    _, out_tangent = api.jvp(openarchx.jit(lambda x: x+1), primals, tangents)
     self.assertEqual(out_tangent, np.zeros(shape=(), dtype=float0))
 
   def test_jvp_of_convert_element_type(self):
     fun = lambda x: x.astype(np.int32) + 1
-    primal, tangent = jax.jvp(fun, (2.,), (1.,))
+    primal, tangent = openarchx.jvp(fun, (2.,), (1.,))
     self.assertAllClose(primal, np.int32(3))
     self.assertEqual(tangent, np.zeros((), dtype=float0))
 
@@ -3045,7 +3045,7 @@ class APITest(jtu.JaxTestCase):
 
   def test_jit_vjp_of_int(self):
     primal, fn_vjp = api.vjp(lambda x, y: x+y, 2, 1)
-    tangent_x, tangent_i = jax.jit(fn_vjp)(np.zeros((), dtypes.float0))
+    tangent_x, tangent_i = openarchx.jit(fn_vjp)(np.zeros((), dtypes.float0))
     self.assertEqual(primal, 3)
     self.assertEqual(tangent_x, np.zeros(shape=(), dtype=float0))
     self.assertEqual(tangent_i, np.zeros(shape=(), dtype=float0))
@@ -3088,13 +3088,13 @@ class APITest(jtu.JaxTestCase):
 
   def test_jit_grad_of_int(self):
     grad_f = api.grad(lambda x, i: x[i], argnums=(0, 1), allow_int=True)
-    grad_x, grad_i = jax.jit(grad_f)(np.ones(2), 1)
+    grad_x, grad_i = openarchx.jit(grad_f)(np.ones(2), 1)
     self.assertAllClose(grad_x, jnp.array([0., 1.]))
     self.assertEqual(grad_i, np.zeros(shape=(), dtype=float0))
 
   def test_float0_reshape(self):
     # dtype-agnostic operations are supported
-    float0_array = jax.grad(lambda x: jnp.sum(x+0.),
+    float0_array = openarchx.grad(lambda x: jnp.sum(x+0.),
                             allow_int=True)(np.ones((2, 4), dtype=int))
 
     self.assertArraysEqual(float0_array.reshape((4, 2)),
@@ -3104,12 +3104,12 @@ class APITest(jtu.JaxTestCase):
 
   def test_float0_error(self):
     # float0 is incompatible with other dtypes
-    float0_array = jax.grad(lambda x: x+0., allow_int=True)(1)
+    float0_array = openarchx.grad(lambda x: x+0., allow_int=True)(1)
     self.assertEqual(float0_array.dtype, dtypes.float0)
     error_text = "float0s do not support any operations by design"
 
     with self.assertRaisesRegex(TypeError, error_text):
-      # dispatch via Array.__add__ and hence jax.numpy
+      # dispatch via Array.__add__ and hence openarchx.numpy
       _ = float0_array + jnp.zeros(())
 
     with self.assertRaisesRegex(TypeError, error_text):
@@ -3171,12 +3171,12 @@ class APITest(jtu.JaxTestCase):
     if not config.use_simplified_jaxpr_constants.value:
       self.skipTest("Works only with simplified Jaxpr consts")
     const_size = 100
-    const = jax.random.uniform(jax.random.key(0), (const_size,),
+    const = openarchx.random.uniform(openarchx.random.key(0), (const_size,),
                                dtype=np.float32)
 
-    @jax.jit
+    @openarchx.jit
     def f():
-      return jax.jit(lambda: const + 1.)()
+      return openarchx.jit(lambda: const + 1.)()
 
     with jtu.collect_lowered_jaxprs() as collection:
       res = f()
@@ -3188,8 +3188,8 @@ class APITest(jtu.JaxTestCase):
        f"stablehlo.constant dense.*tensor<{const_size}x")
 
   def test_basic_vjp3(self):
-    f = jax.jit(lambda x: jnp.sin(jnp.sin(x)))
-    _, f_vjp = jax.vjp(f, 1.)
+    f = openarchx.jit(lambda x: jnp.sin(jnp.sin(x)))
+    _, f_vjp = openarchx.vjp(f, 1.)
     g, = f_vjp(1.0)
     self.assertAllClose(g, jnp.cos(jnp.sin(1.)) * jnp.cos(1.), check_dtypes=False)
 
@@ -3197,12 +3197,12 @@ class APITest(jtu.JaxTestCase):
     if not config.use_simplified_jaxpr_constants.value:
       self.skipTest("Works only with simplified Jaxpr consts")
     const_size = 100
-    const = jax.random.uniform(jax.random.key(0), (const_size,),
+    const = openarchx.random.uniform(openarchx.random.key(0), (const_size,),
                                dtype=np.float32)
     def f():
       def scan_body(carry, x):
         return const, None  # Closed over and return
-      return lax.scan(jax.jit(scan_body),
+      return lax.scan(openarchx.jit(scan_body),
                       jnp.zeros((const_size,), dtype=np.float32),  # ignored
                       jnp.zeros((8, const_size), dtype=np.float32))
 
@@ -3219,11 +3219,11 @@ class APITest(jtu.JaxTestCase):
     if not config.use_simplified_jaxpr_constants.value:
       self.skipTest("Works only with simplified Jaxpr consts")
     const_size = 100
-    const = jax.random.uniform(jax.random.key(0), (const_size,),
+    const = openarchx.random.uniform(openarchx.random.key(0), (const_size,),
                                dtype=np.float32)
 
     def f(x):
-      return lax.cond(x >= 0., jax.jit(lambda: const),
+      return lax.cond(x >= 0., openarchx.jit(lambda: const),
                       lambda: const)
 
     with jtu.collect_lowered_jaxprs() as collection:
@@ -3239,14 +3239,14 @@ class APITest(jtu.JaxTestCase):
   def test_concurrent_device_get_and_put(self):
     def f(x):
       for _ in range(100):
-        y = jax.device_put(x)
-        x = jax.device_get(y)
+        y = openarchx.device_put(x)
+        x = openarchx.device_get(y)
       return x
 
     xs = [self.rng().randn(i) for i in range(10)]
-    # Make sure JAX backend is initialised on the main thread since some JAX
+    # Make sure OPENARCHX backend is initialised on the main thread since some OPENARCHX
     # backends install signal handlers.
-    jax.device_put(0)
+    openarchx.device_put(0)
     with concurrent.futures.ThreadPoolExecutor() as executor:
       futures = [executor.submit(partial(f, x)) for x in xs]
       ys = [f.result() for f in futures]
@@ -3323,12 +3323,12 @@ class APITest(jtu.JaxTestCase):
   def test_error_for_invalid_dtype(self):
     err_str = ("Error interpreting argument to .* as an abstract array. The problematic "
                r"value is of type .* and was passed to the function at path args\[1\].")
-    with jax.enable_checks(False):
+    with openarchx.enable_checks(False):
       with self.assertRaisesRegex(TypeError, err_str):
         lax.add(jnp.array(7), np.array("hello"))
     # TODO(dougalm): re-enable checks at the beginning of `bind`. We just
     # need to know which arguments to a generic primitive are ordinary operands vs functions.
-    # with jax.enable_checks(True):
+    # with openarchx.enable_checks(True):
     #   with self.assertRaises(AssertionError):
     #     lax.add(jnp.array(7), np.array("hello"))
 
@@ -3345,7 +3345,7 @@ class APITest(jtu.JaxTestCase):
     ]))
 
   def test_vmap_in_axes_list(self):
-    # https://github.com/jax-ml/jax/issues/2367
+    # https://github.com/openarchx-ml/openarchx/issues/2367
     dictionary = {'a': 5., 'b': jnp.ones(2)}
     x = jnp.zeros(3)
     y = jnp.arange(3.)
@@ -3358,29 +3358,29 @@ class APITest(jtu.JaxTestCase):
     self.assertAllClose(out1, out2)
 
   def test_vmap_in_axes_non_tuple_error(self):
-    # https://github.com/jax-ml/jax/issues/18548
+    # https://github.com/openarchx-ml/openarchx/issues/18548
     with self.assertRaisesRegex(
         TypeError,
         re.escape("vmap in_axes must be an int, None, or a tuple of entries corresponding "
                   "to the positional arguments passed to the function, but got {'a': 0}.")):
-      jax.vmap(lambda x: x['a'], in_axes={'a': 0})
+      openarchx.vmap(lambda x: x['a'], in_axes={'a': 0})
 
   def test_vmap_in_axes_wrong_length_tuple_error(self):
-    # https://github.com/jax-ml/jax/issues/18548
+    # https://github.com/openarchx-ml/openarchx/issues/18548
     with self.assertRaisesRegex(
         ValueError,
         re.escape("vmap in_axes must be an int, None, or a tuple of entries corresponding to the "
                   "positional arguments passed to the function, but got len(in_axes)=2, len(args)=1")):
-      jax.vmap(lambda x: x['a'], in_axes=(0, {'a': 0}))({'a': jnp.zeros((3, 3))})
+      openarchx.vmap(lambda x: x['a'], in_axes=(0, {'a': 0}))({'a': jnp.zeros((3, 3))})
 
   def test_vmap_in_axes_tree_prefix_error(self):
-    # https://github.com/jax-ml/jax/issues/795
+    # https://github.com/openarchx-ml/openarchx/issues/795
     value_tree = jnp.ones(3)
     self.assertRaisesRegex(
         ValueError,
         "vmap in_axes specification must be a tree prefix of the corresponding "
         r"value, got specification \(\[0\],\) for value tree "
-        + re.escape(f"{jax.tree.structure((value_tree,))}."),
+        + re.escape(f"{openarchx.tree.structure((value_tree,))}."),
         lambda: api.vmap(lambda x: x, in_axes=([0],))(value_tree)
     )
 
@@ -3395,15 +3395,15 @@ class APITest(jtu.JaxTestCase):
       api.vmap(lambda x: x, out_axes=(jnp.array([1., 2.]),))(jnp.array([1., 2.]))
 
   def test_vmap_unbatched_object_passthrough_issue_183(self):
-    # https://github.com/jax-ml/jax/issues/183
+    # https://github.com/openarchx-ml/openarchx/issues/183
     fun = lambda f, x: f(x)
     vfun = api.vmap(fun, (None, 0))
     ans = vfun(lambda x: x + 1, jnp.arange(3))
     self.assertAllClose(ans, np.arange(1, 4), check_dtypes=False)
 
   def test_vmap_mismatched_keyword(self):
-    # https://github.com/jax-ml/jax/issues/10193
-    @jax.vmap
+    # https://github.com/openarchx-ml/openarchx/issues/10193
+    @openarchx.vmap
     def f(x, y):
       return x + y
 
@@ -3416,7 +3416,7 @@ class APITest(jtu.JaxTestCase):
       f(jnp.array([1], 'int32'), y=jnp.array([1, 2], 'int32'))
 
   def test_vmap_mismatched_axis_sizes_error_message_issue_705(self):
-    # https://github.com/jax-ml/jax/issues/705
+    # https://github.com/openarchx-ml/openarchx/issues/705
     def h(a, b):
       return jnp.sum(a) + jnp.sum(b)
 
@@ -3521,12 +3521,12 @@ class APITest(jtu.JaxTestCase):
     self.assertEqual(vfoo(tree).shape, (6, 2, 5))
 
   def test_vmap_in_axes_bool_error(self):
-    # https://github.com/jax-ml/jax/issues/6372
+    # https://github.com/openarchx-ml/openarchx/issues/6372
     with self.assertRaisesRegex(TypeError, "must be an int"):
       api.vmap(lambda x: x, in_axes=False)(jnp.zeros(3))
 
   def test_pmap_in_axes_bool_error(self):
-    # https://github.com/jax-ml/jax/issues/6372
+    # https://github.com/openarchx-ml/openarchx/issues/6372
     with self.assertRaisesRegex(TypeError, "must be an int"):
       api.pmap(lambda x: x, in_axes=False)(jnp.zeros(1))
 
@@ -3589,7 +3589,7 @@ class APITest(jtu.JaxTestCase):
       hash(rep)
 
   def test_grad_without_enough_args_error_message(self):
-    # https://github.com/jax-ml/jax/issues/1696
+    # https://github.com/openarchx-ml/openarchx/issues/1696
     def f(x, y): return x + y
     df = api.grad(f, argnums=0)
     self.assertRaisesRegex(
@@ -3601,8 +3601,8 @@ class APITest(jtu.JaxTestCase):
 
   def test_grad_object_array_error(self):
     x = np.array([1, 2, 3], dtype=object)
-    with self.assertRaisesRegex(TypeError, ".*is not a valid JAX type"):
-      jax.grad(lambda x: x)(x)
+    with self.assertRaisesRegex(TypeError, ".*is not a valid OPENARCHX type"):
+      openarchx.grad(lambda x: x)(x)
 
   @jtu.thread_unsafe_test()  # logging isn't thread-safe
   def test_jit_compilation_time_logging(self):
@@ -3659,16 +3659,16 @@ class APITest(jtu.JaxTestCase):
       return jnp.sin(x)
 
     with jtu.count_jit_and_pmap_lowerings() as count:  # noqa: F841
-      _  = jax.grad(f)(3.)
+      _  = openarchx.grad(f)(3.)
     self.assertEqual(count(), 2)  # one for fwd, one for bwd
 
     with jtu.count_jit_and_pmap_lowerings() as count:  # noqa: F841
-      _  = jax.grad(f)(3.)
-      _  = jax.grad(f)(4.)
+      _  = openarchx.grad(f)(3.)
+      _  = openarchx.grad(f)(4.)
     self.assertEqual(count(), 0)  # cache hits on both fwd and bwd
 
   def test_grad_does_not_unflatten_tree_with_none(self):
-    # https://github.com/jax-ml/jax/issues/7546
+    # https://github.com/openarchx-ml/openarchx/issues/7546
     class CustomNode(list):
       pass
 
@@ -3739,7 +3739,7 @@ class APITest(jtu.JaxTestCase):
     self.assertEqual(count(), 1)
 
   def test_arange_jit(self):
-    # see https://github.com/jax-ml/jax/issues/553
+    # see https://github.com/openarchx-ml/openarchx/issues/553
     def fun(x):
       r = jnp.arange(x.shape[0])[x]
       return r
@@ -3837,20 +3837,20 @@ class APITest(jtu.JaxTestCase):
                                 "was created on line"):
       # The following call will try and raise the ones array to the count tracer
       # level, which is no longer live.
-      jax.jit(jnp.add)(jnp.ones(()), count)
+      openarchx.jit(jnp.add)(jnp.ones(()), count)
 
 
   def test_escaped_tracer_shape_dtype(self):
     with self.assertRaisesRegex(core.UnexpectedTracerError, r"int32\[4,3\]"):
-      jax.jit(self.helper_save_tracer)(jnp.ones((4, 3), dtype=jnp.int32))
+      openarchx.jit(self.helper_save_tracer)(jnp.ones((4, 3), dtype=jnp.int32))
       _ = self._saved_tracer+1
 
   def test_pmap_static_kwarg_error_message(self):
-    # https://github.com/jax-ml/jax/issues/3007
+    # https://github.com/openarchx-ml/openarchx/issues/3007
     def f(a, b):
       return a + b
 
-    g = jax.pmap(f, static_broadcasted_argnums=(1,))
+    g = openarchx.pmap(f, static_broadcasted_argnums=(1,))
 
     msg = (r"pmapped function has static_broadcasted_argnums=\(1,\) but was "
            r"called with only 1 positional argument. All static broadcasted "
@@ -3859,7 +3859,7 @@ class APITest(jtu.JaxTestCase):
       g(jnp.ones((1, 1)), b=1)
 
   def test_vmap_unmapped_last(self):
-    @partial(jax.vmap, out_axes=-1)
+    @partial(openarchx.vmap, out_axes=-1)
     def f(x):
       return np.zeros((2,))
     f(np.zeros((5,)))
@@ -3872,7 +3872,7 @@ class APITest(jtu.JaxTestCase):
       return x + y + y
 
     x = np.array([1, 2], dtype=np.float32)
-    hlo_lines = jax.jit(f).lower(x).as_text('hlo').split('\n')
+    hlo_lines = openarchx.jit(f).lower(x).as_text('hlo').split('\n')
     hlo_lines = {s.strip() for s in hlo_lines}
     self.assertIn('constant.1 = f32[2]{0} constant({7, 14})', hlo_lines)
     self.assertNotIn('constant.2 = f32[2]{0} constant({7, 14})', hlo_lines)
@@ -3897,7 +3897,7 @@ class APITest(jtu.JaxTestCase):
     self.assertEqual(aux, True)
 
   def test_linearize_aval_error(self):
-    # https://github.com/jax-ml/jax/issues/4622
+    # https://github.com/openarchx-ml/openarchx/issues/4622
     f = lambda x: x
 
     # these should not error
@@ -3915,30 +3915,30 @@ class APITest(jtu.JaxTestCase):
       f_jvp(np.ones(2, np.int32))
 
   def test_grad_of_token_consuming_primitive(self):
-    # https://github.com/jax-ml/jax/issues/5463
+    # https://github.com/openarchx-ml/openarchx/issues/5463
     tokentest_p = core.Primitive("tokentest")
     tokentest_p.def_impl(partial(dispatch.apply_primitive, tokentest_p))
     tokentest_p.def_abstract_eval(lambda x, y: x)
     mlir.register_lowering(tokentest_p, lambda ctx, x, y: [x])
     ad.defjvp(tokentest_p, (lambda g, x, token: x), None)
 
-    token = jax.lax.create_token(123)
+    token = openarchx.lax.create_token(123)
     arr = jnp.ones((3, 2))
-    res, vjp_fun = jax.vjp(lambda x: tokentest_p.bind(x, token), arr)
+    res, vjp_fun = openarchx.vjp(lambda x: tokentest_p.bind(x, token), arr)
     # Should not crash.
     vjp_fun(arr)
 
   def test_jit_returning_token(self):
-    x = jax.jit(jax.lax.create_token)(1.0)
+    x = openarchx.jit(openarchx.lax.create_token)(1.0)
     self.assertIsInstance(x, core.Token)
 
   def test_jit_capturing_token(self):
-    tok = jax.lax.create_token()
-    _, y = jax.jit(lambda x: (x + 2, tok))(7)
+    tok = openarchx.lax.create_token()
+    _, y = openarchx.jit(lambda x: (x + 2, tok))(7)
     self.assertIsInstance(y, core.Token)
 
   def test_leak_checker_catches_a_jit_leak(self):
-    with jax.checking_leaks():
+    with openarchx.checking_leaks():
       lst = []
 
       @jit
@@ -3950,7 +3950,7 @@ class APITest(jtu.JaxTestCase):
         f(3)
 
   def test_leak_checker_catches_a_pmap_leak(self):
-    with jax.checking_leaks():
+    with openarchx.checking_leaks():
       lst = []
 
       @api.pmap
@@ -3963,7 +3963,7 @@ class APITest(jtu.JaxTestCase):
 
   @unittest.skip('TODO(dougalm): re-enable once we fix tests that were showing tracer leaks')
   def test_leak_checker_catches_a_grad_leak(self):
-    with jax.checking_leaks():
+    with openarchx.checking_leaks():
       lst = []
 
       def f(x):
@@ -3974,7 +3974,7 @@ class APITest(jtu.JaxTestCase):
         api.grad(f)(3.)
 
   def test_leak_checker_avoids_false_positives(self):
-    with jax.checking_leaks():
+    with openarchx.checking_leaks():
       api.vmap(lambda x: x)(np.arange(3.))  # doesn't crash
 
       @jit
@@ -3991,7 +3991,7 @@ class APITest(jtu.JaxTestCase):
       api.vmap(f)(np.ones((1, 1)))  # doesn't crash
 
   def test_leak_checker_catches_a_scan_leak(self):
-    with jax.checking_leaks():
+    with openarchx.checking_leaks():
       lst = []
 
       to_scan = lambda c, x: (lst.append(c) or jnp.sin(c), None)
@@ -4000,12 +4000,12 @@ class APITest(jtu.JaxTestCase):
         lax.scan(to_scan, 1., np.arange(3.))
 
   def test_leak_checker_avoids_false_positives_scan(self):
-    with jax.checking_leaks():
+    with openarchx.checking_leaks():
       to_scan = lambda c, x: (jnp.sin(c), None)
       lax.scan(to_scan, 1., np.arange(3.))  # doesn't crash
 
   def test_leak_checker_avoids_false_positives_scan_jvp(self):
-    with jax.checking_leaks():
+    with openarchx.checking_leaks():
       to_scan = lambda c, x: (c, None)
 
       def f(x):
@@ -4013,7 +4013,7 @@ class APITest(jtu.JaxTestCase):
       api.jvp(f, (3.,), (1.,))  # doesn't crash
 
   def test_leak_checker_avoids_false_positives_scan_vmap(self):
-    with jax.checking_leaks():
+    with openarchx.checking_leaks():
       to_scan = lambda c, _: (1., None)
 
       @api.vmap
@@ -4022,7 +4022,7 @@ class APITest(jtu.JaxTestCase):
       f(np.arange(5.))  # doesn't crash
 
   def test_leak_checker_avoids_false_positives_scan_vmap_2(self):
-    with jax.checking_leaks():
+    with openarchx.checking_leaks():
       to_scan = lambda c, _: (c, None)
 
       @api.vmap
@@ -4031,7 +4031,7 @@ class APITest(jtu.JaxTestCase):
       f(np.arange(5.))  # doesn't crash
 
   def test_leak_checker_catches_a_sublevel_leak(self):
-    with jax.checking_leaks():
+    with openarchx.checking_leaks():
       @jit
       def f(x):
         lst = []
@@ -4048,9 +4048,9 @@ class APITest(jtu.JaxTestCase):
         f(3)
 
   def test_leak_checker_avoids_false_positive_custom_jvp(self):
-    # see https://github.com/jax-ml/jax/issues/5636
-    with jax.checking_leaks():
-      @jax.custom_jvp
+    # see https://github.com/openarchx-ml/openarchx/issues/5636
+    with openarchx.checking_leaks():
+      @openarchx.custom_jvp
       def t(y):
         return y
 
@@ -4066,11 +4066,11 @@ class APITest(jtu.JaxTestCase):
 
   def test_leak_checker_internal_error(self):
     def apply_fn(inp):
-      fn = jax.checkpoint(lambda x: jax.nn.relu(1.0 * x))
-      return jax.vjp(fn, inp)
+      fn = openarchx.checkpoint(lambda x: openarchx.nn.relu(1.0 * x))
+      return openarchx.vjp(fn, inp)
 
-    with jax.check_tracer_leaks():
-      jax.jit(apply_fn)(1.0)  # don't crash
+    with openarchx.check_tracer_leaks():
+      openarchx.jit(apply_fn)(1.0)  # don't crash
 
   def test_leak_checker_reference_chain(self):
     class A:
@@ -4103,25 +4103,25 @@ class APITest(jtu.JaxTestCase):
     #     r"<dict [0-9]+> is referred to by <A [0-9]+>\.dct\n"
     # )
 
-    with jax.check_tracer_leaks():
+    with openarchx.check_tracer_leaks():
       with self.assertRaisesRegex(Exception, msg):
-        jax.vmap(sketch)(x)
+        openarchx.vmap(sketch)(x)
 
   def test_default_backend(self):
-    first_local_device = jax.local_devices()[0]
-    self.assertEqual(first_local_device.platform, jax.default_backend())
+    first_local_device = openarchx.local_devices()[0]
+    self.assertEqual(first_local_device.platform, openarchx.default_backend())
 
   @jtu.skip_on_devices("cpu")
   def test_default_device(self):
     system_default_devices = jnp.add(1, 1).devices()
     self.assertLen(system_default_devices, 1)
-    test_device = jax.devices("cpu")[-1]
+    test_device = openarchx.devices("cpu")[-1]
 
     # Sanity check creating array using system default device
     self.assertEqual(jnp.ones(1).devices(), system_default_devices)
 
     # Create array with default_device set
-    with jax.default_device(test_device):
+    with openarchx.default_device(test_device):
       # Hits cached primitive path
       self.assertEqual(jnp.ones(1).devices(), {test_device})
       # Uncached
@@ -4131,9 +4131,9 @@ class APITest(jtu.JaxTestCase):
     self.assertEqual(jnp.ones(1).devices(), system_default_devices)
 
   def test_dunder_jax_array(self):
-    # https://github.com/jax-ml/jax/pull/4725
+    # https://github.com/openarchx-ml/openarchx/pull/4725
 
-    @partial(jax.tree_util.register_dataclass,
+    @partial(openarchx.tree_util.register_dataclass,
              data_fields=['jax_val'],
              meta_fields=[])
     class AlexArray:
@@ -4146,7 +4146,7 @@ class APITest(jtu.JaxTestCase):
 
     x = AlexArray(jnp.array([1., 2., 3.]))
 
-    y = jax.jit(lambda x: x)(x)
+    y = openarchx.jit(lambda x: x)(x)
     self.assertIsInstance(x, AlexArray)
     self.assertArraysEqual(jnp.asarray(x), jnp.asarray(y))
 
@@ -4179,7 +4179,7 @@ class APITest(jtu.JaxTestCase):
       def __jax_array__(self):
         return self.jax_val
 
-    f = jax.jit(lambda x: x)
+    f = openarchx.jit(lambda x: x)
     a = AlexArray(jnp.arange(4))
     msg = (
         r"Triggering __jax_array__\(\) during abstractification is no longer"
@@ -4190,26 +4190,26 @@ class APITest(jtu.JaxTestCase):
 
   @jtu.thread_unsafe_test()  # count_jit_tracing_cache_miss() isn't thread-safe
   def test_eval_shape_weak_type(self):
-    # https://github.com/jax-ml/jax/issues/23302
-    arr = jax.numpy.array(1)
+    # https://github.com/openarchx-ml/openarchx/issues/23302
+    arr = openarchx.numpy.array(1)
 
     def f(x):
-      return jax.numpy.array(x)
+      return openarchx.numpy.array(x)
 
     with jtu.count_jit_tracing_cache_miss() as count:
-      jax.eval_shape(f, 1)
-      out = jax.eval_shape(f, 1)
+      openarchx.eval_shape(f, 1)
+      out = openarchx.eval_shape(f, 1)
 
     self.assertEqual(count(), 1)
     self.assertTrue(out.weak_type)
     self.assertEqual(out.weak_type, arr.weak_type)
 
   def test_dunder_jax_array_bug(self):
-    @jax.tree_util.register_pytree_node_class
+    @openarchx.tree_util.register_pytree_node_class
     class A:
-      x: jax.Array
+      x: openarchx.Array
 
-      def __init__(self, x: jax.Array):
+      def __init__(self, x: openarchx.Array):
         self.x = x
 
       def tree_flatten(self):
@@ -4220,7 +4220,7 @@ class APITest(jtu.JaxTestCase):
         x, = children
         return cls(x)
 
-      def __jax_array__(self) -> jax.Array:
+      def __jax_array__(self) -> openarchx.Array:
         return self.x
 
       ndim = property(operator.attrgetter('x.ndim'))
@@ -4230,11 +4230,11 @@ class APITest(jtu.JaxTestCase):
     a = A(jnp.ones((3, 3)))
     jnp.asarray(a)  # don't crash
 
-    f = jax.jit(jnp.matmul)
+    f = openarchx.jit(jnp.matmul)
     f(a, a)  # don't crash
 
   def test_constant_handler_mro(self):
-    # https://github.com/jax-ml/jax/issues/6129
+    # https://github.com/openarchx-ml/openarchx/issues/6129
 
     class Foo(enum.IntEnum):
       bar = 1
@@ -4251,8 +4251,8 @@ class APITest(jtu.JaxTestCase):
       {"testcase_name": f"{dtype.__name__}", "dtype": dtype}
       for dtype in jtu.dtypes.all])
   def test_constant_handlers(self, dtype):
-    # https://github.com/jax-ml/jax/issues/9380
-    @jax.jit
+    # https://github.com/openarchx-ml/openarchx/issues/9380
+    @openarchx.jit
     def f():
       return jnp.exp(dtype(0))
     f()  # doesn't error
@@ -4262,10 +4262,10 @@ class APITest(jtu.JaxTestCase):
       def f(x, y):
         return x + y
       g = lambda x: f(x, inp)
-      jaxpr = jax.make_jaxpr(g)(1)
-      return jax.core.eval_jaxpr(jaxpr.jaxpr, jaxpr.consts, 1)
+      jaxpr = openarchx.make_jaxpr(g)(1)
+      return openarchx.core.eval_jaxpr(jaxpr.jaxpr, jaxpr.consts, 1)
 
-    jax.vmap(run)(jnp.arange(2))  # doesn't crash
+    openarchx.vmap(run)(jnp.arange(2))  # doesn't crash
 
   def test_large_python_ints(self):
     with self.assertRaises(OverflowError):
@@ -4277,31 +4277,31 @@ class APITest(jtu.JaxTestCase):
   def test_dot_precision_context_manager(self):
     x = jnp.zeros((2, 2))
 
-    with jax.default_matmul_precision(None):
+    with openarchx.default_matmul_precision(None):
       jnp.dot(x, x)  # doesn't crash
-      jaxpr = jax.make_jaxpr(jnp.dot)(x, x)
+      jaxpr = openarchx.make_jaxpr(jnp.dot)(x, x)
     # self.assertIn('precision=None', str(jaxpr))
     self.assertIs(jaxpr.jaxpr.eqns[0].params['precision'], None)
 
-    with jax.default_matmul_precision("bfloat16"):
+    with openarchx.default_matmul_precision("bfloat16"):
       x @ x  # doesn't crash
-      jaxpr = jax.make_jaxpr(op.matmul)(x, x)
+      jaxpr = openarchx.make_jaxpr(op.matmul)(x, x)
     self.assertIn('Precision.DEFAULT', str(jaxpr))
 
-    with jax.default_matmul_precision("tensorfloat32"):
+    with openarchx.default_matmul_precision("tensorfloat32"):
       jnp.dot(x, x)  # doesn't crash
-      jaxpr = jax.make_jaxpr(jnp.dot)(x, x)
+      jaxpr = openarchx.make_jaxpr(jnp.dot)(x, x)
     self.assertIn('Precision.HIGH', str(jaxpr))
 
-    with jax.default_matmul_precision("float32"):
+    with openarchx.default_matmul_precision("float32"):
       jnp.dot(x, x)  # doesn't crash
-      jaxpr = jax.make_jaxpr(jnp.dot)(x, x)
+      jaxpr = openarchx.make_jaxpr(jnp.dot)(x, x)
     self.assertIn('Precision.HIGHEST', str(jaxpr))
 
     dot = partial(jnp.dot, precision=lax.Precision.HIGHEST)
-    with jax.default_matmul_precision("tensorfloat32"):
+    with openarchx.default_matmul_precision("tensorfloat32"):
       dot(x, x)  # doesn't crash
-      jaxpr = jax.make_jaxpr(dot)(x, x)
+      jaxpr = openarchx.make_jaxpr(dot)(x, x)
     self.assertIn('Precision.HIGHEST', str(jaxpr))
 
   def test_dot_precision_flag(self):
@@ -4309,12 +4309,12 @@ class APITest(jtu.JaxTestCase):
 
     with config.default_matmul_precision("tensorfloat32"):
       jnp.dot(x, x)  # doesn't crash
-      jaxpr = jax.make_jaxpr(jnp.dot)(x, x)
+      jaxpr = openarchx.make_jaxpr(jnp.dot)(x, x)
     self.assertIn('Precision.HIGH', str(jaxpr))
 
     with config.default_matmul_precision("tensorfloat32"):
       jnp.dot(x, x)  # doesn't crash
-      jaxpr = jax.make_jaxpr(jnp.dot)(x, x)
+      jaxpr = openarchx.make_jaxpr(jnp.dot)(x, x)
     self.assertIn('Precision.HIGH', str(jaxpr))
 
   @jtu.thread_unsafe_test()  # Updating global configs is not thread-safe.
@@ -4328,7 +4328,7 @@ class APITest(jtu.JaxTestCase):
     def f_cond(x):
       return lax.cond(True, g, g, x)
 
-    @jax.jit
+    @openarchx.jit
     def f_jit(x):
       nonlocal num_traces
       num_traces += 1
@@ -4344,7 +4344,7 @@ class APITest(jtu.JaxTestCase):
         self.assertEqual(num_traces, 1)
         f(x)
         self.assertEqual(num_traces, 1)
-        with jax.default_matmul_precision("tensorfloat32"):
+        with openarchx.default_matmul_precision("tensorfloat32"):
           f(x)
           self.assertEqual(num_traces, 2)
           config.update("jax_default_matmul_precision", "float32")
@@ -4361,7 +4361,7 @@ class APITest(jtu.JaxTestCase):
   def test_backward_pass_ref_dropping(self):
     refs = []
 
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(x):
       return x
     def f_fwd(x):
@@ -4390,7 +4390,7 @@ class APITest(jtu.JaxTestCase):
     jaxpr = api.make_jaxpr(f)(3)
     self.assertNotIn('jit', str(jaxpr))
 
-  # Repro for https://github.com/jax-ml/jax/issues/7229.
+  # Repro for https://github.com/openarchx-ml/openarchx/issues/7229.
   def test_compute_with_large_transfer(self):
     def f(x, delta):
       return x + jnp.asarray(delta, x.dtype)
@@ -4448,7 +4448,7 @@ class APITest(jtu.JaxTestCase):
     self.assertEqual(actual, expected)
 
   def test_lax_real_empty(self):
-    out = jax.lax.empty((2, 2), dtype=jnp.float32)
+    out = openarchx.lax.empty((2, 2), dtype=jnp.float32)
     self.assertEqual(out.shape, (2, 2))
     self.assertEqual(out.dtype, jnp.float32)
 
@@ -4457,45 +4457,45 @@ class APITest(jtu.JaxTestCase):
     inp = np.arange(8, dtype=jnp.int32).reshape(4, 2)
 
     def f(x):
-      return jax.lax.empty(x.shape, x.dtype)
+      return openarchx.lax.empty(x.shape, x.dtype)
 
-    f = jax.jit(jax.vmap(f))
+    f = openarchx.jit(openarchx.vmap(f))
     f(inp)  # doesn't crash
     lowered_text = f.lower(inp).as_text()
     self.assertIn('@AllocateBuffer() : () -> tensor<4x2xi32>', lowered_text)
 
   def test_leaked_tracer_issue_7613(self):
-    # from https://github.com/jax-ml/jax/issues/7613
+    # from https://github.com/openarchx-ml/openarchx/issues/7613
     import numpy.random as npr
 
     x = jnp.ones((1, 50))
     A = jnp.array(npr.randn(50, 50), dtype=x.dtype)
 
-    @jax.jit
+    @openarchx.jit
     def loss(A, x):
-      h = jax.nn.sigmoid(A * x)
+      h = openarchx.nn.sigmoid(A * x)
       return jnp.sum((h - x)**2)
 
-    with jax.checking_leaks():
-      _ = jax.grad(loss)(A, x)  # doesn't crash
+    with openarchx.checking_leaks():
+      _ = openarchx.grad(loss)(A, x)  # doesn't crash
 
   def test_vmap_caching(self):
-    # https://github.com/jax-ml/jax/issues/7621
+    # https://github.com/openarchx-ml/openarchx/issues/7621
 
     f = lambda x: jnp.square(x).mean()
-    jf = jax.jit(f)
-    x = jax.random.uniform(jax.random.key(0), shape=(8, 4))
+    jf = openarchx.jit(f)
+    x = openarchx.random.uniform(openarchx.random.key(0), shape=(8, 4))
 
     with jtu.count_jit_and_pmap_lowerings() as count:  # noqa: F841
       for _ in range(5):
-        jax.hessian(jf)(x).block_until_ready()
+        openarchx.hessian(jf)(x).block_until_ready()
 
       n = count()
       # The exact number of compilations may vary depending on the number of
       # jit decorators in the function above, but it should not grow after an
       # initial warmup phase.
       for _ in range(5):
-        jax.hessian(jf)(x).block_until_ready()
+        openarchx.hessian(jf)(x).block_until_ready()
 
     self.assertEqual(count(), n)
 
@@ -4515,7 +4515,7 @@ class APITest(jtu.JaxTestCase):
     def f_cond(x):
       return lax.cond(True, g, g, x)
 
-    @jax.jit
+    @openarchx.jit
     def f_jit(x):
       nonlocal num_traces
       num_traces += 1
@@ -4523,11 +4523,11 @@ class APITest(jtu.JaxTestCase):
 
     for f in [f_jit, f_cond]:
       # Use _read() to read the flag value rather than threadlocal value.
-      allow_promotion = jax.numpy_rank_promotion.get_global()
+      allow_promotion = openarchx.numpy_rank_promotion.get_global()
       try:
         config.update("jax_numpy_rank_promotion", "allow")
         num_traces = 0
-        @jax.jit
+        @openarchx.jit
         def f(x):
           nonlocal num_traces
           num_traces += 1
@@ -4537,7 +4537,7 @@ class APITest(jtu.JaxTestCase):
         self.assertEqual(num_traces, 1)
         f(x)
         self.assertEqual(num_traces, 1)
-        with jax.numpy_rank_promotion("warn"):
+        with openarchx.numpy_rank_promotion("warn"):
           f(x)
           self.assertEqual(num_traces, 2)
           config.update("jax_numpy_rank_promotion", "raise")
@@ -4553,20 +4553,20 @@ class APITest(jtu.JaxTestCase):
 
   def test_frexp_sharded(self):
     mesh = jtu.create_mesh((1,), 'x')
-    x = jax.device_put(np.ones(8), jax.NamedSharding(mesh, jax.P('x')))
-    jax.jacrev(lambda x: jnp.frexp(x)[0])(x)  # doesn't crash
+    x = openarchx.device_put(np.ones(8), openarchx.NamedSharding(mesh, openarchx.P('x')))
+    openarchx.jacrev(lambda x: jnp.frexp(x)[0])(x)  # doesn't crash
 
   def test_grad_negative_argnums(self):
     def f(x, y):
       return x.sum() * y.sum()
 
-    x = jax.random.normal(jax.random.key(0), (16, 16))
-    y = jax.random.normal(jax.random.key(1), (16, 16))
-    g = jax.grad(f, argnums=-1)
+    x = openarchx.random.normal(openarchx.random.key(0), (16, 16))
+    y = openarchx.random.normal(openarchx.random.key(1), (16, 16))
+    g = openarchx.grad(f, argnums=-1)
     g(x, y)  # doesn't crash
 
   def test_jit_negative_static_argnums(self):
-    @jax.jit(static_argnums=-1)
+    @openarchx.jit(static_argnums=-1)
     def g(x, y):
       assert isinstance(y, int)
       return x * y
@@ -4574,7 +4574,7 @@ class APITest(jtu.JaxTestCase):
       self.assertEqual(2 * i, g(2, i), msg=i)
 
   def test_make_jaxpr_static_argnums_order(self):
-    # https://github.com/jax-ml/jax/issues/28065
+    # https://github.com/openarchx-ml/openarchx/issues/28065
     def f(a, b, c):
       x = a + c
       y = b * c
@@ -4582,62 +4582,62 @@ class APITest(jtu.JaxTestCase):
       return z
 
     for static_argnums in [(1, 0), (0, 1)]:
-      val = jax.jit(f, static_argnums=static_argnums)(1, 2, 3)
+      val = openarchx.jit(f, static_argnums=static_argnums)(1, 2, 3)
       self.assertEqual(val, -2)
-      jaxpr = jax.make_jaxpr(f, static_argnums=static_argnums)(1, 2, 3)
+      jaxpr = openarchx.make_jaxpr(f, static_argnums=static_argnums)(1, 2, 3)
       self.assertEqual(jaxpr.eqns[0].invars[0].val, 1)
       self.assertEqual(jaxpr.eqns[1].invars[0].val, 2)
 
   def test_fastpath_cache_confusion(self):
-    # https://github.com/jax-ml/jax/issues/12542
-    @jax.jit
+    # https://github.com/openarchx-ml/openarchx/issues/12542
+    @openarchx.jit
     def a(x):
       return ()
 
-    @jax.jit
+    @openarchx.jit
     def b(x):
       return a(x)
 
-    @jax.jit
+    @openarchx.jit
     def g(x):
       return x, x
 
-    @jax.jit
+    @openarchx.jit
     def h(x):
       return g(x)
 
-    jaxpr = jax.make_jaxpr(h)(7)
+    jaxpr = openarchx.make_jaxpr(h)(7)
     core.eval_jaxpr(jaxpr.jaxpr, jaxpr.consts, 7)
 
     b(8)  # don't crash
 
   def test_fastpath_cache_confusion2(self):
-    @jax.jit
+    @openarchx.jit
     def a():  # note nullary function, still staged out though
       return ()
 
-    @jax.jit
+    @openarchx.jit
     def b(x):
       return a()
 
-    @jax.jit
+    @openarchx.jit
     def g(x):
       return x, x
 
-    @jax.jit
+    @openarchx.jit
     def h(x):
       return g(x)
 
-    jaxpr = jax.make_jaxpr(h)(7)
+    jaxpr = openarchx.make_jaxpr(h)(7)
     core.eval_jaxpr(jaxpr.jaxpr, jaxpr.consts, 7)
 
     b(8)  # don't crash
 
   def test_vjp_multiple_arguments_error_message(self):
-    # https://github.com/jax-ml/jax/issues/13099
+    # https://github.com/openarchx-ml/openarchx/issues/13099
     def foo(x):
       return (x, x)
-    _, f_vjp = jax.vjp(foo, 1.0)
+    _, f_vjp = openarchx.vjp(foo, 1.0)
     with self.assertRaisesRegex(TypeError, "applied to foo"):
       f_vjp(1.0, 1.0)
 
@@ -4648,28 +4648,28 @@ class APITest(jtu.JaxTestCase):
       def __call__(self, y):
         return self.x + y
 
-    jax.make_jaxpr(Foo(1))(3)  # don't crash
+    openarchx.make_jaxpr(Foo(1))(3)  # don't crash
 
   def test_make_jaxpr_name(self):
     def foo(x, y, z):
       return x + y + z
-    jfoo = jax.make_jaxpr(foo)
+    jfoo = openarchx.make_jaxpr(foo)
     self.assertEqual(jfoo.__name__, f"make_jaxpr({foo.__name__})")
     self.assertEqual(jfoo.__qualname__, f"make_jaxpr({foo.__qualname__})")
-    self.assertEqual(jfoo.__module__, "jax")
+    self.assertEqual(jfoo.__module__, "openarchx")
 
   @jtu.thread_unsafe_test()  # Concurrent cache eviction means we may retrace
   def test_inner_jit_function_retracing(self):
-    # https://github.com/jax-ml/jax/issues/7155
+    # https://github.com/openarchx-ml/openarchx/issues/7155
     inner_count = outer_count = 0
 
-    @jax.jit
+    @openarchx.jit
     def inner_fn(state):
       nonlocal inner_count
       inner_count += 1
       return 2*state
 
-    @jax.jit
+    @openarchx.jit
     def outer_fn(x):
       nonlocal outer_count
       outer_count += 1
@@ -4690,9 +4690,9 @@ class APITest(jtu.JaxTestCase):
     self.assertEqual(inner_count, 1)  # not retraced when top-level
 
   def test_grad_conj_symbolic_zeros(self):
-    # https://github.com/jax-ml/jax/issues/15400
-    f = lambda x: jax.jit(lambda x, y: (x, y))(x, jax.lax.conj(x))[0]
-    out = jax.grad(f)(3.0)  # doesn't crash
+    # https://github.com/openarchx-ml/openarchx/issues/15400
+    f = lambda x: openarchx.jit(lambda x, y: (x, y))(x, openarchx.lax.conj(x))[0]
+    out = openarchx.grad(f)(3.0)  # doesn't crash
     self.assertAllClose(out, 1., check_dtypes=False)
 
   @jtu.thread_unsafe_test()
@@ -4700,21 +4700,21 @@ class APITest(jtu.JaxTestCase):
     if config.pmap_shmap_merge.value:
       self.skipTest("Already tested by pjit tests under pmap_shmap_merge=True.")
 
-    @jax.pmap
+    @openarchx.pmap
     def f(i):
       return i * 2
 
     f(np.arange(1, dtype='float32')).block_until_ready()
     self.assertEqual(f._cache_size, 1)
-    jax.clear_caches()
+    openarchx.clear_caches()
     self.assertEqual(f._cache_size, 0)
 
   def test_invalid_value_device_put(self):
     with self.assertRaisesRegex(ValueError, r".*Received invalid value.*"):
-      jax.device_put(jnp.arange(8), 'cpu')
+      openarchx.device_put(jnp.arange(8), 'cpu')
 
   def test_num_cpu_devices_called_after_initialization(self):
-    jax.devices()
+    openarchx.devices()
     with self.assertRaisesRegex(
         RuntimeError,
         "jax_num_cpu_devices config should be updated before backends are "
@@ -4723,7 +4723,7 @@ class APITest(jtu.JaxTestCase):
 
   @jtu.thread_unsafe_test()  # logging is not thread-safe
   def test_clear_cache(self):
-    @jax.jit
+    @openarchx.jit
     def add(x):
       return x * 2
 
@@ -4732,7 +4732,7 @@ class APITest(jtu.JaxTestCase):
     with config.log_compiles(True):
       with self.assertLogs(level='WARNING') as cm:
         add(inp)
-        jax.clear_caches()
+        openarchx.clear_caches()
         add(inp)
       tracing_add_count = 0
       for m in cm.output:
@@ -4740,7 +4740,7 @@ class APITest(jtu.JaxTestCase):
           tracing_add_count += 1
       self.assertEqual(tracing_add_count, 2)
 
-  @unittest.skipIf(lib.jaxlib_extension_version < 394, "jaxlib version")
+  @unittest.skipIf(lib.openarchxlib_extension_version < 394, "openarchxlib version")
   @jtu.thread_unsafe_test()  # logging is not thread-safe
   def test_cache_miss_explanations_skip_internals(self):
     if is_persistent_cache_enabled():
@@ -4751,10 +4751,10 @@ class APITest(jtu.JaxTestCase):
         for i in range(2):
           jnp.sin(jnp.arange(i + 1, dtype=np.float32))
 
-  @unittest.skipIf(lib.jaxlib_extension_version < 394, "jaxlib version")
+  @unittest.skipIf(lib.openarchxlib_extension_version < 394, "openarchxlib version")
   @jtu.thread_unsafe_test()  # logging is not thread-safe
   def test_cache_miss_explanations_first_miss(self):
-    @jax.jit
+    @openarchx.jit
     def f(x): return x
     x = jnp.float32(1.)
 
@@ -4770,10 +4770,10 @@ class APITest(jtu.JaxTestCase):
     self.assertIn("never seen function", msg)
     self.assertNotIn("explanation unavailable!", msg)
 
-  @unittest.skipIf(lib.jaxlib_extension_version < 394, "jaxlib version")
+  @unittest.skipIf(lib.openarchxlib_extension_version < 394, "openarchxlib version")
   @jtu.thread_unsafe_test()  # logging is not thread-safe
   def test_cache_miss_explanations_other_in_tree(self):
-    @jax.jit
+    @openarchx.jit
     def f(*args, **kwargs): return args[0]
 
     f(0., 1., y=(2., 2.1))
@@ -4790,7 +4790,7 @@ class APITest(jtu.JaxTestCase):
   @unittest.skip('TODO(mattjj): re-enable after updating cache miss explainer')
   @jtu.thread_unsafe_test()  # logging is not thread-safe
   def test_cache_miss_explanations_other_arg_passed_as_kwarg(self):
-    @jax.jit
+    @openarchx.jit
     def f(x, y): return jnp.sin(x) + y
 
     f(0., 1.)
@@ -4810,7 +4810,7 @@ class APITest(jtu.JaxTestCase):
   @unittest.skip('TODO(mattjj): re-enable after updating cache miss explainer')
   @jtu.thread_unsafe_test()  # logging is not thread-safe
   def test_cache_miss_explanations_other_static_argnums(self):
-    @jax.jit(static_argnums=(0, 2))
+    @openarchx.jit(static_argnums=(0, 2))
     def f(x, y, z):
       return y
 
@@ -4828,7 +4828,7 @@ class APITest(jtu.JaxTestCase):
   @unittest.skip('TODO(mattjj): re-enable after updating cache miss explainer')
   @jtu.thread_unsafe_test()  # logging is not thread-safe
   def test_cache_miss_explanations_other_static_argnames(self):
-    @jax.jit(static_argnames="foo")
+    @openarchx.jit(static_argnames="foo")
     def f(*, foo):
       return 1
 
@@ -4843,10 +4843,10 @@ class APITest(jtu.JaxTestCase):
     self.assertIn("now {foo: 'bar'} and before {foo: 'foo'}", msg)
     self.assertNotIn('explanation unavailable!', msg)
 
-  @unittest.skipIf(lib.jaxlib_extension_version < 394, "jaxlib version")
+  @unittest.skipIf(lib.openarchxlib_extension_version < 394, "openarchxlib version")
   @jtu.thread_unsafe_test()  # logging is not thread-safe
   def test_cache_miss_explanations_other_dtype(self):
-    @jax.jit
+    @openarchx.jit
     def f(x, y): return x
     f(np.float32(0), np.float32(1))
 
@@ -4859,10 +4859,10 @@ class APITest(jtu.JaxTestCase):
     self.assertIn("at y, now i32[] and before f32[]", msg)
     self.assertNotIn("explanation unavailable!", msg)
 
-  @unittest.skipIf(lib.jaxlib_extension_version < 394, "jaxlib version")
+  @unittest.skipIf(lib.openarchxlib_extension_version < 394, "openarchxlib version")
   @jtu.thread_unsafe_test()  # logging is not thread-safe
   def test_cache_miss_explanations_other_weak_type(self):
-    @jax.jit
+    @openarchx.jit
     def f(x, y): return jnp.sin(x) + y
 
     y = jnp.arange(4, dtype="float32")
@@ -4878,13 +4878,13 @@ class APITest(jtu.JaxTestCase):
     msg = cm.output[0]
     self.assertIn("different input types", msg)
     self.assertIn("at x, now f32[]{weak_type=True} and before f32[]{weak_type=False}", msg)
-    self.assertIn("https://docs.jax.dev/en/latest/type_promotion.html#weak-types", msg)
+    self.assertIn("https://docs.openarchx.dev/en/latest/type_promotion.html#weak-types", msg)
     self.assertNotIn("explanation unavailable!", msg)
 
-  @unittest.skipIf(lib.jaxlib_extension_version < 394, "jaxlib version")
+  @unittest.skipIf(lib.openarchxlib_extension_version < 394, "openarchxlib version")
   @jtu.thread_unsafe_test()  # logging is not thread-safe
   def test_cache_miss_explanations_other_shape(self):
-    @jax.jit
+    @openarchx.jit
     def f(x, y): return jnp.sin(x) + y
     f(np.float32(0), np.arange(1, dtype=np.float32))
 
@@ -4901,7 +4901,7 @@ class APITest(jtu.JaxTestCase):
   @unittest.skip('TODO(mattjj): re-enable after updating cache miss explainer')
   @jtu.thread_unsafe_test()  # logging is not thread-safe
   def test_cache_miss_explanations_other_shape_explain_closest(self):
-    @jax.jit
+    @openarchx.jit
     def f(x): return x
     f(np.ones((1, 2), dtype=np.float32))
     f(np.ones((10, 20, 30), dtype=np.float32))
@@ -4917,18 +4917,18 @@ class APITest(jtu.JaxTestCase):
     self.assertIn("at x, now f32[10,2,30] and before f32[10,20,30]", msg)
     self.assertNotIn("explanation unavailable!", msg)
 
-  @unittest.skipIf(lib.jaxlib_extension_version < 394, "jaxlib version")
+  @unittest.skipIf(lib.openarchxlib_extension_version < 394, "openarchxlib version")
   @jtu.thread_unsafe_test()  # logging is not thread-safe
   def test_cache_miss_explanations_other_tracing_config(self):
-    @jax.jit
+    @openarchx.jit
     def f(x, y): return jnp.sin(x) + y
 
     f(0., 1.)
     # tracing config change
     with config.explain_cache_misses(True):
       with self.assertLogs(level="WARNING") as cm:
-        with jax.numpy_rank_promotion("warn"):
-          with jax.default_matmul_precision("high"):
+        with openarchx.numpy_rank_promotion("warn"):
+          with openarchx.default_matmul_precision("high"):
             f(0., 1.)
 
     expected_log_len = 1 if not is_persistent_cache_enabled() else 3
@@ -4942,11 +4942,11 @@ class APITest(jtu.JaxTestCase):
   @unittest.skip('TODO(mattjj): re-enable after updating cache miss explainer')
   @jtu.thread_unsafe_test()  # logging is not thread-safe
   def test_cache_miss_explanations_multiple_changes(self):
-    @jax.jit
+    @openarchx.jit
     def f(x): return jnp.sin(x)
 
     call_1 = f(np.arange(4, dtype=np.float32))
-    with jax.numpy_rank_promotion("warn"):
+    with openarchx.numpy_rank_promotion("warn"):
       call_2 = f(np.arange(8, dtype=np.float32))
 
     with config.explain_cache_misses(True):
@@ -4962,10 +4962,10 @@ class APITest(jtu.JaxTestCase):
     self.assertIn("key with different tracing context", msg)
     self.assertNotIn("explanation unavailable!", msg)
 
-  @unittest.skipIf(lib.jaxlib_extension_version < 394, "jaxlib version")
+  @unittest.skipIf(lib.openarchxlib_extension_version < 394, "openarchxlib version")
   @jtu.thread_unsafe_test()  # logging is not thread-safe
   def test_cache_miss_explanations_new_function_in_loop(self):
-    @jax.jit
+    @openarchx.jit
     def f(x, y):
       return jnp.sin(x) * y['hi']
 
@@ -4974,7 +4974,7 @@ class APITest(jtu.JaxTestCase):
     with config.explain_cache_misses(True):
       with self.assertLogs(level='WARNING') as cm:
         for _ in range(2):
-          jax.jit(lambda x: 2 * x)(3)
+          openarchx.jit(lambda x: 2 * x)(3)
     if is_persistent_cache_enabled():
       # number of warnings depends on the backend
       self.assertTrue(4 <= len(cm.output) <= 6)
@@ -4985,15 +4985,15 @@ class APITest(jtu.JaxTestCase):
       _, msg = cm.output
       self.assertIn('another function defined on the same line', msg)
 
-  @unittest.skipIf(lib.jaxlib_extension_version < 394, "jaxlib version")
+  @unittest.skipIf(lib.openarchxlib_extension_version < 394, "openarchxlib version")
   def test_cache_miss_explanations_no_source_info(self):
     # ``operator.add`` is a built-in function and does not have source info.
     with config.explain_cache_misses(True):
-      jax.jit(operator.add)(42, 24)  # doesn't crash
+      openarchx.jit(operator.add)(42, 24)  # doesn't crash
 
-  @unittest.skipIf(lib.jaxlib_extension_version < 394, "jaxlib version")
+  @unittest.skipIf(lib.openarchxlib_extension_version < 394, "openarchxlib version")
   def test_cache_miss_explanations_are_thread_safe(self):
-    @jax.jit
+    @openarchx.jit
     def f(i):
       return jnp.sum(i)
 
@@ -5027,8 +5027,8 @@ class APITest(jtu.JaxTestCase):
     self._CompileAndCheck(f, args_maker)
 
   def test_jvp_asarray_returns_array(self):
-    # https://github.com/jax-ml/jax/issues/15676
-    p, t = jax.jvp(jax.numpy.asarray, (1.,), (2.,))
+    # https://github.com/openarchx-ml/openarchx/issues/15676
+    p, t = openarchx.jvp(openarchx.numpy.asarray, (1.,), (2.,))
     _check_instance(self, p)
     _check_instance(self, t)
 
@@ -5045,18 +5045,18 @@ class APITest(jtu.JaxTestCase):
       assertIntError(func, array_int)
       assertIntError(func, empty_int)
       assertIntError(func, scalar_float)
-      assertIntError(jax.jit(func), array_int)
-      assertIntError(jax.jit(func), empty_int)
-      assertIntError(jax.jit(func), scalar_float)
-      self.assertRaises(TracerIntegerConversionError, jax.jit(func), scalar_int)
+      assertIntError(openarchx.jit(func), array_int)
+      assertIntError(openarchx.jit(func), empty_int)
+      assertIntError(openarchx.jit(func), scalar_float)
+      self.assertRaises(TracerIntegerConversionError, openarchx.jit(func), scalar_int)
       _ = func(scalar_int)  # no error
 
     assertScalarError = partial(self.assertRaisesRegex, TypeError,
                                 "Only scalar arrays can be converted to Python scalars.")
     for func in [int, float, complex]:
       assertScalarError(func, array_int)
-      assertScalarError(jax.jit(func), array_int)
-      self.assertRaises(ConcretizationTypeError, jax.jit(func), scalar_int)
+      assertScalarError(openarchx.jit(func), array_int)
+      self.assertRaises(ConcretizationTypeError, openarchx.jit(func), scalar_int)
       _ = func(scalar_int)  # no error
       assertScalarError(func, array1_float)
 
@@ -5064,14 +5064,14 @@ class APITest(jtu.JaxTestCase):
         self.assertRaisesRegex, ValueError,
         "The truth value of an empty array is ambiguous.")
     assertEmptyBoolError(bool, empty_int)
-    assertEmptyBoolError(jax.jit(bool), empty_int)
+    assertEmptyBoolError(openarchx.jit(bool), empty_int)
 
     assertBoolError = partial(
         self.assertRaisesRegex, ValueError,
         "The truth value of an array with more than one element is ambiguous.")
     assertBoolError(bool, array_int)
-    assertBoolError(jax.jit(bool), array_int)
-    self.assertRaises(TracerBoolConversionError, jax.jit(bool), scalar_int)
+    assertBoolError(openarchx.jit(bool), array_int)
+    self.assertRaises(TracerBoolConversionError, openarchx.jit(bool), scalar_int)
     _ = bool(scalar_int)  # no error
 
   @jtu.run_on_devices('cpu')
@@ -5086,13 +5086,13 @@ class APITest(jtu.JaxTestCase):
 
   def test_mesh_creation_error_message(self):
     with self.assertRaisesRegex(ValueError, "ndim of its first argument"):
-      jax.sharding.Mesh(jax.devices(), ("x", "y"))
+      openarchx.sharding.Mesh(openarchx.devices(), ("x", "y"))
 
   @jtu.thread_unsafe_test()  # weakref gc doesn't seem predictable
   def test_jit_boundmethod_reference_cycle(self):
     class A:
       def __init__(self):
-        self._foo = jax.jit(self.foo)
+        self._foo = openarchx.jit(self.foo)
       def foo(self):
         pass
     a = weakref.ref(A())
@@ -5103,12 +5103,12 @@ class APITest(jtu.JaxTestCase):
     # Test for issue #20267.
     def f(x):
 
-      @jax.jit
+      @openarchx.jit
       def inner(a, x):
         return a, jnp.exp(x)
 
       return inner(0.0, x)[0]
-    jax.grad(f)(1.)  # don't crash
+    openarchx.grad(f)(1.)  # don't crash
 
   @parameterized.parameters(it.product(range(4), repeat=3))
   @jtu.run_on_devices("cpu")
@@ -5118,7 +5118,7 @@ class APITest(jtu.JaxTestCase):
     in_perm = rng.permutation(num_args)
     out_perm = rng.permutation(num_args)
 
-    @jax.jit
+    @openarchx.jit
     def f(inputs):
       inputs = [inputs[i] for i in in_perm]
       outputs = inputs[:num_input_fwd] + [
@@ -5131,18 +5131,18 @@ class APITest(jtu.JaxTestCase):
 
   @unittest.skip # TODO(dougalm): figure out with Matt what to do with this feature
   def test_inner_jit_forwarded_consts_stay_const(self):
-    out = jax.jit(lambda: int(jax.jit(lambda x: x)(3)))()  # don't crash
+    out = openarchx.jit(lambda: int(openarchx.jit(lambda x: x)(3)))()  # don't crash
     self.assertEqual(out, 3)
 
   def test_lowering_platform_aot(self):
-    @jax.jit
+    @openarchx.jit
     def f(x):
       return x * 2
 
     f.trace(jnp.arange(8)).lower(lowering_platforms=('tpu',))  # doesn't crash
 
   def test_no_double_dots_in_error_message(self):
-    @jax.jit
+    @openarchx.jit
     def f(x):
       return 1 if x > 0 else 0
 
@@ -5150,9 +5150,9 @@ class APITest(jtu.JaxTestCase):
       f(0)
 
   def test_inlined_literals_with_error(self):
-    @jax.jit
+    @openarchx.jit
     def f():
-      @jax.jit(inline=True)
+      @openarchx.jit(inline=True)
       def g():
         return jnp.sin(1.)
       if g() > 0:
@@ -5163,8 +5163,8 @@ class APITest(jtu.JaxTestCase):
       f()
 
   def test_inline_return_twice(self):
-    # https://github.com/jax-ml/jax/issues/22944
-    @jax.jit
+    # https://github.com/openarchx-ml/openarchx/issues/22944
+    @openarchx.jit
     def add_one(x: int) -> int:
       return x + 1
 
@@ -5172,8 +5172,8 @@ class APITest(jtu.JaxTestCase):
       y = add_one(x)
       return (y, y)
 
-    jit_add_one_dupe = jax.jit(add_one_and_dupe, inline=True)
-    jax.eval_shape(jit_add_one_dupe, 0)  # don't crash
+    jit_add_one_dupe = openarchx.jit(add_one_and_dupe, inline=True)
+    openarchx.eval_shape(jit_add_one_dupe, 0)  # don't crash
 
   def test_use_direct_linearize(self):
 
@@ -5186,9 +5186,9 @@ class APITest(jtu.JaxTestCase):
       self.assertEqual(ans1, ans2)
 
     def sin_of_sin(x):
-      return lax.sin(jax.jit(lax.sin)(x))
+      return lax.sin(openarchx.jit(lax.sin)(x))
 
-    check_invariant_to_use_direct_linearize(lambda: jax.grad(sin_of_sin)(1.0))
+    check_invariant_to_use_direct_linearize(lambda: openarchx.grad(sin_of_sin)(1.0))
 
   def test_deferred_primal_with_direct_linearize(self):
     def my_sin_lin(nzs, x):
@@ -5201,11 +5201,11 @@ class APITest(jtu.JaxTestCase):
     ad_internal.primitive_linearizations[my_sin_p] = my_sin_lin
 
     with config.use_direct_linearize(True):
-      jax.grad(my_sin_p.bind)(1.0)  # doesn't crash
+      openarchx.grad(my_sin_p.bind)(1.0)  # doesn't crash
 
   def test_ensure_compile_time_eval_no_leaks(self):
-    # https://github.com/jax-ml/jax/issues/25847
-    with jax.ensure_compile_time_eval():
+    # https://github.com/openarchx-ml/openarchx/issues/25847
+    with openarchx.ensure_compile_time_eval():
       jnp.linalg.solve(jnp.eye(3), jnp.ones(3))  # doesn't crash
 
   def test_returned_non_jaxtype(self):
@@ -5213,7 +5213,7 @@ class APITest(jtu.JaxTestCase):
     class TestEnum(enum.Enum):
       A = enum.auto()
 
-    @jax.tree_util.register_dataclass
+    @openarchx.tree_util.register_dataclass
     @dataclasses.dataclass
     class TestClass3:
       test_enum_field: TestEnum = dataclasses.field(metadata=dict(static=True))
@@ -5222,7 +5222,7 @@ class APITest(jtu.JaxTestCase):
     def test_jax_function(test_class: TestClass3) -> TestEnum:
       return test_class.test_enum_field
 
-    jitted_test_function = jax.jit(test_jax_function)
+    jitted_test_function = openarchx.jit(test_jax_function)
     with self.assertRaisesRegex(TypeError, "returned a value of type"):
         jitted_test_function(
             TestClass3(
@@ -5254,7 +5254,7 @@ class APITest(jtu.JaxTestCase):
           return a
       return {id(key(v)): v for v in lst}.values()
 
-    @jax.make_jaxpr
+    @openarchx.make_jaxpr
     def f():
       return jnp.array(c), jnp.sum(c), c, jnp.array(c), jnp.sum(c), c
 
@@ -5270,9 +5270,9 @@ class APITest(jtu.JaxTestCase):
     # TODO(mattjj,phawkins): we broke this on purpose, as it probably isn't
     # load-bearing (see above comment). If we wanted to fix it, we might share
     # the constid cache across jaxpr traces, or we might hash on const value.
-    # @jax.make_jaxpr
+    # @openarchx.make_jaxpr
     # def g():
-    #   return jax.lax.cond(True,
+    #   return openarchx.lax.cond(True,
     #                       lambda: (c, jnp.sum(c), c),
     #                       lambda: (c, jnp.sum(d), d))
     # if config.use_simplified_jaxpr_constants.value:
@@ -5292,7 +5292,7 @@ class APITest(jtu.JaxTestCase):
   #     assert r() is None, "oops, the constant wasn't DCE'd"
   #     return x
   #   with config.use_direct_linearize(True):
-  #     _ = jax.grad(foo)(3.)
+  #     _ = openarchx.grad(foo)(3.)
 
   @jtu.run_on_devices('cpu')
   def test_implicit_dce_linearize_jaxpr(self):
@@ -5304,15 +5304,15 @@ class APITest(jtu.JaxTestCase):
       return x
 
     with config.use_direct_linearize(True):
-      _, f_vjp = jax.vjp(foo, 3.)
+      _, f_vjp = openarchx.vjp(foo, 3.)
 
     self.assertNotIn('mul', str(f_vjp))
 
   @jtu.thread_unsafe_test()  # make_user_context() is not thread-safe at the moment
   def test_user_trace_context_hooks(self):
-    my_config = jax.make_user_context()
+    my_config = openarchx.make_user_context()
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       return x
 
@@ -5341,13 +5341,13 @@ class APITest(jtu.JaxTestCase):
 
   def test_dce_sink_vmap(self):
     def f(x):
-      jax.lax.dce_sink(x)
+      openarchx.lax.dce_sink(x)
       return x
 
-    jax.vmap(f)(jnp.arange(3.))  # don't crash
+    openarchx.vmap(f)(jnp.arange(3.))  # don't crash
 
   def test_sharding_attr_on_tracer_error(self):
-    @jax.jit
+    @openarchx.jit
     def f(x):
       with self.assertRaisesRegex(AttributeError, 'typeof'):
         x.sharding
@@ -5360,9 +5360,9 @@ class RematTest(jtu.JaxTestCase):
   @parameterized.named_parameters(
       {"testcase_name": f"{suffix}", "remat": remat}
       for suffix, remat in [
-          ('', jax.remat),
-          ('_policy', partial(jax.remat, policy=lambda *_, **__: False)),
-          ('_new', partial(jax.checkpoint, policy=lambda *_, **__: False)),
+          ('', openarchx.remat),
+          ('_policy', partial(openarchx.remat, policy=lambda *_, **__: False)),
+          ('_new', partial(openarchx.checkpoint, policy=lambda *_, **__: False)),
       ])
   @jtu.thread_unsafe_test()  # monkey patches sin_p and cos_p
   def test_remat_basic(self, remat):
@@ -5403,9 +5403,9 @@ class RematTest(jtu.JaxTestCase):
   @parameterized.named_parameters(
       {"testcase_name": f"{suffix}", "remat": remat}
       for suffix, remat in [
-          ('', jax.remat),
-          ('_policy', partial(jax.remat, policy=lambda *_, **__: False)),
-          ('_new', partial(jax.checkpoint, policy=lambda *_, **__: False)),
+          ('', openarchx.remat),
+          ('_policy', partial(openarchx.remat, policy=lambda *_, **__: False)),
+          ('_new', partial(openarchx.checkpoint, policy=lambda *_, **__: False)),
       ])
   def test_remat_freevars(self, remat):
     def f1(x):
@@ -5428,9 +5428,9 @@ class RematTest(jtu.JaxTestCase):
 
   @unittest.skip
   def test_remat_grad_python_control_flow_static_argnums(self):
-    @partial(jax.remat, static_argnums=(0,))
+    @partial(openarchx.remat, static_argnums=(0,))
     def g(x):
-      with jax.ensure_compile_time_eval():
+      with openarchx.ensure_compile_time_eval():
         x_pos = x > 0
       if x_pos:
         return lax.sin(x), 3.
@@ -5451,10 +5451,10 @@ class RematTest(jtu.JaxTestCase):
 
   @unittest.skip
   def test_remat_grad_python_control_flow_unhashable_static_argnums(self):
-    @partial(jax.remat, static_argnums=(0,))
+    @partial(openarchx.remat, static_argnums=(0,))
     def g(x):
       x = x.val
-      with jax.ensure_compile_time_eval():
+      with openarchx.ensure_compile_time_eval():
         x_pos = x > 0
       if x_pos:
         return lax.sin(x), 3.
@@ -5482,12 +5482,12 @@ class RematTest(jtu.JaxTestCase):
   def test_remat_retracing(self):
     # This is *not* a very important behavior; remat doesn't need to provide
     # caching guarantees with the same importance as jit. But even so, in the
-    # interest of not redoing tracing work (and thus make jax.remat more
+    # interest of not redoing tracing work (and thus make openarchx.remat more
     # feasible to use in eager mode), this test checks that we don't re-trace
     # the remat-decorated function.
     count = 0
 
-    @jax.remat
+    @openarchx.remat
     def g(x):
       nonlocal count
       count += 1
@@ -5505,17 +5505,17 @@ class RematTest(jtu.JaxTestCase):
   def test_remat_static_agnums_retracing(self):
     # This is *not* a super important behavior; remat doesn't need to provide
     # caching guarantees with the same importance as jit. But even so, in the
-    # interest of not redoing tracing work (and thus make jax.remat more
+    # interest of not redoing tracing work (and thus make openarchx.remat more
     # feasible to use in eager mode), this test checks that we don't re-trace
     # the remat-decorated function *even with static_argnums*. See also the
     # above test, which doesn't check for static_argnums.
     count = 0
 
-    @partial(jax.remat, static_argnums=(0,))
+    @partial(openarchx.remat, static_argnums=(0,))
     def g(x):
       nonlocal count
       count += 1
-      with jax.ensure_compile_time_eval():
+      with openarchx.ensure_compile_time_eval():
         x_pos = x > 0
       if x_pos:
         return lax.sin(x), 3.
@@ -5534,9 +5534,9 @@ class RematTest(jtu.JaxTestCase):
   @parameterized.named_parameters(
       {"testcase_name": f"{suffix}", "remat": remat}
       for suffix, remat in [
-          ('', jax.remat),
-          ('_policy', partial(jax.remat, policy=lambda *_, **__: False)),
-          ('_new', partial(jax.checkpoint, policy=lambda *_, **__: False)),
+          ('', openarchx.remat),
+          ('_policy', partial(openarchx.remat, policy=lambda *_, **__: False)),
+          ('_new', partial(openarchx.checkpoint, policy=lambda *_, **__: False)),
       ])
   def test_remat_jit(self, remat):
     @remat
@@ -5562,9 +5562,9 @@ class RematTest(jtu.JaxTestCase):
   @parameterized.named_parameters(
       {"testcase_name": f"{suffix}", "remat": remat}
       for suffix, remat in [
-          ('', jax.remat),
-          ('_policy', partial(jax.remat, policy=lambda *_, **__: False)),
-          ('_new', partial(jax.checkpoint, policy=lambda *_, **__: False)),
+          ('', openarchx.remat),
+          ('_policy', partial(openarchx.remat, policy=lambda *_, **__: False)),
+          ('_new', partial(openarchx.checkpoint, policy=lambda *_, **__: False)),
       ])
   def test_remat_vmap(self, remat):
     @remat
@@ -5598,9 +5598,9 @@ class RematTest(jtu.JaxTestCase):
   @parameterized.named_parameters(
       {"testcase_name": f"{suffix}", "remat": remat}
       for suffix, remat in [
-          ('', jax.remat),
-          ('_policy', partial(jax.remat, policy=lambda *_, **__: False)),
-          ('_new', partial(jax.checkpoint, policy=lambda *_, **__: False)),
+          ('', openarchx.remat),
+          ('_policy', partial(openarchx.remat, policy=lambda *_, **__: False)),
+          ('_new', partial(openarchx.checkpoint, policy=lambda *_, **__: False)),
       ])
   def test_remat_vmap_not_leading_dim(self, remat):
     @remat
@@ -5616,9 +5616,9 @@ class RematTest(jtu.JaxTestCase):
   @parameterized.named_parameters(
       {"testcase_name": f"{suffix}", "remat": remat}
       for suffix, remat in [
-          ('', jax.remat),
-          ('_policy', partial(jax.remat, policy=lambda *_, **__: False)),
-          ('_new', partial(jax.checkpoint, policy=lambda *_, **__: False)),
+          ('', openarchx.remat),
+          ('_policy', partial(openarchx.remat, policy=lambda *_, **__: False)),
+          ('_new', partial(openarchx.checkpoint, policy=lambda *_, **__: False)),
       ])
   def test_remat_higher_order_autodiff(self, remat):
     def f(x):
@@ -5632,8 +5632,8 @@ class RematTest(jtu.JaxTestCase):
   @parameterized.named_parameters(
       {"testcase_name": f"{suffix}", "remat": remat}
       for suffix, remat in [
-          ('', jax.remat),
-          ('_new', jax.checkpoint),
+          ('', openarchx.remat),
+          ('_new', openarchx.checkpoint),
       ])
   def test_remat_scan(self, remat):
     to_scan = lambda c, x: (jnp.sin(c), None)
@@ -5665,13 +5665,13 @@ class RematTest(jtu.JaxTestCase):
   @parameterized.named_parameters(
       {"testcase_name": f"{suffix}", "remat": remat}
       for suffix, remat in [
-          ('', jax.remat),
-          ('_policy', partial(jax.remat, policy=lambda *_, **__: False)),
-          ('_new', partial(jax.checkpoint, policy=lambda *_, **__: False)),
+          ('', openarchx.remat),
+          ('_policy', partial(openarchx.remat, policy=lambda *_, **__: False)),
+          ('_new', partial(openarchx.checkpoint, policy=lambda *_, **__: False)),
       ])
   @jtu.thread_unsafe_test()  # monkey patches sin_p
   def test_remat_no_redundant_flops(self, remat):
-    # see https://github.com/jax-ml/jax/pull/1749#issuecomment-558267584
+    # see https://github.com/openarchx-ml/openarchx/pull/1749#issuecomment-558267584
 
     @api.jit
     def g(x):
@@ -5695,9 +5695,9 @@ class RematTest(jtu.JaxTestCase):
   @parameterized.named_parameters(
       {"testcase_name": f"{suffix}", "remat": remat}
       for suffix, remat in [
-          ('', jax.remat),
-          ('_policy', partial(jax.remat, policy=lambda *_, **__: False)),
-          ('_new', partial(jax.checkpoint, policy=lambda *_, **__: False)),
+          ('', openarchx.remat),
+          ('_policy', partial(openarchx.remat, policy=lambda *_, **__: False)),
+          ('_new', partial(openarchx.checkpoint, policy=lambda *_, **__: False)),
       ])
   def test_remat_binomial_checkpointing(self, remat):
     def binom_checkpoint(funs):
@@ -5717,14 +5717,14 @@ class RematTest(jtu.JaxTestCase):
   @parameterized.named_parameters(
       {"testcase_name": f"{suffix}", "remat": remat}
       for suffix, remat in [
-          ('', jax.remat),
-          ('_new', jax.checkpoint),
+          ('', openarchx.remat),
+          ('_new', openarchx.checkpoint),
       ])
   def test_remat_symbolic_zeros(self, remat):
-    # code from https://github.com/jax-ml/jax/issues/1907
+    # code from https://github.com/openarchx-ml/openarchx/issues/1907
 
-    key = jax.random.key(0)
-    key, split = jax.random.split(key)
+    key = openarchx.random.key(0)
+    key, split = openarchx.random.split(key)
     n = 5
 
     def func(D0):
@@ -5734,7 +5734,7 @@ class RematTest(jtu.JaxTestCase):
       def apply_fn(R):
         return D0 * R
 
-      Rinit = jax.random.uniform(split, (n,3), minval=0.0, maxval=5.0,
+      Rinit = openarchx.random.uniform(split, (n,3), minval=0.0, maxval=5.0,
                                  dtype=jnp.float32)
 
       def move(R,i):
@@ -5750,9 +5750,9 @@ class RematTest(jtu.JaxTestCase):
   @parameterized.named_parameters(
       {"testcase_name": f"{suffix}", "remat": remat}
       for suffix, remat in [
-          ('', jax.remat),
-          ('_policy', partial(jax.remat, policy=lambda *_, **__: False)),
-          ('_new', partial(jax.checkpoint, policy=lambda *_, **__: False)),
+          ('', openarchx.remat),
+          ('_policy', partial(openarchx.remat, policy=lambda *_, **__: False)),
+          ('_new', partial(openarchx.checkpoint, policy=lambda *_, **__: False)),
       ])
   def test_remat_jit2(self, remat):
     @api.jit
@@ -5770,11 +5770,11 @@ class RematTest(jtu.JaxTestCase):
   @parameterized.named_parameters(
       {"testcase_name": f"{suffix}", "remat": remat}
       for suffix, remat in [
-          ('', jax.remat),
-          ('_new', jax.checkpoint),
+          ('', openarchx.remat),
+          ('_new', openarchx.checkpoint),
       ])
   def test_remat_nontrivial_env(self, remat):
-    # simplified from https://github.com/jax-ml/jax/issues/2030
+    # simplified from https://github.com/openarchx-ml/openarchx/issues/2030
 
     @remat
     def foo(state, dt=0.5, c=1):
@@ -5803,12 +5803,12 @@ class RematTest(jtu.JaxTestCase):
   @parameterized.named_parameters(
       {"testcase_name": f"{suffix}", "remat": remat}
       for suffix, remat in [
-          ('', jax.remat),
-          ('_policy', partial(jax.remat, policy=lambda *_, **__: False)),
-          ('_new', partial(jax.checkpoint, policy=lambda *_, **__: False)),
+          ('', openarchx.remat),
+          ('_policy', partial(openarchx.remat, policy=lambda *_, **__: False)),
+          ('_new', partial(openarchx.checkpoint, policy=lambda *_, **__: False)),
       ])
   def test_remat_jit3(self, remat):
-    # https://github.com/jax-ml/jax/issues/2180
+    # https://github.com/openarchx-ml/openarchx/issues/2180
     def f(w, x):
       a = jnp.dot(x, w)
       b = jnp.einsum("btd,bTd->btT", a, a)
@@ -5837,11 +5837,11 @@ class RematTest(jtu.JaxTestCase):
   @parameterized.named_parameters(
       {"testcase_name": f"{suffix}", "remat": remat}
       for suffix, remat in [
-          ('', jax.remat),
-          ('_new', jax.checkpoint),
+          ('', openarchx.remat),
+          ('_new', openarchx.checkpoint),
       ])
   def test_remat_scan2(self, remat):
-    # https://github.com/jax-ml/jax/issues/1963
+    # https://github.com/openarchx-ml/openarchx/issues/1963
 
     def scan_bug(x0):
       f = lambda x, _: (x + 1, None)
@@ -5850,10 +5850,10 @@ class RematTest(jtu.JaxTestCase):
       x, _ = remat(scanned_f)(x0, None)
       return x
 
-    jax.grad(scan_bug)(1.0)  # doesn't crash
+    openarchx.grad(scan_bug)(1.0)  # doesn't crash
 
   def test_remat_jit_static_argnum_omnistaging(self):
-    # https://github.com/jax-ml/jax/issues/2833
+    # https://github.com/openarchx-ml/openarchx/issues/2833
     # NOTE(mattjj): after #3370, this test doesn't actually call remat...
     def named_call(f):
       def named_f(*args):
@@ -5875,12 +5875,12 @@ class RematTest(jtu.JaxTestCase):
   @parameterized.named_parameters(
       {"testcase_name": f"{suffix}", "remat": remat}
       for suffix, remat in [
-          ('', jax.remat),
-          ('_policy', partial(jax.remat, policy=lambda *_, **__: False)),
-          ('_new', partial(jax.checkpoint, policy=lambda *_, **__: False)),
+          ('', openarchx.remat),
+          ('_policy', partial(openarchx.remat, policy=lambda *_, **__: False)),
+          ('_new', partial(openarchx.checkpoint, policy=lambda *_, **__: False)),
       ])
   def test_remat_eval_counter(self, remat):
-    # https://github.com/jax-ml/jax/issues/2737
+    # https://github.com/openarchx-ml/openarchx/issues/2737
     add_one_p = core.Primitive('add_one')
     add_one = add_one_p.bind
 
@@ -5912,7 +5912,7 @@ class RematTest(jtu.JaxTestCase):
 
     # 2 calls needed to evaluate g
     with assertEvals(2):
-      _, vjp = jax.vjp(g, v)
+      _, vjp = openarchx.vjp(g, v)
     # 2 calls made while transposing g, 1 call made while transposing f
     with assertEvals(3):
       vjp(v)
@@ -5931,7 +5931,7 @@ class RematTest(jtu.JaxTestCase):
 
     # 2 calls needed to evaluate g
     with assertEvals(2):
-      _, vjp = jax.vjp(g, v)
+      _, vjp = openarchx.vjp(g, v)
     # 2 calls made while transposing g, no reevaluation for transposition of f
     with assertEvals(2):
       vjp(v)
@@ -5939,9 +5939,9 @@ class RematTest(jtu.JaxTestCase):
   @parameterized.named_parameters(
       {"testcase_name": f"{suffix}", "remat": remat}
       for suffix, remat in [
-          ('', jax.remat),
-          ('_policy', partial(jax.remat, policy=lambda *_, **__: False)),
-          ('_new', partial(jax.checkpoint, policy=lambda *_, **__: False)),
+          ('', openarchx.remat),
+          ('_policy', partial(openarchx.remat, policy=lambda *_, **__: False)),
+          ('_new', partial(openarchx.checkpoint, policy=lambda *_, **__: False)),
       ])
   def test_escaped_tracer_remat(self, remat):
     # b/169779185
@@ -5960,9 +5960,9 @@ class RematTest(jtu.JaxTestCase):
   @parameterized.named_parameters(
       {"testcase_name": f"{suffix}", "remat": remat}
       for suffix, remat in [
-          ('', jax.remat),
-          ('_policy', partial(jax.remat, policy=lambda *_, **__: False)),
-          ('_new', partial(jax.checkpoint, policy=lambda *_, **__: False)),
+          ('', openarchx.remat),
+          ('_policy', partial(openarchx.remat, policy=lambda *_, **__: False)),
+          ('_new', partial(openarchx.checkpoint, policy=lambda *_, **__: False)),
       ])
   def test_no_cse_widget_on_primals(self, remat):
     @remat
@@ -5973,20 +5973,20 @@ class RematTest(jtu.JaxTestCase):
       x, _ = g(x)
       return x
 
-    text = jax.jit(f).lower(2.).as_text('hlo')
+    text = openarchx.jit(f).lower(2.).as_text('hlo')
     self.assertNotIn('while', text)
     self.assertNotIn('conditional', text)
     self.assertNotIn('opt-barrier', text)
 
-    text = jax.jit(grad(f)).lower(2.).as_text('hlo')
+    text = openarchx.jit(grad(f)).lower(2.).as_text('hlo')
     self.assertTrue('while' in text or 'conditional' in text
                     or 'opt-barrier' in text)
 
   @parameterized.named_parameters(
       {"testcase_name": f"{suffix}", "remat": remat}
       for suffix, remat in [
-          ('', jax.remat),
-          ('_new', jax.checkpoint),
+          ('', openarchx.remat),
+          ('_new', openarchx.checkpoint),
       ])
   def test_no_cse_widget_with_prevent_cse_false(self, remat):
     @partial(remat, prevent_cse=False)
@@ -5997,11 +5997,11 @@ class RematTest(jtu.JaxTestCase):
       x, _ = g(x)
       return x
 
-    text = jax.jit(f).lower(2.).as_text('hlo')
+    text = openarchx.jit(f).lower(2.).as_text('hlo')
     self.assertNotIn('while', text)
     self.assertNotIn('conditional', text)
 
-    text = jax.jit(grad(f)).lower(2.).as_text('hlo')
+    text = openarchx.jit(grad(f)).lower(2.).as_text('hlo')
     self.assertNotIn('while', text)
     self.assertNotIn('conditional', text)
 
@@ -6009,8 +6009,8 @@ class RematTest(jtu.JaxTestCase):
       {"testcase_name": f"_{policy_name}_{remat_name}", "remat": remat,
        "policy": policy, "in_jaxpr2": in_jaxpr2, "not_in_jaxpr2": not_in_jaxpr2}
       for remat_name, remat in [
-          ('old_remat', jax.remat),
-          ('new_remat', jax.checkpoint),
+          ('old_remat', openarchx.remat),
+          ('new_remat', openarchx.checkpoint),
       ]
       for policy_name, policy, in_jaxpr2, not_in_jaxpr2 in [
           ('save_anything', lambda *_, **__: True, [], [' sin ', ' cos ']),
@@ -6036,8 +6036,8 @@ class RematTest(jtu.JaxTestCase):
   @parameterized.named_parameters(
       {"testcase_name": f"_{remat_name}", "remat": remat}
       for remat_name, remat in [
-          ('old_remat', jax.remat),
-          ('new_remat', jax.checkpoint),
+          ('old_remat', openarchx.remat),
+          ('new_remat', openarchx.checkpoint),
       ])
   def test_remat_custom_policy_save_cos(self, remat):
     save_cos = lambda prim, *_, **__: str(prim) == 'cos'
@@ -6052,11 +6052,11 @@ class RematTest(jtu.JaxTestCase):
   @parameterized.named_parameters(
       {"testcase_name": f"_{remat_name}", "remat": remat}
       for remat_name, remat in [
-          ('old_remat', jax.remat),
-          ('new_remat', jax.checkpoint),
+          ('old_remat', openarchx.remat),
+          ('new_remat', openarchx.checkpoint),
       ])
   def test_remat_checkpoint_dots(self, remat):
-    @partial(remat, policy=jax.checkpoint_policies.checkpoint_dots)
+    @partial(remat, policy=openarchx.checkpoint_policies.checkpoint_dots)
     def f(x):
       x = jnp.dot(x, x, precision=lax.Precision.HIGHEST)
       x = jnp.sin(x)
@@ -6075,11 +6075,11 @@ class RematTest(jtu.JaxTestCase):
   @parameterized.named_parameters(
       {"testcase_name": f"_{remat_name}", "remat": remat}
       for remat_name, remat in [
-          ('old_remat', jax.remat),
-          ('new_remat', jax.checkpoint),
+          ('old_remat', openarchx.remat),
+          ('new_remat', openarchx.checkpoint),
       ])
   def test_remat_checkpoint_dots_with_no_batch_dims(self, remat):
-    @partial(remat, policy=jax.checkpoint_policies.checkpoint_dots_with_no_batch_dims)
+    @partial(remat, policy=openarchx.checkpoint_policies.checkpoint_dots_with_no_batch_dims)
     def f(x):
       x = jnp.einsum('ij,jk->ik', x, x, precision=lax.Precision.HIGHEST)
       x = jnp.sin(x)
@@ -6098,11 +6098,11 @@ class RematTest(jtu.JaxTestCase):
   @parameterized.named_parameters(
       {"testcase_name": f"_{remat_name}", "remat": remat}
       for remat_name, remat in [
-          ('old_remat', jax.remat),
-          ('new_remat', jax.checkpoint),
+          ('old_remat', openarchx.remat),
+          ('new_remat', openarchx.checkpoint),
       ])
   def test_remat_checkpoint_dots_with_no_batch_dims2(self, remat):
-    @partial(remat, policy=jax.checkpoint_policies.checkpoint_dots_with_no_batch_dims)
+    @partial(remat, policy=openarchx.checkpoint_policies.checkpoint_dots_with_no_batch_dims)
     def f(x):
       x = jnp.einsum('nij,njk->nik', x, x, precision=lax.Precision.HIGHEST)
       x = jnp.sin(x)
@@ -6121,12 +6121,12 @@ class RematTest(jtu.JaxTestCase):
   @parameterized.named_parameters(
       {"testcase_name": f"_{remat_name}", "remat": remat}
       for remat_name, remat in [
-          ('old_remat', jax.remat),
-          ('new_remat', jax.checkpoint),
+          ('old_remat', openarchx.remat),
+          ('new_remat', openarchx.checkpoint),
       ])
   def test_remat_checkpoint_dots_jit(self, remat):
     @api.jit
-    @partial(remat, policy=jax.checkpoint_policies.checkpoint_dots)
+    @partial(remat, policy=openarchx.checkpoint_policies.checkpoint_dots)
     def f(x):
       x = jnp.dot(x, x, precision=lax.Precision.HIGHEST)
       x = jnp.sin(x * 1e-3)
@@ -6146,7 +6146,7 @@ class RematTest(jtu.JaxTestCase):
     x = jnp.ones((5,))
 
     def f(W):
-      @partial(jax.remat, policy=jax.checkpoint_policies.checkpoint_dots)
+      @partial(openarchx.remat, policy=openarchx.checkpoint_policies.checkpoint_dots)
       def f(x):
         x = jnp.sin(jnp.dot(x, W, precision=lax.Precision.HIGHEST))
         x = jnp.sin(jnp.dot(x, W, precision=lax.Precision.HIGHEST))
@@ -6172,7 +6172,7 @@ class RematTest(jtu.JaxTestCase):
                     modes=['fwd', 'rev'])
 
   def test_remat_custom_jvp_policy(self):
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def sin(x):
       return jnp.sin(x)
     def sin_jvp(primals, tangents):
@@ -6181,7 +6181,7 @@ class RematTest(jtu.JaxTestCase):
       return sin(x), jnp.cos(x) * g
     sin.defjvp(sin_jvp)
 
-    @partial(jax.remat, policy=jax.checkpoint_policies.checkpoint_dots)
+    @partial(openarchx.remat, policy=openarchx.checkpoint_policies.checkpoint_dots)
     def f(x):
       x = jnp.dot(x, x, precision=lax.Precision.HIGHEST)
       x = sin(x * 1e-3)
@@ -6198,7 +6198,7 @@ class RematTest(jtu.JaxTestCase):
     jtu.check_grads(g, (3.,), order=2, modes=['fwd', 'rev'])
 
   def test_remat_custom_vjp_policy(self):
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def sin(x):
       return jnp.sin(x)
     def sin_fwd(x):
@@ -6207,7 +6207,7 @@ class RematTest(jtu.JaxTestCase):
       return (jnp.cos(x) * y_bar,)
     sin.defvjp(sin_fwd, sin_bwd)
 
-    @partial(jax.remat, policy=jax.checkpoint_policies.checkpoint_dots)
+    @partial(openarchx.remat, policy=openarchx.checkpoint_policies.checkpoint_dots)
     def f(x):
       @partial(api.named_call, name="dot")
       def dot2(y, z):
@@ -6231,14 +6231,14 @@ class RematTest(jtu.JaxTestCase):
   @parameterized.named_parameters(
       {"testcase_name": f"_{remat_name}", "remat": remat}
       for remat_name, remat in [
-          ('old_remat', jax.remat),
-          ('new_remat', jax.checkpoint),
+          ('old_remat', openarchx.remat),
+          ('new_remat', openarchx.checkpoint),
       ])
   def test_remat_dropvar_policy(self, remat):
     def f(x):
       return x, x
 
-    @partial(remat, policy=jax.checkpoint_policies.checkpoint_dots)
+    @partial(remat, policy=openarchx.checkpoint_policies.checkpoint_dots)
     def g(x):
       x = api.grad(lambda x: f(x)[0])(x)
       return x
@@ -6246,7 +6246,7 @@ class RematTest(jtu.JaxTestCase):
     api.grad(g)(3.)
 
   def test_remat_custom_jvp_linear_policy(self):
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def sum(x):
       return jnp.sum(x, axis=0)
     @sum.defjvp
@@ -6254,7 +6254,7 @@ class RematTest(jtu.JaxTestCase):
       (x,), (xdot,) = primals, tangents
       return sum(x), sum(xdot)
 
-    @partial(jax.remat, policy=jax.checkpoint_policies.checkpoint_dots)
+    @partial(openarchx.remat, policy=openarchx.checkpoint_policies.checkpoint_dots)
     def f(x):
       return sum(x)
     jtu.check_grads(f, (jnp.ones(3),), order=2, modes=['fwd', 'rev'])
@@ -6267,31 +6267,31 @@ class RematTest(jtu.JaxTestCase):
     # The old implementation of remat worked by data dependence, and so
     # (potentially large) constants would not be rematerialized and could be
     # wastefully instantiated. This test checks that the newer remat
-    # implementation avoids that. See https://github.com/jax-ml/jax/pull/8191.
+    # implementation avoids that. See https://github.com/openarchx-ml/openarchx/pull/8191.
 
     # no residuals from constants created inside jnp.einsum
-    @partial(jax.checkpoint, policy=lambda *_, **__: False)
+    @partial(openarchx.checkpoint, policy=lambda *_, **__: False)
     def f(x):
       return jnp.einsum('ii->i', x)
     res_avals = saved_residuals(f, jnp.ones((2, 2)))
     self.assertLen(res_avals, 0)
 
     # no residuals from jnp.zeros
-    @partial(jax.checkpoint, policy=lambda *_, **__: False)
+    @partial(openarchx.checkpoint, policy=lambda *_, **__: False)
     def f(x):
       return jnp.zeros_like(x) * x
     res_avals = saved_residuals(f, jnp.ones((2, 2)))
     self.assertLen(res_avals, 0)
 
     # no residuals from jnp.zeros, but input must be saved
-    @partial(jax.checkpoint, policy=lambda *_, **__: False)
+    @partial(openarchx.checkpoint, policy=lambda *_, **__: False)
     def f(x):
       return jnp.zeros_like(x) * jnp.sin(x)
     res_avals = saved_residuals(f, jnp.ones((2, 2)))
     self.assertLen(res_avals, 1)
 
   def test_name_saveable_input(self):
-    @partial(jax.remat, policy=lambda p, *_, **__: 'mul' in str(p))
+    @partial(openarchx.remat, policy=lambda p, *_, **__: 'mul' in str(p))
     def f(x):
       x = checkpoint_name(x * x, 'foo')
       x = x * x
@@ -6301,7 +6301,7 @@ class RematTest(jtu.JaxTestCase):
     self.assertStartsWith(res[1][1], "named 'foo'")
 
   def test_name_pytree(self):
-    @partial(jax.remat, policy=lambda p, *_, **__: 'mul' in str(p))
+    @partial(openarchx.remat, policy=lambda p, *_, **__: 'mul' in str(p))
     def f(x):
       x = checkpoint_name({'a': x * x}, 'foo')['a']
       x = x * x
@@ -6318,20 +6318,20 @@ class RematTest(jtu.JaxTestCase):
       u = jnp.multiply(2., 2.)
       return (((x * y) * z) * w) * u
 
-    policy = jax.checkpoint_policies.save_any_names_but_these('y', 'z', 'w')
-    res = saved_residuals(jax.checkpoint(f, policy=policy), 1.)
+    policy = openarchx.checkpoint_policies.save_any_names_but_these('y', 'z', 'w')
+    res = saved_residuals(openarchx.checkpoint(f, policy=policy), 1.)
     self.assertLen(res, 0)  # can't save anything
 
-    policy = jax.checkpoint_policies.save_any_names_but_these('z', 'w')
-    res = saved_residuals(jax.checkpoint(f, policy=policy), 1.)
+    policy = openarchx.checkpoint_policies.save_any_names_but_these('z', 'w')
+    res = saved_residuals(openarchx.checkpoint(f, policy=policy), 1.)
     self.assertLen(res, 1)  # can save only y
 
-    policy = jax.checkpoint_policies.save_any_names_but_these('w')
-    res = saved_residuals(jax.checkpoint(f, policy=policy), 1.)
+    policy = openarchx.checkpoint_policies.save_any_names_but_these('w')
+    res = saved_residuals(openarchx.checkpoint(f, policy=policy), 1.)
     self.assertLen(res, 2)  # can save y and z
 
-    policy = jax.checkpoint_policies.save_any_names_but_these()
-    res = saved_residuals(jax.checkpoint(f, policy=policy), 1.)
+    policy = openarchx.checkpoint_policies.save_any_names_but_these()
+    res = saved_residuals(openarchx.checkpoint(f, policy=policy), 1.)
     self.assertLen(res, 3)  # can save y, z, and w
 
   def test_name_allowlist(self):
@@ -6342,20 +6342,20 @@ class RematTest(jtu.JaxTestCase):
       u = jnp.multiply(2., 2.)
       return (((x * y) * z) * w) * u
 
-    policy = jax.checkpoint_policies.save_only_these_names('y', 'z', 'w')
-    res = saved_residuals(jax.checkpoint(f, policy=policy), 1.)
+    policy = openarchx.checkpoint_policies.save_only_these_names('y', 'z', 'w')
+    res = saved_residuals(openarchx.checkpoint(f, policy=policy), 1.)
     self.assertLen(res, 3)  # can save y, z, and w
 
-    policy = jax.checkpoint_policies.save_only_these_names('z', 'w')
-    res = saved_residuals(jax.checkpoint(f, policy=policy), 1.)
+    policy = openarchx.checkpoint_policies.save_only_these_names('z', 'w')
+    res = saved_residuals(openarchx.checkpoint(f, policy=policy), 1.)
     self.assertLen(res, 2)  # can save z and w
 
-    policy = jax.checkpoint_policies.save_only_these_names('w')
-    res = saved_residuals(jax.checkpoint(f, policy=policy), 1.)
+    policy = openarchx.checkpoint_policies.save_only_these_names('w')
+    res = saved_residuals(openarchx.checkpoint(f, policy=policy), 1.)
     self.assertLen(res, 1)  # can save w
 
-    policy = jax.checkpoint_policies.save_only_these_names()
-    res = saved_residuals(jax.checkpoint(f, policy=policy), 1.)
+    policy = openarchx.checkpoint_policies.save_only_these_names()
+    res = saved_residuals(openarchx.checkpoint(f, policy=policy), 1.)
     self.assertLen(res, 0)  # can't save anything!
 
   def test_saved_residuals_utility(self):
@@ -6385,7 +6385,7 @@ class RematTest(jtu.JaxTestCase):
     self.assertEqual(res[start_idx + 4][0].shape, ())
 
   def test_saved_residuals_utility_jit(self):
-    @jax.jit
+    @openarchx.jit
     def f(x, y):
       x1, x2 = x
       z = checkpoint_name(jnp.sin(3.), 'z')
@@ -6412,9 +6412,9 @@ class RematTest(jtu.JaxTestCase):
   @parameterized.named_parameters(
       {"testcase_name": f"{suffix}", "remat": remat}
       for suffix, remat in [
-          ('', jax.remat),
-          ('_policy', partial(jax.remat, policy=lambda *_, **__: False)),
-          ('_new', partial(jax.checkpoint, policy=lambda *_, **__: False)),
+          ('', openarchx.remat),
+          ('_policy', partial(openarchx.remat, policy=lambda *_, **__: False)),
+          ('_new', partial(openarchx.checkpoint, policy=lambda *_, **__: False)),
       ])
   def test_checkpoint_dropvars(self, remat):
     @remat
@@ -6425,35 +6425,35 @@ class RematTest(jtu.JaxTestCase):
     _ = api.grad(f)(3.)  # doesn't crash
 
   def test_dce_keeps_eqns_with_used_outputs_but_no_used_inputs(self):
-    @jax.checkpoint
+    @openarchx.checkpoint
     def f(x):
-      c = jax.jit(lambda: 3.)()
+      c = openarchx.jit(lambda: 3.)()
       return c * x
 
-    _ = jax.grad(f)(3.)  # doesn't crash
+    _ = openarchx.grad(f)(3.)  # doesn't crash
 
   def test_linearize_caching(self):
-    # https://github.com/jax-ml/jax/issues/9661
-    identity = jax.checkpoint(jax.jit(lambda x: 2 * x))
-    _, f_lin = jax.linearize(identity, 1.)
+    # https://github.com/openarchx-ml/openarchx/issues/9661
+    identity = openarchx.checkpoint(openarchx.jit(lambda x: 2 * x))
+    _, f_lin = openarchx.linearize(identity, 1.)
     with jtu.count_jit_and_pmap_lowerings() as count:  # noqa: F841
       for _ in range(20):
         f_lin(1.).block_until_ready()
     self.assertEqual(count(), 1)  # cached after first execution
 
   def test_vjp_caching(self):
-    # https://github.com/jax-ml/jax/issues/9661
-    identity = jax.checkpoint(jax.jit(lambda x: 2 * x))
-    _, f_vjp = jax.vjp(identity, 1.)
+    # https://github.com/openarchx-ml/openarchx/issues/9661
+    identity = openarchx.checkpoint(openarchx.jit(lambda x: 2 * x))
+    _, f_vjp = openarchx.vjp(identity, 1.)
     with jtu.count_pjit_cpp_cache_miss() as count:  # noqa: F841
       for _ in range(20):
         f_vjp(1.)[0].block_until_ready()
     self.assertLessEqual(count(), 2)
 
   def test_vjp_caching_static_argnums(self):
-    identity = jax.remat(lambda x, y: jax.jit(lambda x: 2 * x if y else x)(x),
+    identity = openarchx.remat(lambda x, y: openarchx.jit(lambda x: 2 * x if y else x)(x),
                          static_argnums=(1,))
-    _, f_vjp = jax.vjp(lambda x: identity(x, True), 1.)
+    _, f_vjp = openarchx.vjp(lambda x: identity(x, True), 1.)
     with jtu.count_jit_and_pmap_lowerings() as count:  # noqa: F841
       for _ in range(20):
         f_vjp(1.)[0].block_until_ready()
@@ -6461,16 +6461,16 @@ class RematTest(jtu.JaxTestCase):
 
   def test_fwd_caching(self):
     # see above test also
-    identity = jax.checkpoint(jax.jit(lambda x: 2 * x))
+    identity = openarchx.checkpoint(openarchx.jit(lambda x: 2 * x))
     with jtu.count_jit_and_pmap_lowerings() as count:  # noqa: F841
       for _ in range(20):
-        y, _ = jax.vjp(identity, 1.)
+        y, _ = openarchx.vjp(identity, 1.)
         y.block_until_ready()
     self.assertEqual(count(), 1)
 
   def test_fwd_caching_static_argnums(self):
     # see above test also
-    identity = jax.checkpoint(jax.jit(lambda x: 2 * x), static_argnums=(0,))
+    identity = openarchx.checkpoint(openarchx.jit(lambda x: 2 * x), static_argnums=(0,))
     with jtu.count_jit_and_pmap_lowerings() as count:  # noqa: F841
       for _ in range(20):
         y = identity(1.)
@@ -6480,8 +6480,8 @@ class RematTest(jtu.JaxTestCase):
   @parameterized.named_parameters(
       {"testcase_name": f"{suffix}", "remat": remat}
       for suffix, remat in [
-          ('', jax.remat),
-          ('_new', jax.checkpoint),
+          ('', openarchx.remat),
+          ('_new', openarchx.checkpoint),
       ])
   def test_remat_of_scan(self, remat):
     to_scan = lambda c, _: (jnp.sin(c), jnp.sin(c))
@@ -6496,11 +6496,11 @@ class RematTest(jtu.JaxTestCase):
   @parameterized.named_parameters(
       {"testcase_name": f"{suffix}", "remat": remat}
       for suffix, remat in [
-          ('', jax.remat),
-          ('_new', jax.checkpoint),
+          ('', openarchx.remat),
+          ('_new', openarchx.checkpoint),
       ])
   def test_const_in_jvp_scan(self, remat):
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def f(x):
       return x * jnp.arange(3.)
     @f.defjvp
@@ -6512,16 +6512,16 @@ class RematTest(jtu.JaxTestCase):
     def g(x):
       def body(c, _):
         return f(c), None
-      y, _ = jax.lax.scan(body, x, None, length=1)
+      y, _ = openarchx.lax.scan(body, x, None, length=1)
       return y.sum()
 
-    jax.grad(g)(jnp.arange(3.))  # doesn't crash
+    openarchx.grad(g)(jnp.arange(3.))  # doesn't crash
 
   def test_remat_checkpoint_dots_outside_scan(self):
     # see also above test test_remat_checkpoint_dots_inside_scan
     x = jnp.ones((5,))
 
-    @partial(jax.checkpoint, policy=jax.checkpoint_policies.checkpoint_dots)
+    @partial(openarchx.checkpoint, policy=openarchx.checkpoint_policies.checkpoint_dots)
     def f(W):
       def f(x):
         x = jnp.sin(jnp.dot(x, W, precision=lax.Precision.HIGHEST))
@@ -6548,7 +6548,7 @@ class RematTest(jtu.JaxTestCase):
   def test_remat_of_scan_policy(self):
     save_cos = lambda prim, *_, **__: str(prim) == 'cos'
     to_scan = lambda c, _: (jnp.sin(c), jnp.sin(c))
-    f = jax.checkpoint(lambda x: lax.scan(to_scan, x, None, length=3),
+    f = openarchx.checkpoint(lambda x: lax.scan(to_scan, x, None, length=3),
                        policy=save_cos)
     jtu.check_grads(f, (3.,), order=2, modes=['rev'])
 
@@ -6562,19 +6562,19 @@ class RematTest(jtu.JaxTestCase):
       y, _ = lax.scan(lambda x, _: (f(x), None), x, None, length=1)
       return y
 
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def sin(x):
       return jnp.sin(x)
     def sin_jvp(primals, tangents):
       x, = primals
       xdot, = tangents
-      y, c = jax.jit(lambda: (jnp.sin(x), jnp.cos(x)))()
+      y, c = openarchx.jit(lambda: (jnp.sin(x), jnp.cos(x)))()
       ydot = c * xdot
       return y, ydot
     sin.defjvp(sin_jvp)
 
     save_cos = lambda prim, *_, **__: str(prim) == 'cos'
-    f = jax.checkpoint(partial(scan_apply, sin), policy=save_cos)
+    f = openarchx.checkpoint(partial(scan_apply, sin), policy=save_cos)
     jtu.check_grads(f, (3.,), order=2, modes=['rev'])
     jaxpr = api.make_jaxpr(api.linearize(f, 4.)[1])(1.)
     jaxpr_text = str(jaxpr)
@@ -6582,31 +6582,31 @@ class RematTest(jtu.JaxTestCase):
     self.assertEqual(jaxpr_text.count(' cos '), 0)
 
     save_sin = lambda prim, *_, **__: str(prim) == 'sin'
-    f = jax.checkpoint(partial(scan_apply, sin), policy=save_sin)
+    f = openarchx.checkpoint(partial(scan_apply, sin), policy=save_sin)
     jtu.check_grads(f, (3.,), order=2, modes=['rev'])
     jaxpr = api.make_jaxpr(api.linearize(f, 4.)[1])(1.)
     jaxpr_text = str(jaxpr)
     self.assertEqual(jaxpr_text.count(' sin '), 0)
     self.assertEqual(jaxpr_text.count(' cos '), 1)
 
-    f = jax.checkpoint(partial(scan_apply, sin),
-                       policy=jax.checkpoint_policies.everything_saveable)
+    f = openarchx.checkpoint(partial(scan_apply, sin),
+                       policy=openarchx.checkpoint_policies.everything_saveable)
     jtu.check_grads(f, (3.,), order=2, modes=['rev'])
     jaxpr = api.make_jaxpr(api.linearize(f, 4.)[1])(1.)
     jaxpr_text = str(jaxpr)
     self.assertEqual(jaxpr_text.count(' sin '), 0)
     self.assertEqual(jaxpr_text.count(' cos '), 0)
 
-    f = jax.checkpoint(partial(scan_apply, sin),
-                       policy=jax.checkpoint_policies.nothing_saveable)
+    f = openarchx.checkpoint(partial(scan_apply, sin),
+                       policy=openarchx.checkpoint_policies.nothing_saveable)
     jtu.check_grads(f, (3.,), order=2, modes=['rev'])
     jaxpr = api.make_jaxpr(api.linearize(f, 4.)[1])(1.)
     jaxpr_text = str(jaxpr)
     self.assertEqual(jaxpr_text.count(' sin '), 1)  # +1 b/c dce fixed point
     self.assertEqual(jaxpr_text.count(' cos '), 1)
 
-    f = jax.checkpoint(lambda x: scan_apply(sin, scan_apply(sin, x)),
-                       policy=jax.checkpoint_policies.nothing_saveable)
+    f = openarchx.checkpoint(lambda x: scan_apply(sin, scan_apply(sin, x)),
+                       policy=openarchx.checkpoint_policies.nothing_saveable)
     jtu.check_grads(f, (3.,), order=2, modes=['rev'])
     jaxpr = api.make_jaxpr(api.linearize(f, 4.)[1])(1.)
     jaxpr_text = str(jaxpr)
@@ -6620,7 +6620,7 @@ class RematTest(jtu.JaxTestCase):
       y, _ = lax.scan(lambda x, _: (f(x), None), x, None, length=1)
       return y
 
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def sin(x):
       return jnp.sin(x)
     def sin_jvp(primals, tangents):
@@ -6632,7 +6632,7 @@ class RematTest(jtu.JaxTestCase):
     sin.defjvp(sin_jvp)
 
     save_cos = lambda prim, *_, **__: str(prim) == 'cos'
-    f = jax.checkpoint(partial(scan_apply, sin), policy=save_cos)
+    f = openarchx.checkpoint(partial(scan_apply, sin), policy=save_cos)
     jtu.check_grads(f, (3.,), order=2, modes=['rev'])
     jaxpr = api.make_jaxpr(api.linearize(f, 4.)[1])(1.)
     jaxpr_text = str(jaxpr)
@@ -6640,31 +6640,31 @@ class RematTest(jtu.JaxTestCase):
     self.assertEqual(jaxpr_text.count(' cos '), 0)
 
     save_sin = lambda prim, *_, **__: str(prim) == 'sin'
-    f = jax.checkpoint(partial(scan_apply, sin), policy=save_sin)
+    f = openarchx.checkpoint(partial(scan_apply, sin), policy=save_sin)
     jtu.check_grads(f, (3.,), order=2, modes=['rev'])
     jaxpr = api.make_jaxpr(api.linearize(f, 4.)[1])(1.)
     jaxpr_text = str(jaxpr)
     self.assertEqual(jaxpr_text.count(' sin '), 0)
     self.assertEqual(jaxpr_text.count(' cos '), 1)
 
-    f = jax.checkpoint(partial(scan_apply, sin),
-                       policy=jax.checkpoint_policies.everything_saveable)
+    f = openarchx.checkpoint(partial(scan_apply, sin),
+                       policy=openarchx.checkpoint_policies.everything_saveable)
     jtu.check_grads(f, (3.,), order=2, modes=['rev'])
     jaxpr = api.make_jaxpr(api.linearize(f, 4.)[1])(1.)
     jaxpr_text = str(jaxpr)
     self.assertEqual(jaxpr_text.count(' sin '), 0)
     self.assertEqual(jaxpr_text.count(' cos '), 0)
 
-    f = jax.checkpoint(partial(scan_apply, sin),
-                       policy=jax.checkpoint_policies.nothing_saveable)
+    f = openarchx.checkpoint(partial(scan_apply, sin),
+                       policy=openarchx.checkpoint_policies.nothing_saveable)
     jtu.check_grads(f, (3.,), order=2, modes=['rev'])
     jaxpr = api.make_jaxpr(api.linearize(f, 4.)[1])(1.)
     jaxpr_text = str(jaxpr)
     self.assertEqual(jaxpr_text.count(' sin '), 1)  # +1 b/c dce fixed point
     self.assertEqual(jaxpr_text.count(' cos '), 1)
 
-    f = jax.checkpoint(lambda x: scan_apply(sin, scan_apply(sin, x)),
-                       policy=jax.checkpoint_policies.nothing_saveable)
+    f = openarchx.checkpoint(lambda x: scan_apply(sin, scan_apply(sin, x)),
+                       policy=openarchx.checkpoint_policies.nothing_saveable)
     jtu.check_grads(f, (3.,), order=2, modes=['rev'])
     jaxpr = api.make_jaxpr(api.linearize(f, 4.)[1])(1.)
     jaxpr_text = str(jaxpr)
@@ -6674,8 +6674,8 @@ class RematTest(jtu.JaxTestCase):
   @parameterized.named_parameters(
       {"testcase_name": f"{suffix}", "remat": remat}
       for suffix, remat in [
-          ('', jax.remat),
-          ('_new', jax.checkpoint),
+          ('', openarchx.remat),
+          ('_new', openarchx.checkpoint),
       ])
   def test_remat_of_cond(self, remat):
     true_fn  = lambda c: (jnp.sin(c), jnp.sin(c))
@@ -6699,11 +6699,11 @@ class RematTest(jtu.JaxTestCase):
   @parameterized.named_parameters(
       {"testcase_name": f"{suffix}", "remat": remat}
       for suffix, remat in [
-          ('', jax.remat),
-          ('_new', jax.checkpoint),
+          ('', openarchx.remat),
+          ('_new', openarchx.checkpoint),
       ])
   def test_const_in_jvp_cond(self, remat):
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def f(x):
       return x * jnp.arange(3.)
     @f.defjvp
@@ -6713,16 +6713,16 @@ class RematTest(jtu.JaxTestCase):
 
     @remat
     def g(x):
-      y = jax.lax.cond(x.sum() > 0, f, lambda x: x, x)
+      y = openarchx.lax.cond(x.sum() > 0, f, lambda x: x, x)
       return y.sum()
 
-    jax.grad(g)(jnp.arange(3.))  # doesn't crash
+    openarchx.grad(g)(jnp.arange(3.))  # doesn't crash
 
   def test_remat_checkpoint_dots_inside_cond(self):
     x = jnp.ones((5,))
 
     def f(W):
-      @partial(jax.remat, policy=jax.checkpoint_policies.checkpoint_dots)
+      @partial(openarchx.remat, policy=openarchx.checkpoint_policies.checkpoint_dots)
       def f(x):
         x = jnp.sin(jnp.dot(x, W, precision=lax.Precision.HIGHEST))
         x = jnp.sin(jnp.dot(x, W, precision=lax.Precision.HIGHEST))
@@ -6750,7 +6750,7 @@ class RematTest(jtu.JaxTestCase):
     # placement (because of the carry).
     x = jnp.ones((5,))
 
-    @partial(jax.checkpoint, policy=jax.checkpoint_policies.checkpoint_dots)
+    @partial(openarchx.checkpoint, policy=openarchx.checkpoint_policies.checkpoint_dots)
     def f(W):
       def f(x):
         x = jnp.sin(jnp.dot(x, W, precision=lax.Precision.HIGHEST))
@@ -6773,7 +6773,7 @@ class RematTest(jtu.JaxTestCase):
 
   def test_remat_of_cond_policy(self):
     save_cos = lambda prim, *_, **__: str(prim) == 'cos'
-    f = jax.checkpoint(lambda x: lax.cond(x > 0, jnp.sin, lambda x: x, x),
+    f = openarchx.checkpoint(lambda x: lax.cond(x > 0, jnp.sin, lambda x: x, x),
                        policy=save_cos)
     jtu.check_grads(f, (3.,), order=2, modes=['rev'])
 
@@ -6786,19 +6786,19 @@ class RematTest(jtu.JaxTestCase):
     def cond_apply(f, x):
       return lax.cond(x.sum() > -jnp.inf, f, lambda x: x, x)
 
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def sin(x):
       return jnp.sin(x)
     def sin_jvp(primals, tangents):
       x, = primals
       xdot, = tangents
-      y, c = jax.jit(lambda: (jnp.sin(x), jnp.cos(x)))()
+      y, c = openarchx.jit(lambda: (jnp.sin(x), jnp.cos(x)))()
       ydot = c * xdot
       return y, ydot
     sin.defjvp(sin_jvp)
 
     save_cos = lambda prim, *_, **__: str(prim) == 'cos'
-    f = jax.checkpoint(partial(cond_apply, sin), policy=save_cos)
+    f = openarchx.checkpoint(partial(cond_apply, sin), policy=save_cos)
     jtu.check_grads(f, (3.,), order=2, modes=['rev'])
     jaxpr = api.make_jaxpr(api.linearize(f, 4.)[1])(1.)
     jaxpr_text = str(jaxpr)
@@ -6806,31 +6806,31 @@ class RematTest(jtu.JaxTestCase):
     self.assertEqual(jaxpr_text.count(' cos '), 0)
 
     save_sin = lambda prim, *_, **__: str(prim) == 'sin'
-    f = jax.checkpoint(partial(cond_apply, sin), policy=save_sin)
+    f = openarchx.checkpoint(partial(cond_apply, sin), policy=save_sin)
     jtu.check_grads(f, (3.,), order=2, modes=['rev'])
     jaxpr = api.make_jaxpr(api.linearize(f, 4.)[1])(1.)
     jaxpr_text = str(jaxpr)
     self.assertEqual(jaxpr_text.count(' sin '), 0)
     self.assertEqual(jaxpr_text.count(' cos '), 1)
 
-    f = jax.checkpoint(partial(cond_apply, sin),
-                       policy=jax.checkpoint_policies.everything_saveable)
+    f = openarchx.checkpoint(partial(cond_apply, sin),
+                       policy=openarchx.checkpoint_policies.everything_saveable)
     jtu.check_grads(f, (3.,), order=2, modes=['rev'])
     jaxpr = api.make_jaxpr(api.linearize(f, 4.)[1])(1.)
     jaxpr_text = str(jaxpr)
     self.assertEqual(jaxpr_text.count(' sin '), 0)
     self.assertEqual(jaxpr_text.count(' cos '), 0)
 
-    f = jax.checkpoint(partial(cond_apply, sin),
-                       policy=jax.checkpoint_policies.nothing_saveable)
+    f = openarchx.checkpoint(partial(cond_apply, sin),
+                       policy=openarchx.checkpoint_policies.nothing_saveable)
     jtu.check_grads(f, (3.,), order=2, modes=['rev'])
     jaxpr = api.make_jaxpr(api.linearize(f, 4.)[1])(1.)
     jaxpr_text = str(jaxpr)
     self.assertEqual(jaxpr_text.count(' sin '), 0)
     self.assertEqual(jaxpr_text.count(' cos '), 1)
 
-    f = jax.checkpoint(lambda x: cond_apply(sin, cond_apply(sin, x)),
-                       policy=jax.checkpoint_policies.nothing_saveable)
+    f = openarchx.checkpoint(lambda x: cond_apply(sin, cond_apply(sin, x)),
+                       policy=openarchx.checkpoint_policies.nothing_saveable)
     jtu.check_grads(f, (3.,), order=2, modes=['rev'])
     jaxpr = api.make_jaxpr(api.linearize(f, 4.)[1])(1.)
     jaxpr_text = str(jaxpr)
@@ -6843,7 +6843,7 @@ class RematTest(jtu.JaxTestCase):
     def cond_apply(f, x):
       return lax.cond(True, f, lambda x: x, x)
 
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def sin(x):
       return jnp.sin(x)
     def sin_jvp(primals, tangents):
@@ -6855,7 +6855,7 @@ class RematTest(jtu.JaxTestCase):
     sin.defjvp(sin_jvp)
 
     save_cos = lambda prim, *_, **__: str(prim) == 'cos'
-    f = jax.checkpoint(partial(cond_apply, sin), policy=save_cos)
+    f = openarchx.checkpoint(partial(cond_apply, sin), policy=save_cos)
     jtu.check_grads(f, (3.,), order=2, modes=['rev'])
     jaxpr = api.make_jaxpr(api.linearize(f, 4.)[1])(1.)
     jaxpr_text = str(jaxpr)
@@ -6863,31 +6863,31 @@ class RematTest(jtu.JaxTestCase):
     self.assertEqual(jaxpr_text.count(' cos '), 0)
 
     save_sin = lambda prim, *_, **__: str(prim) == 'sin'
-    f = jax.checkpoint(partial(cond_apply, sin), policy=save_sin)
+    f = openarchx.checkpoint(partial(cond_apply, sin), policy=save_sin)
     jtu.check_grads(f, (3.,), order=2, modes=['rev'])
     jaxpr = api.make_jaxpr(api.linearize(f, 4.)[1])(1.)
     jaxpr_text = str(jaxpr)
     self.assertEqual(jaxpr_text.count(' sin '), 0)
     self.assertEqual(jaxpr_text.count(' cos '), 1)
 
-    f = jax.checkpoint(partial(cond_apply, sin),
-                       policy=jax.checkpoint_policies.everything_saveable)
+    f = openarchx.checkpoint(partial(cond_apply, sin),
+                       policy=openarchx.checkpoint_policies.everything_saveable)
     jtu.check_grads(f, (3.,), order=2, modes=['rev'])
     jaxpr = api.make_jaxpr(api.linearize(f, 4.)[1])(1.)
     jaxpr_text = str(jaxpr)
     self.assertEqual(jaxpr_text.count(' sin '), 0)
     self.assertEqual(jaxpr_text.count(' cos '), 0)
 
-    f = jax.checkpoint(partial(cond_apply, sin),
-                       policy=jax.checkpoint_policies.nothing_saveable)
+    f = openarchx.checkpoint(partial(cond_apply, sin),
+                       policy=openarchx.checkpoint_policies.nothing_saveable)
     jtu.check_grads(f, (3.,), order=2, modes=['rev'])
     jaxpr = api.make_jaxpr(api.linearize(f, 4.)[1])(1.)
     jaxpr_text = str(jaxpr)
     self.assertEqual(jaxpr_text.count(' sin '), 0)
     self.assertEqual(jaxpr_text.count(' cos '), 1)
 
-    f = jax.checkpoint(lambda x: cond_apply(sin, cond_apply(sin, x)),
-                       policy=jax.checkpoint_policies.nothing_saveable)
+    f = openarchx.checkpoint(lambda x: cond_apply(sin, cond_apply(sin, x)),
+                       policy=openarchx.checkpoint_policies.nothing_saveable)
     jtu.check_grads(f, (3.,), order=2, modes=['rev'])
     jaxpr = api.make_jaxpr(api.linearize(f, 4.)[1])(1.)
     jaxpr_text = str(jaxpr)
@@ -6897,8 +6897,8 @@ class RematTest(jtu.JaxTestCase):
   @parameterized.named_parameters(
       {"testcase_name": f"{suffix}", "remat": remat}
       for suffix, remat in [
-          ('', jax.remat),
-          ('_new', jax.checkpoint),
+          ('', openarchx.remat),
+          ('_new', openarchx.checkpoint),
       ])
   def test_remat_of_while_loop(self, remat):
     def cond_fn(carry):
@@ -6911,12 +6911,12 @@ class RematTest(jtu.JaxTestCase):
       _, y = lax.while_loop(cond_fn, body_fn, (0, x))
       return y
 
-    _, f_lin = jax.linearize(remat(f), 3.)
+    _, f_lin = openarchx.linearize(remat(f), 3.)
     y_dot = f_lin(1.0)
-    expected = jax.grad(lambda x: jnp.sin(jnp.sin(jnp.sin(x))))(3.)
+    expected = openarchx.grad(lambda x: jnp.sin(jnp.sin(jnp.sin(x))))(3.)
     self.assertArraysAllClose(y_dot, expected, check_dtypes=False)
 
-    jaxpr = api.make_jaxpr(jax.linearize(remat(f), 4.)[1])(1.)
+    jaxpr = api.make_jaxpr(openarchx.linearize(remat(f), 4.)[1])(1.)
     self.assertIn(' sin ', str(jaxpr))
     self.assertIn(' cos ', str(jaxpr))
 
@@ -6933,8 +6933,8 @@ class RematTest(jtu.JaxTestCase):
 
     # even with a policy, we can't save residuals (w/o dynamic shapes)!
     save_cos = lambda prim, *_, **__: str(prim) == 'cos'
-    g = jax.checkpoint(f, policy=save_cos)
-    jaxpr = api.make_jaxpr(jax.linearize(g, 4.)[1])(1.)
+    g = openarchx.checkpoint(f, policy=save_cos)
+    jaxpr = api.make_jaxpr(openarchx.linearize(g, 4.)[1])(1.)
     self.assertIn(' sin ', str(jaxpr))
     self.assertIn(' cos ', str(jaxpr))
 
@@ -6947,15 +6947,15 @@ class RematTest(jtu.JaxTestCase):
 
     x = jnp.arange(3.)
 
-    f1 = jax.remat(f)
-    f2 = jax.remat(f, policy=lambda *_, **__: True)
-    f3 = jax.remat(f, policy=lambda p, *_, **__: str(p) == 'cos')
+    f1 = openarchx.remat(f)
+    f2 = openarchx.remat(f, policy=lambda *_, **__: True)
+    f3 = openarchx.remat(f, policy=lambda p, *_, **__: str(p) == 'cos')
 
     prev_level = logging.get_verbosity()
     try:
       logging.set_verbosity('DEBUG')
       with self.assertLogs(level=logging.DEBUG) as l:
-        jax.grad(f1)(x)
+        openarchx.grad(f1)(x)
     finally:
       logging.set_verbosity(prev_level)
     self.assertTrue(any('remat-decorated function saving inputs with shapes:'
@@ -6966,7 +6966,7 @@ class RematTest(jtu.JaxTestCase):
     try:
       logging.set_verbosity('DEBUG')
       with self.assertLogs(level=logging.DEBUG) as l:
-        jax.grad(f2)(x)
+        openarchx.grad(f2)(x)
     finally:
       logging.set_verbosity(prev_level)
     self.assertFalse(any('saving inputs' in line for line in l.output))
@@ -6979,7 +6979,7 @@ class RematTest(jtu.JaxTestCase):
     try:
       logging.set_verbosity('DEBUG')
       with self.assertLogs(level=logging.DEBUG) as l:
-        jax.grad(f3)(x)
+        openarchx.grad(f3)(x)
     finally:
       logging.set_verbosity(prev_level)
     self.assertTrue(any('remat-decorated function saving inputs with shapes:'
@@ -6993,7 +6993,7 @@ class RematTest(jtu.JaxTestCase):
     finfo = jnp.finfo('bfloat16')
     eps = finfo.eps
 
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def dot(x):
       return jnp.dot(x, x)
     def dot_fwd(x):
@@ -7002,7 +7002,7 @@ class RematTest(jtu.JaxTestCase):
       return g,
     dot.defvjp(dot_fwd, dot_bwd)
 
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def foo(x):
       return jnp.float32(1.) * x.astype('float32')
     def foo_fwd(x):
@@ -7011,19 +7011,19 @@ class RematTest(jtu.JaxTestCase):
       return jnp.float32(1.) * x.astype('float32'),
     foo.defvjp(foo_fwd, foo_bwd)
 
-    @jax.jit
-    @partial(jax.remat, policy=lambda *_, **__: True)
+    @openarchx.jit
+    @partial(openarchx.remat, policy=lambda *_, **__: True)
     def f(x):
       x = dot(x)
       return foo(x)
 
     x = (jnp.bfloat16(1) + eps) * jnp.eye(2, dtype='bfloat16')
-    y, vjp = jax.vjp(f, x)
+    y, vjp = openarchx.vjp(f, x)
     y_, = vjp(jnp.ones_like(y))
     self.assertAllClose(y, y_, atol=0, rtol=0)
 
   def test_concreteness_error_includes_user_code(self):
-    @jax.remat
+    @openarchx.remat
     def f(x):
       if x > 0:
         return x
@@ -7038,7 +7038,7 @@ class RematTest(jtu.JaxTestCase):
       assert False
 
   def test_concreteness_error_includes_user_code_with_static_argnums(self):
-    @partial(jax.remat, static_argnums=(1,))
+    @partial(openarchx.remat, static_argnums=(1,))
     def f(x, _):
       if x > 0:
         return x
@@ -7054,11 +7054,11 @@ class RematTest(jtu.JaxTestCase):
 
   def test_name_stack_annotation(self):
     def g(x, y):
-      with jax.named_scope("g"):
+      with openarchx.named_scope("g"):
         return x @ y
 
     def g1(x, y):
-      with jax.named_scope("g1"):
+      with openarchx.named_scope("g1"):
         t = checkpoint_name(x @ y, "save_me")
       return t
 
@@ -7071,9 +7071,9 @@ class RematTest(jtu.JaxTestCase):
         x = jnp.tanh(x)
       return jnp.sum(x)
 
-    @jax.remat
+    @openarchx.remat
     def f(x, ws):
-      return jax.named_call(jax.jit(f2), name='run_per_expert_shard')(x, ws)
+      return openarchx.named_call(openarchx.jit(f2), name='run_per_expert_shard')(x, ws)
 
     def make_weight(i):
       if i % 2 == 0:
@@ -7085,13 +7085,13 @@ class RematTest(jtu.JaxTestCase):
     ws = [make_weight(i) for i in range(2)]
 
     out = f(x, ws)
-    vjp = jax.make_jaxpr(jax.vjp(functools.partial(f, x), ws)[1])(out)
+    vjp = openarchx.make_jaxpr(openarchx.vjp(functools.partial(f, x), ws)[1])(out)
 
     s = vjp.jaxpr.pretty_print(name_stack=True)
     self.assertEqual(s.count('rematted_computation'), 1)
 
   def test_remat_partial_cse_prevention(self):
-    @partial(jax.remat, prevent_cse=(False, True))
+    @partial(openarchx.remat, prevent_cse=(False, True))
     def layer(W, x):
       res = x @ W
       res += jnp.array([1.0, 2.0, 3.0])  # ensure the jaxpr also contains a const
@@ -7107,11 +7107,11 @@ class RematTest(jtu.JaxTestCase):
 
     Ws = [jnp.ones((3, 3)) for _ in range(2)]
     x = jnp.ones(3)
-    txt = jax.jit(jax.grad(loss, (0, 1))).lower(Ws, x).as_text()
+    txt = openarchx.jit(openarchx.grad(loss, (0, 1))).lower(Ws, x).as_text()
     self.assertRegex(txt, r'optimization_barrier %[a-z0-9]+, %[a-z0-9]+ :')
 
   def test_remat_partial_cse_prevention_all_false(self):
-    @partial(jax.remat, prevent_cse=(False, False))
+    @partial(openarchx.remat, prevent_cse=(False, False))
     def layer(W, x):
       return x @ W
 
@@ -7125,10 +7125,10 @@ class RematTest(jtu.JaxTestCase):
 
     Ws = [jnp.ones((3, 3)) for _ in range(2)]
     x = jnp.ones(3)
-    txt = jax.jit(jax.grad(loss, (0, 1))).lower(Ws, x).as_text()  # don't crash
+    txt = openarchx.jit(openarchx.grad(loss, (0, 1))).lower(Ws, x).as_text()  # don't crash
 
   def test_remat_partial_cse_prevention_pytree(self):
-    @partial(jax.remat, prevent_cse=({'W': False, 'x': True},))
+    @partial(openarchx.remat, prevent_cse=({'W': False, 'x': True},))
     def layer(dct):
       return dct['x'] @ dct['W']
 
@@ -7142,7 +7142,7 @@ class RematTest(jtu.JaxTestCase):
 
     Ws = [jnp.ones((3, 3)) for _ in range(2)]
     x = jnp.ones(3)
-    txt = jax.jit(jax.grad(loss, (0, 1))).lower(Ws, x).as_text()
+    txt = openarchx.jit(openarchx.grad(loss, (0, 1))).lower(Ws, x).as_text()
     self.assertRegex(txt, r'optimization_barrier %[a-z0-9]+, %[a-z0-9]+ :')
 
 
@@ -7258,9 +7258,9 @@ class JaxprTest(jtu.JaxTestCase):
 
   def test_eqn_repr_with_no_lhs(self):
     def f(x):
-      jax.debug.print("{}", x)
+      openarchx.debug.print("{}", x)
       return x
-    jaxpr = jax.make_jaxpr(f)(np.int32(0))
+    jaxpr = openarchx.make_jaxpr(f)(np.int32(0))
     self.assertEqual(jaxpr.eqns[0].primitive, debugging.debug_print_p)
     self.assertStartsWith(str(jaxpr.eqns[0]), "debug_print[")
 
@@ -7300,7 +7300,7 @@ class DCETest(jtu.JaxTestCase):
     def f(lst):
       def body(c, _):
         return [c[0]] + [c1 + c2 for c1, c2 in zip(c[:-1], c[1:])], None
-      out, _ = jax.lax.scan(body, lst, None, length=len(lst))
+      out, _ = openarchx.lax.scan(body, lst, None, length=len(lst))
       return out
     jaxpr = api.make_jaxpr(f)([1., 2., 3., 4.]).jaxpr
     self.assertLen(jaxpr.eqns, 1)
@@ -7346,7 +7346,7 @@ class DCETest(jtu.JaxTestCase):
         for i, elt in zip(hidden_sequence, sub_c):
           new_c[i] = elt
         return new_c, None
-      out, _ = jax.lax.scan(body, lst, np.arange(len(lst), dtype='float32'))
+      out, _ = openarchx.lax.scan(body, lst, np.arange(len(lst), dtype='float32'))
       return out
     jaxpr = api.make_jaxpr(f)([1., 2., 3., 4., 5., 6., 7., 8., 9., 10.]).jaxpr
     self.assertLen(jaxpr.eqns, 1)
@@ -7397,7 +7397,7 @@ class DCETest(jtu.JaxTestCase):
     def f(lst):
       def body(c, _):
         return [c[-1], *c[:-1]], c[-1]
-      _, ys = jax.lax.scan(body, lst, None, length=len(lst))
+      _, ys = openarchx.lax.scan(body, lst, None, length=len(lst))
       return ys
     jaxpr = api.make_jaxpr(f)([1., 2., 3., 4.]).jaxpr
     self.assertLen(jaxpr.eqns, 1)
@@ -7421,7 +7421,7 @@ class DCETest(jtu.JaxTestCase):
     def cumprod(xs):
       def body(c, x):
         return c * x, c
-      c, ys = jax.lax.scan(body, jnp.float32(1.), xs)
+      c, ys = openarchx.lax.scan(body, jnp.float32(1.), xs)
       return c, ys
     jaxpr = api.make_jaxpr(cumprod)(jnp.arange(1., 5., dtype='float32')).jaxpr
 
@@ -7443,7 +7443,7 @@ class DCETest(jtu.JaxTestCase):
 
   def test_dce_jaxpr_scan_overpruning(self):
     # This is a regression test for a specific issue.
-    @jax.remat
+    @openarchx.remat
     def scanned_f(c, x):
       out = jnp.tanh(c * x)
       return out, out
@@ -7460,7 +7460,7 @@ class DCETest(jtu.JaxTestCase):
 
   def test_dce_jaxpr_scan_const_in_jvp(self):
     # The main point of this test is to check for a crash.
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def f(x):
       return x * np.arange(3.)
     @f.defjvp
@@ -7471,7 +7471,7 @@ class DCETest(jtu.JaxTestCase):
     def g(x):
       def body(c, _):
         return f(c), None
-      y, _ = jax.lax.scan(body, x, None, length=1)
+      y, _ = openarchx.lax.scan(body, x, None, length=1)
       return y
 
     jaxpr = api.make_jaxpr(lambda x, xdot: api.jvp(g, (x,), (xdot,))
@@ -7492,12 +7492,12 @@ class DCETest(jtu.JaxTestCase):
     def f(cs, xs):
       def body(c, x):
         return (c[0], c[0] + c[1], jnp.arange(3.)), x
-      cs, xs = jax.lax.scan(body, cs, xs)
+      cs, xs = openarchx.lax.scan(body, cs, xs)
       return cs[::2], xs[::2]
 
     cs = 1., 2., jnp.arange(3.)
     xs = jnp.arange(3.), jnp.arange(3.) + 5
-    jaxpr_ = jax.make_jaxpr(f)(cs, xs)
+    jaxpr_ = openarchx.make_jaxpr(f)(cs, xs)
     jaxpr, consts = jaxpr_.jaxpr, jaxpr_.consts
     jaxpr_pruned, used_inputs = pe.dce_jaxpr(jaxpr, [True] * len(jaxpr.outvars))
 
@@ -7516,7 +7516,7 @@ class DCETest(jtu.JaxTestCase):
                       lambda x1, x2: (jnp.sin(x1), jnp.sin(x2)),
                       lambda x1, x2: (jnp.sin(x1), jnp.sin(x2)),
                       x1, x2)
-    jaxpr = jax.make_jaxpr(f)(x, x).jaxpr
+    jaxpr = openarchx.make_jaxpr(f)(x, x).jaxpr
     self.assert_dce_result(jaxpr, [True, True], [True, True], 7)
 
     # use neither output so everything can be pruned
@@ -7532,7 +7532,7 @@ class DCETest(jtu.JaxTestCase):
                       lambda x1, x2: (jnp.sin(x1), jnp.sin(x2)),
                       lambda x1, x2: (jnp.sin(x1), jnp.sin(x1)),
                       x1, x2)
-    jaxpr = jax.make_jaxpr(f)(x, x).jaxpr
+    jaxpr = openarchx.make_jaxpr(f)(x, x).jaxpr
     self.assert_dce_result(jaxpr, [True, False], [True, False], 5)
 
     # start with 7 eqns, don't use an output so an eqn can be trimmed on each
@@ -7542,7 +7542,7 @@ class DCETest(jtu.JaxTestCase):
                       lambda x1, x2: (jnp.sin(x1), jnp.sin(x2)),
                       lambda x1, x2: (jnp.sin(x2), jnp.sin(x1)),
                       x1, x2)
-    jaxpr = jax.make_jaxpr(f)(x, x).jaxpr
+    jaxpr = openarchx.make_jaxpr(f)(x, x).jaxpr
     self.assert_dce_result(jaxpr, [True, False], [True, True], 5)
 
     # start with 7 eqns, only use x1 on one side and x2 on the other, so we
@@ -7552,7 +7552,7 @@ class DCETest(jtu.JaxTestCase):
                       lambda x1, x2: (jnp.sin(x1), jnp.sin(x1)),
                       lambda x1, x2: (jnp.sin(x2), jnp.sin(x2)),
                       x1, x2)
-    jaxpr = jax.make_jaxpr(f)(x, x).jaxpr
+    jaxpr = openarchx.make_jaxpr(f)(x, x).jaxpr
     self.assert_dce_result(jaxpr, [True, True], [True, True], 7)
     # use only one output, so we can prune eqns but not inputs
     self.assert_dce_result(jaxpr, [True, False], [True, True], 5)
@@ -7563,7 +7563,7 @@ class BufferDonationTest(jtu.BufferDonationTestCase):
   @jtu.device_supports_buffer_donation()
   def test_pmap_donate_argnums_invalidates_input(self):
     move = api.pmap(lambda x: x + x - x, donate_argnums=0)
-    n = jax.local_device_count()
+    n = openarchx.local_device_count()
     x = api.pmap(lambda x: x)(jnp.ones([n]))
     y = move(x)
     self.assertDeleted(x)
@@ -7588,16 +7588,16 @@ class NamedCallTest(jtu.JaxTestCase):
     # in a valid JaxType that forces the invalid Jaxtype to be raised to an
     # abstract value.
     def f(not_a_jaxtype, a_jaxtype):
-      # then Jax needs to try and evaluate the abstractified non-JaxType
+      # then OpenArchX needs to try and evaluate the abstractified non-JaxType
       if not_a_jaxtype:
         return a_jaxtype
       return 0
 
     f = api.named_call(f, name="test")
-    out = jax.jit(f, static_argnums=(0,))("not a Jaxtype", 1)
+    out = openarchx.jit(f, static_argnums=(0,))("not a Jaxtype", 1)
     self.assertEqual(out, 1)
 
-  @parameterized.parameters(jax.jit, jax.grad, jax.vmap, jax.remat)
+  @parameterized.parameters(openarchx.jit, openarchx.grad, openarchx.vmap, openarchx.remat)
   def test_jax_transforms(self, transform):
     f = jnp.sum
     x = jnp.array([1.])
@@ -7609,13 +7609,13 @@ class NamedCallTest(jtu.JaxTestCase):
 
   def test_static_argnums(self):
     f = api.named_call(lambda x, y: y if x else None, name="test")
-    f = jax.jit(f, static_argnums=(0,))
+    f = openarchx.jit(f, static_argnums=(0,))
     out = f(True, 5)
     self.assertEqual(out, 5)
 
   def test_partial_eval(self):
     f = api.named_call(lambda x, y: y if x else None, name="test")
-    f = jax.jit(functools.partial(f, True))
+    f = openarchx.jit(functools.partial(f, True))
     out = f(5)
     self.assertEqual(out, 5)
 
@@ -7631,8 +7631,8 @@ class NamedCallTest(jtu.JaxTestCase):
     funcdict = {
       'identity_trivial': lambda x: x,  # may hit trivial dispatch path
       'identity': lambda x: x + 0,
-      'closure_trivial': lambda x: jax.jit(lambda: x)(),
-      'closure': lambda x: jax.jit(lambda: x + 0)(),
+      'closure_trivial': lambda x: openarchx.jit(lambda: x)(),
+      'closure': lambda x: openarchx.jit(lambda: x + 0)(),
       'asarray': lambda x: jnp.asarray(x),  # add lambdas so no cross-test cache
       'device_put': lambda x: api.device_put(x),
     }
@@ -7667,9 +7667,9 @@ class BackendsTest(jtu.JaxTestCase):
   @jtu.run_on_devices("cpu")
   def test_no_backend_warning_on_cpu_if_platform_specified(self):
     warning_not_expected = (
-      "import jax; "
-      "jax.config.update('jax_platform_name', 'cpu'); "
-      "jax.numpy.arange(10)")
+      "import openarchx; "
+      "openarchx.config.update('jax_platform_name', 'cpu'); "
+      "openarchx.numpy.arange(10)")
 
     result = subprocess.run([sys.executable, '-c', warning_not_expected],
                             check=True, capture_output=True)
@@ -7679,7 +7679,7 @@ class BackendsTest(jtu.JaxTestCase):
 class CleanupTest(jtu.JaxTestCase):
   def test_call_wrapped_second_phase_cleanup(self):
     try:
-      jax.vmap(lambda x: x, out_axes=None)(jnp.arange(3))
+      openarchx.vmap(lambda x: x, out_axes=None)(jnp.arange(3))
     except:
       assert core.trace_state_clean()  # this is the hard one
     assert core.trace_state_clean()
@@ -7692,14 +7692,14 @@ class EnvironmentInfoTest(jtu.JaxTestCase):
     # Flush stdout buffer before checking.
     sys.stdout.flush()
     with jtu.capture_stdout() as stdout:
-      result = jax.print_environment_info(return_string=return_string)
+      result = openarchx.print_environment_info(return_string=return_string)
     if return_string:
       self.assertEmpty(stdout())
     else:
       self.assertIsNone(result)
       result = stdout()
-    assert f"jax:    {jax.__version__}" in result
-    assert f"jaxlib: {lib.version_str}" in result
+    assert f"openarchx:    {openarchx.__version__}" in result
+    assert f"openarchxlib: {lib.version_str}" in result
     assert f"numpy:  {np.__version__}" in result
 
 class AutodidaxTest(jtu.JaxTestCase):
@@ -7718,9 +7718,9 @@ class GarbageCollectionTest(jtu.JaxTestCase):
 
   @jtu.thread_unsafe_test()  # GC isn't predictable
   def test_xla_gc_callback(self):
-    # https://github.com/jax-ml/jax/issues/14882
+    # https://github.com/openarchx-ml/openarchx/issues/14882
     x_np = np.arange(10, dtype='int32')
-    x_jax = jax.device_put(x_np)
+    x_jax = openarchx.device_put(x_np)
     x_np_weakref = weakref.ref(x_np)
 
     del x_np
@@ -7734,17 +7734,17 @@ class OverrideLoweringTest(jtu.JaxTestCase):
 
   def test_sharding_constraint_as_noop(self):
     def f(x):
-      return jax.lax.with_sharding_constraint(
-          x, jax.sharding.SingleDeviceSharding(jax.devices()[0]))
+      return openarchx.lax.with_sharding_constraint(
+          x, openarchx.sharding.SingleDeviceSharding(openarchx.devices()[0]))
 
     def wsc_as_noop(ctx, operand, *args, **kwargs):
       del ctx, args, kwargs
       return [operand]
 
-    rules = ((jax.lax.sharding_constraint_p, wsc_as_noop),)
+    rules = ((openarchx.lax.sharding_constraint_p, wsc_as_noop),)
     lowered_ir = (
-        jax.jit(f)
-        .trace(jax.ShapeDtypeStruct((2, 4), dtype=jnp.bfloat16))
+        openarchx.jit(f)
+        .trace(openarchx.ShapeDtypeStruct((2, 4), dtype=jnp.bfloat16))
         .lower(_private_parameters=mlir.LoweringParameters(
             override_lowering_rules=rules))
         .as_text()
@@ -7759,7 +7759,7 @@ class InputSavedVJPTest(jtu.JaxTestCase):
       return x * y
 
     primals = [2., 3.]
-    y, f_vjp = jax.vjp(f, *primals)
+    y, f_vjp = openarchx.vjp(f, *primals)
     f_vjp.args_res = [None, None]
     y_grad = 1.
     f_vjp.args_res = primals
@@ -7771,14 +7771,14 @@ class InputSavedVJPTest(jtu.JaxTestCase):
     def f(x, y):
       return x * y
 
-    @jax.jit
+    @openarchx.jit
     def g():
       primals = 2., 3.
-      y, f_vjp = jax.vjp(f, *primals)
+      y, f_vjp = openarchx.vjp(f, *primals)
       f_vjp.args_res = [None, None]
       return y, f_vjp
 
-    @jax.jit
+    @openarchx.jit
     def h(f_vjp):
       f_vjp.args_res = [2., 3.]
       return f_vjp(1.)
@@ -7807,7 +7807,7 @@ class InputSavedVJPTest(jtu.JaxTestCase):
     def f(x):
       return [x['hi'] * x['bye']]
 
-    y, f_vjp = jax.vjp(f, {'hi': 2., 'bye': 3.})
+    y, f_vjp = openarchx.vjp(f, {'hi': 2., 'bye': 3.})
     f_vjp.args_res = [None]
     y_grad = [1.]
     f_vjp.args_res = [{'hi': 2., 'bye': 3.}]
@@ -7821,7 +7821,7 @@ class InputSavedVJPTest(jtu.JaxTestCase):
     #   f_vjp([1.])
 
   def test_fsdp_error(self):
-    # see https://github.com/jax-ml/jax/pull/27017 for why this is called "fsdp"
+    # see https://github.com/openarchx-ml/openarchx/pull/27017 for why this is called "fsdp"
     def f2(x, w):
       x = 1. * x
       x = x @ w
@@ -7830,15 +7830,15 @@ class InputSavedVJPTest(jtu.JaxTestCase):
 
     x = jnp.ones((3, 4))
     w = jnp.ones((4, 4))
-    y, f2_vjp = jax.vjp(f2, x, w)
+    y, f2_vjp = openarchx.vjp(f2, x, w)
     f2_vjp.args_res[1] = None
     y_grad = jnp.ones((2, 4))
     f2_vjp.args_res[1] = w
-    with self.assertRaisesRegex(ValueError, "unexpected JAX type"):
+    with self.assertRaisesRegex(ValueError, "unexpected OPENARCHX type"):
       f2_vjp(y_grad)
 
   def test_fsdp_vjp3(self):
-    # see https://github.com/jax-ml/jax/pull/27017 for why this is called "fsdp"
+    # see https://github.com/openarchx-ml/openarchx/pull/27017 for why this is called "fsdp"
     def f2(x, w):
       x = 1. * x
       x = x @ w
@@ -7857,9 +7857,9 @@ class InputSavedVJPTest(jtu.JaxTestCase):
     self.assertAllClose(w_grad, 2. * x.T @ y_grad)
 
   def test_doesnt_leak_symbolic_zeros(self):
-    _, vjp = jax.vjp(lambda x: 1., 3.14)
+    _, vjp = openarchx.vjp(lambda x: 1., 3.14)
     ans, = vjp(1.0)
-    self.assertIsInstance(ans, jax.Array)
+    self.assertIsInstance(ans, openarchx.Array)
 
 
 class TracebackTest(jtu.JaxTestCase):
@@ -7896,7 +7896,7 @@ class TracebackTest(jtu.JaxTestCase):
       self.assertExpectedDepth(init_depth, expected_depth)
       return (c, ())
 
-    jax.lax.scan(f, 0, jnp.arange(4))
+    openarchx.lax.scan(f, 0, jnp.arange(4))
 
   def test_cond_traceback(self):
     if sys.version_info < (3, 13):
@@ -7940,7 +7940,7 @@ class TracebackTest(jtu.JaxTestCase):
       self.assertExpectedDepth(init_depth, expected_depth)
       return x
 
-    jax.vmap(foo)(np.arange(3))
+    openarchx.vmap(foo)(np.arange(3))
 
   def test_custom_vjp_traceback(self):
     # TODO(dougalm): improve this
@@ -7948,7 +7948,7 @@ class TracebackTest(jtu.JaxTestCase):
     expected_depth_f_fwd = 19
     expected_depth_f_rev = 12
     init_depth = self.cur_depth()
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(x):
       self.assertExpectedDepth(init_depth, expected_depth_f)
       return x

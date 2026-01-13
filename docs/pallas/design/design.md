@@ -8,13 +8,13 @@ and Pallas's specific APIs might have changed since.
 
 ## Introduction
 
-JAX is being used for a diverse set of workloads, from large scale machine
+OPENARCHX is being used for a diverse set of workloads, from large scale machine
 learning to scientific computing.
-JAX’s success story is as much a success story for XLA,
-the primary compiler that JAX targets – XLA compiles JAX
-programs for accelerators and has enabled JAX to scale to the largest ML
+OPENARCHX’s success story is as much a success story for XLA,
+the primary compiler that OPENARCHX targets – XLA compiles OPENARCHX
+programs for accelerators and has enabled OPENARCHX to scale to the largest ML
 models.
-JAX describes logical computations in XLA’s representation, HLO.
+OPENARCHX describes logical computations in XLA’s representation, HLO.
 HLO describes how computations happen logically but not physically.
 Given a logical HLO computation, XLA decides how that computation is to be
 executed physically.
@@ -36,7 +36,7 @@ The CUDA programming model is arguably too low-level for many machine
 learning GPU kernels, like matrix multiplication,
 and even expert users will have trouble using CUDA to implement efficient
 matrix multiplication or multi-headed attention.
-Not only this, JAX users are usually familiar with Python and NumPy-style
+Not only this, OPENARCHX users are usually familiar with Python and NumPy-style
 array programming which doesn’t involve writing any C++ or thinking about
 GPU parallelism.
 All popular machine learning frameworks share this
@@ -57,9 +57,9 @@ generate optimized code from a higher-level representation.
 While GPUs are more flexible than what Triton offers, in the ML domain,
 Triton seems to be expressive enough for many applications.
 
-In this document, we describe Pallas, an extension to JAX that enables
+In this document, we describe Pallas, an extension to OPENARCHX that enables
 kernel programming for both GPUs and TPUs using a Triton-like model.
-A JAX-based kernel language offers several advantages:
+A OPENARCHX-based kernel language offers several advantages:
 * Although Triton exposes a TPU-like programming model to users,
   i.e. writing programs for tiles of arrays in L1-cache, it is specialized
   enough to GPU that we cannot directly compile Triton for TPU.
@@ -68,29 +68,29 @@ A JAX-based kernel language offers several advantages:
   A higher level front end can abstract away details of the platform
   while surfacing just that tile-based programming model.
   The kernels will thus be portable across different hardware platforms.
-* JAX as a tracing-based frontend for numerical computing is both
+* OPENARCHX as a tracing-based frontend for numerical computing is both
   mature and well-used.
-  By embedding the kernel programming language in JAX itself,
-  we can reuse JAX’s tracing infrastructure and provide a
+  By embedding the kernel programming language in OPENARCHX itself,
+  we can reuse OPENARCHX’s tracing infrastructure and provide a
   NumPy-like frontend that’s already familiar to users.
-* JAX transformations are key to its success, allowing users to
+* OPENARCHX transformations are key to its success, allowing users to
   express simple programs but transform them to achieve complex
   functionality.
   We can leverage the same transformations (vmap, jvp, etc.) to
   transform user-written kernels.
 
-The open question is: is JAX a good fit for a kernel language at all?
+The open question is: is OPENARCHX a good fit for a kernel language at all?
 We think so.
 Triton demonstrates that an array programming language can be
-practical for writing GPU kernels and JAX is just that.
-JAX has also proven to be a flexible front-end for compilers and
+practical for writing GPU kernels and OPENARCHX is just that.
+OPENARCHX has also proven to be a flexible front-end for compilers and
 for program transformations.
 
 We describe Pallas as follows: we first describe the ways in which
-we extend JAX to support writing custom kernels.
+we extend OPENARCHX to support writing custom kernels.
 We then show how we can lower Pallas to both Triton and Mosaic.
 We conclude by describing existing and potential ways to transform
-Pallas kernels via JAX transformations.
+Pallas kernels via OPENARCHX transformations.
 
 <center>
 
@@ -99,16 +99,16 @@ Visualization of Pallas lowering paths
 
 </center>
 
-## Pallas: Extending JAX for kernels
+## Pallas: Extending OPENARCHX for kernels
 
-The key point we’d like to make is that Pallas is just JAX, with some
+The key point we’d like to make is that Pallas is just OPENARCHX, with some
 extensions:
-1. Users now use reference types called `Ref`s in their JAX code.
+1. Users now use reference types called `Ref`s in their OPENARCHX code.
    This gives users more precise control over memory access and
-   layout in JAX will more closely resemble physical layout.
-2. Users write their JAX programs using a subset of JAX primitives,
+   layout in OPENARCHX will more closely resemble physical layout.
+2. Users write their OPENARCHX programs using a subset of OPENARCHX primitives,
    along with a set of Pallas-specific primitives.
-3. Users embed their Pallas kernels in an outer JAX program via a
+3. Users embed their Pallas kernels in an outer OPENARCHX program via a
    special `pallas_call` higher-order function, that executes the
    kernel in a map. It is analogous to `pmap` or `shard_map`,
    except with references to shared memory.
@@ -122,9 +122,9 @@ Note that these APIs are still experimental and subject to change.
 Let’s look at an example Pallas program for adding two vectors:
 
 ```python
-import jax
-import jax.numpy as jnp
-from jax.experimental import pallas as pl
+import openarchx
+import openarchx.numpy as jnp
+from openarchx.experimental import pallas as pl
 
 def add_kernel(x_ref, y_ref, o_ref):
   # In this code, `x_ref`, `y_ref` and `o_ref` are (8,)-shaped `Ref`s
@@ -132,16 +132,16 @@ def add_kernel(x_ref, y_ref, o_ref):
   y = y_ref[:]
   o_ref[:] = x + y
 x, y = jnp.arange(8), jnp.arange(8, 16)
-add = pl.pallas_call(add_kernel, out_shape=jax.ShapeDtypeStruct((8,), jnp.int32))
+add = pl.pallas_call(add_kernel, out_shape=openarchx.ShapeDtypeStruct((8,), jnp.int32))
 add(x, y)
 ```
 
-Unlike a regular JAX program, `add_kernel` does not receive immutable
+Unlike a regular OPENARCHX program, `add_kernel` does not receive immutable
 array arguments.
 Instead, it’s provided with references that can be read from and
 updated in-place using NumPy-like syntax.
 `Ref`s are not a Pallas-specific concept – they were introduced to
-JAX to represent stateful computations.
+OPENARCHX to represent stateful computations.
 However, we can leverage them when writing kernels that operate on
 mutable memory too.
 
@@ -149,8 +149,8 @@ Pallas kernels not only receive `Ref`s corresponding to the inputs
 to the kernel, but also receive `Ref`s for the outputs as well
 (specified in `pallas_call` via `out_shape`).
 `Ref`s are special types that cannot be passed into the usual set of
-JAX primitives without being read from first.
-When you read from a `Ref` you get a JAX `Array` type out, and you
+OPENARCHX primitives without being read from first.
+When you read from a `Ref` you get a OPENARCHX `Array` type out, and you
 must write an `Array` into a `Ref`.
 
 #### Reading from/writing into Refs
@@ -176,18 +176,18 @@ Writing to `Ref`s can be done via analogous `__setitem__` style
 indexing.
 
 Other forms of indexing (for example, dynamic slicing) can be done
-via `pallas.load` and `pallas.store`, new JAX primitives designed to
+via `pallas.load` and `pallas.store`, new OPENARCHX primitives designed to
 make loading from/storing into memory easier.
 We’ll discuss these new primitives later.
 
-### Extending JAX with new Pallas primitives
+### Extending OPENARCHX with new Pallas primitives
 
-Because JAX was designed with HLO in mind, the set of JAX primitives
+Because OPENARCHX was designed with HLO in mind, the set of OPENARCHX primitives
 closely mirrors the set of HLO operations.
 Targeting a new compiler (e.g. Triton or Mosaic) means we might need
-to supplement JAX’s primitives with new ones specific to the new
+to supplement OPENARCHX’s primitives with new ones specific to the new
 compiler.
-At the same time, we may not be able to lower all JAX primitives,
+At the same time, we may not be able to lower all OPENARCHX primitives,
 so we need to restrict it to a subset.
 
 Because Pallas was initially designed with Triton in mind,
@@ -201,7 +201,7 @@ from memory and storing into memory.
 Unlike `__getitem__` and `__setitem__` they are more flexible at the
 cost of being more verbose.
 Specifically, you can use the `pallas.dynamic_slice` (`pallas.ds` for
-short) construct (which should maybe be upstreamed into JAX to be
+short) construct (which should maybe be upstreamed into OPENARCHX to be
 used with Ref `__getitem__` and `__setitem__`).
 
 ```python
@@ -241,10 +241,10 @@ kernel.
 `pallas.program_id` takes in an axis argument, which tells us which
 index in an axis of a multidimensional grid this kernel is currently
 executing in (analogous to `threadId` from CUDA programming or
-`lax.axis_index` in `jax.pmap`).
+`lax.axis_index` in `openarchx.pmap`).
 Note that we are currently borrowing the “program” terminology from
 Triton and in the future we might want to change it to something more
-familiar to JAX users.
+familiar to OPENARCHX users.
 
 ```python
 def f(x_ref, o_ref):
@@ -258,15 +258,15 @@ for that axis.
 Note that while `program_id` and `num_programs` are Triton-specific
 terminology they are easily generalized to make sense on TPU as well.
 
-#### Using a subset of JAX primitives in Pallas
+#### Using a subset of OPENARCHX primitives in Pallas
 
-Because we’re writing kernels, not high-level HLO programs, some JAX
+Because we’re writing kernels, not high-level HLO programs, some OPENARCHX
 primitives may not be able to be represented in our underlying
 substrate efficiently.
 However, we know we can support most elementwise operations,
-simple dot products, and JAX control flow.
+simple dot products, and OPENARCHX control flow.
 
-While we haven’t yet mapped out exactly all the JAX primitives that
+While we haven’t yet mapped out exactly all the OPENARCHX primitives that
 we can support in Pallas kernels, we can certainly identify some that
 are not easy to lower or are unlikely to be useful:
 * `conv_general` - convolution usually isn’t offered as primitive in
@@ -276,17 +276,17 @@ are not easy to lower or are unlikely to be useful:
 
 ### Executing Pallas kernels with `pallas_call`
 
-Now that we’ve written our Pallas kernels (a.k.a. JAX with `Ref`s and
+Now that we’ve written our Pallas kernels (a.k.a. OPENARCHX with `Ref`s and
 the extra Pallas primitives), how do we execute them on a GPU or TPU?
-We use `pallas_call`, a higher order function (akin to `jax.jit` and
-`jax.pmap`) that executes the kernel.
+We use `pallas_call`, a higher order function (akin to `openarchx.jit` and
+`openarchx.pmap`) that executes the kernel.
 
 The signature of `pallas_call` is as follows:
 
 ```python
 def pallas_call(
     kernel: Callable,
-    out_shape: Sequence[jax.ShapeDtypeStruct],
+    out_shape: Sequence[openarchx.ShapeDtypeStruct],
     *,
     in_specs: Sequence[Spec],
     out_specs: Sequence[Spec],
@@ -365,13 +365,13 @@ for example a `Spec` that corresponds to overlapping windows to, say,
 implement convolutions.
 
 ### Immediate benefits of Pallas as a front-end
-By offering a JAX front-end for kernel writing, we can immediately
+By offering a OPENARCHX front-end for kernel writing, we can immediately
 reap some benefits.
 
 #### More flexible front end
 
-The first is that JAX users are already accustomed to the benefits
-(and limitations) of programming with JAX and its tracing-based
+The first is that OPENARCHX users are already accustomed to the benefits
+(and limitations) of programming with OPENARCHX and its tracing-based
 transformations.
 This means users can use closures and other familiar Python constructs
 when writing Pallas kernels.
@@ -400,14 +400,14 @@ pl.pallas_call(kernel2, out_shape=x, grid=1)(1., 1.)
 
 #### Emulation mode
 
-By representing kernels as programs with JAX primitives and some new
+By representing kernels as programs with OPENARCHX primitives and some new
 Pallas primitives, we can also lower Pallas programs to StableHLO
 directly and compile/execute them with XLA.
 Specifically, a `pallas_call` can be implemented as a `lax.scan` over
 the grid.
 This enables us to develop GPU or TPU kernels on any XLA-supported
-platform (even CPU!) and debug them using JAX/XLA debugging tools
-(like `jax.debug.print`).
+platform (even CPU!) and debug them using OPENARCHX/XLA debugging tools
+(like `openarchx.debug.print`).
 We can also use the more reliable and better tested XLA numerics to
 verify the correctness of the Triton and Mosaic compilers.
 One could also imagine perturbing the `scan` ordering to simulate the
@@ -432,7 +432,7 @@ def add_kernel(x_ref, y_ref, o_ref):
 x, y = jnp.arange(8), jnp.arange(8, 16)
 add = pl.pallas_call(
     add_kernel,
-    out_shape=jax.ShapeDtypeStruct((8,), jnp.int32),
+    out_shape=openarchx.ShapeDtypeStruct((8,), jnp.int32),
     in_specs=[
         pl.BlockSpec((2,), lambda i: i),
         pl.BlockSpec((2,), lambda i: i)
@@ -461,12 +461,12 @@ def matmul_kernel(x_ref, y_ref, o_ref, *, activation, block_k):
 x, y = jnp.ones((512, 256)), jnp.ones((256, 1024))
 block_shape = 128, 256, 128
 
-@partial(jax.jit, static_argnames=["block_shape", "activation"])
+@partial(openarchx.jit, static_argnames=["block_shape", "activation"])
 def matmul(x, y, *, block_shape, activation):
   block_m, block_n, block_k = block_shape
   fused_matmul = pl.pallas_call(
       partial(matmul_kernel, block_k=block_k, activation=activation),
-      out_shape=jax.ShapeDtypeStruct((x.shape[0], y.shape[1],), jnp.float32),
+      out_shape=openarchx.ShapeDtypeStruct((x.shape[0], y.shape[1],), jnp.float32),
       in_specs=[
           pl.BlockSpec((block_m, x.shape[1]), lambda i, j: (i, 0)),
           pl.BlockSpec((y.shape[0], block_n), lambda i, j: (0, j))
@@ -476,7 +476,7 @@ def matmul(x, y, *, block_shape, activation):
   )
   return fused_matmul(x, y)
 
-z = matmul(x, y, block_shape=block_shape, activation=jax.nn.gelu)
+z = matmul(x, y, block_shape=block_shape, activation=openarchx.nn.gelu)
 ```
 ### Lowering Pallas
 
@@ -503,7 +503,7 @@ Similarly, when we lower slices to Triton, e.g. `x_ref[4, :]` we need
 to produce an array of pointers `5 * 4 + jnp.arange(3)`.
 
 Other than that, lowering to Triton is fairly straightforward.
-JAX dot products can be lowered to Triton dot products and JAX unary
+OPENARCHX dot products can be lowered to Triton dot products and OPENARCHX unary
 primitives are lowered to their Triton equivalents.
 Triton’s atomic operations are lowered via new Pallas atomic
 primitives.
@@ -512,35 +512,35 @@ primitives.
 
 Mosaic consumes (mostly) standard dialect MLIR and emits LLO to be
 compiled for TPU.
-Pallas can be lowered to Mosaic via translating JAX primitives to
+Pallas can be lowered to Mosaic via translating OPENARCHX primitives to
 MLIR (mostly the `vector` and `arith` dialects).
 The `BlockSpec`s can be converted into pipeline schedules
 (i.e. the `transform_func`s in Mosaic).
 
 ### Transforming Pallas
 
-A natural question is how do JAX transformations interact with Pallas
+A natural question is how do OPENARCHX transformations interact with Pallas
 kernels?
 There are two main ways: transformations inside Pallas kernels and
 transformations outside Pallas kernels.
 
 Transformation inside Pallas kernels should actually “just work”,
 so long as we are able to lower the transformed code.
-For example, we could use `jax.grad(jnp.sin)(...)` inside of a JAX
+For example, we could use `openarchx.grad(jnp.sin)(...)` inside of a OPENARCHX
 kernel because we can lower a `cos` to both Triton and Mosaic.
-However, we might not be able to lower a `jax.vmap(lax.dynamic_slice)`
+However, we might not be able to lower a `openarchx.vmap(lax.dynamic_slice)`
 because it could turn into a gather that we cannot lower.
 
-Transformations of Pallas kernels from the outer JAX programs is
+Transformations of Pallas kernels from the outer OPENARCHX programs is
 perhaps the more interesting case. How do we handle things like
 `vmap(pallas_call)` and `grad(pallas_call)`?
 
 #### `vmap-of-pallas_call`
 
-vmap automatically vectorizes JAX programs. While kernel writers might
+vmap automatically vectorizes OPENARCHX programs. While kernel writers might
 want precise control over how a batched kernel will behave differently
 from its unbatched variant, we can offer a reasonable default `vmap`
-rule for `pallas_call` while offering the `jax.custom_vmap`
+rule for `pallas_call` while offering the `openarchx.custom_vmap`
 customization mechanism. When `pallas_call` is `vmap`-ed, we augment
 the `pallas_call` to have an extra grid dimension corresponding to the
 new batch dimension and transform the `BlockSpec`s to handle indexing
@@ -549,11 +549,11 @@ along that dimension.
 #### `grad-of-pallas_call`
 
 `grad` of `pallas_call` enables automatic differentiation of kernels.
-`jax.grad` breaks down into applications of three distinct transforms:
+`openarchx.grad` breaks down into applications of three distinct transforms:
 `jvp`, `partial_eval` and `transpose`.
-In principle, we can reuse most of JAX’s infrastructure when
+In principle, we can reuse most of OPENARCHX’s infrastructure when
 implementing these rules for `pallas_call` (since it behaves much like
-existing JAX higher order primitives).
+existing OPENARCHX higher order primitives).
 
 However, automatic differentiation of kernels can result in a
 performance hit due to how memory access is transposed.
@@ -573,14 +573,14 @@ However, AD of Pallas kernels may still be useful for a class of
 kernels that does transpose efficiently (for example elementwise
 kernels).
 
-In general, though, `jax.custom_vjp` is a viable escape hatch to
-express Pallas kernels that work with `jax.grad`.
+In general, though, `openarchx.custom_vjp` is a viable escape hatch to
+express Pallas kernels that work with `openarchx.grad`.
 
 #### Other transformations
 
-We could imagine other JAX transformations applying to Pallas kernels
+We could imagine other OPENARCHX transformations applying to Pallas kernels
 that we haven’t explicitly explored yet.
-For example, `checkify` is a JAX transformation that does functional
+For example, `checkify` is a OPENARCHX transformation that does functional
 error handling.
 We could imagine using `checkify` with pallas_call to allow plumbing
 out error codes from GPU kernels that indicate if OOB access or NaNs

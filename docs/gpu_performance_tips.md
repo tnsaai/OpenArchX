@@ -9,7 +9,7 @@ This document focuses on performance tips for neural network workloads
 On recent GPU generations, such as the Nvidia A100 generation or later, it can
 be a good idea to perform most computations in `bfloat16` precision. For
 example, if using [Flax](https://github.com/google/flax), instantiate `Dense`
-layers using `flax.linen.Dense(..., dtype=jax.numpy.bfloat16)`. Here are some
+layers using `flax.linen.Dense(..., dtype=openarchx.numpy.bfloat16)`. Here are some
 code examples:
 * In the [Flax LM1B
   example](https://github.com/google/flax/tree/main/examples/lm1b), `Dense`
@@ -26,13 +26,13 @@ code examples:
 ## XLA performance flags
 
 ```{note}
-  JAX-Toolbox also has a page on [NVIDIA XLA performance FLAGS](https://github.com/NVIDIA/JAX-Toolbox/blob/main/rosetta/docs/GPU_performance.md).
+  OPENARCHX-Toolbox also has a page on [NVIDIA XLA performance FLAGS](https://github.com/NVIDIA/OPENARCHX-Toolbox/blob/main/rosetta/docs/GPU_performance.md).
 ```
 
-The existence and exact behavior of XLA flags may be `jaxlib`-version dependent.
+The existence and exact behavior of XLA flags may be `openarchxlib`-version dependent.
 
-As of `jaxlib==0.4.18` (released [Oct 6
-2023](https://pypi.org/project/jaxlib/#history)), setting these XLA flags can
+As of `openarchxlib==0.4.18` (released [Oct 6
+2023](https://pypi.org/project/openarchxlib/#history)), setting these XLA flags can
 improve performance. Some are related to communication between GPUs, and so are
 only relevant when running computations on multiple devices, while others are
 related to code generation on each device.
@@ -50,7 +50,7 @@ os.environ['XLA_FLAGS'] = (
 ```
 
 For more examples, see also [XLA Flags recommended for Pax
-training on Nvidia GPUs](https://github.com/NVIDIA/JAX-Toolbox/blob/main/rosetta/rosetta/projects/pax/README.md#xla-flags).
+training on Nvidia GPUs](https://github.com/NVIDIA/OPENARCHX-Toolbox/blob/main/rosetta/rosetta/projects/pax/README.md#xla-flags).
 
 
 ### Code generation flags
@@ -67,13 +67,13 @@ of compute and collectives, the the profile information is fed back into XLA com
 for a better scheduling decision.
 
 The Profile Guided Latency Estimator can be used manually or automatically. In the auto mode
-JAX will collect profile information and recompile a module in a single run. While
+OPENARCHX will collect profile information and recompile a module in a single run. While
 in manual mode you need to run a task twice, the first time to collect and save profiles
 and the second to compile and run with provided data.
 
-**Important**: the JAX profiler, which is used by both of the PGLE workflows documented
+**Important**: the OPENARCHX profiler, which is used by both of the PGLE workflows documented
 below, cannot co-exist with the NVIDIA Nsight Systems profiler. This limitation can be
-avoided by using the JAX compilation cache, as described below.
+avoided by using the OPENARCHX compilation cache, as described below.
 
 ### Auto PGLE
 The auto PGLE can be turned on by setting the following environment variables:
@@ -82,7 +82,7 @@ Mandatory:
 ```bash
 export JAX_ENABLE_PGLE=true
 
-# For JAX version <= 0.5.0 make sure to include:
+# For OPENARCHX version <= 0.5.0 make sure to include:
 export XLA_FLAGS="--xla_gpu_enable_latency_hiding_scheduler=true"
 ```
 
@@ -99,11 +99,11 @@ export JAX_PGLE_AGGREGATION_PERCENTILE=85
 export XLA_FLAGS="${XLA_FLAGS} --xla_gpu_enable_command_buffer=''"
 ```
 
-Or in the JAX this can be set as the following:
+Or in the OPENARCHX this can be set as the following:
 
 ```
-import jax
-from jax._src import config
+import openarchx
+from openarchx._src import config
 
 with config.enable_pgle(True), config.pgle_profiling_runs(1):
   # Run with the profiler collecting performance information.
@@ -119,11 +119,11 @@ amount of non-optimized training steps.
 
 Decreasing the `JAX_PGLE_AGGREGATION_PERCENTILE` parameter might help in case when performance between steps is too noisy to filter out a non-relevant measures.
 
-**Attention:** Auto PGLE doesn't work for pre-compiled modules. Since JAX need to recompile the module during execution the auto PGLE will not work neither for AoT nor for the following case:
+**Attention:** Auto PGLE doesn't work for pre-compiled modules. Since OPENARCHX need to recompile the module during execution the auto PGLE will not work neither for AoT nor for the following case:
 
 ```
-import jax
-from jax._src import config
+import openarchx
+from openarchx._src import config
 
 train_step_compiled = train_step().lower().compile()
 
@@ -134,8 +134,8 @@ with config.enable_pgle(True), config.pgle_profiling_runs(1):
 ```
 
 #### Collecting NVIDIA Nsight Systems profiles when using AutoPGLE
-[jax#24910](https://github.com/jax-ml/jax/pull/24910) (JAX v0.5.1 and newer) added a
-new JAX configuration option, `JAX_COMPILATION_CACHE_EXPECT_PGLE`, which tells JAX to
+[openarchx#24910](https://github.com/openarchx-ml/openarchx/pull/24910) (OPENARCHX v0.5.1 and newer) added a
+new OPENARCHX configuration option, `JAX_COMPILATION_CACHE_EXPECT_PGLE`, which tells OPENARCHX to
 attempt to load PGLE-optimized compiled functions from the persistent compilation
 cache.
 
@@ -152,7 +152,7 @@ cache:
 JAX_COMPILATION_CACHE_EXPECT_PGLE=yes nsys profile python my-model.py
 ```
 See also [this page](
-https://docs.jax.dev/en/latest/persistent_compilation_cache.html#pitfalls) for more
+https://docs.openarchx.dev/en/latest/persistent_compilation_cache.html#pitfalls) for more
 information about the persistent compilation cache and possible pitfalls.
 
 ### Manual PGLE
@@ -167,24 +167,24 @@ You could do so by setting:
 export XLA_FLAGS="--xla_gpu_enable_latency_hiding_scheduler=true"
 ```
 
-- 2. Collect and post process a profile by using JAX profiler, saving the extracted instruction latencies into a binary protobuf file.
+- 2. Collect and post process a profile by using OPENARCHX profiler, saving the extracted instruction latencies into a binary protobuf file.
 
 ```python
 import os
 from etils import epath
-import jax
-from jax.experimental import profiler as exp_profiler
+import openarchx
+from openarchx.experimental import profiler as exp_profiler
 
 # Define your profile directory
 profile_dir = 'gs://my_bucket/profile'
-jax.profiler.start_trace(profile_dir)
+openarchx.profiler.start_trace(profile_dir)
 
 # run your workflow
 # for i in range(10):
 #   train_step()
 
 # Stop trace
-jax.profiler.stop_trace()
+openarchx.profiler.stop_trace()
 profile_dir = epath.Path(profile_dir)
 directories = profile_dir.glob('plugins/profile/*/')
 directories = [d for d in directories if d.is_dir()]
@@ -274,7 +274,7 @@ For an optimized schedule, we recommend these XLA flags:
 --xla_gpu_experimental_pipeline_parallelism_opt_level=PIPELINE_PARALLELISM_OPT_LEVEL_ENABLE
 ```
 
-The following JAX example demonstrates a pattern where communication operations
+The following OPENARCHX example demonstrates a pattern where communication operations
 are scheduled to overlap with computations. In this example we will illustrate
 how to set up an optimized pipeline parallelism scheduling using 4 GPUs that
 form a communication ring (device 0 -> device 1 -> device 2 -> device 3 ->
@@ -284,11 +284,11 @@ device 0). We refer to the pattern `0 -> 1 -> 2 -> 3` as the forward edge, and
 ```
 # Imports and setup
 import functools
-import jax
-from jax import sharding
-from jax.experimental import mesh_utils
-import jax.numpy as jnp
-import jax.random
+import openarchx
+from openarchx import sharding
+from openarchx.experimental import mesh_utils
+import openarchx.numpy as jnp
+import openarchx.random
 
 NUM_DEVICES = 4
 NUM_MICROBATCHES = 5
@@ -302,14 +302,14 @@ COMPUTE_INTENSITY = 32
 def shift_right(arr):
   padding = [[1, 0]] + [[0, 0]] * (arr.ndim - 1)
   # Use lax.slice to guarantee the gradient is a pad.
-  return jax.lax.slice(jnp.pad(arr, padding), [0] * arr.ndim, arr.shape)
+  return openarchx.lax.slice(jnp.pad(arr, padding), [0] * arr.ndim, arr.shape)
 
 
 # Creates a collective permute for the "back edge".
 # (N-1)->0
 def cycle_back(arr):
   padding = [[0, NUM_DEVICES - 1]] + [[0, 0]] * (arr.ndim - 1)
-  return jax.lax.slice(
+  return openarchx.lax.slice(
       jnp.pad(arr, padding),
       [NUM_DEVICES - 1] + [0] * (arr.ndim - 1),
       (NUM_DEVICES - 1 + arr.shape[0],) + arr.shape[1:],
@@ -318,14 +318,14 @@ def cycle_back(arr):
 
 def select_on_first_device(then_value, else_value):
   assert then_value.shape == else_value.shape
-  is_first_device = jax.lax.broadcasted_iota("int32", then_value.shape, 0) == 0
+  is_first_device = openarchx.lax.broadcasted_iota("int32", then_value.shape, 0) == 0
   return jnp.where(is_first_device, then_value, else_value)
 
 
 def select_on_last_device(then_value, else_value):
   assert then_value.shape == else_value.shape
   is_last_device = (
-      jax.lax.broadcasted_iota("int32", then_value.shape, 0) == NUM_DEVICES - 1
+      openarchx.lax.broadcasted_iota("int32", then_value.shape, 0) == NUM_DEVICES - 1
   )
   return jnp.where(is_last_device, then_value, else_value)
 
@@ -341,7 +341,7 @@ def while_body(carry, i):
   weights, input_buffer, output_buffer, fwd_edge_data, bwd_edge_data = carry
 
   # Read input data from input buffer.
-  input_data = jax.lax.dynamic_slice(
+  input_data = openarchx.lax.dynamic_slice(
       input_buffer,
       (0, (i + 0) % NUM_MICROBATCHES, 0, 0),
       (NUM_DEVICES, 1, CONTRACTING_DIM_SIZE, NON_CONTRACTING_DIM_SIZE),
@@ -359,14 +359,14 @@ def while_body(carry, i):
   # A few matmuls to simulate compute.
   tmp = compute_argument
   for _ in range(COMPUTE_INTENSITY):
-    tmp = jax.lax.dot_general(weights, tmp, (((2,), (1,)), ((0,), (0,))))
+    tmp = openarchx.lax.dot_general(weights, tmp, (((2,), (1,)), ((0,), (0,))))
   compute_result = tmp.reshape(
       (NUM_DEVICES, 1, CONTRACTING_DIM_SIZE, NON_CONTRACTING_DIM_SIZE)
   )
 
   # Read data from buffer to pass it to the first device of the pipeline on the
   # "back edge".
-  bwd_edge_data = jax.lax.dynamic_slice(
+  bwd_edge_data = openarchx.lax.dynamic_slice(
       output_buffer,
       (0, (1 + i) % NUM_MICROBATCHES, 0, 0),
       (NUM_DEVICES, 1, CONTRACTING_DIM_SIZE, NON_CONTRACTING_DIM_SIZE),
@@ -377,7 +377,7 @@ def while_body(carry, i):
 
   # Update output buffer. We do this after reading from it to avoid the data
   # dependency.
-  output_buffer = jax.lax.dynamic_update_slice(
+  output_buffer = openarchx.lax.dynamic_update_slice(
       output_buffer,
       compute_result,
       (0, (2 + i) % NUM_MICROBATCHES, 0, 0),
@@ -394,7 +394,7 @@ def while_body(carry, i):
   return carry, i
 
 
-@functools.partial(jax.jit, static_argnames=["mesh"])
+@functools.partial(openarchx.jit, static_argnames=["mesh"])
 def entry_computation(weights, input_buffer, mesh):
 
   # Init output buffer.
@@ -404,7 +404,7 @@ def entry_computation(weights, input_buffer, mesh):
   dummy_data = jnp.zeros(
       shape=(NUM_DEVICES, 1, CONTRACTING_DIM_SIZE, NON_CONTRACTING_DIM_SIZE)
   ).astype(jnp.float32)
-  dummy_data = jax.device_put(
+  dummy_data = openarchx.device_put(
       dummy_data,
       sharding.NamedSharding(
           mesh, sharding.PartitionSpec("x")
@@ -414,7 +414,7 @@ def entry_computation(weights, input_buffer, mesh):
   # Start pipeline.
   carry = weights, input_buffer, output_buffer, dummy_data, dummy_data
   num_iterations = NUM_CIRC_REPEATS * NUM_MICROBATCHES + NUM_DEVICES - 1
-  carry, _ = jax.lax.scan(while_body, carry, xs=jnp.arange(num_iterations))
+  carry, _ = openarchx.lax.scan(while_body, carry, xs=jnp.arange(num_iterations))
   _, _, output_buffer, _, _ = carry
 
   return output_buffer
@@ -423,7 +423,7 @@ def entry_computation(weights, input_buffer, mesh):
 def main(_):
 
   # Expect constant number of devices.
-  assert NUM_DEVICES == jax.local_device_count()
+  assert NUM_DEVICES == openarchx.local_device_count()
 
   # Create mesh.
   mesh = sharding.Mesh(
@@ -433,12 +433,12 @@ def main(_):
 
   # Init weights.
   weights = 1.0 / CONTRACTING_DIM_SIZE
-  weights = jax.lax.broadcast_in_dim(
+  weights = openarchx.lax.broadcast_in_dim(
       weights,
       shape=(NUM_DEVICES, CONTRACTING_DIM_SIZE, CONTRACTING_DIM_SIZE),
       broadcast_dimensions=(),
   )
-  weights = jax.device_put(
+  weights = openarchx.device_put(
       weights,
       sharding.NamedSharding(
           mesh, sharding.PartitionSpec("x")
@@ -446,8 +446,8 @@ def main(_):
   )
 
   # Init random input and replicate it across all devices.
-  random_key = jax.random.key(0)
-  input_buffer = jax.random.uniform(
+  random_key = openarchx.random.key(0)
+  input_buffer = openarchx.random.uniform(
       random_key,
       shape=(
           NUM_MICROBATCHES,
@@ -455,7 +455,7 @@ def main(_):
           NON_CONTRACTING_DIM_SIZE,
       ),
   )
-  input_buffer = jax.lax.broadcast_in_dim(
+  input_buffer = openarchx.lax.broadcast_in_dim(
       input_buffer,
       shape=(
           NUM_DEVICES,
@@ -465,7 +465,7 @@ def main(_):
       ),
       broadcast_dimensions=[1, 2, 3],
   )
-  input_buffer = jax.device_put(
+  input_buffer = openarchx.device_put(
       input_buffer,
       sharding.NamedSharding(
           mesh, sharding.PartitionSpec("x")
@@ -479,10 +479,10 @@ def main(_):
 
 #### Using `psend` and `precv`
 
-The JAX example above lowers to `collective-permute` HLO instructions, which are
+The OPENARCHX example above lowers to `collective-permute` HLO instructions, which are
 are implemented through `ncclSend` and `ncclRecv` on GPU. For users who want
 more granular control over the ordering of collectives, they can use
-`jax.lax.psend` and `jax.lax.precv` directly. Syntactically, these two functions
+`openarchx.lax.psend` and `openarchx.lax.precv` directly. Syntactically, these two functions
 are analogous to their HLO counterparts. Users should keep in mind that their
 program will deadlock when the source-target pairs in a *single* `psend` or
 `precv` form a cycle, and when `psend` is not matched by `precv` and
@@ -493,9 +493,9 @@ avoided by making sure that (1) no single `psend` or `precv` function's
 source-target pairs contain a cycle, and that (2) a fake data dependency
 is inserted to sequentialize the send/recv pairs. No collective can be scheduled
 between `psend`/`precv` paris, which can only be controlled through
-`jax.lax.optimization_barrier` at the JAX level. The test case
+`openarchx.lax.optimization_barrier` at the OPENARCHX level. The test case
 `test_psend_precv_basic_with_no_deadlock_cycle` in the file
-[`shard_map_test.py`](https://github.com/jax-ml/jax/blob/main/tests/shard_map_test.py) is one such example.
+[`shard_map_test.py`](https://github.com/openarchx-ml/openarchx/blob/main/tests/shard_map_test.py) is one such example.
 
 The pipeline parallelism example in the previous section uses the
 `--xla_gpu_experimental_pipeline_parallelism_opt_level` XLA flag. The same
@@ -515,14 +515,14 @@ def while_body(carry, i):
   ) = carry
 
   # Read input data from input buffer.
-  input_slice = jax.lax.dynamic_slice(
+  input_slice = openarchx.lax.dynamic_slice(
       input_buffer,
       (0, (i + 0) % NUM_MICROBATCHES, 0, 0),
       (1, 1, CONTRACTING_DIM_SIZE, NON_CONTRACTING_DIM_SIZE),
   )
 
   # send_fwd
-  fwd_send_token = jax.lax.psend(
+  fwd_send_token = openarchx.lax.psend(
       prev_compute_res,
       axis_name="x",
       perm=[(0, 1), (1, 2), (2, 3)],
@@ -536,12 +536,12 @@ def while_body(carry, i):
 
   tmp = compute_argument
   for _ in range(COMPUTE_INTENSITY):
-    tmp = jax.lax.dot_general(weights, tmp, (((2,), (1,)), ((0,), (0,))))
+    tmp = openarchx.lax.dot_general(weights, tmp, (((2,), (1,)), ((0,), (0,))))
   compute_result = tmp.reshape(
       (1, 1, CONTRACTING_DIM_SIZE, NON_CONTRACTING_DIM_SIZE)
   )
 
-  buffer_slice_for_bwd_ppermute = jax.lax.dynamic_slice(
+  buffer_slice_for_bwd_ppermute = openarchx.lax.dynamic_slice(
       output_buffer,
       (0, (i + 1) % NUM_MICROBATCHES, 0, 0),
       (1, 1, CONTRACTING_DIM_SIZE, NON_CONTRACTING_DIM_SIZE),
@@ -549,32 +549,32 @@ def while_body(carry, i):
 
   # make sure ppermute is scheduled after send_fwd
   buffer_slice_for_bwd_ppermute_after_send_fwd, _ = (
-      jax.lax.optimization_barrier(
+      openarchx.lax.optimization_barrier(
           (buffer_slice_for_bwd_ppermute, fwd_send_token)
       )
   )
   # ppermute_bwd
-  ppermute_bwd_data = jax.lax.ppermute(
+  ppermute_bwd_data = openarchx.lax.ppermute(
       buffer_slice_for_bwd_ppermute_after_send_fwd,
       axis_name="x",
       perm=[(3, 0)],
   )
 
   # make sure recv is scheduled after ppermute
-  precv_token, _ = jax.lax.optimization_barrier(
-      (jax.lax.create_token(), ppermute_bwd_data)
+  precv_token, _ = openarchx.lax.optimization_barrier(
+      (openarchx.lax.create_token(), ppermute_bwd_data)
   )
 
   # recv_fwd, matches the send_fwd in the next iteration
-  fwd_recv_data = jax.lax.precv(
+  fwd_recv_data = openarchx.lax.precv(
       precv_token,
-      out_shape=jax.ShapeDtypeStruct(
+      out_shape=openarchx.ShapeDtypeStruct(
           input_slice.shape, input_slice.dtype
       ),
       axis_name="x",
       perm=[(0, 1), (1, 2), (2, 3)],
   )
-  update_output_buffer = jax.lax.dynamic_update_slice(
+  update_output_buffer = openarchx.lax.dynamic_update_slice(
       output_buffer,
       compute_result,
       (0, (i + 2) % NUM_MICROBATCHES, 0, 0),
@@ -598,9 +598,9 @@ def entry_computation(
   output_buffer = jnp.zeros_like(input_buffer)
 
   # Start pipeline.
-  dummy_slice_fwd = jax.lax.precv(
-      jax.lax.create_token(),
-      jax.ShapeDtypeStruct(dummy_data.shape, dummy_data.dtype),
+  dummy_slice_fwd = openarchx.lax.precv(
+      openarchx.lax.create_token(),
+      openarchx.ShapeDtypeStruct(dummy_data.shape, dummy_data.dtype),
       axis_name="x",
       perm=[(0, 1), (1, 2), (2, 3)],
   )
@@ -615,9 +615,9 @@ def entry_computation(
   )
 
   num_iterations = NUM_CIRC_REPEATS * NUM_MICROBATCHES + NUM_DEVICES - 1
-  carry, _ = jax.lax.scan(while_body, carry, xs=jnp.arange(num_iterations))
+  carry, _ = openarchx.lax.scan(while_body, carry, xs=jnp.arange(num_iterations))
 
-  _ = jax.lax.psend(
+  _ = openarchx.lax.psend(
       carry[3],
       axis_name="x",
       perm=[(0, 1), (1, 2), (2, 3)],
@@ -631,7 +631,7 @@ def entry_computation(
 def main(_):
 
   # Expect constant number of devices.
-  assert NUM_DEVICES == jax.local_device_count()
+  assert NUM_DEVICES == openarchx.local_device_count()
 
   # Create mesh.
   mesh = Mesh(
@@ -640,17 +640,17 @@ def main(_):
   )
   # Init weights.
   weights = 1.0 / CONTRACTING_DIM_SIZE
-  weights = jax.lax.broadcast_in_dim(
+  weights = openarchx.lax.broadcast_in_dim(
       weights,
       shape=(NUM_DEVICES, CONTRACTING_DIM_SIZE, CONTRACTING_DIM_SIZE),
       broadcast_dimensions=(),
   )
-  weights = jax.device_put(
+  weights = openarchx.device_put(
       weights, NamedSharding(mesh, P("x"))
   )
   # Init input.
-  random_key = jax.random.key(0)
-  input_buffer = jax.random.uniform(
+  random_key = openarchx.random.key(0)
+  input_buffer = openarchx.random.uniform(
       random_key,
       shape=(
           NUM_MICROBATCHES,
@@ -658,7 +658,7 @@ def main(_):
           NON_CONTRACTING_DIM_SIZE,
       ),
   )
-  input_buffer = jax.lax.broadcast_in_dim(
+  input_buffer = openarchx.lax.broadcast_in_dim(
       input_buffer,
       shape=(
           NUM_DEVICES,
@@ -669,7 +669,7 @@ def main(_):
       broadcast_dimensions=[1, 2, 3],
   )
 
-  input_buffer = jax.device_put(
+  input_buffer = openarchx.device_put(
       input_buffer,
       NamedSharding(mesh, P("x")),
   )
@@ -678,15 +678,15 @@ def main(_):
   dummy_slice = jnp.zeros(
       shape=(NUM_DEVICES, 1, CONTRACTING_DIM_SIZE, NON_CONTRACTING_DIM_SIZE)
   ).astype(jnp.float32)
-  dummy_data = jax.device_put(
+  dummy_data = openarchx.device_put(
       dummy_slice,
       NamedSharding(mesh, P("x")),
   )
 
   entry = partial(entry_computation, mesh=mesh)
 
-  output_buffer = jax.jit(
-      jax.shard_map(
+  output_buffer = openarchx.jit(
+      openarchx.shard_map(
           entry,
           mesh=mesh,
           in_specs=P("x"),
@@ -717,7 +717,7 @@ don't seem useful for multi-host communication yet.
 
 We recommend using one process per GPU and not one per node.  In some
 cases, this can speed up jitted computation. The
-{func}`jax.distributed.initialize` API will automatically understand
+{func}`openarchx.distributed.initialize` API will automatically understand
 that configuration when run under SLURM. However, this only a rule of
 thumb and it may be useful to test both one process per GPU and one
 process per node on your use case.

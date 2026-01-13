@@ -1,4 +1,4 @@
-# Copyright 2024 The JAX Authors.
+# Copyright 2024 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -18,12 +18,12 @@ correctly propagated to the jaxpr and mlir.
 """
 
 from absl.testing import absltest, parameterized
-import jax
-from jax._src import config
-from jax._src import test_util as jtu
-from jax._src.lax import lax
-from jax.experimental.xla_metadata import set_xla_metadata
-import jax.numpy as jnp
+import openarchx
+from openarchx._src import config
+from openarchx._src import test_util as jtu
+from openarchx._src.lax import lax
+from openarchx.experimental.xla_metadata import set_xla_metadata
+import openarchx.numpy as jnp
 import numpy as np
 
 config.parse_flags_with_absl()
@@ -57,12 +57,12 @@ class XlaMetadataTest(jtu.JaxTestCase):
       )
 
   def test_f_jitted(self):
-    @jax.jit
+    @openarchx.jit
     def f(a, b):
       with set_xla_metadata(a="b"):
         return a + b
 
-    f_jaxpr = jax.make_jaxpr(f)(1, 2)
+    f_jaxpr = openarchx.make_jaxpr(f)(1, 2)
     eqns = f_jaxpr.eqns
     for eq in eqns[1:]:
       self.assertDictEqual(eq.ctx.attributes, {"a": "b"})
@@ -71,7 +71,7 @@ class XlaMetadataTest(jtu.JaxTestCase):
     self.assertIn('mhlo.frontend_attributes = {a = "b"}', f_lowered_text)
 
   def test_f_jitted_bool_attributes(self):
-    @jax.jit
+    @openarchx.jit
     def f(a, b):
       with set_xla_metadata(a=True):
         return a + b
@@ -80,7 +80,7 @@ class XlaMetadataTest(jtu.JaxTestCase):
     self.assertIn('mhlo.frontend_attributes = {a = "true"}', f_lowered_text)
 
   def test_f_jitted_int_attributes(self):
-    @jax.jit
+    @openarchx.jit
     def f(a, b):
       with set_xla_metadata(a=10):
         return a + b
@@ -90,11 +90,11 @@ class XlaMetadataTest(jtu.JaxTestCase):
 
   def test_decorator(self):
     @set_xla_metadata(a="b")
-    @jax.jit
+    @openarchx.jit
     def f(a, b):
       return a + b
 
-    f_jaxpr = jax.make_jaxpr(f)(1, 2)
+    f_jaxpr = openarchx.make_jaxpr(f)(1, 2)
     eqns = f_jaxpr.eqns
     for eq in eqns[1:]:
       self.assertDictEqual(eq.ctx.attributes, {"a": "b"})
@@ -104,7 +104,7 @@ class XlaMetadataTest(jtu.JaxTestCase):
 
   def test_decorator_and_context_manager_nested(self):
     @set_xla_metadata(a="b")
-    @jax.jit
+    @openarchx.jit
     def f(a, b):
       with set_xla_metadata(c="d"):
         return a + b
@@ -123,17 +123,17 @@ class XlaMetadataTest(jtu.JaxTestCase):
     with set_xla_metadata(a="b"):
       self.assertIn(
           'mhlo.frontend_attributes = {a = "b"}',
-          jax.jit(f_add).lower(arg1, arg1).as_text(),
+          openarchx.jit(f_add).lower(arg1, arg1).as_text(),
       )
 
   def test_f_attributes_overwrite(self):
-    @jax.jit
+    @openarchx.jit
     def g(a, b):
       return a * b
 
     with set_xla_metadata(a="b"):
 
-      @jax.jit
+      @openarchx.jit
       def f(a, b):
         with set_xla_metadata(a="c"):
           return a + b
@@ -148,7 +148,7 @@ class XlaMetadataTest(jtu.JaxTestCase):
   def test_f_attributes_merge(self):
     with set_xla_metadata(key1="val1"):
 
-      @jax.jit
+      @openarchx.jit
       def f(a, b):
         with set_xla_metadata(key2="val2"):
           return a + b
@@ -160,7 +160,7 @@ class XlaMetadataTest(jtu.JaxTestCase):
       )
 
   def test_attr_caching_jit(self):
-    @jax.jit
+    @openarchx.jit
     def f_add_jit(a, b):
       return a + b
 
@@ -186,22 +186,22 @@ class XlaMetadataTest(jtu.JaxTestCase):
     with set_xla_metadata(b="c"):
       self.assertIn(
           'mhlo.frontend_attributes = {b = "c"}',
-          jax.jit(f_add).lower(arg1, arg1).as_text(),
+          openarchx.jit(f_add).lower(arg1, arg1).as_text(),
       )
     # Expect no attributes in the jaxpr.
     self.assertNotIn(
         "mhlo.frontend_attributes",
-        jax.jit(f_add).lower(arg2, arg2).as_text(),
+        openarchx.jit(f_add).lower(arg2, arg2).as_text(),
     )
 
     with set_xla_metadata(c="d"):
       self.assertIn(
           'mhlo.frontend_attributes = {c = "d"}',
-          jax.jit(f_add).lower(arg3, arg3).as_text(),
+          openarchx.jit(f_add).lower(arg3, arg3).as_text(),
       )
 
   def test_axpy(self):
-    @jax.jit
+    @openarchx.jit
     def axpy(a, x, y):
       with set_xla_metadata(a="b"):
         return a * x + y
@@ -213,29 +213,29 @@ class XlaMetadataTest(jtu.JaxTestCase):
         self.assertIn('mhlo.frontend_attributes = {a = "b"}', line)
 
   def test_while(self):
-    @jax.jit
+    @openarchx.jit
     def f(a):
       with set_xla_metadata(a="b"):
-        return jax.lax.while_loop(lambda x: x < 10, lambda x: x + 1, a)
+        return openarchx.lax.while_loop(lambda x: x < 10, lambda x: x + 1, a)
 
     self.assertIn(
         'mhlo.frontend_attributes = {a = "b"}', f.lower(1.0).as_text()
     )
 
   def test_while_condition_body(self):
-    @jax.jit
+    @openarchx.jit
     def f_condition(x):
       with set_xla_metadata(a="b"):
         return x < 10
 
-    @jax.jit
+    @openarchx.jit
     def f_body(x):
       with set_xla_metadata(a="c"):
         return x + 1
 
-    @jax.jit
+    @openarchx.jit
     def while_fn(a):
-      return jax.lax.while_loop(f_condition, f_body, a)
+      return openarchx.lax.while_loop(f_condition, f_body, a)
 
     for line in while_fn.lower(1.0).as_text().split("\n"):
       if "stablehlo.compare" in line:
@@ -247,10 +247,10 @@ class XlaMetadataTest(jtu.JaxTestCase):
     sin = jnp.sin
     cos = jnp.cos
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       with set_xla_metadata(a="b"):
-        return jax.lax.cond(x < 0., sin, cos, x)
+        return openarchx.lax.cond(x < 0., sin, cos, x)
 
     hlo_lines = f.lower(1.).as_text().split("\n")
     sin_hlo, = (line for line in hlo_lines if "stablehlo.sine"   in line)
@@ -265,10 +265,10 @@ class XlaMetadataTest(jtu.JaxTestCase):
       with set_xla_metadata(a=None):
         return jnp.cos(x)
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       with set_xla_metadata(a="b"):
-        return jax.lax.cond(x < 0., sin, cos, x)
+        return openarchx.lax.cond(x < 0., sin, cos, x)
 
     hlo_lines = f.lower(1.).as_text().split("\n")
     sin_hlo, = (line for line in hlo_lines if "stablehlo.sine"   in line)
@@ -277,12 +277,12 @@ class XlaMetadataTest(jtu.JaxTestCase):
     self.assertNotIn('mhlo.frontend_attributes = {a = "b"}', cos_hlo)
 
   def test_nested_jit(self):
-    @jax.jit
+    @openarchx.jit
     def f(x, y):
       with set_xla_metadata(a="b"):
         z = x * y
 
-        @jax.jit
+        @openarchx.jit
         def g(z):
           with set_xla_metadata(c="d"):
             return z**2 + 1
@@ -295,12 +295,12 @@ class XlaMetadataTest(jtu.JaxTestCase):
     )
 
   def test_grad(self):
-    @jax.jit
+    @openarchx.jit
     def f(x, y):
       with set_xla_metadata(a="b"):
-        return jax.grad(lambda x: x**3 + y**2 + jnp.sin(x))(x)
+        return openarchx.grad(lambda x: x**3 + y**2 + jnp.sin(x))(x)
 
-    f_jaxpr = jax.make_jaxpr(f)(1.0, 2.0)
+    f_jaxpr = openarchx.make_jaxpr(f)(1.0, 2.0)
     eqns = f_jaxpr.eqns
     for eq in eqns[1:]:
       self.assertDictEqual(eq.ctx.attributes, {"a": "b"})
@@ -310,12 +310,12 @@ class XlaMetadataTest(jtu.JaxTestCase):
     )
 
   def test_grad_outside_ctx(self):
-    @jax.jit
+    @openarchx.jit
     def f(x):
       with set_xla_metadata(a="b"):
         return x**3 + x**2 + jnp.sin(x)
 
-    grad_fn = jax.jit(jax.grad(f))
+    grad_fn = openarchx.jit(openarchx.grad(f))
     for line in grad_fn.lower(1.0).as_text().split("\n"):
       if "stablehlo.cosine" in line:
         self.assertIn('mhlo.frontend_attributes = {a = "b"}', line)
@@ -325,30 +325,30 @@ class XlaMetadataTest(jtu.JaxTestCase):
   def test_vmap(self):
     dct = {"a": 0.0, "b": jnp.arange(5.0)}
 
-    @jax.jit
+    @openarchx.jit
     def f(dct, x):
       with set_xla_metadata(a="b"):
         return dct["a"] + dct["b"] + x
 
     with set_xla_metadata(a="d"):
-      f_vmap = jax.vmap(f, in_axes=({"a": None, "b": 0}, None))
-      f_jaxpr = jax.make_jaxpr(f_vmap)(dct, 1.0)
+      f_vmap = openarchx.vmap(f, in_axes=({"a": None, "b": 0}, None))
+      f_jaxpr = openarchx.make_jaxpr(f_vmap)(dct, 1.0)
       eqns = f_jaxpr.eqns
       for eq in eqns[1:]:
         self.assertDictEqual(eq.ctx.attributes, {"a": "d"})
-    @jax.jit
+    @openarchx.jit
     def f2(x, y):
       with set_xla_metadata(a="b"):
         return (x + y, y * 2.0)
 
-    f2_vmap = jax.vmap(f2, in_axes=(0, None))
+    f2_vmap = openarchx.vmap(f2, in_axes=(0, None))
     self.assertIn(
         'mhlo.frontend_attributes = {a = "b"}',
-        jax.jit(f2_vmap).lower(jnp.arange(5.0), 1.0).as_text(),
+        openarchx.jit(f2_vmap).lower(jnp.arange(5.0), 1.0).as_text(),
     )
 
   def test_multiple_instructions(self):
-    @jax.jit
+    @openarchx.jit
     def f(x, a):
       y = jnp.matmul(x, x)
       with set_xla_metadata(a="b"):
@@ -362,10 +362,10 @@ class XlaMetadataTest(jtu.JaxTestCase):
         self.assertIn('mhlo.frontend_attributes = {a = "b"}', line)
 
   def test_softmax(self):
-    @jax.jit
+    @openarchx.jit
     def f(x):
       with set_xla_metadata(a="b"):
-        return jax.nn.softmax(x)
+        return openarchx.nn.softmax(x)
     self.assertIn(
         'mhlo.frontend_attributes = {a = "b"}', f.lower(jnp.arange(5.0)).as_text()
     )
@@ -384,7 +384,7 @@ class XlaMetadataTest(jtu.JaxTestCase):
       return set_xla_metadata(fn(x), **metadata)
 
     x_scalar = jnp.array(0.7)
-    text = jax.jit(wrapped_fn).lower(x_scalar).as_text("hlo")
+    text = openarchx.jit(wrapped_fn).lower(x_scalar).as_text("hlo")
     self._assert_metadata_appears_once_per_op(
         text, [expected_tagged_op], metadata)
 
@@ -398,12 +398,12 @@ class XlaMetadataTest(jtu.JaxTestCase):
   def test_value_grad_tagging(self, name, fn, expected_tagged_op):
     metadata = {"test_value_grad_tagging": name}
 
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def wrapped_fn(x):
       return fn(x)
 
     def fwd(*args):
-      primal_out, vjp_fn = jax.vjp(fn, *args)
+      primal_out, vjp_fn = openarchx.vjp(fn, *args)
       return primal_out, vjp_fn
 
     def bwd(vjp_fn, cts_in):
@@ -414,7 +414,7 @@ class XlaMetadataTest(jtu.JaxTestCase):
     wrapped_fn.defvjp(fwd, bwd)
 
     x_scalar = jnp.array(0.7)
-    text = jax.jit(jax.grad(wrapped_fn)).lower(x_scalar).as_text("hlo")
+    text = openarchx.jit(openarchx.grad(wrapped_fn)).lower(x_scalar).as_text("hlo")
     self._assert_metadata_appears_once_per_op(
         text, [expected_tagged_op], metadata)
 
@@ -423,7 +423,7 @@ class XlaMetadataTest(jtu.JaxTestCase):
 
     fn = lambda x, y, z: (x @ y + z, z - x @ y)
 
-    @jax.vmap
+    @openarchx.vmap
     def vmapped_fn(x_item, y_item, z_item):
       return set_xla_metadata(fn(x_item, y_item, z_item), **metadata)
 
@@ -434,22 +434,22 @@ class XlaMetadataTest(jtu.JaxTestCase):
     z_batch = rng.random((batch_size, num_rows, num_rows)).astype(np.float32)
     inputs = (x_batch, y_batch, z_batch)
 
-    text = jax.jit(vmapped_fn).lower(*inputs).as_text("hlo")
+    text = openarchx.jit(vmapped_fn).lower(*inputs).as_text("hlo")
     self._assert_metadata_appears_once_per_op(
         text, ["add", "subtract"], metadata)
 
   def test_sharding_support_value_tagging(self):
     mesh = jtu.create_mesh((1,), "data")
     np_inp = np.arange(8, dtype=np.float32)
-    arr = jax.device_put(np_inp, jax.NamedSharding(mesh, jax.P("data")))
+    arr = openarchx.device_put(np_inp, openarchx.NamedSharding(mesh, openarchx.P("data")))
 
     metadata = {"test_sharding_support_value_tagging": "value"}
 
-    @jax.jit
+    @openarchx.jit
     def wrapped_fn(x):
       return set_xla_metadata(x * 2.0, **metadata)
 
-    text = jax.jit(wrapped_fn).lower(arr).as_text("hlo")
+    text = openarchx.jit(wrapped_fn).lower(arr).as_text("hlo")
     self._assert_metadata_appears_once_per_op(text, ["multiply"], metadata)
 
   def test_scan_support_value_tagging(self):
@@ -462,10 +462,10 @@ class XlaMetadataTest(jtu.JaxTestCase):
       return tagged_result, tagged_result
 
     def scan_fn(init_carry, inputs_arr):
-      return jax.lax.scan(scan_body_val_with_metadata, init_carry, inputs_arr)
+      return openarchx.lax.scan(scan_body_val_with_metadata, init_carry, inputs_arr)
 
     inputs = (jnp.array(0.0), jnp.arange(1, 4, dtype=jnp.float32))
-    text = jax.jit(scan_fn).lower(*inputs).as_text("hlo")
+    text = openarchx.jit(scan_fn).lower(*inputs).as_text("hlo")
     self._assert_metadata_appears_once_per_op(text, ["multiply"], metadata)
 
 

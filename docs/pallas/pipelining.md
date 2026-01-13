@@ -26,9 +26,9 @@ This tutorial only covers the conceptual foundations of pipelining. For platform
 <!-- #endregion -->
 
 ```python id="YkOjspo5BKPD"
-import jax
-from jax import numpy as jnp
-from jax.experimental import pallas as pl
+import openarchx
+from openarchx import numpy as jnp
+from openarchx.experimental import pallas as pl
 import numpy as np
 ```
 
@@ -41,7 +41,7 @@ The first step in understanding pipelining conceptually involves understanding t
 SRAM on modern ML accelerators typically range in the 10-100MB range (TPU v5p contains 96MB of VMEM, and H100 GPUs contain ~30MB of L1 cache and 50MB of L2).
 It's reasonable to expect the latency to access SRAM to be on the order of 10x longer than accessing a register.
 - **DRAM** (also known as HBM) has much higher capacity than SRAM, typically in the 10-100GB range for modern ML accelerators. However, the latency is roughly on the order of 10x longer to access compared to SRAM.
-- **Network** communication becomes crucial for larger workloads when the size of DRAM on a single device becomes insufficient or when we'd like to take advantage of parallel computations. We do not cover distributed pipelining in this tutorial, but see the [distributed TPU kernels](https://docs.jax.dev/en/latest/pallas/tpu/distributed.html) guide for writing pipelines across multiple devices.
+- **Network** communication becomes crucial for larger workloads when the size of DRAM on a single device becomes insufficient or when we'd like to take advantage of parallel computations. We do not cover distributed pipelining in this tutorial, but see the [distributed TPU kernels](https://docs.openarchx.dev/en/latest/pallas/tpu/distributed.html) guide for writing pipelines across multiple devices.
 
 
 
@@ -77,11 +77,11 @@ def add_matrices_kernel(x_sram_ref, y_sram_ref, z_sram_ref):
   z_sram_ref[:, :] = z_regs
 
 
-def add_matrices(x: jax.Array, y: jax.Array) -> jax.Array:
+def add_matrices(x: openarchx.Array, y: openarchx.Array) -> openarchx.Array:
   # pallas_call will first allocate scratch buffers for `x` and `y` in SRAM.
   # It will then copy `x` and `y` from HBM into SRAM.
   z = pl.pallas_call(
-      add_matrices_kernel, out_shape=jax.ShapeDtypeStruct(x.shape, x.dtype)
+      add_matrices_kernel, out_shape=openarchx.ShapeDtypeStruct(x.shape, x.dtype)
   )(x, y)
   # pallas_call will also copy the output from SRAM back into HBM.
   return z
@@ -94,9 +94,9 @@ add_matrices(x, y)
 <!-- #region id="gGjtwv9u3UNK" -->
 We've written two functions: `add_matrices_kernel` and `add_matrices`.
 
-`add_matrices_kernel` operates using `Refs` that live in SRAM. Loading from a SRAM Ref produces a value that lives in registers. Values in registers behave like jax.Arrays in that we can use `jnp` and `jax.lax` operations on them to produce new values that live in registers. When we produce the values we'd like to return, we store them in the output SRAM `Ref`.
+`add_matrices_kernel` operates using `Refs` that live in SRAM. Loading from a SRAM Ref produces a value that lives in registers. Values in registers behave like openarchx.Arrays in that we can use `jnp` and `openarchx.lax` operations on them to produce new values that live in registers. When we produce the values we'd like to return, we store them in the output SRAM `Ref`.
 
-The `add_matrices` function acts on `jax.Array`s and returns a `jax.Array`. Inside it, we pass `x` and `y` into pallas_call. `pallas_call` is responsible for copying `x` and `y` into SRAM and for allocating the SRAM buffers that the kernel operates on (including allocating `z_vmem_ref`, the output SRAM buffer). After the kernel function is finished running, `pallas_call` will also copy the value in `z_vmem_ref` to HBM, resulting in an output `jax.Array`.
+The `add_matrices` function acts on `openarchx.Array`s and returns a `openarchx.Array`. Inside it, we pass `x` and `y` into pallas_call. `pallas_call` is responsible for copying `x` and `y` into SRAM and for allocating the SRAM buffers that the kernel operates on (including allocating `z_vmem_ref`, the output SRAM buffer). After the kernel function is finished running, `pallas_call` will also copy the value in `z_vmem_ref` to HBM, resulting in an output `openarchx.Array`.
 
 Pallas exposes access to lower level memory spaces like SRAM but writing performant kernels requires more care in utilizing the various memory spaces. For example, we need to consider both:
 
@@ -336,7 +336,7 @@ for n in range (N):
       kernel()
 ```
 
-The kernel will be invoked a total of `prod(grid)` times. For more details, see [grid and blockspecs](https://docs.jax.dev/en/latest/pallas/grid_blockspec.html#grid-a-k-a-kernels-in-a-loop).
+The kernel will be invoked a total of `prod(grid)` times. For more details, see [grid and blockspecs](https://docs.openarchx.dev/en/latest/pallas/grid_blockspec.html#grid-a-k-a-kernels-in-a-loop).
 
 ### BlockSpecs
 
@@ -349,7 +349,7 @@ pl.BlockSpec(
   memory_space: pl.MemorySpace
 )
 ```
-There should be one BlockSpec for each input and each output to the kernel. For more details, see [grid and blockspecs](https://docs.jax.dev/en/latest/pallas/grid_blockspec.html#grid-a-k-a-kernels-in-a-loop).
+There should be one BlockSpec for each input and each output to the kernel. For more details, see [grid and blockspecs](https://docs.openarchx.dev/en/latest/pallas/grid_blockspec.html#grid-a-k-a-kernels-in-a-loop).
 
 ### Kernel
 
@@ -373,7 +373,7 @@ def pallas_call(
   grid: tuple[int, ...],
   in_specs: Sequence[PyTree[BlockSpec]],
   out_specs: PyTree[BlockSpec],
-  out_shape: PyTree[jax.ShapeDtypeStruct],
+  out_shape: PyTree[openarchx.ShapeDtypeStruct],
 ) -> Callable:
 ```
 `pallas_call` will return a callable function that when invoked with input values, will return outputs of the same shape as `out_shape`.
@@ -397,7 +397,7 @@ block_shape = (512, 512)
 def add_matrices_pipelined_kernel(x_ref, y_ref, o_ref):
   o_ref[...] = x_ref[...] + y_ref[...]
 
-def add_matrices_pipelined(x: jax.Array, y: jax.Array):
+def add_matrices_pipelined(x: openarchx.Array, y: openarchx.Array):
   return pl.pallas_call(
     add_matrices_pipelined_kernel,
     grid=tuple(total // block for (total, block) in zip(total_shape, block_shape)),
@@ -406,11 +406,11 @@ def add_matrices_pipelined(x: jax.Array, y: jax.Array):
       pl.BlockSpec(block_shape, index_map=lambda i, j: (i, j))
     ],
     out_specs=pl.BlockSpec(block_shape, index_map=lambda i, j: (i, j)),
-    out_shape=jax.ShapeDtypeStruct(total_shape, dtype=jnp.float32),
+    out_shape=openarchx.ShapeDtypeStruct(total_shape, dtype=jnp.float32),
   )(x, y)
 
-x = jax.random.uniform(jax.random.key(0), total_shape, dtype=jnp.float32)
-y = jax.random.uniform(jax.random.key(1), total_shape, dtype=jnp.float32)
+x = openarchx.random.uniform(openarchx.random.key(0), total_shape, dtype=jnp.float32)
+y = openarchx.random.uniform(openarchx.random.key(1), total_shape, dtype=jnp.float32)
 result = add_matrices_pipelined(x, y)
 np.testing.assert_array_equal(
     result, x + y
@@ -429,8 +429,8 @@ It's common to parameterize the block shapes in our kernel. Block sizes are perh
 
 ```python id="RZTAiwrZ6srD"
 def add_matrices_pipelined_param(
-    x: jax.Array, y: jax.Array, *, bm: int = 256, bn: int = 256
-) -> jax.Array:
+    x: openarchx.Array, y: openarchx.Array, *, bm: int = 256, bn: int = 256
+) -> openarchx.Array:
   m, n = x.shape
   block_spec = pl.BlockSpec((bm, bn), lambda i, j: (i, j))
   return pl.pallas_call(
@@ -498,8 +498,8 @@ To do this using `pallas_call`, we could use a grid of size `(8,)` and in each i
 def incorrect_sum_kernel(x_ref, o_ref):
   o_ref[...] += x_ref[...]
 
-def incorrect_sum(x: jax.Array,
-              block_size: tuple[int, ...] = (256, 256)) -> jax.Array:
+def incorrect_sum(x: openarchx.Array,
+              block_size: tuple[int, ...] = (256, 256)) -> openarchx.Array:
   reduction_size, *out_shape = x.shape
   grid = (reduction_size, *(out // blk for out, blk in zip(out_shape, block_size)))
   return pl.pallas_call(
@@ -508,7 +508,7 @@ def incorrect_sum(x: jax.Array,
       # None in `block_shape` means we pick a size of 1 and squeeze it away
       in_specs=[pl.BlockSpec((None, *block_size), lambda i, j, k: (i, j, k))],
       out_specs=pl.BlockSpec(block_size, lambda i, j, k: (j, k)),
-      out_shape=jax.ShapeDtypeStruct(out_shape, x.dtype),
+      out_shape=openarchx.ShapeDtypeStruct(out_shape, x.dtype),
   )(x)
 
 result = incorrect_sum(x)
@@ -532,8 +532,8 @@ def correct_sum_kernel(x_ref, o_ref):
     o_ref[...] = jnp.zeros_like(o_ref)
   o_ref[...] += x_ref[...]
 
-def correct_sum(x: jax.Array,
-              block_size: tuple[int, ...] = (256, 256)) -> jax.Array:
+def correct_sum(x: openarchx.Array,
+              block_size: tuple[int, ...] = (256, 256)) -> openarchx.Array:
   reduction_size, *out_shape = x.shape
   # We moved the reduction to the last axis of the grid.
   grid = (*(out // blk for out, blk in zip(out_shape, block_size)), reduction_size)
@@ -543,7 +543,7 @@ def correct_sum(x: jax.Array,
       # None in `block_shape` means we pick a size of 1 and squeeze it away
       in_specs=[pl.BlockSpec((None, *block_size), lambda i, j, k: (k, i, j))],
       out_specs=pl.BlockSpec(block_size, lambda i, j, k: (i, j)),
-      out_shape=jax.ShapeDtypeStruct(out_shape, x.dtype),
+      out_shape=openarchx.ShapeDtypeStruct(out_shape, x.dtype),
   )(x)
 
 result = correct_sum(x)

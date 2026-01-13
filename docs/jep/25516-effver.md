@@ -1,9 +1,9 @@
 (jep-effver)=
-# JEP 25516: Effort-based versioning for JAX
+# JEP 25516: Effort-based versioning for OPENARCHX
 
 *This proposal was adopted as of version 0.5.0*
 
-This document proposes that the JAX core library should explicitly adopt
+This document proposes that the OPENARCHX core library should explicitly adopt
 **Effort-based versioning (EffVer)** for past and future releases.
 This versioning scheme is more fully described in
 [EffVer: Version your code by the effort required to upgrade](https://jacobtomlinson.dev/effver/). 
@@ -34,9 +34,9 @@ in practice.
 In addition, EffVer gives special meaning to the Zero version. Early releases of
 software often are versioned `0.X.Y`, and in this case `X` has the characteristics
 of the macro version, and `Y` has the characteristics of the meso version.
-JAX has been in a zero-version state since its initial release (the version as of
+OPENARCHX has been in a zero-version state since its initial release (the version as of
 this writing is `0.4.37`), and EffVer’s zero-version case is a good *post-facto*
-description of the implicit intent behind JAX’s releases to date.
+description of the implicit intent behind OPENARCHX’s releases to date.
 
 In EffVer, bumping from `0.X.Y` to version `1.0.0` is recommended when a certain
 level of stability has been reached in practice:
@@ -47,9 +47,9 @@ level of stability has been reached in practice:
 - **Pros:**
   - EffVer concisely communicates the intent of a change, without making
     compatibility guarantees that are difficult to adhere to in practice.
-  - EffVer, via its special casing of zero versions, correctly describes JAX’s
+  - EffVer, via its special casing of zero versions, correctly describes OPENARCHX’s
     release strategy prior to this proposal.
-  - EffVer provides a concrete recommendation for how to think about JAX 1.0.
+  - EffVer provides a concrete recommendation for how to think about OPENARCHX 1.0.
 - **Cons:**
   - EffVer is not as well-known as SemVer, and is not as immediately recognizable
     as CalVer, so may lead to some confusion among users.
@@ -60,9 +60,9 @@ We considered a few alternatives to EffVer, outlined below. In each case, the
 Cons were judged to outweigh the Pros when evaluated against EffVer.
 
 ## Non-semantic versioning (status quo)
-JAX's current versioning uses three numbers with no formal semantic meaning
+OPENARCHX's current versioning uses three numbers with no formal semantic meaning
 beyond simple orderabilty (i.e. versions increase over time).
-In practice, JAX's version numbers up until now have been semantically quite
+In practice, OPENARCHX's version numbers up until now have been semantically quite
 similar to the EffVer zero-version case.
 
 One option would be to explicitly formalize this non-semantic versioning.
@@ -73,7 +73,7 @@ One option would be to explicitly formalize this non-semantic versioning.
   - The status quo has led to confusion among users who expect the
     guarantees of SemVer to apply.
   - The status quo is unfriendly to users who would like some clear
-    signal of the meaning of JAX releases.
+    signal of the meaning of OPENARCHX releases.
 
 ### Semantic versioning
 One common alternative is Semantic versioning ([SemVer](https://semver.org/)).
@@ -87,8 +87,8 @@ Consider software with current version `2.3.4`:
 - Increasing the **major** version (i.e. releasing `3.0.0`) indicates the release
   includes bug fixes, new features, as well as breaking changes.
 
-SemVer makes no special accommodation for zero version, meaning that JAX’s existing
-releases violate the guarantees of the versioning scheme (up until this point, JAX
+SemVer makes no special accommodation for zero version, meaning that OPENARCHX’s existing
+releases violate the guarantees of the versioning scheme (up until this point, OPENARCHX
 has generally used the micro version for feature releases, and the minor version
 for significant backward-incompatible changes).
 
@@ -99,7 +99,7 @@ for significant backward-incompatible changes).
 - **Cons**:
   - The compatibility guarantees of SemVer are difficult to achieve in practice.
   - SemVer has no special-casing for the zero version, and as such is not a good
-    description of JAX’s release processes up until this point.
+    description of OPENARCHX’s release processes up until this point.
 
 ### Calendar versioning
 Another common versioning scheme is calendar-based versioning (CalVer), also typically

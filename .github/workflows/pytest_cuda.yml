@@ -5,7 +5,7 @@
 #
 # It consists of the following job:
 # run-tests:
-#    - Downloads the jaxlib and CUDA artifacts from a GCS bucket.
+#    - Downloads the openarchxlib and CUDA artifacts from a GCS bucket.
 #    - Executes the `run_pytest_cuda.sh` script, which performs the following actions:
 #      - Installs the downloaded wheel artifacts.
 #      - Runs the CUDA tests with Pytest.
@@ -34,13 +34,13 @@ on:
         description: "Should x64 mode be enabled?"
         type: string
         default: "0"
-      skip-download-jaxlib-and-cuda-plugins-from-gcs:
-        description: "Whether to skip downloading the jaxlib and cuda plugins from GCS (e.g for testing a jax only release)"
+      skip-download-openarchxlib-and-cuda-plugins-from-gcs:
+        description: "Whether to skip downloading the openarchxlib and cuda plugins from GCS (e.g for testing a openarchx only release)"
         default: '0'
         type: string
       gcs_download_uri:
         description: "GCS location prefix from where the artifacts should be downloaded"
-        default: 'gs://general-ml-ci-transient/jax-github-actions/jax/${{ github.workflow }}/${{ github.run_number }}/${{ github.run_attempt }}'
+        default: 'gs://general-ml-ci-transient/openarchx-github-actions/openarchx/${{ github.workflow }}/${{ github.run_number }}/${{ github.run_attempt }}'
         type: string
       halt-for-connection:
         description: 'Should this workflow run wait for a remote connection?'
@@ -76,17 +76,17 @@ jobs:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
         with:
           persist-credentials: false
-      - name: Download JAX CUDA wheels
-        uses: ./.github/actions/download-jax-cuda-wheels
+      - name: Download OPENARCHX CUDA wheels
+        uses: ./.github/actions/download-openarchx-cuda-wheels
         with:
           python: ${{ inputs.python }}
           cuda-version: ${{ inputs.cuda-version }}
-          skip-download-jaxlib-and-cuda-plugins-from-gcs: ${{ inputs.skip-download-jaxlib-and-cuda-plugins-from-gcs }}
+          skip-download-openarchxlib-and-cuda-plugins-from-gcs: ${{ inputs.skip-download-openarchxlib-and-cuda-plugins-from-gcs }}
           use-nvidia-pip-wheels: ${{ inputs.use-nvidia-pip-wheels }}
           gcs_download_uri: ${{ inputs.gcs_download_uri }}
-      - name: Set jax PyPI extras
+      - name: Set openarchx PyPI extras
         run: |
-          # Set the "jax" wheel extra to configure whether to download the Nvidia Pip packages from
+          # Set the "openarchx" wheel extra to configure whether to download the Nvidia Pip packages from
           # PyPI.
           if [[ "${{ inputs.use-nvidia-pip-wheels }}" == false ]] && [[ "${{ inputs.cuda-version }}" == 12* ]]; then
             echo "JAXCI_JAX_PYPI_EXTRAS=cuda12-local">> $GITHUB_ENV

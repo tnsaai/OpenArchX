@@ -1,4 +1,4 @@
-# Copyright 2018 The JAX Authors.
+# Copyright 2018 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""A basic MNIST example using Numpy and JAX.
+"""A basic MNIST example using Numpy and OPENARCHX.
 
 The primary aim here is simplicity and minimal dependencies.
 """
@@ -22,9 +22,9 @@ import time
 
 import numpy.random as npr
 
-from jax import jit, grad
-from jax.scipy.special import logsumexp
-import jax.numpy as jnp
+from openarchx import jit, grad
+from openarchx.scipy.special import logsumexp
+import openarchx.numpy as jnp
 from examples import datasets
 
 

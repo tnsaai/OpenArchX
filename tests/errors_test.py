@@ -1,4 +1,4 @@
-# Copyright 2020 The JAX Authors.
+# Copyright 2020 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -21,14 +21,14 @@ import weakref
 from absl.testing import absltest
 from absl.testing import parameterized
 
-import jax
-import jax.numpy as jnp
-from jax import grad, jit, vmap, lax
-from jax._src import config
-from jax._src import core
-from jax._src import source_info_util
-from jax._src import test_util as jtu
-from jax._src import traceback_util
+import openarchx
+import openarchx.numpy as jnp
+from openarchx import grad, jit, vmap, lax
+from openarchx._src import config
+from openarchx._src import core
+from openarchx._src import source_info_util
+from openarchx._src import test_util as jtu
+from openarchx._src import traceback_util
 
 
 config.parse_flags_with_absl()
@@ -279,7 +279,7 @@ class FilteredTracebackTest(jtu.JaxTestCase):
       assert False
       return args
 
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def f(x):
       return err(x)
 
@@ -291,7 +291,7 @@ class FilteredTracebackTest(jtu.JaxTestCase):
     check_filtered_stack_trace(self, AssertionError, lambda: f(1.), [
         ('f', 'return err(x)'),
         ('err', 'assert False')], filter_mode=filter_mode)
-    check_filtered_stack_trace(self, AssertionError, lambda: jax.jvp(f, [1.], [1.]), [
+    check_filtered_stack_trace(self, AssertionError, lambda: openarchx.jvp(f, [1.], [1.]), [
         ('f_jvp', 'x = err(x)'),
         ('err', 'assert False')], filter_mode=filter_mode)
 
@@ -300,7 +300,7 @@ class FilteredTracebackTest(jtu.JaxTestCase):
       assert False
       return args[0]
 
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(x):
       return err(x)
 
@@ -324,13 +324,13 @@ class FilteredTracebackTest(jtu.JaxTestCase):
         ('f', 'return err(x)'),
         ('err', 'assert False')], filter_mode=filter_mode)
 
-    check_filtered_stack_trace(self, AssertionError, lambda: jax.grad(f)(1.), [
+    check_filtered_stack_trace(self, AssertionError, lambda: openarchx.grad(f)(1.), [
         ('fwd_err', 'x = err(x)'),
         ('err', 'assert False')], filter_mode=filter_mode)
 
     f.defvjp(fwd, bwd_err)
 
-    check_filtered_stack_trace(self, AssertionError, lambda: jax.grad(f)(1.), [
+    check_filtered_stack_trace(self, AssertionError, lambda: openarchx.grad(f)(1.), [
         ('bwd_err', 'g = err(g)'),
         ('err', 'assert False')], filter_mode=filter_mode)
 
@@ -342,10 +342,10 @@ class FilteredTracebackTest(jtu.JaxTestCase):
     def f():
       p = (1.,)
       t = (0.,)
-      return jax.jvp(err, p, t)
+      return openarchx.jvp(err, p, t)
 
     check_filtered_stack_trace(self, AssertionError, f, [
-        ('f', 'return jax.jvp(err, p, t)'),
+        ('f', 'return openarchx.jvp(err, p, t)'),
         ('err', 'assert False')], filter_mode=filter_mode)
 
   def test_vjp(self, filter_mode):
@@ -355,14 +355,14 @@ class FilteredTracebackTest(jtu.JaxTestCase):
 
     def f():
       x = 1.
-      return jax.vjp(err, x)[0]
+      return openarchx.vjp(err, x)[0]
 
     check_filtered_stack_trace(self, AssertionError, f, [
-        ('f', 'return jax.vjp(err, x)[0]'),
+        ('f', 'return openarchx.vjp(err, x)[0]'),
         ('err', 'assert False')], filter_mode=filter_mode)
 
   def test_debug_nans(self, filter_mode):
-    @jax.jit
+    @openarchx.jit
     def f(x):
       return 0. / x
 
@@ -370,7 +370,7 @@ class FilteredTracebackTest(jtu.JaxTestCase):
     def g():
       return f(0.)
 
-    with jax.debug_nans(True):
+    with openarchx.debug_nans(True):
       check_filtered_stack_trace(self, ZeroDivisionError, g, [
           ('g', 'return f(0.)'),
           ('f', 'return 0. / x')], filter_mode=filter_mode)
@@ -446,8 +446,8 @@ class UserContextTracebackTest(jtu.JaxTestCase):
   def test_grad_norm(self):
     e = None
     try:
-      with jax.debug_nans(True):
-        jax.grad(jnp.linalg.norm)(jnp.zeros((3, 3), jnp.float32))
+      with openarchx.debug_nans(True):
+        openarchx.grad(jnp.linalg.norm)(jnp.zeros((3, 3), jnp.float32))
     except FloatingPointError as exc:
       e = exc
     self.assertIsNot(e, None)
@@ -462,7 +462,7 @@ class CustomErrorsTest(jtu.JaxTestCase):
   @jtu.sample_product(
       errorclass=[
           errorclass
-          for errorclass in dir(jax.errors)
+          for errorclass in dir(openarchx.errors)
           if errorclass.endswith('Error')
           and errorclass
           not in [
@@ -475,10 +475,10 @@ class CustomErrorsTest(jtu.JaxTestCase):
   def testErrorsURL(self, errorclass):
     class FakeTracer(core.Tracer):
       aval = None
-    ErrorClass = getattr(jax.errors, errorclass)
+    ErrorClass = getattr(openarchx.errors, errorclass)
     err = ErrorClass(FakeTracer(None))
 
-    self.assertIn(f'https://docs.jax.dev/en/latest/errors.html#jax.errors.{errorclass}', str(err))
+    self.assertIn(f'https://docs.openarchx.dev/en/latest/errors.html#openarchx.errors.{errorclass}', str(err))
 
 
 if __name__ == '__main__':

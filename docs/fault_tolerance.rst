@@ -4,23 +4,23 @@
     <script src="_static/fault_tolerance/fault_tolerance.js"></script>
 
 
-Fault Tolerant Distributed JAX
+Fault Tolerant Distributed OPENARCHX
 ==============================
 
-Recall that `multi-controller JAX`_ allows you to run a JAX program distributed
+Recall that `multi-controller OPENARCHX`_ allows you to run a OPENARCHX program distributed
 across multiple machines. By default, if *any* of these machines fail, then
-*every* machine will fail. That is, multi-controller JAX is not
+*every* machine will fail. That is, multi-controller OPENARCHX is not
 **fault-tolerant** by default.
 
 This article has three parts. In the first part, we'll explain the basics of
-how to write fault tolerant multi-controller JAX programs. In the second part,
-we'll show some example fault-tolerant multi-controller JAX programs. In the
-third part, we'll take a look under the covers at how multi-controller JAX
+how to write fault tolerant multi-controller OPENARCHX programs. In the second part,
+we'll show some example fault-tolerant multi-controller OPENARCHX programs. In the
+third part, we'll take a look under the covers at how multi-controller OPENARCHX
 implements fault tolerance.
 
 .. warning::
 
-    JAX's support for fault tolerance is still experimental. It currently only
+    OPENARCHX's support for fault tolerance is still experimental. It currently only
     works fully on GPUs. It has rough edges, is probably buggy, and is subject
     to change. Use at your own risk.
 
@@ -33,10 +33,10 @@ Part 1: Fault Tolerance Basics
 Fault Intolerant By Default
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-By default, multi-controller JAX programs are not fault tolerant. If *any*
+By default, multi-controller OPENARCHX programs are not fault tolerant. If *any*
 process crashes, then *all* other processes will also intentionally crash. To
 make this concrete, consider the following trivial script, ``example.py``, that
-initializes multi-controller JAX by calling ``jax.distributed.initialize`` and
+initializes multi-controller OPENARCHX by calling ``openarchx.distributed.initialize`` and
 then enters an infinite loop.
 
 .. literalinclude:: _static/fault_tolerance/while_loop.py
@@ -48,7 +48,7 @@ then enters an infinite loop.
 
 Run ``example.py`` across four processes on a VM with four GPUs by running
 the following four commands, each in a different terminal. The
-``local_device_ids`` argument to ``jax.distributed.initialize`` ensures each
+``local_device_ids`` argument to ``openarchx.distributed.initialize`` ensures each
 process is assigned only one of the four GPUs. We'll explain the
 ``heartbeat_timeout_seconds`` argument in just a second.
 
@@ -68,19 +68,19 @@ like this:
 .. code-block::
 
    E0926 17:26:32.075402  157988 coordination_service_agent.cc:332] Polled an error from coordination service (this can be an error from this or another task).
-   F0926 17:26:32.075587  157988 client.h:77] Terminating process because the JAX distributed service detected fatal errors. This most likely indicates that another task died; see the other task logs for more details. Disable Python buffering, i.e. `python -u`, to be sure to see all the previous output. absl::Status: UNAVAILABLE: The following tasks are unhealthy (stopped sending heartbeats):
+   F0926 17:26:32.075587  157988 client.h:77] Terminating process because the OPENARCHX distributed service detected fatal errors. This most likely indicates that another task died; see the other task logs for more details. Disable Python buffering, i.e. `python -u`, to be sure to see all the previous output. absl::Status: UNAVAILABLE: The following tasks are unhealthy (stopped sending heartbeats):
    /job:jax_worker/replica:0/task:3
    The tasks have crashed. Check the task logs for an earlier error, or scheduler events (e.g. preemption, eviction) to debug further.
 
    RPC: /tensorflow.CoordinationService/PollForError [type.googleapis.com/tensorflow.CoordinationServiceError='']
 
-When a process in a multi-controller JAX program notices that a peer process
+When a process in a multi-controller OPENARCHX program notices that a peer process
 has crashed, it decides to crash as well. The processes `share fate`_. The
-``heartbeat_timeout_seconds`` argument to ``jax.distributed.initialize``
+``heartbeat_timeout_seconds`` argument to ``openarchx.distributed.initialize``
 determines how long a process waits before concluding a peer process has died.
 The first three processes crash about ten seconds after you kill the fourth
 because we passed ``heartbeat_timeout_seconds=10`` as an argument to
-``jax.distributed.initialize``.
+``openarchx.distributed.initialize``.
 
 Surviving Faults
 ^^^^^^^^^^^^^^^^
@@ -105,7 +105,7 @@ error messages that look something like the following:
 .. code-block::
 
    E0929 17:42:48.594192 1044529 coordination_service_agent.cc:332] Polled an error from coordination service (this can be an error from this or another task).
-   F0929 17:42:48.594200 1044529 client.h:77] Terminating process because the JAX distributed service detected fatal errors. This most likely indicates that another task died; see the other task logs for more details. Disable Python buffering, i.e. `python -u`, to be sure to see all the previous output. absl::Status: UNAVAILABLE: Failed to send RPC to coordination service. Either the leader task was preempted/died/restarted unexpectedly or this task is experiencing network issues. Check earlier logs from 1) this task, 2) the leader (usually slice 0 task 0), and 3) cluster scheduler to debug further.
+   F0929 17:42:48.594200 1044529 client.h:77] Terminating process because the OPENARCHX distributed service detected fatal errors. This most likely indicates that another task died; see the other task logs for more details. Disable Python buffering, i.e. `python -u`, to be sure to see all the previous output. absl::Status: UNAVAILABLE: Failed to send RPC to coordination service. Either the leader task was preempted/died/restarted unexpectedly or this task is experiencing network issues. Check earlier logs from 1) this task, 2) the leader (usually slice 0 task 0), and 3) cluster scheduler to debug further.
    Additional GRPC error information from remote target coordination_service while calling /tensorflow.CoordinationService/PollForError:
    :UNKNOWN:Error received from peer  {grpc_message:"Socket closed", grpc_status:14}
 
@@ -119,9 +119,9 @@ Getting Stuck in Collectives
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 ``example.py`` is now able to survive faults, but the processes do not
-communicate with each other at all. Any realistic multi-controller JAX program
+communicate with each other at all. Any realistic multi-controller OPENARCHX program
 would involve communication between the processes (otherwise, what's the point
-of using multi-controller JAX?). Let's edit ``example.py`` so that the
+of using multi-controller OPENARCHX?). Let's edit ``example.py`` so that the
 processes perform a collective ``jnp.sum`` in every iteration of the loop.
 
 .. literalinclude:: _static/fault_tolerance/collectives.py
@@ -154,7 +154,7 @@ environment variables, highlighted below.
     :lines: 15-
 
 We also need to insert a call to
-``jax.experimental.multihost_utils._live_devices`` to make the script work. You
+``openarchx.experimental.multihost_utils._live_devices`` to make the script work. You
 should normally not do this. You should instead use the ``live_devices`` API
 that we'll introduce momentarily. For now, ``_live_devices`` is a hack to get
 the script working before we explain the proper API.
@@ -166,14 +166,14 @@ something like this:
 
 .. code-block::
 
-    jaxlib._jax.XlaRuntimeError: FAILED_PRECONDITION: Task with incarnation id 3446767950926952685 is not connected
+    openarchxlib._jax.XlaRuntimeError: FAILED_PRECONDITION: Task with incarnation id 3446767950926952685 is not connected
 
 
 Knowing Who's Alive
 ^^^^^^^^^^^^^^^^^^^
 
 After a process dies, the remaining *alive* procesess need to learn who is dead
-and who is alive. For this, we can use the core JAX fault tolerance API:
+and who is alive. For this, we can use the core OPENARCHX fault tolerance API:
 ``live_devices``. ``live_devices`` is a context manager that takes a list of
 devices as an argument and returns the subset of these devices that are alive.
 Below, we edit ``example.py`` to call ``live_devices``.
@@ -185,7 +185,7 @@ Below, we edit ``example.py`` to call ``live_devices``.
     :lines: 15-
 
 In the highlighted code above, we call ``live_devices`` with all devices
-(``jax.devices()``) to get the set ``devices`` of live devices. We then shard
+(``openarchx.devices()``) to get the set ``devices`` of live devices. We then shard
 array ``x`` over these devices and perform a ``jnp.sum``. If a process fails
 while executing the ``jnp.sum``, then ``jnp.sum`` will be cancelled and raise
 an exception on the remaining live devices. Technically, the collective is not
@@ -194,9 +194,9 @@ will fail.
 
 .. note::
 
-    ``jax.devices()`` always returns the set of *all* devices, even if some of
+    ``openarchx.devices()`` always returns the set of *all* devices, even if some of
     these devices are on failed processes. Use
-    ``jax.experimental.multihost_utils.live_devices`` to learn which of these
+    ``openarchx.experimental.multihost_utils.live_devices`` to learn which of these
     devices are live.
 
 Again run the script and fail the fourth process. Notice that the remaining
@@ -218,7 +218,7 @@ subtleties to iron out. Next, we explain the **barrier** semantics and
 Barrier Semantics
 ^^^^^^^^^^^^^^^^^
 
-Recall that every process in a `multi-controller JAX`_ program should run in
+Recall that every process in a `multi-controller OPENARCHX`_ program should run in
 lockstep. The processes should execute the same instructions in the same order.
 Failing to do so will *almost certainly* lead to deadlocks, crashes, or
 anomalous behavior.
@@ -267,9 +267,9 @@ Unfortunately, it's not.
 When a process fails during the execution of a collective operation (like
 ``jnp.sum``), the remaining processes may cancel the operation and raise an
 exception or they may complete the operation successfully. Collective
-operations in JAX do not have any inherent atomicity properties.
+operations in OPENARCHX do not have any inherent atomicity properties.
 
-If collective operations are not atomic, however, then multi-controller JAX
+If collective operations are not atomic, however, then multi-controller OPENARCHX
 processes might diverge. For example, if a process fails during a training step
 of a machine learning model, some processes might detect the failure and roll
 the model back to a checkpoint while other processes might think the step
@@ -286,7 +286,7 @@ processes to execute A while others execute B.
 .. code-block:: python
 
     try:
-      with live_devices(jax.live_devices()) as devices:
+      with live_devices(openarchx.live_devices()) as devices:
         ...
     except Exception as e:
       ... # Branch A
@@ -301,8 +301,8 @@ processes to execute A while others execute B.
     process raises an exception because it runs out of memory, this exception
     will not be propagated to the other processes.
 
-Recall that JAX uses `asynchronous dispatch`_. Operations like ``jnp.sum`` do
-not block until the operation is complete. Instead, they return ``jax.Arrays``
+Recall that OPENARCHX uses `asynchronous dispatch`_. Operations like ``jnp.sum`` do
+not block until the operation is complete. Instead, they return ``openarchx.Arrays``
 that act as futures. This asynchrony can interact with ``live_devices`` in
 unexpected ways. For example, consider the following code that performs a
 ``jnp.sum``, assigns the result to ``y``, and then prints ``y``:
@@ -312,7 +312,7 @@ unexpected ways. For example, consider the following code that performs a
     x = ...
     y = ...
     try:
-      with live_devices(jax.live_devices()) as devices:
+      with live_devices(openarchx.live_devices()) as devices:
         y = jnp.sum(x)
     except Exception as e:
       ... # Branch A
@@ -328,9 +328,9 @@ Thus, some processes might successfully complete the ``jnp.sum`` and print the
 value of ``y`` while other processes fail to complete the ``jnp.sum`` and raise
 an exception when trying to print ``y``.
 
-To avoid this, use ``jax.block_until_ready`` to ensure that computations are
+To avoid this, use ``openarchx.block_until_ready`` to ensure that computations are
 performed within the ``with live_devices`` block. The code snippet below, which
-now calls ``jax.block_until_ready`` when assigning to ``y``, guarantees that
+now calls ``openarchx.block_until_ready`` when assigning to ``y``, guarantees that
 every process will successfully execute the ``jnp.sum`` or every process will
 raise an exception.
 
@@ -339,8 +339,8 @@ raise an exception.
     x = ...
     y = ...
     try:
-      with live_devices(jax.live_devices()) as devices:
-        y = jax.block_until_ready(jnp.sum(x))
+      with live_devices(openarchx.live_devices()) as devices:
+        y = openarchx.block_until_ready(jnp.sum(x))
     except Exception as e:
       ... # Branch A
     else:
@@ -353,7 +353,7 @@ Part 2: Examples
 ----------------
 
 ``live_devices`` is not a panacea; it is a tool. It does not magically make
-multi-controller JAX programs fault tolerant. Rather, it allows you to
+multi-controller OPENARCHX programs fault tolerant. Rather, it allows you to
 implement fault tolerance yourself in the way that is best for your
 application.
 
@@ -390,7 +390,7 @@ Next, we define a ``replicated`` function that returns an array replicated
 across a set of devices. Note that ``replicated`` doesn't actually move any
 data. It assumes the argument ``x`` already has equal value across all
 processes. It simply returns a new view of that data, in a process-spanning
-`jax.Array` with a replicated sharding.
+`openarchx.Array` with a replicated sharding.
 
 .. literalinclude:: _static/fault_tolerance/data_parallelism.py
     :language: python
@@ -407,7 +407,7 @@ processes.
     :lineno-start: 38
 
 Now, we're ready to start writing our training loop. We begin by initializing
-multi-controller JAX by calling ``jax.distributed.initialize``.
+multi-controller OPENARCHX by calling ``openarchx.distributed.initialize``.
 
 .. literalinclude:: _static/fault_tolerance/data_parallelism.py
     :language: python
@@ -433,13 +433,13 @@ Finally, we enter the main training loop.
   are currently alive.
 - We then ensure that the model weights are replicated across these devices and
   ensure that the training data is sharded across these devices. Note that this
-  doesn't actually move any data between the devices; it simply creates JAX
+  doesn't actually move any data between the devices; it simply creates OPENARCHX
   arrays with the appropriate replication and sharding metadata.
 - We call ``loss_and_grad`` to compute the gradient of the weights with respect
   to the current batch of data and then compute the new weights. Notice that we
   assign the new weights to ``new_weights`` rather than assigning to
   ``weights`` in case the training step fails. We also call
-  ``jax.block_until_ready`` to ensure that every process has computed the new
+  ``openarchx.block_until_ready`` to ensure that every process has computed the new
   weights when we exit the ``live_devices`` block.
 - If no processes failed during the execution of the training step, then the
   ``else`` branch is taken. The step is incremented, and ``weights`` is
@@ -513,23 +513,23 @@ Here is the full example:
 Part 3: Implementation Details
 ------------------------------
 
-We now take a deep dive into the architecture of multi-controller JAX and the
+We now take a deep dive into the architecture of multi-controller OPENARCHX and the
 semantics and implementation of ``live_devices``. If you're only interested in
-writing fault-tolerant multi-controller JAX programs, the first two parts of
+writing fault-tolerant multi-controller OPENARCHX programs, the first two parts of
 this article suffice.
 
 The Coordination Service
 ^^^^^^^^^^^^^^^^^^^^^^^^
 
-When you launch a multi-controller JAX program, the first process (i.e. process
+When you launch a multi-controller OPENARCHX program, the first process (i.e. process
 0) runs a standalone RPC server called the **coordination service**. Moreover,
 all processes (including process 0) create an RPC client to the coordination
 service. Concretely, the ``coordinator_address`` argument of
-:func:`jax.distributed.initialize` is the address of the coordination service.
+:func:`openarchx.distributed.initialize` is the address of the coordination service.
 This argument lets process 0 know on what address to run the server, and it
 lets all processes know which address to connect to.
 
-The coordination service implements the multi-controller JAX **control plane**.
+The coordination service implements the multi-controller OPENARCHX **control plane**.
 For example, it can perform a distributed barrier across all processes, and it
 implements a key-value store that processes can use to exchange small amounts
 of metadata. Note, however, that the **data plane** (e.g., all collective
@@ -543,7 +543,7 @@ service hasn't received a heartbeat from a process for a while, it assumes the
 process has failed.
 
 This is shown in the interactive visualization below. The coordination service
-is shown at the top and three multi-controller JAX processes are shown at the
+is shown at the top and three multi-controller OPENARCHX processes are shown at the
 bottom. Note how the processes periodically send heartbeats to the controller,
 and the controller keeps track of the health of each process based on when it
 last received a heartbeat. Try failing process 2 by clicking the "Fail" button.
@@ -563,7 +563,7 @@ eventually considers the process dead.
 
 By default, when the coordination service detects that a process has failed, it
 sends a message to all other processes requesting that they self-terminate. In
-other words, all processes in a multi-controller JAX program `share fate`_.
+other words, all processes in a multi-controller OPENARCHX program `share fate`_.
 Again fail process 2 in the visualization below by clicking the "Fail" button
 and observe how the coordination service notifies the other processes to fail.
 
@@ -578,7 +578,7 @@ and observe how the coordination service notifies the other processes to fail.
       });
     </script>
 
-This fate sharing means that multi-controller JAX programs are not at all
+This fate sharing means that multi-controller OPENARCHX programs are not at all
 fault-tolerant. They are fault-*intolerant*. To enable fault-tolerance, we
 need to do two things:
 
@@ -598,21 +598,21 @@ API and slowly improve it until we arrive at the ``live_devices`` API.
 Live Processes
 ^^^^^^^^^^^^^^
 
-Let's try to design a new hypothetical JAX API: ``jax.live_processes``. As the
-name suggests, we want ``jax.live_processes()`` to return the set of all
+Let's try to design a new hypothetical OPENARCHX API: ``openarchx.live_processes``. As the
+name suggests, we want ``openarchx.live_processes()`` to return the set of all
 currently alive processes.  Here is a naive but (as we'll see momentarily)
-incorrect implementation. When a process calls ``jax.live_processes()``, it
+incorrect implementation. When a process calls ``openarchx.live_processes()``, it
 sends an RPC request to the coordination service. Remember that the
 coordination service already uses heartbeats to keep track of which processes
-are dead and which are alive, so when it receives a ``jax.live_processes``
+are dead and which are alive, so when it receives a ``openarchx.live_processes``
 request, it responds with the set of processes it thinks are alive.
 
 This is illustrated below. Below each process is a "Call live_processes"
 button. You can click this button to make the process call
-``jax.live_processes``. Note how the coordination service replies to a
+``openarchx.live_processes``. Note how the coordination service replies to a
 ``live_processess`` request with the set of alive processes. Fail process 2 by
 clicking the "Fail" button and see how it affects later calls to
-``jax.live_processes``.
+``openarchx.live_processes``.
 
 .. raw:: html
 
@@ -626,15 +626,15 @@ clicking the "Fail" button and see how it affects later calls to
     </script>
 
 This naive implementation is simple but incorrect. It is crucial that all
-processes in a multi-controller JAX job execute the same instructions in the
+processes in a multi-controller OPENARCHX job execute the same instructions in the
 same order. If the processes start to diverge, by executing different code
-paths in the JAX program, the job will behave erratically. Most likely, it will
+paths in the OPENARCHX program, the job will behave erratically. Most likely, it will
 crash or hang or produce garbage values, and most certainly it will be very
 hard to reason about.
 
-Our naive implementation of ``jax.live_processes`` can very easily lead to
-divergence. For example, consider a multi-controller JAX job with three
-processes. If process 0 and 1 both call ``jax.live_processes`` around the same
+Our naive implementation of ``openarchx.live_processes`` can very easily lead to
+divergence. For example, consider a multi-controller OPENARCHX job with three
+processes. If process 0 and 1 both call ``openarchx.live_processes`` around the same
 time that process 2 fails, the coordination service might report to process 0
 that all processes are alive but report to process 1 that only processes 0 and
 1 are alive. Try to produce this scenario in the visualization below:
@@ -652,16 +652,16 @@ that all processes are alive but report to process 1 that only processes 0 and
 
 If processes disagree on which processes are alive, they will almost certainly
 diverge. Thankfully, we can avoid this divergence by augmenting
-``jax.live_processes`` with barrier semantics.
+``openarchx.live_processes`` with barrier semantics.
 
 Barrier Semantics
 ^^^^^^^^^^^^^^^^^
 
-Let's change the implementation of ``jax.live_processes`` so that when the
-coordination service receives a ``jax.live_processes()`` request, it does not
+Let's change the implementation of ``openarchx.live_processes`` so that when the
+coordination service receives a ``openarchx.live_processes()`` request, it does not
 reply right away. Instead, the coordination service only replies once *every*
-live process has called ``jax.live_processes()``. Once every alive process has
-entered the ``jax.live_processess()`` barrier, the coordination service returns
+live process has called ``openarchx.live_processes()``. Once every alive process has
+entered the ``openarchx.live_processess()`` barrier, the coordination service returns
 the set of live processes. Crucially, the coordination service returns the
 *same* set of live processes to all processes, which prevents the processes
 from diverging.
@@ -688,12 +688,12 @@ Formal Semantics
 
 Distributed systems are notoriously complex. Machines can fail at arbitrary
 times, and network messages can be dropped, delayed, and reordered. In this
-section, we introduce a formal semantics of the ``jax.live_processes`` API to
+section, we introduce a formal semantics of the ``openarchx.live_processes`` API to
 help tame this complexity. Thinking rigorously about the semantics of
-``jax.live_processes`` will help us understand the behavior of the API even in
+``openarchx.live_processes`` will help us understand the behavior of the API even in
 pathological executions.
 
-We'll base the formal semantics of ``jax.live_processes`` on
+We'll base the formal semantics of ``openarchx.live_processes`` on
 `linearizability`_: a popular formalism used to define the semantics of many
 distributed APIs. Concretely, we model our distributed system as a number of
 processes. Each process serially performs a number of events. There are four
@@ -704,14 +704,14 @@ types of events:
    that is has started.
 2. A process can **fail** (💀). Unlike starting, the coordination service may
    not immediately be aware that a process has failed.
-3. A process can **send** a ``jax.live_processes`` request to the coordination
+3. A process can **send** a ``openarchx.live_processes`` request to the coordination
    service.
-4. A process can **receive** a reply to a ``jax.live_processes`` request from
+4. A process can **receive** a reply to a ``openarchx.live_processes`` request from
    the coordination service.
 
 Below is a diagram of an execution of three processes: 0, 1, and 2. Time
 progresses from left to right. First, all three processes start. This is shown
-with the baby emojis. Then all three processes send ``jax.live_processes``
+with the baby emojis. Then all three processes send ``openarchx.live_processes``
 requests to the coordination service. This is shown as the start of the thick
 colored regions. Later, all three processes receive a reply from the
 coordination service with ``0,1,2`` as the set of live devices.
@@ -747,12 +747,12 @@ coordination service with ``0,1,2`` as the set of live devices.
       </svg>
     </div>
 
-In this simple execution, it is clear that ``jax.live_processes`` is behaving
+In this simple execution, it is clear that ``openarchx.live_processes`` is behaving
 correctly. We can formalize this intuition with the following formal semantics.
 
 .. attention::
 
-   An execution is valid if whenever ``jax.live_processes`` returns a set ``P``
+   An execution is valid if whenever ``openarchx.live_processes`` returns a set ``P``
    of live processes, there exists an instantaneous moment in time at which
    every process in ``P`` was in the ``live_processes`` barrier and every other
    process was dead. An implementation of ``live_processes`` is correct if
@@ -844,7 +844,7 @@ below.
       </svg>
     </div>
 
-In the next example, processes 0 and 1 start, call ``jax.live_devices``, and
+In the next example, processes 0 and 1 start, call ``openarchx.live_devices``, and
 receive ``0,1`` as a reply. Process 2 is dead throughout the execution.
 
 .. raw:: html
@@ -912,8 +912,8 @@ dead.
       </svg>
     </div>
 
-In the following execution, process 0 calls ``jax.live_processes`` and receives
-a reply of ``0``. Process 1 calls ``jax.live_processes``, but dies before
+In the following execution, process 0 calls ``openarchx.live_processes`` and receives
+a reply of ``0``. Process 1 calls ``openarchx.live_processes``, but dies before
 receiving a reply.
 
 .. raw:: html
@@ -942,10 +942,10 @@ receiving a reply.
 
 Is this a valid execution? Yes. There exists a moment in time at which process
 0 is in the barrier and process 1 is dead, as shown below. Even though process
-1 called ``jax.live_processes``, it is not guaranteed that process 1 will be
+1 called ``openarchx.live_processes``, it is not guaranteed that process 1 will be
 included in the coordination service's response.
 
-For example, process 1's ``jax.live_processes`` request may have been dropped
+For example, process 1's ``openarchx.live_processes`` request may have been dropped
 by the network and never received by the coordination service. So from the
 coordination service's perspective, process 1 is thoroughly dead and never even
 entered the ``live_processes`` barrier.
@@ -1005,7 +1005,7 @@ reply ``0,1`` from the coordination service?
     </div>
 
 Again, this is a valid execution, as witnessed below. Intuitively, the
-coordination service could have received ``jax.live_processes`` requests from
+coordination service could have received ``openarchx.live_processes`` requests from
 both processes 0 and 1 and sent the reply ``0,1`` to both. While this reply was
 in the network, process 1 failed. Thus, even though process 1 is dead when
 process 0 receives a reply, the execution is still valid.
@@ -1037,13 +1037,13 @@ process 0 receives a reply, the execution is still valid.
       </svg>
     </div>
 
-This point bears repeating. If ``jax.live_processes`` returns a set ``P`` of
+This point bears repeating. If ``openarchx.live_processes`` returns a set ``P`` of
 processes, it does not mean that all processes in ``P`` are *currently* alive
 and all other processes are *currently* dead. It only means that *there existed
 a point in time* when this was true.
 
-In the following execution, process 1 calls ``jax.live_processes`` and fails.
-Later, process 0 starts, calls ``jax.live_processes``, and receives ``0,1`` as
+In the following execution, process 1 calls ``openarchx.live_processes`` and fails.
+Later, process 0 starts, calls ``openarchx.live_processes``, and receives ``0,1`` as
 a reply.
 
 .. raw:: html
@@ -1362,22 +1362,22 @@ The following execution, on the other hand, is invalid.
 Atomicity
 ^^^^^^^^^
 
-Equipped with ``jax.live_processes``, let's try to write some fault-tolerant
-multi-controller JAX code.
+Equipped with ``openarchx.live_processes``, let's try to write some fault-tolerant
+multi-controller OPENARCHX code.
 
 .. code-block:: python
 
    step = 0
    while True:
        # Get the devices on all live processes.
-       procs = jax.live_processes()
-       devices = [d for d in jax.devices() if d.process_index in procs]
+       procs = openarchx.live_processes()
+       devices = [d for d in openarchx.devices() if d.process_index in procs]
 
        # Shard array x over these devices.
-       mesh = jax.make_mesh((len(devices),), ("i",), devices=devices)
-       spec = jax.sharding.PartitionSpec("i")
-       sharding = jax.sharding.NamedSharding(mesh, spec)
-       x = jax.make_array_from_process_local_data(sharding, np.ones(1))
+       mesh = openarchx.make_mesh((len(devices),), ("i",), devices=devices)
+       spec = openarchx.sharding.PartitionSpec("i")
+       sharding = openarchx.sharding.NamedSharding(mesh, spec)
+       x = openarchx.make_array_from_process_local_data(sharding, np.ones(1))
 
        # Try to perform a jnp.sum.
        try:
@@ -1391,7 +1391,7 @@ multi-controller JAX code.
 
 The code repeatedly
 
-- calls ``jax.live_processes`` to learn which processes are alive,
+- calls ``openarchx.live_processes`` to learn which processes are alive,
 - computes the set of devices on the healthy processes,
 - shards an array across these healthy devices,
 - performs a ``jnp.sum`` (i.e. AllReduce) on the array, and
@@ -1414,7 +1414,7 @@ This means that the processes executing the code example above might diverge.
 Some might increment ``step``, and some might not. In the trivial code example
 above, this divergence is benign, but in a real program, the divergence would
 likely lead to a crash, a deadlock, or garbage outputs. For example, if a
-multi-controller JAX program is training a model with data parallelism and
+multi-controller OPENARCHX program is training a model with data parallelism and
 starts to diverge, some processes might roll back their model weights to a
 previous checkpoint while others continue training, leading to a
 "franken-model" where nobody agrees on what the model weights are supposed to
@@ -1436,13 +1436,13 @@ failed to execute properly. Here's a sketch of what that might look like:
 .. code-block:: python
 
         # Get the set of live processes before the code block.
-        procs_before = jax.live_processes()
+        procs_before = openarchx.live_processes()
 
         # Execute the code block.
         ...
 
         # Get the set of live processes after the code block
-        procs_after = jax.live_processes()
+        procs_after = openarchx.live_processes()
         if procs_before == procs_after:
             # The code block executed successfully on all processes in
             # procs_before.
@@ -1474,8 +1474,8 @@ issues we need to address before it is fully correct. For example,
   ``live_processes``, and it can be used to generate the set of live processes
   that should be used the next time the atomic code block is executed.
 
-All these details are handled and abstracted away by the ``jax.live_devices``
-API introduced in :ref:`part1`. ``jax.live_devices`` is a context manager that
+All these details are handled and abstracted away by the ``openarchx.live_devices``
+API introduced in :ref:`part1`. ``openarchx.live_devices`` is a context manager that
 guarantees the atomic execution of a block of code. In the code snippet below,
 ``devices`` is a list of the devices on all live processes. The code block
 ``A`` will execute atomically across these processes. That is, either every
@@ -1498,7 +1498,7 @@ Cancelling Collectives
 As mentioned in :ref:`canceling_collectives`, if a process participating in a
 collective fails, then the other participating processes get stuck forever. We
 need to explicitly cancel these collectives to allow the alive participants to
-make progress. While the ``live_devices`` API is supported on all JAX backends
+make progress. While the ``live_devices`` API is supported on all OPENARCHX backends
 (i.e. CPU, GPU, TPU), cancelling collectives is only supported by the GPU
 backend. Here, we briefly explain some of the implementation details behind
 collective cancelling.
@@ -1507,18 +1507,18 @@ The GPU backend implements collectives using `NCCL`_, NVIDIA's collective
 communication library. When a set of processes wants to perform a collective,
 they form a **NCCL communicator**. Processes can then repeatedly perform
 collectives using this communicator. Creating a communicator is expensive---it
-requires network communication---so the JAX backend caches communicators keyed
+requires network communication---so the OPENARCHX backend caches communicators keyed
 by the set of participating processes and their incarnation ids.
 
-Internally, a JAX client polls the coordination service for the current status
+Internally, a OPENARCHX client polls the coordination service for the current status
 of every process. If a client ever detects that a process is dead or has
 restarted with a new incarnation id, then the client aborts all communicators
 with the failed incarnation id in its cache key.
 
-.. _asynchronous dispatch: https://docs.jax.dev/en/latest/async_dispatch.html
+.. _asynchronous dispatch: https://docs.openarchx.dev/en/latest/async_dispatch.html
 .. _linearizability: https://cs.brown.edu/~mph/HerlihyW90/p463-herlihy.pdf
 .. _many things in distributed systems: https://en.wikipedia.org/wiki/Fallacies_of_distributed_computing
-.. _multi-controller JAX: https://docs.jax.dev/en/latest/multi_process.html
+.. _multi-controller OPENARCHX: https://docs.openarchx.dev/en/latest/multi_process.html
 .. _NCCL: https://developer.nvidia.com/nccl
-.. _reference: https://docs.jax.dev/en/latest/config_options.html#jax_enable_recoverability
+.. _reference: https://docs.openarchx.dev/en/latest/config_options.html#jax_enable_recoverability
 .. _share fate: https://en.wikipedia.org/wiki/Fate-sharing

@@ -1,4 +1,4 @@
-# Copyright 2024 The JAX Authors.
+# Copyright 2024 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -21,16 +21,16 @@ from absl.testing import parameterized
 from functools import partial
 import itertools as it
 import numpy as np
-import jax
-from jax._src import core
-from jax._src import config
-from jax._src import test_util as jtu
-from jax._src.util import safe_map, safe_zip
-from jax._src.interpreters import mlir
-from jax.sharding import NamedSharding, PartitionSpec as P, AxisType
-import jax.numpy as jnp
+import openarchx
+from openarchx._src import core
+from openarchx._src import config
+from openarchx._src import test_util as jtu
+from openarchx._src.util import safe_map, safe_zip
+from openarchx._src.interpreters import mlir
+from openarchx.sharding import NamedSharding, PartitionSpec as P, AxisType
+import openarchx.numpy as jnp
 
-from jax._src.state.types import (RefEffect)
+from openarchx._src.state.types import (RefEffect)
 
 config.parse_flags_with_absl()
 
@@ -50,7 +50,7 @@ class MutableArrayTest(jtu.JaxTestCase):
       x_mut[1] += 5
 
     if jit:
-      f = jax.jit(f)
+      f = openarchx.jit(f)
 
     x_mut = core.new_ref(jnp.zeros(3))
     f(x_mut)
@@ -58,11 +58,11 @@ class MutableArrayTest(jtu.JaxTestCase):
     self.assertAllClose(x_mut[...], jnp.array([2., 6., 1.]),
                         check_dtypes=False)
 
-    jaxpr = jax.make_jaxpr(f)(x_mut)
+    jaxpr = openarchx.make_jaxpr(f)(x_mut)
     self.assertTrue(any(isinstance(e, RefEffect) for e in jaxpr.effects))
 
   def test_basic_aot(self):
-    @jax.jit
+    @openarchx.jit
     def f(x_mut):
       x_mut[...] += 1.
       x_mut[0] += 1
@@ -76,7 +76,7 @@ class MutableArrayTest(jtu.JaxTestCase):
   def test_basic_aot_closure(self):
     x_mut = core.new_ref(jnp.zeros(3))
 
-    @jax.jit
+    @openarchx.jit
     def f():
       x_mut[...] += 1.
       x_mut[0] += 1
@@ -90,9 +90,9 @@ class MutableArrayTest(jtu.JaxTestCase):
 
   def test_basic_sharded_aot(self):
     mesh = jtu.create_mesh((2,), ('x',))
-    arr = jax.device_put(np.arange(8.), NamedSharding(mesh, P('x')))
+    arr = openarchx.device_put(np.arange(8.), NamedSharding(mesh, P('x')))
 
-    @jax.jit
+    @openarchx.jit
     def f(x_mut):
       x_mut[...] += 1.
       x_mut[0] += 1
@@ -107,15 +107,15 @@ class MutableArrayTest(jtu.JaxTestCase):
 
   def test_sharded_aot_mutable_sds(self):
     mesh = jtu.create_mesh((2,), ('x',))
-    arr = jax.device_put(np.arange(8.), NamedSharding(mesh, P('x')))
+    arr = openarchx.device_put(np.arange(8.), NamedSharding(mesh, P('x')))
 
-    @jax.jit
+    @openarchx.jit
     def f(x_mut):
       x_mut[...] += 1.
       x_mut[0] += 1
       x_mut[1] += 5
 
-    sds_mut = jax.ShapeDtypeStruct(arr.shape, arr.dtype, sharding=arr.sharding,
+    sds_mut = openarchx.ShapeDtypeStruct(arr.shape, arr.dtype, sharding=arr.sharding,
                                    is_ref=True)
     compiled = f.lower(sds_mut).compile()
 
@@ -135,7 +135,7 @@ class MutableArrayTest(jtu.JaxTestCase):
       return x_mut[...] + y + z_mut[...] + w, y + w
 
     if jit:
-      f = jax.jit(f)
+      f = openarchx.jit(f)
 
     x_mut = core.new_ref(jnp.zeros((1, 3)))
     y = jnp.ones((2, 3))
@@ -158,21 +158,21 @@ class MutableArrayTest(jtu.JaxTestCase):
       x_mut[1] += 5
 
     if jit:
-      f = jax.jit(f)
+      f = openarchx.jit(f)
 
     f()
 
     self.assertAllClose(x_mut[...], jnp.array([2., 6., 1.]),
                         check_dtypes=False)
 
-    jaxpr = jax.make_jaxpr(f)()
+    jaxpr = openarchx.make_jaxpr(f)()
     self.assertTrue(any(isinstance(e, RefEffect) for e in jaxpr.effects))
 
   @parameterized.parameters([True, False])
   def test_closed_over_nested(self, jit):
     x_mut = core.new_ref(jnp.zeros(3))
 
-    @jax.jit
+    @openarchx.jit
     def f(y_mut, z):
       x_mut[...] += 1.
       x_mut[0] += 1
@@ -182,7 +182,7 @@ class MutableArrayTest(jtu.JaxTestCase):
       return z + 9
 
     if jit:
-      f = jax.jit(f)
+      f = openarchx.jit(f)
 
     y_mut = core.new_ref(np.zeros(3))
 
@@ -202,7 +202,7 @@ class MutableArrayTest(jtu.JaxTestCase):
       return jnp.int32(len(x_mut))
 
     if jit:
-      f = jax.jit(f)
+      f = openarchx.jit(f)
 
     self.assertEqual(f(), 3)
 
@@ -216,7 +216,7 @@ class MutableArrayTest(jtu.JaxTestCase):
       return x_mut[...]
 
     if jit:
-      f = jax.jit(f)
+      f = openarchx.jit(f)
 
     out = f()
     self.assertAllClose(out, jnp.array([2., 0., 1.]), check_dtypes=False)
@@ -227,9 +227,9 @@ class MutableArrayTest(jtu.JaxTestCase):
       x_mut = core.new_ref(x)
       x_mut[...] += 2
       return ((), x_mut[...])
-    doit = lambda: jax.lax.scan(body_fun, (), np.arange(5))
+    doit = lambda: openarchx.lax.scan(body_fun, (), np.arange(5))
     if jit:
-      doit = jax.jit(doit)
+      doit = openarchx.jit(doit)
     _, xs = doit()
     self.assertAllClose(xs, (np.arange(5) + 2), check_dtypes=False)
 
@@ -240,9 +240,9 @@ class MutableArrayTest(jtu.JaxTestCase):
       x_mut[...] += 2
       return ((), x_mut[...])
 
-    doit = lambda: jax.lax.scan(body_fun, (), np.arange(5))
+    doit = lambda: openarchx.lax.scan(body_fun, (), np.arange(5))
     if jit:
-      doit = jax.jit(doit)
+      doit = openarchx.jit(doit)
     _, xs = doit()
     self.assertAllClose(x_mut[...], 10)
     self.assertAllClose(xs, np.arange(5) * 2 + 2, check_dtypes=False)
@@ -255,15 +255,15 @@ class MutableArrayTest(jtu.JaxTestCase):
       return ((), x[...])
 
     x_mut = core.new_ref(np.arange(5))
-    doit = lambda: jax.lax.scan(body_fun, (), (np.arange(5), x_mut))
+    doit = lambda: openarchx.lax.scan(body_fun, (), (np.arange(5), x_mut))
     if jit:
-      doit = jax.jit(doit)
+      doit = openarchx.jit(doit)
     _, xs = doit()
     self.assertAllClose(xs, (np.arange(5) * 2), check_dtypes=False)
 
   def test_double_jit_mutable_array(self):
-    @jax.jit
-    @jax.jit
+    @openarchx.jit
+    @openarchx.jit
     def f():
       x_ref = core.new_ref(jnp.zeros(8))
       return x_ref[...]
@@ -280,49 +280,49 @@ class MutableArrayTest(jtu.JaxTestCase):
       return y
 
     if jit:
-      f = jax.jit(f)
+      f = openarchx.jit(f)
 
-    ans = jax.grad(f)(1.)
+    ans = openarchx.grad(f)(1.)
     expected = 2.0
     self.assertAllClose(ans, expected, check_dtypes=False)
 
   def test_defensive_copy(self):
     x = jnp.arange(3.)
-    _ = jax.jit(lambda x_ref: x_ref[...])(core.new_ref(x))
+    _ = openarchx.jit(lambda x_ref: x_ref[...])(core.new_ref(x))
     x + 1  # don't crash
 
   def test_sharding_persists(self):
     mesh = jtu.create_mesh((1,), ('i',))
-    x = jax.device_put(jnp.arange(2), NamedSharding(mesh, P('i')))
+    x = openarchx.device_put(jnp.arange(2), NamedSharding(mesh, P('i')))
     s = x.sharding
     a = core.new_ref(x)
     self.assertEqual(s, a.sharding)
     self.assertEqual(s, a[...].sharding)
-    f = jax.jit(lambda: a[...])
+    f = openarchx.jit(lambda: a[...])
     y = f()
     self.assertEqual(s, a.sharding)
     self.assertEqual(s, y.sharding)
 
   def test_explicit_sharding_after_indexing(self):
-    # https://github.com/jax-ml/jax/issues/26936
+    # https://github.com/openarchx-ml/openarchx/issues/26936
     mesh = jtu.create_mesh((1, 1), ('x', 'y'),
                            axis_types=(AxisType.Explicit,) * 2)
     sharding = NamedSharding(mesh, P('x', 'y'))
 
-    @jax.jit
+    @openarchx.jit
     def f(x_ref):
       self.assertEqual(core.typeof(x_ref).sharding.spec,
                        core.typeof(x_ref[...]).sharding.spec)
       y = x_ref[...] + 1
       return y
 
-    with jax.set_mesh(mesh):
+    with openarchx.set_mesh(mesh):
       x = jnp.zeros((4, 4), jnp.int32, device=sharding)
       x_ref = core.new_ref(x)
       y = f(x_ref)
 
   def test_vmap_basic(self):
-    @jax.vmap
+    @openarchx.vmap
     def f(x):
       x_ref = core.new_ref(x)
       x_ref[...] =  x_ref[...] * x_ref[...]
@@ -338,7 +338,7 @@ class MutableArrayTest(jtu.JaxTestCase):
 
     xs_ref = core.new_ref(jnp.array([0, 0, 0]))
     vals = jnp.arange(3)
-    jax.vmap(f)(xs_ref, vals)
+    openarchx.vmap(f)(xs_ref, vals)
     self.assertAllClose(xs_ref[...], 2 * vals, check_dtypes=False)
 
   def test_vmap_closed_over_read_only(self):
@@ -349,11 +349,11 @@ class MutableArrayTest(jtu.JaxTestCase):
       x_ref[...] += y_ref[...]
 
     xs_ref = core.new_ref(jnp.array([0, 0, 0]))
-    jax.vmap(f)(xs_ref)
+    openarchx.vmap(f)(xs_ref)
     self.assertAllClose(xs_ref[...], jnp.array([2, 2, 2]), check_dtypes=False)
 
   def test_implicit_bitcast_regression(self):
-    # https://github.com/jax-ml/jax/issues/27683
+    # https://github.com/openarchx-ml/openarchx/issues/27683
     v = core.new_ref(jnp.array([0, 0, 0]))
     with self.assertRaises(ValueError):
       v[...] += 1.0
@@ -363,9 +363,9 @@ class MutableArrayTest(jtu.JaxTestCase):
     v[...] += 1.0  # don't crash
 
   def test_rng_key(self):
-    key = core.new_ref(jax.random.key(0))
+    key = core.new_ref(openarchx.random.key(0))
     # test read/write
-    key[...] = jax.random.fold_in(key[...], 1) # don't crash
+    key[...] = openarchx.random.fold_in(key[...], 1) # don't crash
 
   def test_scan_grad_doesnt_hoist_mutable_stuff(self):
     x_ref = core.new_ref(0)
@@ -374,10 +374,10 @@ class MutableArrayTest(jtu.JaxTestCase):
       def body(c, _):
         x_ref[...] += 1
         return c, ()
-      x, () = jax.lax.scan(body, x, (), length=3)
+      x, () = openarchx.lax.scan(body, x, (), length=3)
       return x
 
-    jax.grad(f)(1.0)
+    openarchx.grad(f)(1.0)
     self.assertAllClose(x_ref[...], 3, check_dtypes=False)
 
   def test_scan_grad_doesnt_hoist_mutable_stuff2(self):
@@ -389,16 +389,16 @@ class MutableArrayTest(jtu.JaxTestCase):
       def body(c, _):
         x_ref[...] += const.sum()
         return c + const2, ()
-      x, () = jax.lax.scan(body, x, (), length=4)
+      x, () = openarchx.lax.scan(body, x, (), length=4)
       return x
 
-    jax.grad(f)(1.0)
+    openarchx.grad(f)(1.0)
     self.assertAllClose(x_ref[...], 12, check_dtypes=False)
 
   @parameterized.parameters([False, True])
   def test_custom_vjp_grad_stats_plumbing(self, jit):
 
-   @jax.custom_vjp
+   @openarchx.custom_vjp
    def gradient_history_calculator(x, ref):
      del ref
      return x
@@ -436,10 +436,10 @@ class MutableArrayTest(jtu.JaxTestCase):
      return dot_op.forward(x, y).sum()
 
    if jit:
-     loss = jax.jit(loss)
+     loss = openarchx.jit(loss)
 
    for i in range(3):
-     jax.grad(loss, (0,1))(x_top, y_top)
+     openarchx.grad(loss, (0,1))(x_top, y_top)
      self.assertAllClose(dot_op.amax_history[:], jnp.zeros((5,)).at[:i+1].set(1.0), check_dtypes=False)
 
   @parameterized.parameters([False, True])
@@ -452,9 +452,9 @@ class MutableArrayTest(jtu.JaxTestCase):
       return x
 
     if jit:
-      primal = jax.jit(primal)
+      primal = openarchx.jit(primal)
 
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def stash_grads(grads_ref, x):
       return x
     def stash_grads_fwd(grads_ref, x):
@@ -465,7 +465,7 @@ class MutableArrayTest(jtu.JaxTestCase):
     stash_grads.defvjp(stash_grads_fwd, stash_grads_bwd)
 
     grads_ref = core.new_ref(jnp.float32(0.))
-    jax.grad(primal, 1)(grads_ref, jnp.float32(1.0))
+    openarchx.grad(primal, 1)(grads_ref, jnp.float32(1.0))
     self.assertAllClose(grads_ref[...], jnp.cos(jnp.sin(1.)), check_dtypes=False)
 
   @parameterized.parameters(it.product([False, True], repeat=2))
@@ -477,14 +477,14 @@ class MutableArrayTest(jtu.JaxTestCase):
         x = jnp.sin(x)
         return x, ()
       if remat:
-        body = jax.remat(body)
-      x, () = jax.lax.scan(body, x, None, length=1)
+        body = openarchx.remat(body)
+      x, () = openarchx.lax.scan(body, x, None, length=1)
       return x
 
     if jit:
-      primal = jax.jit(primal)
+      primal = openarchx.jit(primal)
 
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def stash_grads(grads_ref, x):
       return x
     def stash_grads_fwd(grads_ref, x):
@@ -495,7 +495,7 @@ class MutableArrayTest(jtu.JaxTestCase):
     stash_grads.defvjp(stash_grads_fwd, stash_grads_bwd)
 
     grads_ref = core.new_ref(jnp.float32(0.))
-    jax.grad(primal, argnums=1)(grads_ref, jnp.float32(1.0))
+    openarchx.grad(primal, argnums=1)(grads_ref, jnp.float32(1.0))
     self.assertAllClose(grads_ref[...], jnp.cos(jnp.sin(1.)), check_dtypes=False)
 
   @parameterized.product(jit=[False, True], has_aux=[False, True])
@@ -509,9 +509,9 @@ class MutableArrayTest(jtu.JaxTestCase):
       return (x, x0) if has_aux else x
 
     if jit:
-      primal = jax.jit(primal)
+      primal = openarchx.jit(primal)
 
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def stash_grads(grads_ref, x):
       return x
     def stash_grads_fwd(grads_ref, x):
@@ -523,7 +523,7 @@ class MutableArrayTest(jtu.JaxTestCase):
 
     grads_ref = core.new_ref(jnp.float32(0.))
     x = jnp.float32(1.)
-    _, f_vjp, *maybe_aux = jax.vjp(
+    _, f_vjp, *maybe_aux = openarchx.vjp(
         lambda x: primal(grads_ref, x), x, has_aux=has_aux)
     _ = f_vjp(jnp.float32(1.))
     self.assertAllClose(grads_ref[...], jnp.cos(jnp.sin(1.)), check_dtypes=False)
@@ -538,10 +538,10 @@ class MutableArrayTest(jtu.JaxTestCase):
         x = stash_grads(stash_ref, x)
         x = jnp.sin(x)
         return x, ()
-      x, () = jax.lax.scan(body, x, None, length=1)
+      x, () = openarchx.lax.scan(body, x, None, length=1)
       return x
 
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def stash_grads(stash_ref, x):
       return x
     def stash_grads_fwd(stash_ref, x):
@@ -552,7 +552,7 @@ class MutableArrayTest(jtu.JaxTestCase):
     stash_grads.defvjp(stash_grads_fwd, stash_grads_bwd)
 
     stash_ref = core.new_ref(jnp.float32(0.))
-    _, f_vjp = jax.vjp(lambda x: primal(stash_ref, x), jnp.float32(1.))
+    _, f_vjp = openarchx.vjp(lambda x: primal(stash_ref, x), jnp.float32(1.))
     grads_val, = f_vjp(jnp.float32(1.))
     self.assertAllClose(stash_ref[...], jnp.cos(jnp.sin(1.)), check_dtypes=False)
     self.assertAllClose(grads_val, jnp.cos(jnp.sin(1.)) * jnp.cos(1.),
@@ -560,7 +560,7 @@ class MutableArrayTest(jtu.JaxTestCase):
 
     stash_ref = core.new_ref(jnp.float32(0.))
     grads_ref = core.new_ref(jnp.float32(0.))
-    _, f_vjp = jax.vjp(lambda x: primal(stash_ref, x), jnp.float32(1.))
+    _, f_vjp = openarchx.vjp(lambda x: primal(stash_ref, x), jnp.float32(1.))
     _ = f_vjp.with_refs(grads_ref)(jnp.float32(1.))
     self.assertAllClose(stash_ref[...], jnp.cos(jnp.sin(1.)), check_dtypes=False)
     self.assertAllClose(grads_ref[...], jnp.cos(jnp.sin(1.)) * jnp.cos(1.),
@@ -574,22 +574,22 @@ class MutableArrayTest(jtu.JaxTestCase):
       def g():
         x_ref[...] = x_ref[...] + x_ref[...]
       if inner_jit:
-        g = jax.jit(g)
+        g = openarchx.jit(g)
       g()
 
       return x_ref[...]
 
     if outer_jit:
-      f = jax.jit(f)
+      f = openarchx.jit(f)
 
-    self.assertAllClose(jax.grad(f)(3.), 2., check_dtypes=False)
+    self.assertAllClose(openarchx.grad(f)(3.), 2., check_dtypes=False)
 
   @parameterized.parameters([False, True])
   def test_grad_jit(self, jit):
     def f(x):
       x_ref = core.new_ref(x)
 
-      @jax.jit
+      @openarchx.jit
       def g():
         x_ref[...] = jnp.sin(x_ref[...]) + jnp.sin(x_ref[...])
       g()
@@ -597,9 +597,9 @@ class MutableArrayTest(jtu.JaxTestCase):
       return core.freeze(x_ref)
 
     if jit:
-      f = jax.jit(f)
+      f = openarchx.jit(f)
 
-    ans = jax.grad(f)(2.)
+    ans = openarchx.grad(f)(2.)
     expected = 2. * jnp.cos(2.)
     self.assertAllClose(ans, expected, check_dtypes=False)
 
@@ -611,14 +611,14 @@ class MutableArrayTest(jtu.JaxTestCase):
       def g(_, __):
         x_ref[...] = jnp.sin(x_ref[...]) + jnp.sin(x_ref[...])
         return None, None
-      jax.lax.scan(g, None, None, length=1)
+      openarchx.lax.scan(g, None, None, length=1)
 
       return core.freeze(x_ref)
 
     if jit:
-      f = jax.jit(f)
+      f = openarchx.jit(f)
 
-    ans = jax.grad(f)(2.)
+    ans = openarchx.grad(f)(2.)
     expected = 2. * jnp.cos(2.)
     self.assertAllClose(ans, expected, check_dtypes=False)
 
@@ -628,11 +628,11 @@ class MutableArrayTest(jtu.JaxTestCase):
 
       def g(c, x_ref):
         return c + x_ref[...], None
-      out, _ = jax.lax.scan(g, 0., xs_ref)
+      out, _ = openarchx.lax.scan(g, 0., xs_ref)
 
       return out
 
-    ans = jax.grad(f)(jnp.arange(3.))
+    ans = openarchx.grad(f)(jnp.arange(3.))
     expected = jnp.ones(3)
     self.assertAllClose(ans, expected, check_dtypes=False)
 
@@ -644,12 +644,12 @@ class MutableArrayTest(jtu.JaxTestCase):
       return x_ref[...]
 
     if jit:
-      f = jax.jit(f)
+      f = openarchx.jit(f)
 
     jtu.check_grads(f, (1.5,), 2, ['fwd', 'rev'])
 
   def test_grad_jit_readonly_1(self):
-    @jax.jit
+    @openarchx.jit
     def f(x):
       x_ref = core.new_ref(x)
 
@@ -664,7 +664,7 @@ class MutableArrayTest(jtu.JaxTestCase):
     def f(x):
       x_ref = core.new_ref(x)
 
-      @jax.jit
+      @openarchx.jit
       def inner():
         return jnp.sin(x_ref[...])
 
@@ -694,7 +694,7 @@ class MutableArrayTest(jtu.JaxTestCase):
     def f(mut_const_vals, pure_consts, args):
       consts = pure_consts[:], map(core.new_ref, mut_const_vals)
 
-      @jax.jit
+      @openarchx.jit
       def inner(args):
         tot = 0.
         for is_mut in mutable_bools:
@@ -745,82 +745,82 @@ class MutableArrayTest(jtu.JaxTestCase):
         y = sum(map(jnp.sin, x)) * 1.0
         return new_c, y
 
-      return jax.lax.scan(body, init_carry, xs, length=num_iters)
+      return openarchx.lax.scan(body, init_carry, xs, length=num_iters)
 
     jtu.check_grads(f, (mut_const_vals, pure_consts, init_carry, xs),
                     2, ['fwd', 'rev'], rtol=1.5e-2)
 
   @parameterized.parameters([False, True])
   def test_remat_basic_internal(self, jit):
-    @jax.remat
+    @openarchx.remat
     def f(y, x):
-      x_ref = jax.new_ref(x)
+      x_ref = openarchx.new_ref(x)
       out = y * x_ref[...]
       x_ref[...] += 1
       return out
 
     if jit:
-      f = jax.jit(f)
+      f = openarchx.jit(f)
 
-    g = jax.grad(f)(2., 1.)
+    g = openarchx.grad(f)(2., 1.)
     self.assertAllClose(g, 1.)
 
   @parameterized.parameters([False, True])
   def test_remat_basic_arg(self, jit):
-    @jax.remat
+    @openarchx.remat
     def f(y, x_ref):
       out = y * y
       x_ref[...] += out
       return out
 
     if jit:
-      f = jax.jit(f)
+      f = openarchx.jit(f)
 
     x_ref = core.new_ref(1., kind='anselm_ref')
-    g = jax.grad(f)(2., x_ref)
+    g = openarchx.grad(f)(2., x_ref)
     self.assertAllClose(x_ref[...], 5.)
     self.assertAllClose(g, 4.)
 
   @parameterized.parameters([False, True])
   def test_remat_basic_closed_over(self, jit):
-    @jax.remat
+    @openarchx.remat
     def f(y):
       out = y * x_ref[...]
       x_ref[...] += 1
       return out
 
     if jit:
-      f = jax.jit(f)
+      f = openarchx.jit(f)
 
     x_ref = core.new_ref(1., kind='anselm_ref')
-    g = jax.grad(f)(2.)
+    g = openarchx.grad(f)(2.)
     self.assertAllClose(x_ref[...], 2.)
     self.assertAllClose(g, 1.)
 
   def test_remat_basic_closed_over_nested(self):
-    @jax.remat
-    @partial(jax.remat, policy=lambda *_, **__: False)
-    @jax.remat
+    @openarchx.remat
+    @partial(openarchx.remat, policy=lambda *_, **__: False)
+    @openarchx.remat
     def f(y):
-      jax.debug.callback(lambda _: lst.append('hi'), y)
+      openarchx.debug.callback(lambda _: lst.append('hi'), y)
       out = y * x_ref[...]
       x_ref[...] += 1
       return jnp.sin(out)
 
     lst = []
     x_ref = core.new_ref(1., kind='anselm_ref')
-    g = jax.grad(f)(2.)
+    g = openarchx.grad(f)(2.)
     self.assertAllClose(x_ref[...], 2.)
     self.assertAllClose(g, jnp.cos(2.))
     self.assertLen(lst, 4)
 
   def test_remat_grad_stats_plumbing_basic(self):
-    @jax.remat
+    @openarchx.remat
     def f(x_ref, y):
       stash_grads(x_ref, y)
       return y
 
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def stash_grads(grads_ref, x):
       return x
     def stash_grads_fwd(grads_ref, x):
@@ -831,7 +831,7 @@ class MutableArrayTest(jtu.JaxTestCase):
     stash_grads.defvjp(stash_grads_fwd, stash_grads_bwd)
 
     x_ref = core.new_ref(0)
-    jax.grad(f, 1)(x_ref, 3.14)
+    openarchx.grad(f, 1)(x_ref, 3.14)
 
   @jtu.run_on_devices("cpu")  # tolerances, lol
   def test_vjp3_ref_grads_for_val_primals(self):
@@ -841,14 +841,14 @@ class MutableArrayTest(jtu.JaxTestCase):
 
     def mubatch_loss(Ws, xs):
       # Inner loop: scan over layers
-      act, _ = jax.lax.scan(lambda xs, W: (jnp.dot(xs, W), None), xs, Ws)
+      act, _ = openarchx.lax.scan(lambda xs, W: (jnp.dot(xs, W), None), xs, Ws)
       return jnp.mean(act)
 
     def process_batch(Ws, xs_batch):
-      grad_acc = jax.new_ref(jnp.zeros_like(Ws))               # CHANGED
+      grad_acc = openarchx.new_ref(jnp.zeros_like(Ws))               # CHANGED
 
       def process_mubatch(_, xs):
-        loss, f_vjp = jax.vjp(lambda Ws: mubatch_loss(Ws, xs), Ws)  # CHANGED
+        loss, f_vjp = openarchx.vjp(lambda Ws: mubatch_loss(Ws, xs), Ws)  # CHANGED
         f_vjp.with_refs(grad_acc)(jnp.ones_like(loss))           # CHANGED
         return (), loss
 
@@ -856,8 +856,8 @@ class MutableArrayTest(jtu.JaxTestCase):
       xs_mubatches = xs_batch.reshape(NUM_MUBATCHES, MUBATCH_SIZE, *xs_batch.shape[1:])
 
       # Outer loop: scan over microbatches
-      (), _losses = jax.lax.scan(process_mubatch, (), xs_mubatches)
-      return jax.ref.freeze(grad_acc)
+      (), _losses = openarchx.lax.scan(process_mubatch, (), xs_mubatches)
+      return openarchx.ref.freeze(grad_acc)
 
     Ws = jnp.ones((NUM_LAYERS, 4, 4))
     xs_batch = jnp.ones((NUM_MUBATCHES * MUBATCH_SIZE, 4))
@@ -866,9 +866,9 @@ class MutableArrayTest(jtu.JaxTestCase):
 
   @parameterized.parameters([False, True])
   def test_custom_vjp_internal_ref(self, jit):
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(x):
-      x_ref = jax.new_ref(jnp.zeros_like(x))
+      x_ref = openarchx.new_ref(jnp.zeros_like(x))
       x_ref[...] = x
       return x_ref[...]
     def f_fwd(x):
@@ -878,18 +878,18 @@ class MutableArrayTest(jtu.JaxTestCase):
     f.defvjp(f_fwd, f_bwd)
 
     if jit:
-      f = jax.jit(f)
+      f = openarchx.jit(f)
 
-    x = jax.jit(f)(3.)  # no ad, doesn't crash
+    x = openarchx.jit(f)(3.)  # no ad, doesn't crash
     self.assertAllClose(x, 3., check_dtypes=False)
 
-    g = jax.grad(f)(3.)
+    g = openarchx.grad(f)(3.)
     self.assertAllClose(g, 1., check_dtypes=False)
 
   def test_custom_vjp_ad_after_discharge_error(self):
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(x):
-      x_ref = jax.new_ref(jnp.zeros_like(x))
+      x_ref = openarchx.new_ref(jnp.zeros_like(x))
       x_ref[...] = x
       return x_ref[...]
     def f_fwd(x):
@@ -898,16 +898,16 @@ class MutableArrayTest(jtu.JaxTestCase):
       return g,
 
     f.defvjp(f_fwd, f_bwd)
-    from jax._src import core
-    from jax._src.state.discharge import discharge_state
-    jaxpr = jax.make_jaxpr(f)(3.)
+    from openarchx._src import core
+    from openarchx._src.state.discharge import discharge_state
+    jaxpr = openarchx.make_jaxpr(f)(3.)
     jaxpr_, consts_ = discharge_state(jaxpr.jaxpr, jaxpr.consts)
     with self.assertRaises(Exception):
-      jax.grad(lambda x: core.eval_jaxpr(jaxpr_, consts_, x)[0])(3.)
+      openarchx.grad(lambda x: core.eval_jaxpr(jaxpr_, consts_, x)[0])(3.)
 
   @parameterized.parameters([False, True])
   def test_custom_vjp_differentiated_ref(self, jit):
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(x_ref):
       return x_ref[...]
     def f_fwd(x_ref):
@@ -917,88 +917,88 @@ class MutableArrayTest(jtu.JaxTestCase):
     f.defvjp(f_fwd, f_bwd)
 
     if jit:
-      f = jax.jit(f)
+      f = openarchx.jit(f)
 
-    y = f(jax.new_ref(3.14))
+    y = f(openarchx.new_ref(3.14))
     self.assertAllClose(y, 3.14, check_dtypes=False)
 
     # this exercises the fallback path, not a fancy transpose
-    _, f_vjp = jax.vjp(lambda x: f(jax.new_ref(x)), 3.14)
+    _, f_vjp = openarchx.vjp(lambda x: f(openarchx.new_ref(x)), 3.14)
     g, = f_vjp(1.)
     self.assertAllClose(g, 1., check_dtypes=False)
 
   def test_get_transpose_uninstantiated_grad_ref(self):
-    # from https://github.com/jax-ml/jax/pull/31412#discussion_r2308151559
-    f = lambda x: jax.new_ref(x)[0]
-    jax.grad(f)(jnp.array([3.]))  # don't crash
+    # from https://github.com/openarchx-ml/openarchx/pull/31412#discussion_r2308151559
+    f = lambda x: openarchx.new_ref(x)[0]
+    openarchx.grad(f)(jnp.array([3.]))  # don't crash
 
   def test_vmap_create_ref_from_unbatched_value(self):
-    @jax.jit
+    @openarchx.jit
     def internally_pure(x):
-      ref = jax.new_ref(1.)
+      ref = openarchx.new_ref(1.)
       ref[...] += x
       return ref[...]
 
-    ans = jax.vmap(internally_pure)(jnp.arange(4.))
+    ans = openarchx.vmap(internally_pure)(jnp.arange(4.))
     self.assertAllClose(ans, jnp.array([1., 2., 3., 4.]))
 
   def test_isinstance(self):
-    ref = jax.new_ref(1.)
-    self.assertIsInstance(ref, jax.Ref)
+    ref = openarchx.new_ref(1.)
+    self.assertIsInstance(ref, openarchx.Ref)
 
-    @jax.jit
+    @openarchx.jit
     def f(x_ref):
-      self.assertIsInstance(x_ref, jax.Ref)
+      self.assertIsInstance(x_ref, openarchx.Ref)
     f(ref)
 
-    self.assertNotIsInstance(ref, jax.Array)
+    self.assertNotIsInstance(ref, openarchx.Array)
 
     arr = jnp.ones(3)
-    self.assertNotIsInstance(arr, jax.Ref)
+    self.assertNotIsInstance(arr, openarchx.Ref)
 
   def test_scan_vjp3_reverse(self):
-    # https://github.com/jax-ml/jax/issues/32411
+    # https://github.com/openarchx-ml/openarchx/issues/32411
     def f(xs):
       ys = jnp.arange(5.)
 
       def body(_, xy):
         x, y = xy
         return (), x * y
-      (), z = jax.lax.scan(body, (), (xs, ys))
+      (), z = openarchx.lax.scan(body, (), (xs, ys))
       return z.sum()
 
-    grad_accum = jax.new_ref(jnp.zeros(5))
-    _, f_vjp = jax.vjp(f, jnp.ones(5))
+    grad_accum = openarchx.new_ref(jnp.zeros(5))
+    _, f_vjp = openarchx.vjp(f, jnp.ones(5))
     _, = f_vjp.with_refs(grad_accum)(1.)
     self.assertAllClose(grad_accum[...], jnp.arange(5.))
 
   def test_vmap_with_vjp3(self):
-    # https://github.com/jax-ml/jax/issues/32479
+    # https://github.com/openarchx-ml/openarchx/issues/32479
     def grad_via_ref(f):
       def wrapper(*args):
-        grad_accum = jax.tree.map(lambda x: jax.new_ref(jnp.zeros_like(x)), args)
-        out, f_vjp = jax.vjp(f, *args)
+        grad_accum = openarchx.tree.map(lambda x: openarchx.new_ref(jnp.zeros_like(x)), args)
+        out, f_vjp = openarchx.vjp(f, *args)
         f_vjp.with_refs(*grad_accum)(jnp.ones_like(out))
-        return jax.tree.map(lambda x: jax.freeze(x), grad_accum)
+        return openarchx.tree.map(lambda x: openarchx.freeze(x), grad_accum)
       return wrapper
 
     def issue_vmap1():
       def f(x):
         return x + 1
       x = jnp.ones((4,))
-      # g = grad_via_ref(jax.vmap(f))  # good
-      g = jax.vmap(grad_via_ref(f))    # bad
+      # g = grad_via_ref(openarchx.vmap(f))  # good
+      g = openarchx.vmap(grad_via_ref(f))    # bad
       g(x)  # crash
 
     def issue_vmap1_minimized():
       def f(x):
         x.addupdate(1.0)  # bad (assumes non-empty list of indexers)
-      jax.vmap(f)(jax.new_ref(jnp.zeros((4,))))  # crash
+      openarchx.vmap(f)(openarchx.new_ref(jnp.zeros((4,))))  # crash
 
     def issue_vmap2():
       def f(x):
         x[...] = 1.0  # bad (mismatched shapes)
-      jax.vmap(f)(jax.new_ref(jnp.zeros((4,))))  # crash
+      openarchx.vmap(f)(openarchx.new_ref(jnp.zeros((4,))))  # crash
 
     # don't crash
     issue_vmap1()
@@ -1006,18 +1006,18 @@ class MutableArrayTest(jtu.JaxTestCase):
     issue_vmap2()
 
   def test_slicing_with_vjp3(self):
-    @jax.jit
+    @openarchx.jit
     def f(x, i):
       return x[i] ** 2
 
     x = jnp.arange(10.)
 
-    grad_accum = jax.new_ref(jnp.zeros(10))
+    grad_accum = openarchx.new_ref(jnp.zeros(10))
     not_needed = object()
 
-    @jax.make_jaxpr
+    @openarchx.make_jaxpr
     def run():
-      _, f_vjp = jax.vjp(f, x, 5)
+      _, f_vjp = openarchx.vjp(f, x, 5)
       f_vjp = f_vjp.with_refs(grad_accum, not_needed)
       f_vjp(1.)
 
@@ -1027,7 +1027,7 @@ class MutableArrayTest(jtu.JaxTestCase):
 
   @absltest.skip("Not yet implemented")
   def test_none_index(self):
-    ref = jax.new_ref(jnp.array([1, 2, 3]))
+    ref = openarchx.new_ref(jnp.array([1, 2, 3]))
     y = ref[None]
     self.assertEqual(y.shape, (1, 3))
 
@@ -1039,23 +1039,23 @@ class MutableArrayTest(jtu.JaxTestCase):
       return aval
 
     def lowering(x):
-      x_ref = jax.new_ref(x)
+      x_ref = openarchx.new_ref(x)
       x_ref[...] += 1
       x_ref[...] += -1
-      return jax.freeze(x_ref)
+      return openarchx.freeze(x_ref)
 
     mlir.register_lowering(bjp_p, mlir.lower_fun(lowering, multiple_results=False))
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       return bjp_p.bind(x)
 
     f(3.)  # don't crash
 
   def test_remat_while_loop_residuals(self):
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def ra2a(x):
-      return jax.freeze(jax.new_ref(x))
+      return openarchx.freeze(openarchx.new_ref(x))
 
     def ra2a_fwd(x):
       o = ra2a(x)
@@ -1066,8 +1066,8 @@ class MutableArrayTest(jtu.JaxTestCase):
 
     ra2a.defvjp(ra2a_fwd, ra2a_bwd)
 
-    @jax.jit
-    @jax.remat
+    @openarchx.jit
+    @openarchx.remat
     def f(x):
 
       def g(x):
@@ -1075,10 +1075,10 @@ class MutableArrayTest(jtu.JaxTestCase):
           i, x = carry
           x = ra2a(x)
           return i + 1, x
-        return jax.lax.while_loop(lambda x: x[0] < 5, body, (0, x))[1]
+        return openarchx.lax.while_loop(lambda x: x[0] < 5, body, (0, x))[1]
       return g(x)
 
-    jax.linearize(f, 5.)  # don't crash
+    openarchx.linearize(f, 5.)  # don't crash
 
 
 @jtu.with_config(jax_mutable_array_checks=True)
@@ -1088,21 +1088,21 @@ class MutableArrayErrorsTest(jtu.JaxTestCase):
         ValueError,
         r"traced for jit returned a mutable array reference.*\n\n"
         r".*was created on line"):
-      jax.jit(core.new_ref)(jnp.arange(3))
+      openarchx.jit(core.new_ref)(jnp.arange(3))
 
   def test_return_from_jit_arg(self):
     with self.assertRaisesRegex(
         ValueError,
         r"traced for jit returned a mutable array reference.*\n\n"
         r".*was passed in as the argument x_ref"):
-      jax.jit(lambda x_ref: x_ref)(core.new_ref(jnp.arange(3)))
+      openarchx.jit(lambda x_ref: x_ref)(core.new_ref(jnp.arange(3)))
 
   @unittest.skip("regressed")  # TODO(mattjj): fix
   def test_return_from_jit_pytree(self):
     with self.assertRaisesRegex(
         ValueError,
         r"tree path result\['hi'\]"):
-      jax.jit(lambda x_ref: {'hi': x_ref})(core.new_ref(jnp.arange(3)))
+      openarchx.jit(lambda x_ref: {'hi': x_ref})(core.new_ref(jnp.arange(3)))
 
   @unittest.skip("regressed")  # TODO(mattjj): fix
   def test_return_from_jit_closure(self):
@@ -1110,65 +1110,65 @@ class MutableArrayErrorsTest(jtu.JaxTestCase):
         ValueError,
         r"tree path result\['hi'\]"):
       x_ref = core.new_ref(jnp.arange(3))
-      jax.jit(lambda: {'hi': x_ref})()
+      openarchx.jit(lambda: {'hi': x_ref})()
 
   def test_argument_aliases_jit(self):
     x_ref = core.new_ref(0.)
     with self.assertRaisesRegex(
         ValueError, "appeared at both x_ref and y_ref"):
-      jax.jit(lambda x_ref, y_ref: x_ref[...] + y_ref[...])(x_ref, x_ref)
+      openarchx.jit(lambda x_ref, y_ref: x_ref[...] + y_ref[...])(x_ref, x_ref)
 
   def test_closure_and_argument_aliases_jit(self):
     x_ref = core.new_ref(0.)
     with self.assertRaisesRegex(
         ValueError, "closed over and passed as the argument y_ref"):
-      jax.jit(lambda y_ref: x_ref[...] + y_ref[...])(x_ref)
+      openarchx.jit(lambda y_ref: x_ref[...] + y_ref[...])(x_ref)
 
   def test_return_from_scan(self):
     with self.assertRaisesRegex(
         ValueError, "traced for scan returned a mutable array reference of type"):
-      jax.lax.scan(lambda c, x: (core.new_ref(c), x), 0, jnp.arange(3))
+      openarchx.lax.scan(lambda c, x: (core.new_ref(c), x), 0, jnp.arange(3))
 
   def test_argument_aliases_scan(self):
     x_ref = core.new_ref(0.)
     with self.assertRaisesRegex(
         ValueError, r"appeared at both c\[0\] and c\[1\]"):
-      jax.lax.scan(lambda c, _: (None, None), (x_ref, x_ref), None, length=1)
+      openarchx.lax.scan(lambda c, _: (None, None), (x_ref, x_ref), None, length=1)
 
   def test_closure_and_argument_aliases_scan(self):
     x_ref = core.new_ref(0.)
     with self.assertRaisesRegex(
         ValueError, r"closed over and passed as the argument y_ref"):
-      jax.lax.scan(lambda y_ref, _: (x_ref[...] + y_ref[...], None), x_ref,
+      openarchx.lax.scan(lambda y_ref, _: (x_ref[...] + y_ref[...], None), x_ref,
                    None, length=1)
 
   def test_return_from_cond(self):
     with self.assertRaisesRegex(
         ValueError, "traced for cond returned a mutable array reference of type"):
-      jax.lax.cond(True, lambda: core.new_ref(1.0), lambda: core.new_ref(2.0))
+      openarchx.lax.cond(True, lambda: core.new_ref(1.0), lambda: core.new_ref(2.0))
 
   def test_argument_aliases_cond(self):
     x_ref = core.new_ref(0.)
     with self.assertRaisesRegex( ValueError, r"for cond.*at both x1 and x2"):
-      jax.lax.cond(True, lambda x1, x2: ..., lambda x1, x2: ..., x_ref, x_ref)
+      openarchx.lax.cond(True, lambda x1, x2: ..., lambda x1, x2: ..., x_ref, x_ref)
 
   def test_closure_and_argument_aliases_cond(self):
     x_ref = core.new_ref(0.)
     with self.assertRaisesRegex(
         ValueError, r"closed over and passed as the argument y_ref"):
-      jax.lax.cond(True,
+      openarchx.lax.cond(True,
                    lambda y_ref: x_ref[...] + y_ref[...],
                    lambda y_ref: x_ref[...] + y_ref[...],
                    x_ref)
 
   @parameterized.parameters([False, True])
   def test_return_from_custom_vjp_primal(self, jit):
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(ref):
       return ref
     f.defvjp(lambda ref: ..., lambda *_: ...)
     if jit:
-      f = jax.jit(f)
+      f = openarchx.jit(f)
     x_ref = core.new_ref(0.)
     with self.assertRaisesRegex(
         ValueError, "custom_vjp primal function"):
@@ -1176,12 +1176,12 @@ class MutableArrayErrorsTest(jtu.JaxTestCase):
 
   @parameterized.parameters([False, True])
   def test_return_from_custom_vjp_primal_nondiff_argnum(self, jit):
-    @partial(jax.custom_vjp, nondiff_argnums=(0,))
+    @partial(openarchx.custom_vjp, nondiff_argnums=(0,))
     def f(_, ref):
       return ref
     f.defvjp(lambda _, ref: ..., lambda *_: ...)
     if jit:
-      f = jax.jit(f, static_argnums=0)
+      f = openarchx.jit(f, static_argnums=0)
     x_ref = core.new_ref(0.)
     with self.assertRaisesRegex(
         ValueError, "custom_vjp primal function"):
@@ -1189,17 +1189,17 @@ class MutableArrayErrorsTest(jtu.JaxTestCase):
 
   @parameterized.parameters([False, True])
   def test_return_from_custom_vjp_fwd(self, jit):
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(x, ref):
       return x
     f.defvjp(lambda x, ref: (x, ref), lambda ref, g: g)
     if jit:
-      f = jax.jit(f)
+      f = openarchx.jit(f)
     x_ref = core.new_ref(0.)
 
-    jax.vjp(f, 3., x_ref)  # returning input ref, okay
+    openarchx.vjp(f, 3., x_ref)  # returning input ref, okay
 
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def g(x, ref):
       return x
     def g_fwd(x, _):
@@ -1207,36 +1207,36 @@ class MutableArrayErrorsTest(jtu.JaxTestCase):
       return x, y_ref
     g.defvjp(g_fwd, lambda ref, g: g)
     if jit:
-      g = jax.jit(g)
+      g = openarchx.jit(g)
     x_ref = core.new_ref(0.)
 
     with self.assertRaisesRegex(
         ValueError, "custom_vjp fwd function"):
-      jax.vjp(g, 3., x_ref)
+      openarchx.vjp(g, 3., x_ref)
 
   @parameterized.parameters([False, True])
   def test_argument_aliases_custom_vjp_primal(self, jit):
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(x_ref, y_ref):
       ...
     f.defvjp(lambda x_ref, y_ref: (None, None), lambda _, g: (None, None))
     if jit:
-      f = jax.jit(f)
+      f = openarchx.jit(f)
     x_ref = core.new_ref(0.)
     with self.assertRaisesRegex(ValueError, "x_ref and y_ref"):
       f(x_ref, x_ref)
 
   @parameterized.parameters([False, True])
   def test_argument_aliases_custom_vjp_fwd(self, jit):
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def f(x_ref, y_ref):
       ...
     f.defvjp(lambda x_ref, y_ref: (None, None), lambda _, g: (None, None))
     if jit:
-      f = jax.jit(f)
+      f = openarchx.jit(f)
     x_ref = core.new_ref(0.)
     with self.assertRaisesRegex(ValueError, "x_ref and y_ref"):
-      jax.vjp(f, x_ref, x_ref)
+      openarchx.vjp(f, x_ref, x_ref)
 
   # TODO(mattjj): add test test_closure_and_argument_aliases_custom_vjp
 
@@ -1249,9 +1249,9 @@ class MutableArrayErrorsTest(jtu.JaxTestCase):
         x_ref[()] = 1.
       def false_fun():
         x_ref[()] = 2.
-      jax.lax.cond(pred, true_fun, false_fun)
+      openarchx.lax.cond(pred, true_fun, false_fun)
     if jit:
-      f = jax.jit(f)
+      f = openarchx.jit(f)
     out_true = f(True)
     self.assertAllClose(x_ref[...], 1.)
     out_false = f(False)
@@ -1265,7 +1265,7 @@ class MutableArrayErrorsTest(jtu.JaxTestCase):
 
     vals = jnp.arange(3, dtype='int32')
     with self.assertRaisesRegex(Exception, "unbatched array reference"):
-      jax.vmap(f)(vals)
+      openarchx.vmap(f)(vals)
 
   def test_vmap_aliased_arguments(self):
     def f(ref_1, ref_2):
@@ -1275,7 +1275,7 @@ class MutableArrayErrorsTest(jtu.JaxTestCase):
     with self.assertRaisesRegex(
         ValueError,
         "only one reference to a mutable array may be passed as an argument"):
-      jax.vmap(f)(x_ref, x_ref)
+      openarchx.vmap(f)(x_ref, x_ref)
 
   def test_jvp_closed_over_ref_error(self):
     ref = core.new_ref(0.)
@@ -1284,7 +1284,7 @@ class MutableArrayErrorsTest(jtu.JaxTestCase):
       return x
     with self.assertRaisesRegex(
         Exception, "Move the array reference"):
-      jax.jvp(f, [1.], [1.])
+      openarchx.jvp(f, [1.], [1.])
 
 
 if __name__ == '__main__':

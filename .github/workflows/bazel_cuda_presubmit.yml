@@ -32,7 +32,7 @@ jobs:
         matrix:
           # Python values need to match the matrix stategy in the CUDA tests job below
           runner: ["linux-x86-n4-16"]
-          artifact: ["jax-cuda-plugin", "jax-cuda-pjrt"]
+          artifact: ["openarchx-cuda-plugin", "openarchx-cuda-pjrt"]
           python: ["3.14",]
           cuda-version: ["13"]
     name: "Build ${{ format('{0}', 'CUDA') }} artifacts"
@@ -53,7 +53,7 @@ jobs:
         matrix:
           python: ["3.11", "3.14"]
           runner: ["linux-x86-n4-16"]
-          jaxlib-version: ["head", "pypi_latest"]
+          openarchxlib-version: ["head", "pypi_latest"]
           enable-x64: [1, 0]
           cuda-version: ["12", "13"]
           exclude:
@@ -63,30 +63,30 @@ jobs:
               enable-x64: 1
             - python: "3.11"
               enable-x64: 0
-              jaxlib-version: "head"
+              openarchxlib-version: "head"
             - python: "3.11"
               enable-x64: 0
-              jaxlib-version: "pypi_latest"
+              openarchxlib-version: "pypi_latest"
               cuda-version: "13"
             - python: "3.14"
               enable-x64: 0
             - python: "3.14"
               enable-x64: 1
-              jaxlib-version: "pypi_latest"
-            # Exclude CUDA 12 on jaxlib head because it's too slow.
+              openarchxlib-version: "pypi_latest"
+            # Exclude CUDA 12 on openarchxlib head because it's too slow.
             - cuda-version: "12"
-              jaxlib-version: "head"
+              openarchxlib-version: "head"
     name: "Bazel single accelerator ${{ format('{0}', 'CUDA tests') }}"
 # End Presubmit Naming Check github-cuda-presubmits
     with:
       runner: ${{ matrix.runner }}
       python: ${{ matrix.python }}
-      download-jax-from-gcs: 0
-      skip-download-jaxlib-and-cuda-plugins-from-gcs: 0
-      jaxlib-version: ${{ matrix.jaxlib-version }}
+      download-openarchx-from-gcs: 0
+      skip-download-openarchxlib-and-cuda-plugins-from-gcs: 0
+      openarchxlib-version: ${{ matrix.openarchxlib-version }}
       halt-for-connection: ${{ inputs.halt-for-connection }}
       cuda-version: ${{ matrix.cuda-version }}
       enable-x64:  ${{ matrix.enable-x64 }}
-      build_jaxlib: ${{ (matrix.jaxlib-version == 'head' && true) || false }}
+      build_jaxlib: ${{ (matrix.openarchxlib-version == 'head' && true) || false }}
       build_jax: 'true'
       run_multiaccelerator_tests: 'false'

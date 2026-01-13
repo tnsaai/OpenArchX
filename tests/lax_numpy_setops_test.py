@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors.
+# Copyright 2025 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -20,11 +20,11 @@ from absl.testing import absltest
 
 import numpy as np
 
-import jax
-from jax import lax
-import jax.numpy as jnp
-from jax._src import config
-from jax._src import test_util as jtu
+import openarchx
+from openarchx import lax
+import openarchx.numpy as jnp
+from openarchx._src import config
+from openarchx._src import test_util as jtu
 
 config.parse_flags_with_absl()
 
@@ -58,7 +58,7 @@ def np_unique_backport(ar, return_index=False, return_inverse=False, return_coun
     inverse_indices = inverse_indices.reshape(-1)
   return (*result[:idx], inverse_indices, *result[idx + 1:])
 
-def arrays_with_overlapping_values(rng, shapes, dtypes, unique=False, overlap=0.5) -> list[jax.Array]:
+def arrays_with_overlapping_values(rng, shapes, dtypes, unique=False, overlap=0.5) -> list[openarchx.Array]:
   """Generate multiple arrays with some overlapping values.
 
   This is useful for tests of set-like operations.
@@ -90,7 +90,7 @@ def with_size_argument(fun):
 
 
 class LaxNumpySetopsTest(jtu.JaxTestCase):
-  """Tests of set-like operations from jax.numpy."""
+  """Tests of set-like operations from openarchx.numpy."""
 
   @jtu.sample_product(
     element_shape=all_shapes,
@@ -151,7 +151,7 @@ class LaxNumpySetopsTest(jtu.JaxTestCase):
       shape2=all_shapes,
   )
   def testSetdiff1dAssumeUnique(self, shape1, shape2):
-    # regression test for https://github.com/jax-ml/jax/issues/32335
+    # regression test for https://github.com/openarchx-ml/openarchx/issues/32335
     args_maker = lambda: (jnp.arange(math.prod(shape1), dtype='int32').reshape(shape1),
                           jnp.arange(math.prod(shape2), dtype='int32').reshape(shape2))
     np_op = partial(np.setdiff1d, assume_unique=True)

@@ -1,4 +1,4 @@
-# Copyright 2023 The JAX Authors.
+# Copyright 2023 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -17,20 +17,20 @@
 import sys
 
 from absl.testing import absltest
-import jax
-from jax import export
-from jax._src import test_util as jtu
-from jax._src.pallas import pallas_call as pallas_call_lib
-from jax.experimental import pallas as pl
+import openarchx
+from openarchx import export
+from openarchx._src import test_util as jtu
+from openarchx._src.pallas import pallas_call as pallas_call_lib
+from openarchx.experimental import pallas as pl
 
 import numpy as np
 try:
-  from jax._src.lib import triton
+  from openarchx._src.lib import triton
 except ImportError:
   triton = None  # Windows builds don't have Triton.
 
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 
 class ExportTestWithTriton(jtu.JaxTestCase):
@@ -51,10 +51,10 @@ class ExportTestWithTriton(jtu.JaxTestCase):
       x, y = x_ref[...], y_ref[...]
       o_ref[...] = x + y
 
-    @jax.jit
-    def add_vectors(x: jax.Array, y: jax.Array) -> jax.Array:
+    @openarchx.jit
+    def add_vectors(x: openarchx.Array, y: openarchx.Array) -> openarchx.Array:
       return pl.pallas_call(add_vectors_kernel,
-                            out_shape=jax.ShapeDtypeStruct(x.shape, x.dtype),
+                            out_shape=openarchx.ShapeDtypeStruct(x.shape, x.dtype),
                             name="my_custom_kernel_name",
                             )(x, y)
 

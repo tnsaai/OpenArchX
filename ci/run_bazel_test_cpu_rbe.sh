@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright 2024 The JAX Authors.
+# Copyright 2024 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -48,7 +48,7 @@ fi
 if [[ "$JAXCI_BUILD_JAXLIB" == "false" ]]; then
   WHEEL_SIZE_TESTS=""
 else
-  WHEEL_SIZE_TESTS="//jaxlib/tools:jaxlib_wheel_size_test"
+  WHEEL_SIZE_TESTS="//openarchxlib/tools:jaxlib_wheel_size_test"
 fi
 
 if [[ "$JAXCI_BUILD_JAX" != "false" ]]; then
@@ -98,8 +98,8 @@ bazel $bazel_output_base $JAXCI_BAZEL_CPU_RBE_MODE \
     --repo_env=HERMETIC_PYTHON_VERSION="$JAXCI_HERMETIC_PYTHON_VERSION" \
     --@rules_python//python/config_settings:py_freethreaded="$FREETHREADED_FLAG_VALUE" \
     --override_repository=xla="${JAXCI_XLA_GIT_DIR}" \
-    --//jax:build_jaxlib=$JAXCI_BUILD_JAXLIB \
-    --//jax:build_jax=$JAXCI_BUILD_JAX \
+    --//openarchx:build_jaxlib=$JAXCI_BUILD_JAXLIB \
+    --//openarchx:build_jax=$JAXCI_BUILD_JAX \
     $test_strategy \
     --test_env=JAX_NUM_GENERATED_CASES=25 \
     --test_env=JAX_SKIP_SLOW_TESTS=true \
@@ -109,7 +109,7 @@ bazel $bazel_output_base $JAXCI_BAZEL_CPU_RBE_MODE \
     -- \
     $WHEEL_SIZE_TESTS \
     //tests:cpu_tests //tests:backend_independent_tests \
-    //jax/experimental/jax2tf/tests:jax2tf_test_cpu \
+    //openarchx/experimental/jax2tf/tests:jax2tf_test_cpu \
     //tests/multiprocess:cpu_tests \
-    //jax/experimental/jax2tf/tests/multiprocess:cpu_tests \
+    //openarchx/experimental/jax2tf/tests/multiprocess:cpu_tests \
     $IGNORE_TESTS

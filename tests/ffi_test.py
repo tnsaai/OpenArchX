@@ -1,4 +1,4 @@
-# Copyright 2024 The JAX Authors.
+# Copyright 2024 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -20,23 +20,23 @@ import numpy as np
 from absl.testing import absltest
 from absl.testing import parameterized
 
-import jax
-from jax import lax
-import jax.numpy as jnp
-from jax.sharding import PartitionSpec as P
+import openarchx
+from openarchx import lax
+import openarchx.numpy as jnp
+from openarchx.sharding import PartitionSpec as P
 
-from jax._src import core
-from jax._src import dispatch
-from jax._src import dtypes
-from jax._src import test_util as jtu
-from jax._src.interpreters import mlir
-from jax._src.layout import Layout
-from jax._src.lib import lapack
-from jax._src.lib.mlir.dialects import hlo
-from jax._src.lax import linalg as lax_linalg_internal
-from jax._src.shard_map import shard_map
+from openarchx._src import core
+from openarchx._src import dispatch
+from openarchx._src import dtypes
+from openarchx._src import test_util as jtu
+from openarchx._src.interpreters import mlir
+from openarchx._src.layout import Layout
+from openarchx._src.lib import lapack
+from openarchx._src.lib.mlir.dialects import hlo
+from openarchx._src.lax import linalg as lax_linalg_internal
+from openarchx._src.shard_map import shard_map
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 jtu.request_cpu_devices(8)
 
 
@@ -51,7 +51,7 @@ class FfiTest(jtu.JaxTestCase):
     self.fail("No custom_call found in the lowered IR")
 
   def test_headers_exist(self):
-    base_dir = os.path.join(jax.ffi.include_dir(), "xla", "ffi", "api")
+    base_dir = os.path.join(openarchx.ffi.include_dir(), "xla", "ffi", "api")
     for header in ["c_api.h", "api.h", "ffi.h"]:
       self.assertTrue(os.path.exists(os.path.join(base_dir, header)))
 
@@ -64,7 +64,7 @@ class FfiTest(jtu.JaxTestCase):
     # Regression test to ensure that the lowering rule properly captures
     # layouts.
     def lowering_rule(ctx, x):
-      return jax.ffi.ffi_lowering("test_ffi", operand_layouts=[layout_spec],
+      return openarchx.ffi.ffi_lowering("test_ffi", operand_layouts=[layout_spec],
                                   result_layouts=[layout_spec])(ctx, x)
     prim = core.Primitive("test_ffi")
     prim.def_impl(lambda x: x)
@@ -72,7 +72,7 @@ class FfiTest(jtu.JaxTestCase):
     mlir.register_lowering(prim, lowering_rule)
 
     x = jnp.ones((3,) * len(expected_layout))
-    lowered = jax.jit(prim.bind).lower(x)
+    lowered = openarchx.jit(prim.bind).lower(x)
     module = lowered.compiler_ir("stablehlo")
     op = self.find_custom_call_in_module(module)
     self.assertIn("operand_layouts", op.attributes)
@@ -136,11 +136,11 @@ class FfiTest(jtu.JaxTestCase):
   )
   def test_params(self, param, expected_str):
     def fun(x):
-      return jax.ffi.ffi_call("test_ffi", x)(x, param=param)
+      return openarchx.ffi.ffi_call("test_ffi", x)(x, param=param)
 
     # Here we inspect the lowered IR to test that the parameter has been
     # serialized with the appropriate type.
-    module = jax.jit(fun).lower(0.5).compiler_ir("stablehlo")
+    module = openarchx.jit(fun).lower(0.5).compiler_ir("stablehlo")
     op = self.find_custom_call_in_module(module)
     conf = op.attributes["mhlo.backend_config"]
     self.assertIsInstance(conf, mlir.ir.DictAttr)
@@ -150,10 +150,10 @@ class FfiTest(jtu.JaxTestCase):
   def test_token(self):
     def fun():
       token = lax.create_token()
-      return jax.ffi.ffi_call("test_ffi", core.abstract_token)(token)
+      return openarchx.ffi.ffi_call("test_ffi", core.abstract_token)(token)
 
     # Ensure that token inputs and outputs are translated to the correct type
-    module = jax.jit(fun).lower().compiler_ir("stablehlo")
+    module = openarchx.jit(fun).lower().compiler_ir("stablehlo")
     op = self.find_custom_call_in_module(module)
     self.assertTrue(hlo.TokenType.isinstance(op.operands[0].type))
     self.assertTrue(hlo.TokenType.isinstance(op.results[0].type))
@@ -171,25 +171,25 @@ class FfiTest(jtu.JaxTestCase):
     else:
       raise unittest.SkipTest("Unsupported device")
     def fun():
-      jax.ffi.ffi_call(target_name, (), has_side_effect=True)()
-    hlo = jax.jit(fun).lower()
+      openarchx.ffi.ffi_call(target_name, (), has_side_effect=True)()
+    hlo = openarchx.jit(fun).lower()
     self.assertIn(target_name, hlo.as_text())
     self.assertIn("has_side_effect = true", hlo.as_text())
     self.assertIn(target_name, hlo.compile().as_text())
 
   def test_jvp_error(self):
     def fun(x):
-      return jax.ffi.ffi_call("test_ffi", x)(x, non_hashable_arg={"a": 1})
+      return openarchx.ffi.ffi_call("test_ffi", x)(x, non_hashable_arg={"a": 1})
     with self.assertRaisesRegex(
         ValueError, "The FFI call to `.+` cannot be differentiated."):
-      jax.jvp(fun, (0.5,), (0.5,))
+      openarchx.jvp(fun, (0.5,), (0.5,))
 
   def test_non_hashable_attributes(self):
     def fun(x):
-      return jax.ffi.ffi_call("test_ffi", x)(x, non_hashable_arg={"a": 1})
+      return openarchx.ffi.ffi_call("test_ffi", x)(x, non_hashable_arg={"a": 1})
 
-    self.assertIn("FrozenDict", str(jax.make_jaxpr(fun)(jnp.ones(5))))
-    hlo = jax.jit(fun).lower(jnp.ones(5)).as_text()
+    self.assertIn("FrozenDict", str(openarchx.make_jaxpr(fun)(jnp.ones(5))))
+    hlo = openarchx.jit(fun).lower(jnp.ones(5)).as_text()
     self.assertIn("non_hashable_arg = {a = 1", hlo)
 
     # If non-hashable arguments aren't handled properly, this will raise a
@@ -199,9 +199,9 @@ class FfiTest(jtu.JaxTestCase):
     self.assertNotIsInstance(manager.exception, TypeError)
 
     def fun(x):
-      return jax.ffi.ffi_call("test_ffi", x)(x, non_hashable_arg=np.arange(3))
-    self.assertIn("HashableArray", str(jax.make_jaxpr(fun)(jnp.ones(5))))
-    hlo = jax.jit(fun).lower(jnp.ones(5)).as_text()
+      return openarchx.ffi.ffi_call("test_ffi", x)(x, non_hashable_arg=np.arange(3))
+    self.assertIn("HashableArray", str(openarchx.make_jaxpr(fun)(jnp.ones(5))))
+    hlo = openarchx.jit(fun).lower(jnp.ones(5)).as_text()
     self.assertIn("non_hashable_arg = dense<[0, 1, 2]> : tensor<3xi64>", hlo)
     with self.assertRaises(Exception) as manager:
       fun(jnp.ones(5))
@@ -226,7 +226,7 @@ class FfiTest(jtu.JaxTestCase):
     shape = (10,) + shape
     x = self.rng().randn(*shape).astype(np.float32)
     expected = lax_linalg_internal.geqrf(x)
-    actual = jax.vmap(partial(ffi_call_geqrf, vmap_method=vmap_method))(x)
+    actual = openarchx.vmap(partial(ffi_call_geqrf, vmap_method=vmap_method))(x)
     for a, b in zip(actual, expected):
       if vmap_method.startswith("sequential") and len(shape) == 3:
         # On GPU, the batched FFI call to geqrf uses an algorithm with
@@ -239,73 +239,73 @@ class FfiTest(jtu.JaxTestCase):
 
   def test_input_output_aliases(self):
     def fun(x):
-      return jax.ffi.ffi_call("test", x, input_output_aliases={0: 0})(x)
-    hlo = jax.jit(fun).lower(jnp.ones(5)).as_text()
+      return openarchx.ffi.ffi_call("test", x, input_output_aliases={0: 0})(x)
+    hlo = openarchx.jit(fun).lower(jnp.ones(5)).as_text()
     self.assertRegex(hlo, r"output_operand_aliases = \[.*operand_index = 0.*\]")
 
   def test_invalid_input_output_aliases(self):
     def fun(x):
-      return jax.ffi.ffi_call("test", x, input_output_aliases={1: 0})(x)
+      return openarchx.ffi.ffi_call("test", x, input_output_aliases={1: 0})(x)
     with self.assertRaisesRegex(ValueError, "with input index"):
-      jax.jit(fun).lower(jnp.ones(5)).as_text()
+      openarchx.jit(fun).lower(jnp.ones(5)).as_text()
 
     def fun(x):
-      return jax.ffi.ffi_call("test", x, input_output_aliases={0: 1})(x)
+      return openarchx.ffi.ffi_call("test", x, input_output_aliases={0: 1})(x)
     with self.assertRaisesRegex(ValueError, "with output index"):
-      jax.jit(fun).lower(jnp.ones(5)).as_text()
+      openarchx.jit(fun).lower(jnp.ones(5)).as_text()
 
     def fun(x):
-      return jax.ffi.ffi_call("test", jax.ShapeDtypeStruct(x.shape, np.int32),
+      return openarchx.ffi.ffi_call("test", openarchx.ShapeDtypeStruct(x.shape, np.int32),
                               input_output_aliases={0: 0})(x)
     with self.assertRaisesRegex(ValueError,
                                 "referring to an input with abstract value"):
-      jax.jit(fun).lower(jnp.ones(5)).as_text()
+      openarchx.jit(fun).lower(jnp.ones(5)).as_text()
 
     def fun(x):
-      return jax.ffi.ffi_call("test", jax.ShapeDtypeStruct(x.shape + x.shape,
+      return openarchx.ffi.ffi_call("test", openarchx.ShapeDtypeStruct(x.shape + x.shape,
                                                            x.dtype),
                               input_output_aliases={0: 0})(x)
     with self.assertRaisesRegex(ValueError,
                                 "referring to an input with abstract value"):
-      jax.jit(fun).lower(jnp.ones(5)).as_text()
+      openarchx.jit(fun).lower(jnp.ones(5)).as_text()
 
   def test_legacy_backend_config(self):
     def fun(x):
-      return jax.ffi.ffi_call("test", x, custom_call_api_version=2,
+      return openarchx.ffi.ffi_call("test", x, custom_call_api_version=2,
                               legacy_backend_config="12345")(x)
-    hlo = jax.jit(fun).lower(jnp.ones(5)).as_text()
+    hlo = openarchx.jit(fun).lower(jnp.ones(5)).as_text()
     self.assertRegex(hlo, 'backend_config = "12345"')
 
   def test_invalid_backend_config(self):
     def fun(x):
-      return jax.ffi.ffi_call("test", x, legacy_backend_config="12345")(x)
+      return openarchx.ffi.ffi_call("test", x, legacy_backend_config="12345")(x)
     with self.assertRaisesRegex(ValueError,
                                 "The use of the legacy_backend_config"):
-      jax.jit(fun).lower(jnp.ones(5)).as_text()
+      openarchx.jit(fun).lower(jnp.ones(5)).as_text()
 
     def fun(x):
-      return jax.ffi.ffi_call("test", x,
+      return openarchx.ffi.ffi_call("test", x,
                               custom_call_api_version=2)(x, attribute=1)
     with self.assertRaisesRegex(ValueError,
                                 "The use of ffi_call attributes requires"):
-      jax.jit(fun).lower(jnp.ones(5)).as_text()
+      openarchx.jit(fun).lower(jnp.ones(5)).as_text()
 
   def test_allow_x64(self):
     def fun():
-      return jax.ffi.ffi_call("test", jax.ShapeDtypeStruct((), np.int64))()
-    self.assertIn("tensor<i64>", jax.jit(fun).lower().as_text())
+      return openarchx.ffi.ffi_call("test", openarchx.ShapeDtypeStruct((), np.int64))()
+    self.assertIn("tensor<i64>", openarchx.jit(fun).lower().as_text())
 
   def test_invalid_result_type(self):
     with self.assertRaisesRegex(
         ValueError, "All elements of result_shape_dtypes.*position 0"):
-      jax.ffi.ffi_call("test", None)()
+      openarchx.ffi.ffi_call("test", None)()
     with self.assertRaisesRegex(
         ValueError, "All elements of result_shape_dtypes.*position 1"):
-      jax.ffi.ffi_call("test", (jax.ShapeDtypeStruct((), np.float32), ()))()
+      openarchx.ffi.ffi_call("test", (openarchx.ShapeDtypeStruct((), np.float32), ()))()
 
   @jtu.run_on_devices("gpu", "cpu")
   def test_shard_map(self):
-    mesh = jtu.create_mesh((len(jax.devices()),), ("i",))
+    mesh = jtu.create_mesh((len(openarchx.devices()),), ("i",))
     x = self.rng().randn(8, 4, 5).astype(np.float32)
 
     @partial(shard_map, mesh=mesh, in_specs=P("i"), out_specs=P("i"))
@@ -313,13 +313,13 @@ class FfiTest(jtu.JaxTestCase):
       return ffi_call_geqrf(x)
 
     f(x)  # eager mode doesn't crash
-    jax.jit(f)(x)  # neither does JIT
-    self.assertNotIn("all-gather", jax.jit(f).lower(x).compile().as_text())
+    openarchx.jit(f)(x)  # neither does JIT
+    self.assertNotIn("all-gather", openarchx.jit(f).lower(x).compile().as_text())
 
   def test_extended_dtype_lowering(self):
     def f(x):
-      return jax.ffi.ffi_call("edtype", (), has_side_effect=True)(x)
-    jax.jit(f).lower(jax.random.key(0))   # doesn't crash
+      return openarchx.ffi.ffi_call("edtype", (), has_side_effect=True)(x)
+    openarchx.jit(f).lower(openarchx.random.key(0))   # doesn't crash
 
 
 def ffi_call_geqrf(x, **kwargs):
@@ -330,7 +330,7 @@ def ffi_call_geqrf(x, **kwargs):
   ndim = x.ndim
   x_major_to_minor = tuple(range(ndim - 2)) + (ndim - 1, ndim - 2)
   output_types = [
-      x, jax.ShapeDtypeStruct(x.shape[:-2] + (min(*x.shape[-2:]),), x.dtype)]
+      x, openarchx.ShapeDtypeStruct(x.shape[:-2] + (min(*x.shape[-2:]),), x.dtype)]
 
   def call(platform, x):
     target_name = dict(
@@ -338,7 +338,7 @@ def ffi_call_geqrf(x, **kwargs):
         rocm="hipsolver_geqrf_ffi",
         cuda="cusolver_geqrf_ffi",
     )[platform]
-    return jax.ffi.ffi_call(
+    return openarchx.ffi.ffi_call(
         target_name, output_types, input_output_aliases={0: 0},
         input_layouts=[x_major_to_minor],
         output_layouts=[x_major_to_minor, None],
@@ -356,15 +356,15 @@ class BatchPartitioningTest(jtu.JaxTestCase):
     # that we're testing the registration path, even if we can't run the tests.
     for target_name in ["lapack_sgeqrf_ffi", "cusolver_geqrf_ffi",
                         "hipsolver_geqrf_ffi"]:
-      jax.ffi.register_ffi_target_as_batch_partitionable(target_name)
-    if jax.device_count() < 2:
+      openarchx.ffi.register_ffi_target_as_batch_partitionable(target_name)
+    if openarchx.device_count() < 2:
       self.skipTest("Requires multiple devices")
     if jtu.test_device_matches(["cpu"]):
       lapack._lapack.initialize()
 
   @jtu.run_on_devices("gpu", "cpu")
   def test_shard_map(self):
-    mesh = jtu.create_mesh((len(jax.devices()),), ("i",))
+    mesh = jtu.create_mesh((len(openarchx.devices()),), ("i",))
     x = self.rng().randn(8, 4, 5).astype(np.float32)
 
     @partial(shard_map, mesh=mesh, in_specs=P("i"), out_specs=P("i"),
@@ -373,19 +373,19 @@ class BatchPartitioningTest(jtu.JaxTestCase):
       return batch_partitionable_ffi_call(x)
 
     f(x)  # eager mode doesn't crash
-    jax.jit(f)(x)  # neither does JIT
-    self.assertNotIn("all-gather", jax.jit(f).lower(x).compile().as_text())
+    openarchx.jit(f)(x)  # neither does JIT
+    self.assertNotIn("all-gather", openarchx.jit(f).lower(x).compile().as_text())
 
   @jtu.run_on_devices("gpu", "cpu")
   def test_batch_partitioning(self):
     def f(x):
       return batch_partitionable_ffi_call(x)
 
-    mesh = jtu.create_mesh((len(jax.devices()),), ("i",))
+    mesh = jtu.create_mesh((len(openarchx.devices()),), ("i",))
     x = self.rng().randn(8, 4, 5).astype(np.float32)
-    x_sharding = jax.NamedSharding(mesh, P("i"))
-    x = jax.device_put(x, x_sharding)
-    f_jit = jax.jit(f, out_shardings=x_sharding)
+    x_sharding = openarchx.NamedSharding(mesh, P("i"))
+    x = openarchx.device_put(x, x_sharding)
+    f_jit = openarchx.jit(f, out_shardings=x_sharding)
 
     f(x)  # eager mode doesn't crash
     f_jit(x)  # neither does JIT
@@ -410,7 +410,7 @@ def _batch_partitionable_lowering(target_name, ctx, x):
   x_aval, = ctx.avals_in
   num_batch_dims = len(x_aval.shape) - 2
   frontend_attrs = mlir.ir_attribute({"num_batch_dims": str(num_batch_dims)})
-  return jax.ffi.ffi_lowering(
+  return openarchx.ffi.ffi_lowering(
       target_name,
       extra_attributes={"mhlo.frontend_attributes": frontend_attrs}
   )(ctx, x)

@@ -41,7 +41,7 @@ jobs:
 
   build:
     # Don't execute in fork due to runner type
-    if: github.repository == 'jax-ml/jax'
+    if: github.repository == 'openarchx-ml/openarchx'
     name: "build ${{ matrix.name-prefix }} (py ${{ matrix.python-version }} on ubuntu-22.04, x64=${{ matrix.enable-x64}})"
     runs-on: linux-x86-n4-32
     container:
@@ -76,7 +76,7 @@ jobs:
     - name: Install dependencies
       run: |
         pip install uv~=0.5.30
-        uv pip install --system .[minimum-jaxlib] -r build/test-requirements.txt
+        uv pip install --system .[minimum-openarchxlib] -r build/test-requirements.txt
 
     - name: Run tests
       env:
@@ -124,7 +124,7 @@ jobs:
         PY_COLORS: 1
       run: |
         pytest -n auto --tb=short --doctest-glob='*.md' --doctest-glob='*.rst' docs --doctest-continue-on-failure --ignore=docs/multi_process.md
-        pytest -n auto --tb=short --doctest-modules jax --ignore=jax/config.py --ignore=jax/experimental/jax2tf --ignore=jax/_src/lib/mlir --ignore=jax/_src/lib/triton.py --ignore=jax/_src/lib/mosaic_gpu.py --ignore=jax/interpreters/mlir.py --ignore=jax/experimental/array_serialization --ignore=jax/collect_profile.py --ignore=jax/_src/tpu_custom_call.py --ignore=jax/experimental/mosaic --ignore=jax/experimental/pallas --ignore=jax/_src/pallas --ignore=jax/lib
+        pytest -n auto --tb=short --doctest-modules openarchx --ignore=openarchx/config.py --ignore=openarchx/experimental/jax2tf --ignore=openarchx/_src/lib/mlir --ignore=openarchx/_src/lib/triton.py --ignore=openarchx/_src/lib/mosaic_gpu.py --ignore=openarchx/interpreters/mlir.py --ignore=openarchx/experimental/array_serialization --ignore=openarchx/collect_profile.py --ignore=openarchx/_src/tpu_custom_call.py --ignore=openarchx/experimental/mosaic --ignore=openarchx/experimental/pallas --ignore=openarchx/_src/pallas --ignore=openarchx/lib
 
 
   documentation_render:
@@ -170,14 +170,14 @@ jobs:
       uses: actions/setup-python@83679a892e2d95755f2dac6acb0bfd1e9ac5d548  # v6.1.0
       with:
         python-version: 3.12
-    - name: Install JAX
+    - name: Install OPENARCHX
       run: |
         pip install uv~=0.5.30
         uv pip install --system .[cuda12]
     - name: Build and install example project
       run: uv pip install --system ./examples/ffi[test]
       env:
-        # We test building using GCC instead of clang. All other JAX builds use
+        # We test building using GCC instead of clang. All other OPENARCHX builds use
         # clang, but it is useful to make sure that FFI users can compile using
         # a different toolchain. GCC is the default compiler on the
         # 'ubuntu-latest' runner, but we still set this explicitly just to be

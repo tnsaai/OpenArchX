@@ -1,4 +1,4 @@
-# Copyright 2023 The JAX Authors.
+# Copyright 2023 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -23,19 +23,19 @@ import numpy as np
 
 from absl.testing import absltest
 from absl.testing import parameterized
-import jax
-from jax import lax
-from jax._src import cache_key
-from jax._src import compiler
-from jax._src import config
-from jax._src import test_util as jtu
-from jax._src import xla_bridge
-from jax._src.lib import xla_client
-from jax._src.lib.mlir import ir
-from jax._src.mesh import Mesh
-from jax._src.partition_spec import PartitionSpec as P
-from jax._src.sharding_impls import NamedSharding
-from jax._src.custom_partitioning import custom_partitioning
+import openarchx
+from openarchx import lax
+from openarchx._src import cache_key
+from openarchx._src import compiler
+from openarchx._src import config
+from openarchx._src import test_util as jtu
+from openarchx._src import xla_bridge
+from openarchx._src.lib import xla_client
+from openarchx._src.lib.mlir import ir
+from openarchx._src.mesh import Mesh
+from openarchx._src.partition_spec import PartitionSpec as P
+from openarchx._src.sharding_impls import NamedSharding
+from openarchx._src.custom_partitioning import custom_partitioning
 
 
 config.parse_flags_with_absl()
@@ -76,7 +76,7 @@ class CacheKeyTest(jtu.JaxTestCase):
 
   @jtu.skip_on_devices("cpu")
   def test_hash_accelerator_devices(self):
-    devices = np.array([[jax.local_devices()[0]]])
+    devices = np.array([[openarchx.local_devices()[0]]])
 
     dev_hash1 = self.get_hashed_value(cache_key._hash_devices, devices)
     dev_hash2 = self.get_hashed_value(cache_key._hash_devices, devices)
@@ -109,8 +109,8 @@ class CacheKeyTest(jtu.JaxTestCase):
     self.assertNotEqual(hash1, hash2)
 
   def test_same_key(self):
-    computation = jax.jit(lambda x, y: x + y).lower(1, 1).compiler_ir()
-    devices = np.array([[jax.local_devices()[0]]])
+    computation = openarchx.jit(lambda x, y: x + y).lower(1, 1).compiler_ir()
+    devices = np.array([[openarchx.local_devices()[0]]])
     compile_options = compiler.get_compile_options(
         num_replicas=1, num_partitions=1
     )
@@ -121,8 +121,8 @@ class CacheKeyTest(jtu.JaxTestCase):
     )
 
   def test_different_key(self):
-    computation = jax.jit(lambda x, y: x + y).lower(1, 1).compiler_ir()
-    devices = np.array([[jax.local_devices()[0]]])
+    computation = openarchx.jit(lambda x, y: x + y).lower(1, 1).compiler_ir()
+    devices = np.array([[openarchx.local_devices()[0]]])
     compile_options_not_filled = compiler.get_compile_options(
         num_replicas=1, num_partitions=1
     )
@@ -136,8 +136,8 @@ class CacheKeyTest(jtu.JaxTestCase):
     )
 
   def test_custom_hook(self):
-    computation = jax.jit(lambda x, y: x + y).lower(1, 1).compiler_ir()
-    devices = np.array([[jax.local_devices()[0]]])
+    computation = openarchx.jit(lambda x, y: x + y).lower(1, 1).compiler_ir()
+    devices = np.array([[openarchx.local_devices()[0]]])
     compile_options = compiler.get_compile_options(
         num_replicas=1, num_partitions=1
     )
@@ -151,9 +151,9 @@ class CacheKeyTest(jtu.JaxTestCase):
     self.assertNotEqual(key1, key2)
 
   def test_different_computations(self):
-    computation1 = jax.jit(lambda x, y: x + y).lower(1, 1).compiler_ir()
-    computation2 = jax.jit(lambda x, y: x * y).lower(2, 2).compiler_ir()
-    devices = np.array([[jax.local_devices()[0]]])
+    computation1 = openarchx.jit(lambda x, y: x + y).lower(1, 1).compiler_ir()
+    computation2 = openarchx.jit(lambda x, y: x * y).lower(2, 2).compiler_ir()
+    devices = np.array([[openarchx.local_devices()[0]]])
     compile_options = compiler.get_compile_options(
         num_replicas=1, num_partitions=1
     )
@@ -167,32 +167,32 @@ class CacheKeyTest(jtu.JaxTestCase):
   @jtu.thread_unsafe_test()
   def test_custom_partitioning_ptr_removal(self):
     def _partition(mesh, arg_shapes, result_shape):
-      arg_shardings = jax.tree.map(lambda x: x.sharding, arg_shapes)
+      arg_shardings = openarchx.tree.map(lambda x: x.sharding, arg_shapes)
       result_shardings = NamedSharding(mesh, arg_shapes[0].sharding.spec)
-      return mesh, jax.numpy.add, result_shardings, arg_shardings
+      return mesh, openarchx.numpy.add, result_shardings, arg_shardings
 
     def _infer_sharding_from_operands(mesh, arg_shapes, result_shape):
       return NamedSharding(mesh, arg_shapes[0].sharding.spec)
 
     @custom_partitioning
     def _cp_add(x, y):
-      return jax.numpy.add(x, y)
+      return openarchx.numpy.add(x, y)
 
     _cp_add.def_partition(
       infer_sharding_from_operands=_infer_sharding_from_operands,
       partition=_partition,
       sharding_rule='..., ... -> ...')
 
-    devices = np.asarray(jax.devices())
+    devices = np.asarray(openarchx.devices())
     with Mesh(devices, ('x',)) as m:
-      computation = jax.jit(
+      computation = openarchx.jit(
         _cp_add,
         in_shardings=(NamedSharding(m, P('x')),
                       NamedSharding(m, P('x'))),
                       out_shardings=NamedSharding(m, P('x'))
       ).lower(
-        jax.ShapeDtypeStruct([1024], dtype=jax.numpy.float32),
-        jax.ShapeDtypeStruct([1024], dtype=jax.numpy.float32),
+        openarchx.ShapeDtypeStruct([1024], dtype=openarchx.numpy.float32),
+        openarchx.ShapeDtypeStruct([1024], dtype=openarchx.numpy.float32),
       ).compiler_ir()
       pattern = (
           r'stablehlo\.custom_call @CustomSPMDPartitioning\('
@@ -231,13 +231,13 @@ class CacheKeyTest(jtu.JaxTestCase):
   @jtu.skip_on_devices("cpu")
   def test_host_callbacks_ptrs_removed(self):
     def _host_callback(x, y):
-      jax.debug.print("x={x[0]} y={y[0]}", x=x, y=y)
+      openarchx.debug.print("x={x[0]} y={y[0]}", x=x, y=y)
 
     computation = (
-        jax.jit(_host_callback)
+        openarchx.jit(_host_callback)
         .lower(
-            jax.ShapeDtypeStruct([1024], dtype=jax.numpy.float32),
-            jax.ShapeDtypeStruct([1024], dtype=jax.numpy.float32),
+            openarchx.ShapeDtypeStruct([1024], dtype=openarchx.numpy.float32),
+            openarchx.ShapeDtypeStruct([1024], dtype=openarchx.numpy.float32),
         )
         .compiler_ir()
     )
@@ -255,8 +255,8 @@ class CacheKeyTest(jtu.JaxTestCase):
         self.assertEqual(bc, "REMOVED")
 
   def test_different_device_assignment(self):
-    computation = jax.jit(lambda x, y: x + y).lower(1, 1).compiler_ir()
-    devices = np.array([[jax.local_devices()[0]]])
+    computation = openarchx.jit(lambda x, y: x + y).lower(1, 1).compiler_ir()
+    devices = np.array([[openarchx.local_devices()[0]]])
     compile_options_1 = compiler.get_compile_options(
         num_replicas=1, num_partitions=1, device_assignment=np.array([[0]])
     )
@@ -277,9 +277,9 @@ class CacheKeyTest(jtu.JaxTestCase):
     f = lambda x, y: lax.mul(lax.add(x, y), 2)
     g = lambda x, y: lax.mul(lax.add(x, y), 2)
     assert id(f) != id(g)
-    computation1 = jax.jit(f).lower(1, 1).compiler_ir()
-    computation2 = jax.jit(g).lower(2, 3).compiler_ir()
-    devices = np.array([[jax.local_devices()[0]]])
+    computation1 = openarchx.jit(f).lower(1, 1).compiler_ir()
+    computation2 = openarchx.jit(g).lower(2, 3).compiler_ir()
+    devices = np.array([[openarchx.local_devices()[0]]])
     compile_options = compiler.get_compile_options(
         num_replicas=1, num_partitions=1
     )
@@ -294,8 +294,8 @@ class CacheKeyTest(jtu.JaxTestCase):
     if jtu.is_device_tpu(version=4):
       raise unittest.SkipTest("TODO(b/240151176)")
 
-    computation = jax.jit(lambda x, y: x + y).lower(1, 1).compiler_ir()
-    devices = np.array([[jax.local_devices()[0]]])
+    computation = openarchx.jit(lambda x, y: x + y).lower(1, 1).compiler_ir()
+    devices = np.array([[openarchx.local_devices()[0]]])
     compile_options = compiler.get_compile_options(
         num_replicas=1, num_partitions=1
     )
@@ -341,8 +341,8 @@ class CacheKeyTest(jtu.JaxTestCase):
     if jtu.is_device_tpu(version=4):
       raise unittest.SkipTest("TODO(b/240151176)")
 
-    computation = jax.jit(lambda x, y: x + y).lower(1, 1).compiler_ir()
-    devices = np.array([[jax.local_devices()[0]]])
+    computation = openarchx.jit(lambda x, y: x + y).lower(1, 1).compiler_ir()
+    devices = np.array([[openarchx.local_devices()[0]]])
     compile_options = compiler.get_compile_options(
         num_replicas=1, num_partitions=1
     )

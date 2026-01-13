@@ -1,4 +1,4 @@
-# Copyright 2020 The JAX Authors.
+# Copyright 2020 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -26,13 +26,13 @@ import unittest.mock
 from absl.testing import absltest
 import pathlib
 
-import jax
-import jax.numpy as jnp
-import jax.profiler
-import jax._src.test_util as jtu
+import openarchx
+import openarchx.numpy as jnp
+import openarchx.profiler
+import openarchx._src.test_util as jtu
 
-from jax._src import profiler
-from jax import jit
+from openarchx._src import profiler
+from openarchx import jit
 
 
 try:
@@ -42,11 +42,11 @@ except ImportError:
 
 try:
   from xprof.convert import _pywrap_profiler_plugin
-  import jax.collect_profile
+  import openarchx.collect_profile
 except ImportError:
   _pywrap_profiler_plugin = None
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 
 # We do not allow multiple concurrent profiler sessions.
@@ -72,32 +72,32 @@ class ProfilerTest(unittest.TestCase):
   @unittest.skipIf(not portpicker, "Test requires portpicker")
   def testStartStopServer(self):
     port = portpicker.pick_unused_port()
-    jax.profiler.start_server(port=port)
+    openarchx.profiler.start_server(port=port)
     del port
-    jax.profiler.stop_server()
+    openarchx.profiler.stop_server()
 
   @unittest.skipIf(not portpicker, "Test requires portpicker")
   def testCantStartMultipleServers(self):
     port = portpicker.pick_unused_port()
-    jax.profiler.start_server(port=port)
+    openarchx.profiler.start_server(port=port)
     port = portpicker.pick_unused_port()
     with self.assertRaisesRegex(
         ValueError, "Only one profiler server can be active at a time."):
-      jax.profiler.start_server(port=port)
-    jax.profiler.stop_server()
+      openarchx.profiler.start_server(port=port)
+    openarchx.profiler.stop_server()
 
   def testCantStopServerBeforeStartingServer(self):
     with self.assertRaisesRegex(ValueError, "No active profiler server."):
-      jax.profiler.stop_server()
+      openarchx.profiler.stop_server()
 
   def testProgrammaticProfiling(self):
     with tempfile.TemporaryDirectory() as tmpdir:
       try:
-        jax.profiler.start_trace(tmpdir)
-        jax.pmap(lambda x: jax.lax.psum(x + 1, 'i'), axis_name='i')(
-            jnp.ones(jax.local_device_count()))
+        openarchx.profiler.start_trace(tmpdir)
+        openarchx.pmap(lambda x: openarchx.lax.psum(x + 1, 'i'), axis_name='i')(
+            jnp.ones(openarchx.local_device_count()))
       finally:
-        jax.profiler.stop_trace()
+        openarchx.profiler.stop_trace()
 
       proto_path = glob.glob(os.path.join(tmpdir, "**/*.xplane.pb"),
                              recursive=True)
@@ -113,17 +113,17 @@ class ProfilerTest(unittest.TestCase):
 
   def testProgrammaticProfilingConcurrency(self):
     def work():
-      x = jax.pmap(lambda x: jax.lax.psum(x + 1, 'i'), axis_name='i')(
-          jnp.ones(jax.local_device_count()))
-      jax.block_until_ready(x)
+      x = openarchx.pmap(lambda x: openarchx.lax.psum(x + 1, 'i'), axis_name='i')(
+          jnp.ones(openarchx.local_device_count()))
+      openarchx.block_until_ready(x)
     with tempfile.TemporaryDirectory() as tmpdir:
       try:
-        jax.profiler.start_trace(tmpdir)
+        openarchx.profiler.start_trace(tmpdir)
         with concurrent.futures.ThreadPoolExecutor(max_workers=4) as executor:
           for _ in range(10):
             executor.submit(work)
       finally:
-        jax.profiler.stop_trace()
+        openarchx.profiler.stop_trace()
 
       proto_path = glob.glob(os.path.join(tmpdir, "**/*.xplane.pb"),
                              recursive=True)
@@ -140,14 +140,14 @@ class ProfilerTest(unittest.TestCase):
   def testProgrammaticProfilingWithOptions(self):
     with tempfile.TemporaryDirectory() as tmpdir:
       try:
-        options = jax.profiler.ProfileOptions()
+        options = openarchx.profiler.ProfileOptions()
         options.python_tracer_level = 0
-        jax.profiler.start_trace(tmpdir, profiler_options=options)
-        jax.pmap(lambda x: jax.lax.psum(x + 1, "i"), axis_name="i")(
-            jnp.ones(jax.local_device_count())
+        openarchx.profiler.start_trace(tmpdir, profiler_options=options)
+        openarchx.pmap(lambda x: openarchx.lax.psum(x + 1, "i"), axis_name="i")(
+            jnp.ones(openarchx.local_device_count())
         )
       finally:
-        jax.profiler.stop_trace()
+        openarchx.profiler.stop_trace()
 
       proto_path = glob.glob(
           os.path.join(tmpdir, "**/*.xplane.pb"), recursive=True
@@ -166,11 +166,11 @@ class ProfilerTest(unittest.TestCase):
     with tempfile.TemporaryDirectory() as tmpdir_string:
       tmpdir = pathlib.Path(tmpdir_string)
       try:
-        jax.profiler.start_trace(tmpdir)
-        jax.pmap(lambda x: jax.lax.psum(x + 1, 'i'), axis_name='i')(
-            jnp.ones(jax.local_device_count()))
+        openarchx.profiler.start_trace(tmpdir)
+        openarchx.pmap(lambda x: openarchx.lax.psum(x + 1, 'i'), axis_name='i')(
+            jnp.ones(openarchx.local_device_count()))
       finally:
-        jax.profiler.stop_trace()
+        openarchx.profiler.stop_trace()
 
       proto_path = tuple(tmpdir.rglob("*.xplane.pb"))
       self.assertEqual(len(proto_path), 1)
@@ -186,14 +186,14 @@ class ProfilerTest(unittest.TestCase):
     with tempfile.TemporaryDirectory() as tmpdir_string:
       tmpdir = pathlib.Path(tmpdir_string)
       try:
-        options = jax.profiler.ProfileOptions()
+        options = openarchx.profiler.ProfileOptions()
         options.advanced_configuration = {"tpu_trace_mode": "TRACE_ONLY_HOST"}
-        jax.profiler.start_trace(tmpdir, profiler_options=options)
-        jax.pmap(lambda x: jax.lax.psum(x + 1, "i"), axis_name="i")(
-            jnp.ones(jax.local_device_count())
+        openarchx.profiler.start_trace(tmpdir, profiler_options=options)
+        openarchx.pmap(lambda x: openarchx.lax.psum(x + 1, "i"), axis_name="i")(
+            jnp.ones(openarchx.local_device_count())
         )
       finally:
-        jax.profiler.stop_trace()
+        openarchx.profiler.stop_trace()
 
       proto_path = tuple(tmpdir.rglob("*.xplane.pb"))
       self.assertEqual(len(proto_path), 1)
@@ -208,9 +208,9 @@ class ProfilerTest(unittest.TestCase):
   def testProfilerGetFDOProfile(self):
     # Tests stop_and_get_fod_profile could run.
     try:
-      jax.profiler.start_trace("test")
-      jax.pmap(lambda x: jax.lax.psum(x + 1, "i"), axis_name="i")(
-          jnp.ones(jax.local_device_count())
+      openarchx.profiler.start_trace("test")
+      openarchx.pmap(lambda x: openarchx.lax.psum(x + 1, "i"), axis_name="i")(
+          jnp.ones(openarchx.local_device_count())
       )
     finally:
       fdo_profile = profiler.stop_and_get_fdo_profile()
@@ -219,24 +219,24 @@ class ProfilerTest(unittest.TestCase):
 
   def testProgrammaticProfilingErrors(self):
     with self.assertRaisesRegex(RuntimeError, "No profile started"):
-      jax.profiler.stop_trace()
+      openarchx.profiler.stop_trace()
 
     try:
       with tempfile.TemporaryDirectory() as tmpdir:
-        jax.profiler.start_trace(tmpdir)
+        openarchx.profiler.start_trace(tmpdir)
         with self.assertRaisesRegex(
           RuntimeError,
           "Profile has already been started. Only one profile may be run at a "
           "time."):
-          jax.profiler.start_trace(tmpdir)
+          openarchx.profiler.start_trace(tmpdir)
     finally:
-      jax.profiler.stop_trace()
+      openarchx.profiler.stop_trace()
 
   def testProgrammaticProfilingContextManager(self):
     with tempfile.TemporaryDirectory() as tmpdir:
-      with jax.profiler.trace(tmpdir):
-        jax.pmap(lambda x: jax.lax.psum(x + 1, 'i'), axis_name='i')(
-            jnp.ones(jax.local_device_count()))
+      with openarchx.profiler.trace(tmpdir):
+        openarchx.pmap(lambda x: openarchx.lax.psum(x + 1, 'i'), axis_name='i')(
+            jnp.ones(openarchx.local_device_count()))
 
       proto_path = glob.glob(os.path.join(tmpdir, "**/*.xplane.pb"),
                              recursive=True)
@@ -254,16 +254,16 @@ class ProfilerTest(unittest.TestCase):
   def testProgrammaticGpuCuptiTracing(self):
     @jit
     def xy_plus_z(x, y, z):
-      return jnp.float32(jax.lax.batch_matmul(jnp.bfloat16(x), y)) + z
-    k = jax.random.key(0)
+      return jnp.float32(openarchx.lax.batch_matmul(jnp.bfloat16(x), y)) + z
+    k = openarchx.random.key(0)
     s = 1, 16, 16
-    jax.devices()
-    x = jnp.int8(jax.random.normal(k, shape=s))
-    y = jnp.bfloat16(jax.random.normal(k, shape=s))
-    z = jnp.float32(jax.random.normal(k, shape=s))
+    openarchx.devices()
+    x = jnp.int8(openarchx.random.normal(k, shape=s))
+    y = jnp.bfloat16(openarchx.random.normal(k, shape=s))
+    z = jnp.float32(openarchx.random.normal(k, shape=s))
     with tempfile.TemporaryDirectory() as tmpdir_string:
       tmpdir = pathlib.Path(tmpdir_string)
-      with jax.profiler.trace(tmpdir):
+      with openarchx.profiler.trace(tmpdir):
         print(xy_plus_z(x, y, z))
 
       proto_path = tuple(tmpdir.rglob("*.xplane.pb"))
@@ -275,29 +275,29 @@ class ProfilerTest(unittest.TestCase):
   def testProgrammaticGpuCuptiTracingWithOptions(self):
     @jit
     def xy_plus_z(x, y, z):
-      return jnp.float32(jax.lax.batch_matmul(jnp.bfloat16(x), y)) + z
+      return jnp.float32(openarchx.lax.batch_matmul(jnp.bfloat16(x), y)) + z
 
-    k = jax.random.key(0)
+    k = openarchx.random.key(0)
     s = 1, 16, 16
-    jax.devices()
-    x = jnp.int8(jax.random.normal(k, shape=s))
-    y = jnp.bfloat16(jax.random.normal(k, shape=s))
-    z = jnp.float32(jax.random.normal(k, shape=s))
+    openarchx.devices()
+    x = jnp.int8(openarchx.random.normal(k, shape=s))
+    y = jnp.bfloat16(openarchx.random.normal(k, shape=s))
+    z = jnp.float32(openarchx.random.normal(k, shape=s))
     with tempfile.TemporaryDirectory() as tmpdir_string:
       tmpdir = pathlib.Path(tmpdir_string)
-      options = jax.profiler.ProfileOptions()
+      options = openarchx.profiler.ProfileOptions()
       options.advanced_configuration = {
           "gpu_max_callback_api_events": 1000000,
           "gpu_enable_nvtx_tracking": True,
       }
-      with jax.profiler.trace(tmpdir):
+      with openarchx.profiler.trace(tmpdir):
         xy_plus_z(x, y, z).block_until_ready()
 
       proto_path = tuple(tmpdir.rglob("*.xplane.pb"))
       proto_bytes = proto_path[0].read_bytes()
       self.assertIn(b"/device:GPU", proto_bytes)
 
-  # TODO: b/443121646 - Enable PM sampling test on JAX OSS once the Github CI
+  # TODO: b/443121646 - Enable PM sampling test on OPENARCHX OSS once the Github CI
   # host machine has privileged access.
   # @jtu.run_on_devices("gpu")
   # @jtu.thread_unsafe_test()
@@ -307,24 +307,24 @@ class ProfilerTest(unittest.TestCase):
 
   #   @jit
   #   def xy_plus_z(x, y, z):
-  #     return jnp.float32(jax.lax.batch_matmul(jnp.bfloat16(x), y)) + z
+  #     return jnp.float32(openarchx.lax.batch_matmul(jnp.bfloat16(x), y)) + z
 
-  #   k = jax.random.key(0)
+  #   k = openarchx.random.key(0)
   #   s = 1, 16, 16
-  #   jax.devices()
-  #   x = jnp.int8(jax.random.normal(k, shape=s))
-  #   y = jnp.bfloat16(jax.random.normal(k, shape=s))
-  #   z = jnp.float32(jax.random.normal(k, shape=s))
+  #   openarchx.devices()
+  #   x = jnp.int8(openarchx.random.normal(k, shape=s))
+  #   y = jnp.bfloat16(openarchx.random.normal(k, shape=s))
+  #   z = jnp.float32(openarchx.random.normal(k, shape=s))
   #   with tempfile.TemporaryDirectory() as tmpdir_string:
   #     tmpdir = pathlib.Path(tmpdir_string)
-  #     options = jax.profiler.ProfileOptions()
+  #     options = openarchx.profiler.ProfileOptions()
   #     options.advanced_configuration = {
   #         "gpu_pm_sample_counters": (
   #             "sm__cycles_active.sum"
   #         ),
   #         "gpu_pm_sample_interval_us": 500,
   #     }
-  #     with jax.profiler.trace(tmpdir, profiler_options=options):
+  #     with openarchx.profiler.trace(tmpdir, profiler_options=options):
   #       xy_plus_z(x, y, z).block_until_ready()
 
   #     proto_path = tuple(tmpdir.rglob("*.xplane.pb"))
@@ -337,9 +337,9 @@ class ProfilerTest(unittest.TestCase):
   def testProgrammaticProfilingContextManagerPathlib(self):
     with tempfile.TemporaryDirectory() as tmpdir_string:
       tmpdir = pathlib.Path(tmpdir_string)
-      with jax.profiler.trace(tmpdir):
-        jax.pmap(lambda x: jax.lax.psum(x + 1, 'i'), axis_name='i')(
-            jnp.ones(jax.local_device_count()))
+      with openarchx.profiler.trace(tmpdir):
+        openarchx.pmap(lambda x: openarchx.lax.psum(x + 1, 'i'), axis_name='i')(
+            jnp.ones(openarchx.local_device_count()))
 
       proto_path = tuple(tmpdir.rglob("*.xplane.pb"))
       self.assertEqual(len(proto_path), 1)
@@ -352,33 +352,33 @@ class ProfilerTest(unittest.TestCase):
 
   def testTraceAnnotation(self):
     x = 3
-    with jax.profiler.TraceAnnotation("mycontext"):
+    with openarchx.profiler.TraceAnnotation("mycontext"):
       x = x + 2
 
   def testTraceFunction(self):
-    @jax.profiler.annotate_function
+    @openarchx.profiler.annotate_function
     def f(x, *, y):
       return x + 2 * y
     self.assertEqual(f(7, y=3), 13)
 
-    @jax.profiler.annotate_function
+    @openarchx.profiler.annotate_function
     def f(x, *, name):
       return x + 2 * len(name)
     self.assertEqual(f(7, name="abc"), 13)
 
-    @partial(jax.profiler.annotate_function, name="aname")
+    @partial(openarchx.profiler.annotate_function, name="aname")
     def g(x):
       return x + 2
     self.assertEqual(g(7), 9)
 
-    @partial(jax.profiler.annotate_function, name="aname", akwarg="hello")
+    @partial(openarchx.profiler.annotate_function, name="aname", akwarg="hello")
     def h(x):
       return x + 2
     self.assertEqual(h(7), 9)
 
   def testDeviceMemoryProfile(self):
     x = jnp.ones((20,)) + 7.
-    self.assertIsInstance(jax.profiler.device_memory_profile(), bytes)
+    self.assertIsInstance(openarchx.profiler.device_memory_profile(), bytes)
     del x
 
   def _check_xspace_pb_exist(self, logdir):
@@ -391,14 +391,14 @@ class ProfilerTest(unittest.TestCase):
     "Test requires xprof and portpicker")
   def testSingleWorkerSamplingMode(self, delay_ms=None):
     def on_worker(port, worker_start):
-      jax.profiler.start_server(port)
+      openarchx.profiler.start_server(port)
       worker_start.set()
       x = jnp.ones((1000, 1000))
       while True:
-        with jax.profiler.TraceAnnotation("atraceannotation"):
+        with openarchx.profiler.TraceAnnotation("atraceannotation"):
           jnp.dot(x, x.T).block_until_ready()
           if self.profile_done:
-            jax.profiler.stop_server()
+            openarchx.profiler.stop_server()
             break
 
     def on_profile(port, logdir, worker_start):
@@ -442,7 +442,7 @@ class ProfilerTest(unittest.TestCase):
     "Test requires xprof and portpicker")
   def test_remote_profiler(self):
     port = portpicker.pick_unused_port()
-    jax.profiler.start_server(port)
+    openarchx.profiler.start_server(port)
 
     profile_done = threading.Event()
     logdir = absltest.get_default_test_tmpdir()
@@ -450,7 +450,7 @@ class ProfilerTest(unittest.TestCase):
     shutil.rmtree(logdir, ignore_errors=True)
     def on_profile():
       os.system(
-          f"{sys.executable} -m jax.collect_profile {port} 500 "
+          f"{sys.executable} -m openarchx.collect_profile {port} 500 "
           f"--log_dir {logdir} --no_perfetto_link")
       profile_done.set()
 
@@ -465,7 +465,7 @@ class ProfilerTest(unittest.TestCase):
       if time.time() - start_time > 30:
         raise RuntimeError("Profile did not complete in 30s")
       y = jnp.dot(y, y)
-    jax.profiler.stop_server()
+    openarchx.profiler.stop_server()
     thread_profiler.join()
     self._check_xspace_pb_exist(logdir)
 
@@ -475,14 +475,14 @@ class ProfilerTest(unittest.TestCase):
     "Test requires xprof and portpicker")
   def test_remote_profiler_gcs_path(self):
     port = portpicker.pick_unused_port()
-    jax.profiler.start_server(port)
+    openarchx.profiler.start_server(port)
 
     profile_done = threading.Event()
     logdir = "gs://mock-test-bucket/test-dir"
     # Mock XProf call in collect_profile.
     _pywrap_profiler_plugin.trace = unittest.mock.MagicMock()
     def on_profile():
-      jax.collect_profile(port, 500, logdir, no_perfetto_link=True)
+      openarchx.collect_profile(port, 500, logdir, no_perfetto_link=True)
       profile_done.set()
 
     thread_profiler = threading.Thread(
@@ -496,7 +496,7 @@ class ProfilerTest(unittest.TestCase):
       if time.time() - start_time > 30:
         raise RuntimeError("Profile did not complete in 30s")
       y = jnp.dot(y, y)
-    jax.profiler.stop_server()
+    openarchx.profiler.stop_server()
     thread_profiler.join()
     _pywrap_profiler_plugin.trace.assert_called_once_with(
         unittest.mock.ANY,
@@ -509,7 +509,7 @@ class ProfilerTest(unittest.TestCase):
     )
 
   def test_advanced_configuration_getter(self):
-    options = jax.profiler.ProfileOptions()
+    options = openarchx.profiler.ProfileOptions()
     advanced_config = {
         "tpu_trace_mode": "TRACE_COMPUTE",
         "tpu_num_sparse_cores_to_trace": 1,

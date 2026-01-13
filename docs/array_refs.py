@@ -1,5 +1,5 @@
 # ---
-# Copyright 2025 The JAX Authors.
+# Copyright 2025 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -26,7 +26,7 @@
 
 # # `Ref`: mutable arrays for data plumbing and memory control
 #
-# JAX `Array`s are immutable, representing mathematical values. Immutability can
+# OPENARCHX `Array`s are immutable, representing mathematical values. Immutability can
 # make code easier to reason about, and is useful for optimized compilation,
 # parallelization, rematerialization, and transformations like autodiff.
 #
@@ -37,16 +37,16 @@
 #   memory lifetimes and in-place updates.
 #
 # `Ref`s can help! They represent mutable arrays that can be read and written
-# in-place. These array references are compatible with JAX transformations, like
-# `jax.jit` and `jax.grad`:
+# in-place. These array references are compatible with OPENARCHX transformations, like
+# `openarchx.jit` and `openarchx.grad`:
 
 # +
-import jax
-import jax.numpy as jnp
+import openarchx
+import openarchx.numpy as jnp
 
-x_ref = jax.new_ref(jnp.zeros(3))  # new array ref, with initial value [0., 0., 0.]
+x_ref = openarchx.new_ref(jnp.zeros(3))  # new array ref, with initial value [0., 0., 0.]
 
-@jax.jit
+@openarchx.jit
 def f():
   x_ref[1] += 1.  # indexed add-update
 
@@ -64,11 +64,11 @@ print(x_ref)  # Ref([0., 2., 0.])
 
 # +
 def g(x):
-  x_ref = jax.new_ref(0.)
+  x_ref = openarchx.new_ref(0.)
   x_ref[...] = jnp.sin(x)
   return x_ref[...]
 
-print(jax.grad(g)(1.0))  # 0.54
+print(openarchx.grad(g)(1.0))  # 0.54
 # -
 
 # `Ref` is a distinct type from `Array`, and it comes with some important
@@ -76,7 +76,7 @@ print(jax.grad(g)(1.0))  # 0.54
 # about the *only* thing you can do with an `Ref`. References can't be passed
 # where `Array`s are expected:
 
-x_ref = jax.new_ref(1.0)
+x_ref = openarchx.new_ref(1.0)
 try:
   jnp.sin(x_ref)  # error! can't do math on refs
 except Exception as e:
@@ -90,12 +90,12 @@ except Exception as e:
 # ### API
 #
 # If you've ever used
-# [Pallas](https://docs.jax.dev/en/latest/pallas/quickstart.html), then `Ref`
+# [Pallas](https://docs.openarchx.dev/en/latest/pallas/quickstart.html), then `Ref`
 # should look familiar. A big difference is that you can create new `Ref`s
-# yourself directly using `jax.new_ref`:
+# yourself directly using `openarchx.new_ref`:
 
 # +
-from jax import Array, Ref
+from openarchx import Array, Ref
 
 def array_ref(init_val: Array) -> Ref:
   """Introduce a new reference with given initial value."""
@@ -103,7 +103,7 @@ def array_ref(init_val: Array) -> Ref:
 
 # -
 
-# `jax.freeze` is its antithesis, invalidating the given ref (so that accessing it
+# `openarchx.freeze` is its antithesis, invalidating the given ref (so that accessing it
 # afterwards is an error) and producing its final value:
 
 def freeze(ref: Ref) -> Array:
@@ -111,8 +111,8 @@ def freeze(ref: Ref) -> Array:
 
 
 # In between creating and destroying them, you can perform indexed reads and
-# writes on refs. You can read and write using the functions `jax.ref.get` and
-# `jax.ref.swap`, but usually you'd just use NumPy-style array indexing syntax:
+# writes on refs. You can read and write using the functions `openarchx.ref.get` and
+# `openarchx.ref.swap`, but usually you'd just use NumPy-style array indexing syntax:
 
 # +
 import types
@@ -131,7 +131,7 @@ def swap(ref: Ref, idx: Indexer, val: Array) -> Array:
 # Here, `Indexer` can be any NumPy indexing expression:
 
 # +
-x_ref = jax.new_ref(jnp.arange(12.).reshape(3, 4))
+x_ref = openarchx.new_ref(jnp.arange(12.).reshape(3, 4))
 
 # int indexing
 row = x_ref[0]
@@ -153,8 +153,8 @@ x_ref[jnp.array([1, 2, 1]), jnp.array([0, 0, 1])] = vals
 # -
 
 # As with `Array`s, indexing mostly follows NumPy behavior, except for
-# out-of-bounds indexing which [behaves in the usual way for JAX
-# `Array`s](https://docs.jax.dev/en/latest/notebooks/Common_Gotchas_in_JAX.html#out-of-bounds-indexing).
+# out-of-bounds indexing which [behaves in the usual way for OPENARCHX
+# `Array`s](https://docs.openarchx.dev/en/latest/notebooks/Common_Gotchas_in_JAX.html#out-of-bounds-indexing).
 #
 # ### Pure and impure functions
 #
@@ -163,14 +163,14 @@ x_ref[jnp.array([1, 2, 1]), jnp.array([0, 0, 1])] = vals
 
 # +
 # takes ref as an argument => impure
-@jax.jit
+@openarchx.jit
 def impure1(x_ref, y_ref):
   x_ref[...] = y_ref[...]
 
 # closes over ref => impure
-y_ref = jax.new_ref(0)
+y_ref = openarchx.new_ref(0)
 
-@jax.jit
+@openarchx.jit
 def impure2(x):
   y_ref[...] = x
 
@@ -181,15 +181,15 @@ def impure2(x):
 # is in the eye of the caller. For example:
 
 # internal refs => still pure
-@jax.jit
+@openarchx.jit
 def pure1(x):
-  ref = jax.new_ref(x)
+  ref = openarchx.new_ref(x)
   ref[...] = ref[...] + ref[...]
   return ref[...]
 
 
 # Pure functions, even those that use refs internally, are familiar: for example,
-# they work with transformations like `jax.grad`, `jax.vmap`, `jax.shard_map`, and
+# they work with transformations like `openarchx.grad`, `openarchx.vmap`, `openarchx.shard_map`, and
 # others in the usual way.
 #
 # Impure functions are sequenced in Python program order.
@@ -200,8 +200,8 @@ def pure1(x):
 # use:
 #
 # * **Can't return refs** from `jit`\-decorated functions or the bodies of
-#   higher-order primitives like `jax.lax.scan`, `jax.lax.while_loop`, or
-#   `jax.lax.cond`
+#   higher-order primitives like `openarchx.lax.scan`, `openarchx.lax.while_loop`, or
+#   `openarchx.lax.cond`
 # * **Can't pass a ref as an argument more than once** to `jit`\-decorated
 #   functions or higher-order primitives
 # * **Can only `freeze` in creation scope**
@@ -210,10 +210,10 @@ def pure1(x):
 # For example, these are errors:
 
 # +
-x_ref = jax.new_ref(0.)
+x_ref = openarchx.new_ref(0.)
 
 # can't return refs
-@jax.jit
+@openarchx.jit
 def err1(x_ref):
   x_ref[...] = 5.
   return x_ref  # error!
@@ -223,7 +223,7 @@ except Exception as e:
   print(e)
 
 # can't pass a ref as an argument more than once
-@jax.jit
+@openarchx.jit
 def err2(x_ref, y_ref):
   ...
 try:
@@ -232,7 +232,7 @@ except Exception as e:
   print(e)
 
 # can't pass and close over the same ref
-@jax.jit
+@openarchx.jit
 def err3(y_ref):
   y_ref[...] = x_ref[...]
 try:
@@ -241,9 +241,9 @@ except Exception as e:
   print(e)
 
 # can only freeze in creation scope
-@jax.jit
+@openarchx.jit
 def err4(x_ref):
-  jax.freeze(x_ref)
+  openarchx.freeze(x_ref)
 try:
   err4(x_ref)  # error!
 except Exception as e:
@@ -255,13 +255,13 @@ except Exception as e:
 # These restrictions exist to rule out aliasing, where two refs might refer to the
 # same mutable memory, making programs harder to reason about and transform.
 # Weaker restrictions would also suffice, so some of these restrictions may be
-# lifted as we improve JAX's ability to verify that no aliasing is present.
+# lifted as we improve OPENARCHX's ability to verify that no aliasing is present.
 #
 # There are also restrictions stemming from undefined semantics, e.g. in the
 # presence of parallelism or rematerialization:
 #
 # * **Can't `vmap` or `shard_map` a function that closes over refs**
-# * **Can't apply `jax.remat`/`jax.checkpoint` to an impure function**
+# * **Can't apply `openarchx.remat`/`openarchx.checkpoint` to an impure function**
 #
 # For example, here are ways you can and can't use `vmap` with impure functions:
 
@@ -273,19 +273,19 @@ def dist(x, y, out_ref):
   out_ref[...] = jnp.sum((x - y) ** 2)
 
 vecs = jnp.arange(12.).reshape(3, 4)
-out_ref = jax.new_ref(jnp.zeros((3, 3)))
-jax.vmap(jax.vmap(dist, (0, None, 0)), (None, 0, 0))(vecs, vecs, out_ref)  # ok!
+out_ref = openarchx.new_ref(jnp.zeros((3, 3)))
+openarchx.vmap(openarchx.vmap(dist, (0, None, 0)), (None, 0, 0))(vecs, vecs, out_ref)  # ok!
 print(out_ref)
 
 # +
 # vmap with a closed-over ref is not
-x_ref = jax.new_ref(0.)
+x_ref = openarchx.new_ref(0.)
 
 def err5(x):
   x_ref[...] = x
 
 try:
-  jax.vmap(err5)(jnp.arange(3.))  # error!
+  openarchx.vmap(err5)(jnp.arange(3.))  # error!
 except Exception as e:
   print(e)
 
@@ -293,7 +293,7 @@ except Exception as e:
 # -
 
 # The latter is an error because it's not clear which value `x_ref` should be
-# after we run `jax.vmap(err5)`.
+# after we run `openarchx.vmap(err5)`.
 #
 # ### `Ref`s and automatic differentiation
 #
@@ -301,13 +301,13 @@ except Exception as e:
 # internally. For example:
 
 # +
-@jax.jit
+@openarchx.jit
 def pure2(x):
-  ref = jax.new_ref(x)
+  ref = openarchx.new_ref(x)
   ref[...] = ref[...] + ref[...]
   return ref[...]
 
-print(jax.grad(pure1)(3.0))  # 2.0
+print(openarchx.grad(pure1)(3.0))  # 2.0
 
 
 # -
@@ -325,7 +325,7 @@ def err6(x, some_plumbing_ref):
 # fine
 def foo(x, some_plumbing_ref):
   y = x + x
-  some_plumbing_ref[...] += jax.lax.stop_gradient(y)
+  some_plumbing_ref[...] += openarchx.lax.stop_gradient(y)
   return y
 
 
@@ -337,7 +337,7 @@ def foo(x, some_plumbing_ref):
 # +
 # First, define the helper `stash_grads`:
 
-@jax.custom_vjp
+@openarchx.custom_vjp
 def stash_grads(grads_ref, x):
   return x
 
@@ -359,7 +359,7 @@ def f(x, grads_ref):
   x = stash_grads(grads_ref, x)
   return x
 
-grads_ref = jax.new_ref(0.)
+grads_ref = openarchx.new_ref(0.)
 f(1., grads_ref)
 print(grads_ref)
 
@@ -377,11 +377,11 @@ print(grads_ref)
 # the need for donation, since they are effectively always donated:
 
 # +
-@jax.jit
+@openarchx.jit
 def sin_inplace(x_ref):
   x_ref[...] = jnp.sin(x_ref[...])
 
-x_ref = jax.new_ref(jnp.arange(3.))
+x_ref = openarchx.new_ref(jnp.arange(3.))
 print(x_ref.unsafe_buffer_pointer(), x_ref)
 sin_inplace(x_ref)
 print(x_ref.unsafe_buffer_pointer(), x_ref)
@@ -399,7 +399,7 @@ print(x_ref.unsafe_buffer_pointer(), x_ref)
 #
 # ### `foreach`, a new way to write `scan`
 #
-# As you may know, `jax.lax.scan` is a loop construct with a built-in fixed access
+# As you may know, `openarchx.lax.scan` is a loop construct with a built-in fixed access
 # pattern for scanned-over inputs and outputs. The access pattern is built in for
 # autodiff reasons: if we were instead to slice into immutable inputs directly,
 # reverse-mode autodiff would end up creating one-hot gradients and summing them
@@ -416,9 +416,9 @@ print(x_ref.unsafe_buffer_pointer(), x_ref)
 # recipe for a `foreach` decorator:
 
 # +
-import jax
-import jax.numpy as jnp
-from jax.lax import scan
+import openarchx
+import openarchx.numpy as jnp
+from openarchx.lax import scan
 
 def foreach(*args):
   def decorator(body):
@@ -427,7 +427,7 @@ def foreach(*args):
 
 
 # +
-r = jax.new_ref(0)
+r = openarchx.new_ref(0)
 xs = jnp.arange(10)
 
 @foreach(xs)

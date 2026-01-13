@@ -1,4 +1,4 @@
-# Copyright 2019 The JAX Authors.
+# Copyright 2019 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -26,14 +26,14 @@ from absl.testing import parameterized
 
 import numpy as np
 
-import jax
-from jax import numpy as jnp
-from jax._src import earray
-from jax._src import config
-from jax._src import dtypes
-from jax._src import literals
-from jax._src import test_util as jtu
-from jax._src.lax import lax as lax_internal
+import openarchx
+from openarchx import numpy as jnp
+from openarchx._src import earray
+from openarchx._src import config
+from openarchx._src import dtypes
+from openarchx._src import literals
+from openarchx._src import test_util as jtu
+from openarchx._src.lax import lax as lax_internal
 
 config.parse_flags_with_absl()
 
@@ -166,9 +166,9 @@ class DtypesTest(jtu.JaxTestCase):
     expected_dtype = dtypes.canonicalize_dtype(
         dtypes.python_scalar_types_to_dtypes[type_]
     )
-    for f in [jnp.array, jax.jit(jnp.array), jax.jit(lambda x: x)]:
+    for f in [jnp.array, openarchx.jit(jnp.array), openarchx.jit(lambda x: x)]:
       y = f(type_(0))
-      self.assertTrue(isinstance(y, jax.Array), msg=(f, y))
+      self.assertTrue(isinstance(y, openarchx.Array), msg=(f, y))
       self.assertEqual(y.dtype, expected_dtype, msg=(f, y))
 
   def testUnsupportedType(self):
@@ -181,7 +181,7 @@ class DtypesTest(jtu.JaxTestCase):
     for swap in [False, True] for jit in [False, True])
   @jtu.ignore_warning(category=UserWarning,
                       message="Explicitly requested dtype.*")
-  @jax.numpy_dtype_promotion('standard')
+  @openarchx.numpy_dtype_promotion('standard')
   def testBinaryPromotion(self, swap, jit):
     if config.explicit_x64_dtypes.value == config.ExplicitX64Mode.ERROR:
       self.skipTest("Test uses explicit x64 dtypes")
@@ -210,17 +210,17 @@ class DtypesTest(jtu.JaxTestCase):
       (jnp.array([1.], dtype=jnp.float16), jnp.array(0., dtype=jnp.float32), jnp.float32),
       (jnp.array([1.], dtype=jnp.float16), 0., jnp.float16),
     ]
-    op = jax.jit(operator.add) if jit else operator.add
+    op = openarchx.jit(operator.add) if jit else operator.add
     for x, y, dtype in testcases:
       x, y = (y, x) if swap else (x, y)
       z = op(x, y)
-      self.assertTrue(isinstance(z, jax.Array), msg=(x, y, z))
+      self.assertTrue(isinstance(z, openarchx.Array), msg=(x, y, z))
       if config.explicit_x64_dtypes.value == config.ExplicitX64Mode.ALLOW:
         self.assertEqual(z.dtype, dtype, msg=(x, y, z))
       else:
         self.assertEqual(z.dtype, dtypes.canonicalize_dtype(dtype), msg=(x, y, z))
 
-  @jax.numpy_dtype_promotion('strict')
+  @openarchx.numpy_dtype_promotion('strict')
   def testPromoteDtypesStrict(self):
     msg = ("Input dtypes .* have no available implicit dtype promotion "
            "path when jax_numpy_dtype_promotion=strict")
@@ -267,7 +267,7 @@ class DtypesTest(jtu.JaxTestCase):
       self.assertEqual(dtypes.promote_types(t1, float), t1)
       self.assertEqual(dtypes.promote_types(t1, complex), t1)
 
-  @jax.numpy_dtype_promotion('standard')
+  @openarchx.numpy_dtype_promotion('standard')
   def testPromoteDtypesStandard(self):
     assertTypePromotionError = functools.partial(
         self.assertRaisesRegex,
@@ -352,7 +352,7 @@ class DtypesTest(jtu.JaxTestCase):
   def testScalarInstantiation(self, scalar_type):
     a = scalar_type(1)
     self.assertEqual(a.dtype, jnp.dtype(scalar_type))
-    self.assertIsInstance(a, jax.Array)
+    self.assertIsInstance(a, openarchx.Array)
     self.assertEqual(0, jnp.ndim(a))
     self.assertIsInstance(np.dtype(scalar_type).type(1), scalar_type)
 
@@ -435,7 +435,7 @@ class DtypesTest(jtu.JaxTestCase):
   def testScalarCastInsideJitWorks(self):
     # jnp.int32(tracer) should work.
     self.assertEqual(jnp.int32(101),
-                     jax.jit(lambda x: jnp.int32(x))(jnp.float32(101.4)))
+                     openarchx.jit(lambda x: jnp.int32(x))(jnp.float32(101.4)))
 
   def testDtypeFromScalarType(self):
     self.assertEqual(dtypes.dtype(bool), np.dtype(np.bool_))
@@ -524,7 +524,7 @@ class DtypesTest(jtu.JaxTestCase):
     with self.assertRaisesRegex(ValueError, msg):
       def f(x):
         dtypes.check_and_canonicalize_user_dtype(x)
-      jax.jit(f)(x)
+      openarchx.jit(f)(x)
 
   @parameterized.parameters(
       (jnp.int2, 2),
@@ -559,7 +559,7 @@ class ExtendedDTypeTest(jtu.JaxTestCase):
     self.assertFalse(dtypes.issubdtype(dtypes.prng_key, np.number))
 
   def test_custom_tangent_dtype(self):
-    from jax._src import core
+    from openarchx._src import core
 
     class scale(dtypes.extended):
       pass
@@ -577,15 +577,15 @@ class ExtendedDTypeTest(jtu.JaxTestCase):
 
       @staticmethod
       def add(dt, x, y):
-        fromscale = partial(jax.lax.convert_element_type, new_dtype=dt.float_dtype)
-        toscale = partial(jax.lax.convert_element_type, new_dtype=dt)
-        return toscale(jax.lax.max(fromscale(x), fromscale(y)))
+        fromscale = partial(openarchx.lax.convert_element_type, new_dtype=dt.float_dtype)
+        toscale = partial(openarchx.lax.convert_element_type, new_dtype=dt)
+        return toscale(openarchx.lax.max(fromscale(x), fromscale(y)))
 
       @staticmethod
       def zero(dt):
         neginf = np.array(-np.inf if dtypes.supports_inf(dt.float_dtype)
                           else dtypes.finfo(dt.float_dtype).min, dt.float_dtype)
-        return jax.lax.convert_element_type(neginf, dt)
+        return openarchx.lax.convert_element_type(neginf, dt)
 
     @dataclasses.dataclass(frozen=True)
     class ScaleTy(dtypes.ExtendedDType):
@@ -594,42 +594,42 @@ class ExtendedDTypeTest(jtu.JaxTestCase):
       _rules: type = ScalesTyRules
       type: type = scale
 
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def g(x):
       return x
     def g_fwd(x):
       return x, None
     def g_bwd(_, ct):
-      ct = jax.lax.convert_element_type(ct, ScaleTy(dtypes.float8_e5m2))
+      ct = openarchx.lax.convert_element_type(ct, ScaleTy(dtypes.float8_e5m2))
       return ct,
     g.defvjp(g_fwd, g_bwd)
 
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def convert(x):
       return x
     def convert_fwd(x):
       return x, None
     def convert_bwd(_, ct):
-      ct = jax.lax.convert_element_type(ct, ct.dtype.float_dtype)
+      ct = openarchx.lax.convert_element_type(ct, ct.dtype.float_dtype)
       return ct,
     convert.defvjp(convert_fwd, convert_bwd)
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       x = convert(x)
       x = g(x) + g(x)
       return x
 
     x = jnp.array(3., dtypes.float8_e5m2)
-    out = jax.grad(f)(x)
+    out = openarchx.grad(f)(x)
     self.assertAllClose(out, 1., check_dtypes=False)
     self.assertTrue(dtypes.issubdtype(ScaleTy(dtypes.float8_e5m2), scale))
 
   def test_custom_tangent_dtype_with_scan(self):
-    from jax._src import core
+    from openarchx._src import core
 
     class ScalesTyRules:
-      # tell JAX how to lower this dtype to an HLO representation dtype
+      # tell OPENARCHX how to lower this dtype to an HLO representation dtype
       @staticmethod
       def physical_element_aval(dtype) -> core.ShapedArray:
         return core.ShapedArray((), dtype.float_dtype)
@@ -640,15 +640,15 @@ class ExtendedDTypeTest(jtu.JaxTestCase):
       # define how autodiff should accumulate these values
       @staticmethod
       def add(dt, x, y):
-        fromscale = partial(jax.lax.convert_element_type, new_dtype=dt.float_dtype)
-        toscale = partial(jax.lax.convert_element_type, new_dtype=dt)
-        return toscale(jax.lax.max(fromscale(x), fromscale(y)))
+        fromscale = partial(openarchx.lax.convert_element_type, new_dtype=dt.float_dtype)
+        toscale = partial(openarchx.lax.convert_element_type, new_dtype=dt)
+        return toscale(openarchx.lax.max(fromscale(x), fromscale(y)))
 
       @staticmethod
       def zero(dt):
         neginf = np.array(-np.inf if dtypes.supports_inf(dt.float_dtype)
                           else dtypes.finfo(dt.float_dtype).min, dt.float_dtype)
-        return jax.lax.convert_element_type(neginf, dt)
+        return openarchx.lax.convert_element_type(neginf, dt)
 
       @staticmethod
       def tangent_dtype(dtype):
@@ -656,10 +656,10 @@ class ExtendedDTypeTest(jtu.JaxTestCase):
 
       # NOTE: by skipping some rules, this dtype can only be used underneath jit
 
-    # class to use as second argument to jax.dtypes.issubdtype
+    # class to use as second argument to openarchx.dtypes.issubdtype
     class scale_dtype(dtypes.extended): pass
 
-    # parameterized datatype for use in e.g. jax.lax.convert_element_type
+    # parameterized datatype for use in e.g. openarchx.lax.convert_element_type
     @dataclasses.dataclass(frozen=True)
     class scale_dtype(dtypes.ExtendedDType):
       float_dtype: dtypes.DType
@@ -675,14 +675,14 @@ class ExtendedDTypeTest(jtu.JaxTestCase):
     sc32 = scale_dtype(f32)
 
     def outer(x, scale_f32):
-      scale = jax.lax.convert_element_type(scale_f32, sc32)
+      scale = openarchx.lax.convert_element_type(scale_f32, sc32)
       def body_fun(carry, _):
         carry = inner(carry, scale)
         return carry, None
-      x, _ = jax.lax.scan(body_fun, x, None, length=3)
+      x, _ = openarchx.lax.scan(body_fun, x, None, length=3)
       return x
 
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def inner(carry, scale):
       del scale  # only used under autodiff
       return carry
@@ -690,39 +690,39 @@ class ExtendedDTypeTest(jtu.JaxTestCase):
       return inner(carry, scale), scale
     def inner_bwd(prev_scale, grads):
       # convert sc32->f32 so we can do math
-      prev_scale_f32 = jax.lax.convert_element_type(prev_scale, f32)
+      prev_scale_f32 = openarchx.lax.convert_element_type(prev_scale, f32)
       new_scale_f32 = 1./2 * (prev_scale_f32 + jnp.max(grads))
       # convert f32->sc32 so the autodiff system accumulates scales correctly
-      new_scale = jax.lax.convert_element_type(new_scale_f32, sc32)
+      new_scale = openarchx.lax.convert_element_type(new_scale_f32, sc32)
       return grads, new_scale
     inner.defvjp(inner_fwd, inner_bwd)
 
     scale = jnp.float32(1.)
-    _, new_scale = jax.jit(jax.grad(outer, (0, 1)))(jnp.float32(3.14), scale)
+    _, new_scale = openarchx.jit(openarchx.grad(outer, (0, 1)))(jnp.float32(3.14), scale)
     self.assertAllClose(new_scale, jnp.float32(1.0))
 
   @parameterized.parameters([True])  # TODO(mattjj): make jit=False work
   def test_primal_tangent_dtype(self, jit):
     dt = dtypes.primal_tangent_dtype(jnp.int8, jnp.bfloat16)
 
-    x = jax.random.uniform(jax.random.key(0), (3,), minval=0, maxval=10
+    x = openarchx.random.uniform(openarchx.random.key(0), (3,), minval=0, maxval=10
                            ).astype(jnp.int8)
-    g = jax.random.uniform(jax.random.key(0), (3,), minval=0, maxval=10
+    g = openarchx.random.uniform(openarchx.random.key(0), (3,), minval=0, maxval=10
                            ).astype(jnp.bfloat16)
 
-    @jax.custom_gradient
+    @openarchx.custom_gradient
     def f(x):
       def bwd(g):
         return 2 * g,
       return jnp.int8(x).astype(g.dtype) * 2 + 1, bwd
 
     def h():
-      result, bwd = jax.vjp(f, x.astype(dt))
+      result, bwd = openarchx.vjp(f, x.astype(dt))
       bwd_result, = bwd(g)
       return result, bwd_result
 
     if jit:
-      h = jax.jit(h)
+      h = openarchx.jit(h)
 
     result, bwd_result = h()
     self.assertEqual(result.dtype, jnp.bfloat16)
@@ -744,14 +744,14 @@ class ExtendedDTypeTest(jtu.JaxTestCase):
           allow_conversion=True)
     dtype = DType()
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       self.assertEqual(x.shape, shape_prefix + shape_suffix)
       self.assertEqual(x.dtype, jnp.dtype('int32'))
-      x = jax.lax.convert_element_type(x, dtype)
+      x = openarchx.lax.convert_element_type(x, dtype)
       self.assertEqual(x.shape, shape_prefix)
       self.assertEqual(x.dtype, dtype)
-      x = jax.lax.convert_element_type(x, 'int32')
+      x = openarchx.lax.convert_element_type(x, 'int32')
       self.assertEqual(x.shape, shape_prefix + shape_suffix)
       self.assertEqual(x.dtype, jnp.dtype('int32'))
     f(jnp.zeros(shape_prefix + shape_suffix, dtype='int32'))
@@ -781,19 +781,19 @@ class ExtendedDTypeTest(jtu.JaxTestCase):
           allow_conversion=True)
     dtype2 = DType2()
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
-      y = jax.lax.convert_element_type(x, dtype)
+      y = openarchx.lax.convert_element_type(x, dtype)
       with self.assertRaisesRegex(ValueError, "cannot directly"):
-        jax.lax.convert_element_type(y, dtype2)
+        openarchx.lax.convert_element_type(y, dtype2)
       with self.assertRaisesRegex(ValueError, "can only convert"):
-        jax.lax.convert_element_type(x.astype('float32'), dtype)
+        openarchx.lax.convert_element_type(x.astype('float32'), dtype)
       with self.assertRaisesRegex(ValueError, "can only convert"):
-        jax.lax.convert_element_type(x[:, :2], dtype)
+        openarchx.lax.convert_element_type(x[:, :2], dtype)
       with self.assertRaisesRegex(ValueError, "can only convert"):
-        jax.lax.convert_element_type(x[:, 0], dtype)
+        openarchx.lax.convert_element_type(x[:, 0], dtype)
       with self.assertRaisesRegex(ValueError, "can only convert"):
-        jax.lax.convert_element_type(y, 'float32')
+        openarchx.lax.convert_element_type(y, 'float32')
     f(jnp.zeros((5, 3), dtype='int32'))
 
   def test_edtype_conversion_autodiff(self):
@@ -811,12 +811,12 @@ class ExtendedDTypeTest(jtu.JaxTestCase):
           allow_conversion=True)
     dtype = DType()
 
-    @jax.jit
-    @jax.grad
+    @openarchx.jit
+    @openarchx.grad
     def f(x):
-      x = jax.lax.convert_element_type(x, dtype)
+      x = openarchx.lax.convert_element_type(x, dtype)
 
-      @jax.custom_jvp
+      @openarchx.custom_jvp
       def g(x): return x
       @g.defjvp
       def g_jvp(primals, tangents):
@@ -828,9 +828,9 @@ class ExtendedDTypeTest(jtu.JaxTestCase):
         return x, x_dot
       x = g(x)
 
-      x = jax.lax.convert_element_type(x, 'float32')
+      x = openarchx.lax.convert_element_type(x, 'float32')
 
-      @jax.custom_jvp
+      @openarchx.custom_jvp
       def h(x): return x
       @h.defjvp
       def h_jvp(primals, tangents):
@@ -852,8 +852,8 @@ class EArrayTest(jtu.JaxTestCase):
   @parameterized.parameters([True, False])
   def test_extended_dtypes_at_rest(self, jit):
     # Test a trivial isomorphic-to-float32 extended dtype working with EArray
-    from jax._src import core
-    from jax._src.interpreters import pxla
+    from openarchx._src import core
+    from openarchx._src.interpreters import pxla
 
     class foo(dtypes.extended): pass
 
@@ -880,9 +880,9 @@ class EArrayTest(jtu.JaxTestCase):
 
     # Can we make one?
     def f(x):
-      return jax.lax.convert_element_type(x, FooTy())
+      return openarchx.lax.convert_element_type(x, FooTy())
     if jit:
-      f = jax.jit(f)
+      f = openarchx.jit(f)
     x = f(jnp.arange(3, dtype='float32'))  # don't crash
     self.assertIsInstance(x.dtype, FooTy)
 
@@ -891,7 +891,7 @@ class EArrayTest(jtu.JaxTestCase):
       self.assertIsInstance(x.dtype, FooTy)
       return x
     if jit:
-      g = jax.jit(g)
+      g = openarchx.jit(g)
     y = g(x)
     self.assertIsInstance(y.dtype, FooTy)
 
@@ -936,17 +936,17 @@ class TestPromotionTables(jtu.JaxTestCase):
       {"testcase_name": f"_{typ}", "typ": typ}
        for typ in [bool, int, float, complex])
   def testScalarWeakTypes(self, typ):
-    # Regression test for https://github.com/jax-ml/jax/issues/11377
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/11377
     val = typ(0)
 
     result1 = jnp.array(val)
-    result2 = jax.jit(jnp.array)(val)
+    result2 = openarchx.jit(jnp.array)(val)
     self.assertEqual(result1.aval, result2.aval)
 
-    with jax.numpy_dtype_promotion('standard'):
+    with openarchx.numpy_dtype_promotion('standard'):
       f = lambda x: x / 2
       result1 = jnp.array(f(val))
-      result2 = jax.jit(f)(val)
+      result2 = openarchx.jit(f)(val)
     self.assertEqual(result1.aval, result2.aval)
 
   def testResultTypeNone(self):
@@ -964,7 +964,7 @@ class TestPromotionTables(jtu.JaxTestCase):
 
   @jtu.ignore_warning(category=UserWarning,
                       message="Explicitly requested dtype.*")
-  @jax.numpy_dtype_promotion('standard')
+  @openarchx.numpy_dtype_promotion('standard')
   def testObservedPromotionTable(self):
     """Test that the weak & strong dtype promotion table does not change over time."""
     # Note: * here refers to weakly-typed values
@@ -1086,7 +1086,7 @@ class TestPromotionTables(jtu.JaxTestCase):
     for xfun, yfun in itertools.product(
       [identity, abs, jnp.array], repeat=2)
     )
-  @jax.numpy_dtype_promotion('standard')
+  @openarchx.numpy_dtype_promotion('standard')
   def testBinaryPromotionJitInvariance(self, xtype, ytype, xfun, yfun):
     """Test jit invariance of simple binary promotion rules with and without weak types."""
     f = lambda x, y: xfun(x) + yfun(y)
@@ -1100,7 +1100,7 @@ class TestPromotionTables(jtu.JaxTestCase):
     for weak_type in [True, False]
   )
   def testUnaryPromotion(self, dtype, weak_type):
-    # Regression test for https://github.com/jax-ml/jax/issues/6051
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/6051
     if dtype in intn_dtypes:
       self.skipTest("XLA support for int2 and int4 is incomplete.")
     if dtype == dtypes.float8_e8m0fnu and jtu.test_device_matches(['tpu']):
@@ -1119,7 +1119,7 @@ class TestPromotionTables(jtu.JaxTestCase):
       expected = x.dtype
     self.assertEqual(dtypes.result_type(x), expected)
 
-  @jax.numpy_dtype_promotion('standard')
+  @openarchx.numpy_dtype_promotion('standard')
   def testFloat8PromotionError(self):
     for dtype in fp8_dtypes:
       if dtype == dtypes.float8_e8m0fnu and jtu.test_device_matches(['tpu']):
@@ -1131,7 +1131,7 @@ class TestPromotionTables(jtu.JaxTestCase):
                                   ".*8-bit floats do not support implicit promotion"):
         x + y
 
-  @jax.numpy_dtype_promotion('standard')
+  @openarchx.numpy_dtype_promotion('standard')
   def testFloat4PromotionError(self):
     for dtype in fp4_dtypes:
       if dtype == dtypes.float4_e2m1fn and jtu.test_device_matches(['tpu']):
@@ -1143,7 +1143,7 @@ class TestPromotionTables(jtu.JaxTestCase):
                                   ".*4-bit floats do not support implicit promotion"):
         x + y
 
-  @jax.numpy_dtype_promotion('standard')
+  @openarchx.numpy_dtype_promotion('standard')
   @jtu.run_on_devices('tpu')
   def testInt2PromotionError(self):
     for dtype in intn_dtypes:
@@ -1171,10 +1171,10 @@ class TestPromotionTables(jtu.JaxTestCase):
       self.skipTest("XLA support for float4 is incomplete.")
     if dtype in intn_dtypes:
       self.skipTest("XLA support for int2 and int4 is incomplete.")
-    # Regression test for https://github.com/jax-ml/jax/issues/6051
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/6051
     dtype = dtypes.canonicalize_dtype(dtype)
     x = lax_internal._convert_element_type(0, dtype, weak_type=weak_type)
-    with jax.numpy_dtype_promotion(promotion):
+    with openarchx.numpy_dtype_promotion(promotion):
       y = (x + x)
 
     if promotion == 'standard' or not weak_type or dtype == dtypes.bool_:
@@ -1219,7 +1219,7 @@ class TestPromotionTables(jtu.JaxTestCase):
       numpy_dtype_promotion=['strict', 'standard']
   )
   def testSafeToCast(self, input_dtype, output_dtype, numpy_dtype_promotion):
-    with jax.numpy_dtype_promotion(numpy_dtype_promotion):
+    with openarchx.numpy_dtype_promotion(numpy_dtype_promotion):
       # First the special cases which are always safe:
       always_safe = (
         (input_dtype == output_dtype) or

@@ -1,4 +1,4 @@
-# Copyright 2023 The JAX Authors.
+# Copyright 2023 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -24,18 +24,18 @@ from absl.testing import absltest
 from absl.testing import parameterized
 import hypothesis as hp
 import hypothesis.strategies as hps
-import jax
-from jax import random
-from jax._src import test_util as jtu
-from jax._src.pallas import pallas_test_util as ptu
-from jax.experimental.pallas.ops.tpu.splash_attention import splash_attention_kernel as splash
-from jax.experimental.pallas.ops.tpu.splash_attention import splash_attention_mask as mask_lib
-from jax.experimental.pallas.ops.tpu.splash_attention.splash_attention_mask_info import process_mask
-import jax.numpy as jnp
+import openarchx
+from openarchx import random
+from openarchx._src import test_util as jtu
+from openarchx._src.pallas import pallas_test_util as ptu
+from openarchx.experimental.pallas.ops.tpu.splash_attention import splash_attention_kernel as splash
+from openarchx.experimental.pallas.ops.tpu.splash_attention import splash_attention_mask as mask_lib
+from openarchx.experimental.pallas.ops.tpu.splash_attention.splash_attention_mask_info import process_mask
+import openarchx.numpy as jnp
 import numpy as np
 
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 jtu.setup_hypothesis(max_examples=5)
 
 partial = functools.partial
@@ -310,7 +310,7 @@ class PallasBaseTest(ptu.PallasTPUTest):
       # TODO(b/327487669): selectively re-enable tests that works on TPU v3.
       if not jtu.is_device_tpu_at_least(4):
         self.skipTest("Not supported on TPU generations <= 3")
-    if jtu.test_device_matches(["cpu"]) and jax.config.x64_enabled:
+    if jtu.test_device_matches(["cpu"]) and openarchx.config.x64_enabled:
       self.skipTest("On CPU the test works only in 32-bit")
 
     super().setUp()
@@ -519,12 +519,12 @@ class SplashAttentionTest(PallasBaseTest):
     attn_custom_vanilla = partial(splash.attention_reference_custom, mask,
                                   custom_type="vanilla",
                                   attn_logits_soft_cap=attn_logits_soft_cap)
-    o_ref, attn_vjp_ref = jax.vjp(attn_ref, q, k, v, segment_ids)
-    q32, k32, v32 = jax.tree.map(lambda x: x.astype(jnp.float32),
+    o_ref, attn_vjp_ref = openarchx.vjp(attn_ref, q, k, v, segment_ids)
+    q32, k32, v32 = openarchx.tree.map(lambda x: x.astype(jnp.float32),
                                       (q, k, v))
     o_custom = attn_custom(q32, k32, v32, segment_ids)
-    _, attn_vjp = jax.vjp(attn_custom, q32, k32, v32, segment_ids)
-    _, attn_vanilla_vjp = jax.vjp(attn_custom_vanilla, q32, k32, v32,
+    _, attn_vjp = openarchx.vjp(attn_custom, q32, k32, v32, segment_ids)
+    _, attn_vanilla_vjp = openarchx.vjp(attn_custom_vanilla, q32, k32, v32,
                                   segment_ids)
     do = random.uniform(k4, o_custom.shape, dtype=o_custom.dtype) / 10.
     # These should be identical
@@ -647,10 +647,10 @@ class SplashAttentionTest(PallasBaseTest):
           interpret=self.INTERPRET,
       )
     if use_sinks:
-      o, attn_vjp = jax.vjp(attn, q, k, v, segment_ids, sinks)
+      o, attn_vjp = openarchx.vjp(attn, q, k, v, segment_ids, sinks)
     else:
-      o, attn_vjp = jax.vjp(attn, q, k, v, segment_ids)
-    q32, k32, v32 = jax.tree.map(
+      o, attn_vjp = openarchx.vjp(attn, q, k, v, segment_ids)
+    q32, k32, v32 = openarchx.tree.map(
         lambda x: x.astype(jnp.float32), (q, k, v)
     )
     o_ref, (logsumexp,) = attn_ref(
@@ -672,7 +672,7 @@ class SplashAttentionTest(PallasBaseTest):
       dsinks = None
     def bwd(
         mask, q, k, v, segment_ids, sinks, o, logsumexp, do
-    ) -> tuple[jax.Array, jax.Array, jax.Array]:
+    ) -> tuple[openarchx.Array, openarchx.Array, openarchx.Array]:
       _, dq, dk, dv, _, dsinks = splash._attention_reference_custom_bwd(
           splash.DEFAULT_MASK_VALUE,
           False,
@@ -687,9 +687,9 @@ class SplashAttentionTest(PallasBaseTest):
     assert num_q_heads % num_kv_heads == 0
     head_multiplier = num_q_heads // num_kv_heads
     if is_mqa:
-      bwd = jax.vmap(bwd, in_axes=(0, 0, None, None, None, 0, 0, 0, 0))
+      bwd = openarchx.vmap(bwd, in_axes=(0, 0, None, None, None, 0, 0, 0, 0))
     else:
-      bwd = jax.vmap(bwd, in_axes=(0, 0, 0, 0, None, 0, 0, 0, 0))
+      bwd = openarchx.vmap(bwd, in_axes=(0, 0, 0, 0, None, 0, 0, 0, 0))
       # Interleave the KV heads to match the corresponding Q heads.
       if is_grouped:
         k32 = jnp.repeat(k32, head_multiplier, axis=0)
@@ -769,7 +769,7 @@ class SplashAttentionTest(PallasBaseTest):
 
     identity_mask = mask_lib.MultiHeadMask([IdentityMask((seq_len, seq_len))])
 
-    process_mask_path = "jax.experimental.pallas.ops.tpu.splash_attention.splash_attention_mask_info.process_mask"
+    process_mask_path = "openarchx.experimental.pallas.ops.tpu.splash_attention.splash_attention_mask_info.process_mask"
     process_mask_shrink = lambda *args, **kwargs: process_mask(
         *args, **kwargs, shrink_grid=True
     )

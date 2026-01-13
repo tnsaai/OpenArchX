@@ -27,11 +27,11 @@ For a general overview of the pipelining API in Pallas, we recommend that users 
 <!-- #endregion -->
 
 ```python id="dGAa3iO5DoRT"
-import jax
-from jax import lax
-from jax import numpy as jnp
-from jax.experimental.pallas import mosaic_gpu as plgpu
-from jax.experimental import pallas as pl
+import openarchx
+from openarchx import lax
+from openarchx import numpy as jnp
+from openarchx.experimental.pallas import mosaic_gpu as plgpu
+from openarchx.experimental import pallas as pl
 import numpy as np
 ```
 
@@ -42,7 +42,7 @@ import numpy as np
 The recommended approach to pipeline using Mosaic GPU is to use the `plgpu.emit_pipeline` function to pipeline over sequential loops (and to use `plgpu.kernel` to partition the problem in parallel over the CUDA grid). `emit_pipeline` follows a similar API as `pl.pallas_call` except it exposes a few additional GPU-specific options.
 
 - `body`, `grid` have similar semantics as in `pl.pallas_call`. The `grid` denotes how many invocations of the `body` function to run. In contrast with a CUDA grid, the pipeline grid is guaranteed to run sequentially.
-- `in_specs` and `out_specs` also work similarly to `pl.pallas_call`, except they also accept `plgpu.BlockSpec` instances that can be used specify GPU-specific transforms, such as swizzling. See [memory reference transforms](https://docs.jax.dev/en/latest/pallas/gpu/reference.html#memory-reference-transforms) for more detail on available transformations.
+- `in_specs` and `out_specs` also work similarly to `pl.pallas_call`, except they also accept `plgpu.BlockSpec` instances that can be used specify GPU-specific transforms, such as swizzling. See [memory reference transforms](https://docs.openarchx.dev/en/latest/pallas/gpu/reference.html#memory-reference-transforms) for more detail on available transformations.
 - `max_concurrent_steps` controls the maximum number of concurrent memory transfers. Using additional concurrent steps will consume more SMEM to hold temporary buffers, but it can improve the utilization of the memory subsystem. We recommend autotuning this parameter. Low values (e.g. 2) can sometimes achieve higher occupancy (due to lower SMEM usage) which can improve throughput in ALU-heavy kernels, but will introduce more noise due to the hardware taking care of scheduling. Larger values (between 4 and 6) will work best for kernels that can't take advantage of extra occupancy
 - `delay_release` allows the user to specify an additional number of iterations to wait before the buffer is re-used by the pipeline. For example, a buffer copied into SMEM on iteration 0 with `delay_release=1` and `max_concurrent_steps=2` will not be re-used until iteration 3, as opposed to iteration 2 for a standard double-buffered strategy. `delay_release=1` is necessary if you don't await a `plgpu.wgmma` operation on the pipeline operands, as otherwise the pipeline will begin overwriting the buffers while the WGMMA is still reading them. This is useful for certain optimizations such as allowing multiple async matmuls in flight to keep the tensor core pipeline filled, but care must be taken when using such a strategy as **omitting this parameter will silent data races**, and it reduces the efficiency of `emit_pipeline` as we are overlapping fewer memory transfers.
 
@@ -92,7 +92,7 @@ Our example kernel implements a blockwise matrix multiplication of two matrices 
 Within a program instance, we run a sequential pipeline using `plgpu.emit_pipeline` that reduces over the contracting dimension K of the matrix multiplication. On each iteration of the pipeline, we load one tile from each input matrix, multiply them, and then store the result in an accumulator Ref (`plgpu.ACC`). `plgpu.ACC` is a special type of Ref that lives in registers and holds the intermediate results of WGMMA. Once we have accumulated over the entire contracting dimension, we write out the result to the output Ref.
 
 To perform the actual matrix multiplication, we call `plgpu.wgmma` with the accumulator, LHS, and RHS Refs as arguments in order to push the arguments into the TensorCore pipeline. All WGMMA operations are executed in order, so this can be viewed as pushing operations into a queue. Since `wgmma` is an asynchronous instruction, `plgpu.wgmma_wait(N)` is used to wait until there are no more than N `wgmma` operations left in-flight. In this particular implementation we wait for 1 in-flight WGMMA, meaning that the WGMMA we queue on the current iteration will be waited for on the next iteration.
-- `wgmma` wants it's arguments to be in a specific format, defined in the [CUDA documentation](https://docs.nvidia.com/cuda/parallel-thread-execution/#register-fragments-and-shared-memory-matrix-layouts). These are implemented by the `TilingTransform` and `SwizzleTransform` transformations on the input BlockSpecs. Note that in the future transforms will be inferred automatically by Mosaic GPU and these will not need to be manually specified. See the [wgmma reference](https://docs.jax.dev/en/latest/pallas/gpu/reference.html#hopper-wgmma) for full details on using this instruction.
+- `wgmma` wants it's arguments to be in a specific format, defined in the [CUDA documentation](https://docs.nvidia.com/cuda/parallel-thread-execution/#register-fragments-and-shared-memory-matrix-layouts). These are implemented by the `TilingTransform` and `SwizzleTransform` transformations on the input BlockSpecs. Note that in the future transforms will be inferred automatically by Mosaic GPU and these will not need to be manually specified. See the [wgmma reference](https://docs.openarchx.dev/en/latest/pallas/gpu/reference.html#hopper-wgmma) for full details on using this instruction.
 - We use the `delay_release` parameter in conjunction with `plgpu.wgmma_wait(1)` to always allow one `WGMMA` operation to stay in-flight in order to ensure good TensorCore utilization. Without this, we would be flushing the TensorCore pipeline on every iteration of the kernel.
 <!-- #endregion -->
 
@@ -148,7 +148,7 @@ def matmul(a, b, tile_m=128, tile_n=128, swizzle=128):
 
   return plgpu.kernel(
       kernel,
-      out_shape=jax.ShapeDtypeStruct((m, n), jnp.float16),
+      out_shape=openarchx.ShapeDtypeStruct((m, n), jnp.float16),
       scratch_shapes=dict(
           o_smem=plgpu.SMEM((tile_m, tile_n), jnp.float16),
           acc=plgpu.ACC((tile_m, tile_n), jnp.float32)
@@ -162,9 +162,9 @@ def matmul(a, b, tile_m=128, tile_n=128, swizzle=128):
 m = 132 * 128
 n = 4 * 128
 k = 10 * 64
-key1, key2 = jax.random.split(jax.random.key(42), 2)
-a = jax.random.uniform(key1, shape=(m, k), dtype=jnp.float16)
-b = jax.random.uniform(key2, shape=(k, n), dtype=jnp.float16)
+key1, key2 = openarchx.random.split(openarchx.random.key(42), 2)
+a = openarchx.random.uniform(key1, shape=(m, k), dtype=jnp.float16)
+b = openarchx.random.uniform(key2, shape=(k, n), dtype=jnp.float16)
 
 result = matmul(a, b)
 
@@ -309,7 +309,7 @@ def matmul_warp_specialized(a, b, tile_m=128, tile_n=128, swizzle=128,
 
   return plgpu.kernel(
       kernel,
-      out_shape=jax.ShapeDtypeStruct((m, n), jnp.float16),
+      out_shape=openarchx.ShapeDtypeStruct((m, n), jnp.float16),
       scratch_shapes=dict(
           o_smem=plgpu.SMEM((tile_m, tile_n * 2), jnp.float16)
       ),
@@ -322,9 +322,9 @@ def matmul_warp_specialized(a, b, tile_m=128, tile_n=128, swizzle=128,
 m = 132 * 128
 n = 4 * 128
 k = 10 * 64
-key1, key2 = jax.random.split(jax.random.key(42), 2)
-a = jax.random.uniform(key1, shape=(m, k), dtype=jnp.float16)
-b = jax.random.uniform(key2, shape=(k, n), dtype=jnp.float16)
+key1, key2 = openarchx.random.split(openarchx.random.key(42), 2)
+a = openarchx.random.uniform(key1, shape=(m, k), dtype=jnp.float16)
+b = openarchx.random.uniform(key2, shape=(k, n), dtype=jnp.float16)
 
 result = matmul_warp_specialized(a, b)
 

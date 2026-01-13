@@ -1,4 +1,4 @@
-# Copyright 2021 The JAX Authors.
+# Copyright 2021 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -12,16 +12,16 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import jax
-import jax.numpy as jnp
+import openarchx
+import openarchx.numpy as jnp
 import numpy as np
 from absl.testing import absltest
-from jax._src import test_util as jtu
-from jax.sharding import NamedSharding, PartitionSpec as P
-from jax.experimental.shard_alike import shard_alike
-from jax._src.shard_map import shard_map
+from openarchx._src import test_util as jtu
+from openarchx.sharding import NamedSharding, PartitionSpec as P
+from openarchx.experimental.shard_alike import shard_alike
+from openarchx._src.shard_map import shard_map
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 jtu.request_cpu_devices(8)
 
 
@@ -30,7 +30,7 @@ class ShardAlikeDownstreamTest(jtu.JaxTestCase):
   def test_full_like(self):
     x = jnp.arange(16, dtype='float32').reshape(8, 2)
     mesh = jtu.create_mesh((8,), ("i",))
-    x = jax.device_put(x, NamedSharding(mesh, P('i', None)))
+    x = openarchx.device_put(x, NamedSharding(mesh, P('i', None)))
     y = jnp.full_like(x, 1)
     self.assertEqual(x.sharding, y.sharding)
 
@@ -44,9 +44,9 @@ class ShardAlikeTest(jtu.JaxTestCase):
     mesh = jtu.create_mesh((2, 2), ('x', 'y'))
     np_inp = np.arange(16).reshape(8, 2)
     s = NamedSharding(mesh, P('x', 'y'))
-    inp = jax.device_put(np_inp, s)
+    inp = openarchx.device_put(np_inp, s)
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       y = x * x
       z = y * 2
@@ -61,9 +61,9 @@ class ShardAlikeTest(jtu.JaxTestCase):
     mesh = jtu.create_mesh((2, 2), ('x', 'y'))
     np_inp = np.arange(16).reshape(8, 2)
     s = NamedSharding(mesh, P('x', 'y'))
-    inp = jax.device_put(np_inp, s)
+    inp = openarchx.device_put(np_inp, s)
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       y = x * 2
       return shard_alike(x, y)[1]
@@ -76,9 +76,9 @@ class ShardAlikeTest(jtu.JaxTestCase):
     mesh = jtu.create_mesh((2, 2), ('x', 'y'))
     np_inp = np.arange(16).reshape(8, 2)
     s = NamedSharding(mesh, P('x', 'y'))
-    inp = jax.device_put(np_inp, s)
+    inp = openarchx.device_put(np_inp, s)
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       y = jnp.arange(16).reshape(8, 2)
       return shard_alike(x, y)[1]
@@ -91,9 +91,9 @@ class ShardAlikeTest(jtu.JaxTestCase):
     mesh = jtu.create_mesh((2, 1), ('x', 'y'))
     np_inp = np.arange(16).reshape(8, 2)
     s = NamedSharding(mesh, P('x',))
-    inp = jax.device_put(np_inp, s)
+    inp = openarchx.device_put(np_inp, s)
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       y = x @ x.T
       return shard_alike(x, y)[1]
@@ -106,9 +106,9 @@ class ShardAlikeTest(jtu.JaxTestCase):
     mesh = jtu.create_mesh((2, 2), ('x', 'y'))
     np_inp = np.arange(16).reshape(8, 2)
     s = NamedSharding(mesh, P('x', 'y'))
-    inp = jax.device_put(np_inp, s)
+    inp = openarchx.device_put(np_inp, s)
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       y = x * 2
       _, y = shard_alike(x, y)
@@ -124,7 +124,7 @@ class ShardAlikeTest(jtu.JaxTestCase):
     mesh = jtu.create_mesh((4, 1), ('x', 'y'))
     np_inp = np.arange(16).reshape(8, 2)
     s = NamedSharding(mesh, P('x', 'y'))
-    inp = jax.device_put(np_inp, s)
+    inp = openarchx.device_put(np_inp, s)
 
     def f(x):
       y = jnp.arange(16).reshape(8, 2)
@@ -138,12 +138,12 @@ class ShardAlikeTest(jtu.JaxTestCase):
     mesh = jtu.create_mesh((4, 2), ('x', 'y'))
     np_inp = np.arange(16).reshape(8, 2)
     s = NamedSharding(mesh, P('x', 'y'))
-    inp = jax.device_put(np_inp, s)
+    inp = openarchx.device_put(np_inp, s)
 
     def g(x):
-      return jax.lax.psum(x, 'x')
+      return openarchx.lax.psum(x, 'x')
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       y = x @ x.T
       s_out = shard_map(g, mesh=mesh, in_specs=P('x', 'y'),
@@ -160,7 +160,7 @@ class ShardAlikeTest(jtu.JaxTestCase):
     mesh = jtu.create_mesh((4,), ('x',))
     np_inp = np.arange(8.)
     s = NamedSharding(mesh, P('x'))
-    inp = jax.device_put(np_inp, s)
+    inp = openarchx.device_put(np_inp, s)
 
     def _cb(s):
       self.assertFalse(s.is_fully_replicated)
@@ -170,21 +170,21 @@ class ShardAlikeTest(jtu.JaxTestCase):
     def f(x):
       y = jnp.arange(8.)
       x_, y_ = shard_alike(x, y)
-      jax.debug.inspect_array_sharding(y_, callback=_cb)
+      openarchx.debug.inspect_array_sharding(y_, callback=_cb)
       z = x_ + y_
       return jnp.sum(z)
 
-    jax.grad(f)(inp)  # doesn't crash
-    jax.grad(jax.jit(f))(inp)  # doesn't crash
+    openarchx.grad(f)(inp)  # doesn't crash
+    openarchx.grad(openarchx.jit(f))(inp)  # doesn't crash
 
   def test_shard_input_as_output(self):
     mesh = jtu.create_mesh((4,), ('x',))
     np_inp = np.arange(8.)
     s = NamedSharding(mesh, P('x'))
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
-      y = jax.lax.with_sharding_constraint(x, s)
+      y = openarchx.lax.with_sharding_constraint(x, s)
       z = y * 2
       return shard_alike(x, z)
 
@@ -195,11 +195,11 @@ class ShardAlikeTest(jtu.JaxTestCase):
     self.assertTrue(s.is_equivalent_to(out1.sharding, np_inp.ndim))
     self.assertTrue(s.is_equivalent_to(out2.sharding, np_inp.ndim))
 
-    @jax.jit
+    @openarchx.jit
     def g(x):
       z = x * 2
       return shard_alike(x, z)
-    arr = jax.device_put(np_inp, s)
+    arr = openarchx.device_put(np_inp, s)
     with jtu.count_pjit_cpp_cache_miss() as count:
       g(arr)
       out3, out4 = g(arr)
@@ -211,7 +211,7 @@ class ShardAlikeTest(jtu.JaxTestCase):
     mesh = jtu.create_mesh((2,), ('x',))
     np_inp = np.arange(8.)
     s = NamedSharding(mesh, P('x'))
-    arr = jax.device_put(np_inp, s)
+    arr = openarchx.device_put(np_inp, s)
 
     def f(x, y):
       return shard_alike(x, y)
@@ -220,7 +220,7 @@ class ShardAlikeTest(jtu.JaxTestCase):
     self.assertEqual(eager_out1.sharding, s)
     self.assertEqual(eager_out2.sharding, s)
 
-    out1, out2 = jax.jit(f)(arr, np_inp)
+    out1, out2 = openarchx.jit(f)(arr, np_inp)
     self.assertEqual(out1.sharding, s)
     self.assertEqual(out2.sharding, s)
 
@@ -228,16 +228,16 @@ class ShardAlikeTest(jtu.JaxTestCase):
     mesh = jtu.create_mesh((2, 2), ('x', 'y'))
     np_inp = np.arange(2)
     s = NamedSharding(mesh, P('y'))
-    inp = jax.device_put(np_inp, s)
+    inp = openarchx.device_put(np_inp, s)
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       def _shard_slice_like_arg(s):
         sharded_s, _ = shard_alike(s, x)
         return sharded_s
 
       replicated_x = jnp.tile(x, [8, 1])  # shape == (8, 2)
-      return jax.vmap(_shard_slice_like_arg, in_axes=0)(replicated_x)
+      return openarchx.vmap(_shard_slice_like_arg, in_axes=0)(replicated_x)
 
     out = f(inp)
     self.assertEqual(out.sharding, NamedSharding(mesh, P(None, 'y')))
@@ -247,14 +247,14 @@ class ShardAlikeTest(jtu.JaxTestCase):
     mesh = jtu.create_mesh((2, 2), ('x', 'y'))
     np_inp = np.arange(16).reshape(8, 2)
     s = NamedSharding(mesh, P('x', 'y'))
-    inp1 = jax.device_put(np_inp, s)
+    inp1 = openarchx.device_put(np_inp, s)
 
     np_inp2 = np.arange(16).reshape(2, 8)
-    inp2 = jax.device_put(np_inp2, NamedSharding(mesh, P('y', 'x')))
+    inp2 = openarchx.device_put(np_inp2, NamedSharding(mesh, P('y', 'x')))
 
-    @jax.jit
+    @openarchx.jit
     def f(x, y):
-      return jax.vmap(shard_alike, in_axes=(0, 1))(x, y)
+      return openarchx.vmap(shard_alike, in_axes=(0, 1))(x, y)
 
     out1, out2 = f(inp1, inp2)
     self.assertEqual(out1.sharding, s)
@@ -263,10 +263,10 @@ class ShardAlikeTest(jtu.JaxTestCase):
     self.assertArraysEqual(out2, np_inp2.T)
 
   def test_sharding_preserverd_single_device(self):
-    mesh = jax.sharding.Mesh([jax.devices()[0]], "x")
+    mesh = openarchx.sharding.Mesh([openarchx.devices()[0]], "x")
     s = NamedSharding(mesh, P("x"))
 
-    x = jax.device_put(np.arange(8), s)
+    x = openarchx.device_put(np.arange(8), s)
     _, y = shard_alike(x, jnp.arange(8))
     self.assertTrue(y.sharding.is_equivalent_to(s, y.ndim))
 

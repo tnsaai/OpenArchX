@@ -1,4 +1,4 @@
-# Copyright 2024 The JAX Authors. All Rights Reserved.
+# Copyright 2024 The OPENARCHX Authors. All Rights Reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -17,28 +17,28 @@
 # pylint: disable=g-complex-comprehension
 
 from absl.testing import parameterized
-import jax
-from jax import numpy as jnp
-from jax._src import config
-from jax._src import test_util as jtu
-from jax._src.interpreters import mlir as mlir_interpreter
-from jax._src.lib.mlir import ir
-from jax._src.lib.mlir.dialects import arith
-from jax._src.lib.mlir.dialects import builtin
-from jax._src.lib.mlir.dialects import llvm
-from jax._src.lib.mlir.dialects import math as math_dialect
-from jax._src.lib.mlir.dialects import memref
-from jax._src.lib.mlir.dialects import scf
-from jax._src.lib.mlir.dialects import vector
-import jax.experimental.mosaic.gpu as mgpu
-from jax.experimental.mosaic.gpu import constraints as cs
-from jax.experimental.mosaic.gpu import fragmented_array as fa
-from jax.experimental.mosaic.gpu import inference_utils
-from jax.experimental.mosaic.gpu import launch_context as lc
-from jax.experimental.mosaic.gpu import layout_inference
-from jax.experimental.mosaic.gpu import layouts
-from jax.experimental.mosaic.gpu import tcgen05
-from jax.experimental.mosaic.gpu import test_util as mtu
+import openarchx
+from openarchx import numpy as jnp
+from openarchx._src import config
+from openarchx._src import test_util as jtu
+from openarchx._src.interpreters import mlir as mlir_interpreter
+from openarchx._src.lib.mlir import ir
+from openarchx._src.lib.mlir.dialects import arith
+from openarchx._src.lib.mlir.dialects import builtin
+from openarchx._src.lib.mlir.dialects import llvm
+from openarchx._src.lib.mlir.dialects import math as math_dialect
+from openarchx._src.lib.mlir.dialects import memref
+from openarchx._src.lib.mlir.dialects import scf
+from openarchx._src.lib.mlir.dialects import vector
+import openarchx.experimental.mosaic.gpu as mgpu
+from openarchx.experimental.mosaic.gpu import constraints as cs
+from openarchx.experimental.mosaic.gpu import fragmented_array as fa
+from openarchx.experimental.mosaic.gpu import inference_utils
+from openarchx.experimental.mosaic.gpu import launch_context as lc
+from openarchx.experimental.mosaic.gpu import layout_inference
+from openarchx.experimental.mosaic.gpu import layouts
+from openarchx.experimental.mosaic.gpu import tcgen05
+from openarchx.experimental.mosaic.gpu import test_util as mtu
 import numpy as np
 
 config.parse_flags_with_absl()
@@ -101,8 +101,8 @@ class LayoutInferenceTest(parameterized.TestCase):
     ]
 
   def setUp(self):
-    if jax.version._version != jax.lib.__version__:
-      raise self.skipTest("Test requires matching jax and jaxlib versions")
+    if openarchx.version._version != openarchx.lib.__version__:
+      raise self.skipTest("Test requires matching openarchx and openarchxlib versions")
     super().setUp()
     self.enter_context(_make_ir_context())
     self.enter_context(ir.Location.unknown())
@@ -1025,7 +1025,7 @@ class LayoutInferenceTest(parameterized.TestCase):
       vector_ty = ir.VectorType.get(shape, f32)
       memref_ty = ir.MemRefType.get(shape, f32)
 
-      # The code below is essentially jax.nn.gelu().
+      # The code below is essentially openarchx.nn.gelu().
       c_05 = arith.constant(vector_ty, ir.DenseElementsAttr.get_splat(vector_ty, ir.FloatAttr.get(f32, 0.5)))
       c_1 = arith.constant(vector_ty, ir.DenseElementsAttr.get_splat(vector_ty,  ir.FloatAttr.get(f32, 1.0)))
       c_079 = arith.constant(vector_ty, ir.DenseElementsAttr.get_splat(vector_ty,  ir.FloatAttr.get(f32, 0.797884583)))
@@ -1665,7 +1665,7 @@ class LayoutInferenceTest(parameterized.TestCase):
   ):
     # This test uses the following op tree extracted from this ragged dot
     # kernel:
-    # https://github.com/jax-ml/jax/blob/main/jax/experimental/pallas/ops/gpu/ragged_dot_mgpu.py
+    # https://github.com/openarchx-ml/openarchx/blob/main/openarchx/experimental/pallas/ops/gpu/ragged_dot_mgpu.py
     #
     #   subview_op0   (slice = 64, 64)
     #   - subview_op1 (slice = 2, 64)
@@ -2104,7 +2104,7 @@ class LayoutInferenceTest(parameterized.TestCase):
   def test_infer_layout_for_async_ops_with_vector_indices(
       self, op_type, vec_offset,
   ):
-    # TODO(b/415721295): Remove when the minimum jaxlib version is 0.8.3.
+    # TODO(b/415721295): Remove when the minimum openarchxlib version is 0.8.3.
     if not hasattr(mgpu.dialect, "tma_gather_supported"):
       self.skipTest("TMA gather support is required.")
     with ir.InsertionPoint(self.module.body):

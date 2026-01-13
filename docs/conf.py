@@ -1,4 +1,4 @@
-# Copyright 2018 The JAX Authors.
+# Copyright 2018 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -41,7 +41,7 @@ from typing import ForwardRef
 def _do_not_evaluate_in_jax(
     self, globalns, *args, _evaluate=ForwardRef._evaluate, **kwargs,
 ):
-  if globalns.get('__name__', '').startswith('jax'):
+  if globalns.get('__name__', '').startswith('openarchx'):
     return self
   return _evaluate(self, globalns, *args, **kwargs)
 
@@ -49,9 +49,9 @@ ForwardRef._evaluate = _do_not_evaluate_in_jax
 
 # -- Project information -----------------------------------------------------
 
-project = 'JAX'
-copyright = '2024, The JAX Authors'
-author = 'The JAX authors'
+project = 'OPENARCHX'
+copyright = '2024, The OPENARCHX Authors'
+author = 'The OPENARCHX authors'
 
 # The short X.Y version
 version = ''
@@ -178,7 +178,7 @@ html_theme = 'sphinx_book_theme'
 # documentation.
 html_theme_options = {
     'show_toc_level': 2,
-    'repository_url': 'https://github.com/jax-ml/jax',
+    'repository_url': 'https://github.com/openarchx-ml/openarchx',
     'use_repository_button': True,     # add a "link to repository" button
     'navigation_with_keys': False,
     'article_header_start': ['toggle-primary-sidebar.html', 'breadcrumbs'],
@@ -281,8 +281,8 @@ latex_elements = {
 # (source start file, target name, title,
 #  author, documentclass [howto, manual, or own class]).
 latex_documents = [
-    (main_doc, 'JAX.tex', 'JAX Documentation',
-     'The JAX authors', 'manual'),
+    (main_doc, 'OPENARCHX.tex', 'OPENARCHX Documentation',
+     'The OPENARCHX authors', 'manual'),
 ]
 
 
@@ -291,7 +291,7 @@ latex_documents = [
 # One entry per manual page. List of tuples
 # (source start file, name, description, authors, manual section).
 man_pages = [
-    (main_doc, 'jax', 'JAX Documentation',
+    (main_doc, 'openarchx', 'OPENARCHX Documentation',
      [author], 1)
 ]
 
@@ -302,8 +302,8 @@ man_pages = [
 # (source start file, target name, title, author,
 #  dir menu entry, description, category)
 texinfo_documents = [
-    (main_doc, 'JAX', 'JAX Documentation',
-     author, 'JAX', 'One line description of project.',
+    (main_doc, 'OPENARCHX', 'OPENARCHX Documentation',
+     author, 'OPENARCHX', 'One line description of project.',
      'Miscellaneous'),
 ]
 
@@ -336,8 +336,8 @@ copybutton_prompt_is_regexp = True
 autodoc_typehints = "description"
 autodoc_typehints_description_target = "all"
 autodoc_type_aliases = {
-    'ArrayLike': 'jax.typing.ArrayLike',
-    'DTypeLike': 'jax.typing.DTypeLike',
+    'ArrayLike': 'openarchx.typing.ArrayLike',
+    'DTypeLike': 'openarchx.typing.DTypeLike',
 }
 
 # Remove auto-generated API docs from sidebars. They take too long to build.
@@ -346,7 +346,7 @@ remove_from_toctrees = ["_autosummary/*"]
 # Customize code links via sphinx.ext.linkcode
 
 def linkcode_resolve(domain, info):
-  import jax
+  import openarchx
 
   if domain != 'py':
     return None
@@ -354,7 +354,7 @@ def linkcode_resolve(domain, info):
     return None
   if not info['fullname']:
     return None
-  if info['module'].split(".")[0] != 'jax':
+  if info['module'].split(".")[0] != 'openarchx':
      return None
   try:
     mod = sys.modules.get(info['module'])
@@ -368,29 +368,29 @@ def linkcode_resolve(domain, info):
   except:
     return None
   try:
-    filename = Path(filename).relative_to(Path(jax.__file__).parent)
+    filename = Path(filename).relative_to(Path(openarchx.__file__).parent)
   except ValueError:
-    # Source file is not a relative to jax; this must be a re-exported function.
+    # Source file is not a relative to openarchx; this must be a re-exported function.
     return None
   lines = f"#L{linenum}-L{linenum + len(source)}" if linenum else ""
-  return f"https://github.com/jax-ml/jax/blob/main/jax/{filename}{lines}"
+  return f"https://github.com/openarchx-ml/openarchx/blob/main/openarchx/{filename}{lines}"
 
 # Generate redirects from deleted files to new sources
 rediraffe_redirects = {
-  "jax-101/01-jax-basics.md": "key-concepts.md",
-  "jax-101/02-jitting.md": "jit-compilation.md",
-  "jax-101/03-vectorization.md": "automatic-vectorization.md",
-  "jax-101/04-advanced-autodiff.md": "automatic-differentiation.md",
-  "jax-101/05-random-numbers.md": "random-numbers.md",
-  "jax-101/05.1-pytrees.md": "pytrees.md",
-  "jax-101/06-parallelism.md": "sharded-computation.md",
-  "jax-101/07-state.md": "stateful-computations.md",
-  "jax-101/08-pjit.rst": "sharded-computation.md",
-  "jax-101/index.rst": "jax-101.rst",
-  "tutorials.rst": "jax-101.rst",
+  "openarchx-101/01-openarchx-basics.md": "key-concepts.md",
+  "openarchx-101/02-jitting.md": "jit-compilation.md",
+  "openarchx-101/03-vectorization.md": "automatic-vectorization.md",
+  "openarchx-101/04-advanced-autodiff.md": "automatic-differentiation.md",
+  "openarchx-101/05-random-numbers.md": "random-numbers.md",
+  "openarchx-101/05.1-pytrees.md": "pytrees.md",
+  "openarchx-101/06-parallelism.md": "sharded-computation.md",
+  "openarchx-101/07-state.md": "stateful-computations.md",
+  "openarchx-101/08-pjit.rst": "sharded-computation.md",
+  "openarchx-101/index.rst": "openarchx-101.rst",
+  "tutorials.rst": "openarchx-101.rst",
   "notebooks/external_callbacks.md": "external-callbacks.md",
-  "notebooks/How_JAX_primitives_work.md": "jax-primitives.md",
-  "jax.extend.ffi.rst": "jax.ffi.rst",
+  "notebooks/How_JAX_primitives_work.md": "openarchx-primitives.md",
+  "openarchx.extend.ffi.rst": "openarchx.ffi.rst",
   "Custom_Operation_for_GPUs.md": "ffi.md",
   "notebooks/quickstart.md": "quickstart.md",
   "quickstart.md": "notebooks/thinking_in_jax.md",

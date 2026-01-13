@@ -1,4 +1,4 @@
-# Copyright 2018 The JAX Authors.
+# Copyright 2018 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -28,24 +28,24 @@ from absl.testing import parameterized
 
 import numpy as np
 
-import jax
-from jax._src import core
-from jax._src import config
-from jax._src import dtypes
-from jax import lax
-from jax import random
-from jax._src import test_util as jtu
-from jax import tree_util
-from jax._src.util import unzip2, split_list
-from jax import checkpoint_policies
-import jax.numpy as jnp  # scan tests use numpy
-import jax.scipy as jsp
-from jax._src import dispatch
-from jax._src.lax import control_flow as lax_control_flow
-from jax._src.interpreters import batching
-from jax._src.interpreters import mlir
+import openarchx
+from openarchx._src import core
+from openarchx._src import config
+from openarchx._src import dtypes
+from openarchx import lax
+from openarchx import random
+from openarchx._src import test_util as jtu
+from openarchx import tree_util
+from openarchx._src.util import unzip2, split_list
+from openarchx import checkpoint_policies
+import openarchx.numpy as jnp  # scan tests use numpy
+import openarchx.scipy as jsp
+from openarchx._src import dispatch
+from openarchx._src.lax import control_flow as lax_control_flow
+from openarchx._src.interpreters import batching
+from openarchx._src.interpreters import mlir
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 
 # Some tests are useful for testing both lax.cond and lax.switch. This function
@@ -59,7 +59,7 @@ def cond_via_switch(pred, true_fun, false_fun, *args):
 def cond_with_new_checkpoint(pred, true_fun, false_fun, *args):
   index = lax.convert_element_type(pred, np.int32)
   fn = lambda index, *args: lax.switch(index, [false_fun, true_fun], *args)
-  return jax.checkpoint(fn)(index, *args)
+  return openarchx.checkpoint(fn)(index, *args)
 
 COND_IMPLS = [
     (lax.cond, 'cond'),
@@ -69,13 +69,13 @@ COND_IMPLS = [
 
 
 # We wanted to try all scan tests with the scan partial evaluation rule that
-# happens under jax.checkpoint, so we make a scan wrapper which
-# wraps a jax.checkpoint around the computation.
+# happens under openarchx.checkpoint, so we make a scan wrapper which
+# wraps a openarchx.checkpoint around the computation.
 def scan_with_new_checkpoint(f, *args, **kwargs):
-  return jax.checkpoint(partial(lax.scan, f, **kwargs),
+  return openarchx.checkpoint(partial(lax.scan, f, **kwargs),
                         policy=checkpoint_policies.nothing_saveable)(*args)
 def scan_with_new_checkpoint2(f, *args, **kwargs):
-  return jax.checkpoint(partial(lax.scan, f, **kwargs),
+  return openarchx.checkpoint(partial(lax.scan, f, **kwargs),
                         policy=checkpoint_policies.everything_saveable)(*args)
 
 SCAN_IMPLS_WITH_FOR = [
@@ -88,7 +88,7 @@ SCAN_IMPLS_WITH_FOR = [
 ]
 
 def while_loop_new_checkpoint(cond_fun, body_fun, init_val):
-  return jax.checkpoint(partial(lax.while_loop, cond_fun, body_fun))(init_val)
+  return openarchx.checkpoint(partial(lax.while_loop, cond_fun, body_fun))(init_val)
 
 WHILE_LOOP_IMPLS = [
     (lax.while_loop, 'while_loop'),
@@ -115,7 +115,7 @@ def scan_reference(f, init, xs):
 ignore_jit_of_pmap_warning = partial(
   jtu.ignore_warning, message=".*jit-of-pmap.*")
 
-# A JAX primitive whose lowering is a custom call to a non-existent function.
+# A OPENARCHX primitive whose lowering is a custom call to a non-existent function.
 prim_non_existent_custom_call = core.Primitive("__testing_non_existent_custom_call")
 prim_non_existent_custom_call.def_abstract_eval(lambda x_aval: x_aval)
 mlir.register_lowering(
@@ -127,7 +127,7 @@ batching.primitive_batchers[prim_non_existent_custom_call] = (
     lambda batched_args, batch_dims: (prim_non_existent_custom_call.bind(batched_args[0]),
                                       batch_dims[0]))
 
-# A JAX primitive that triggers error when lowering on unintended platforms
+# A OPENARCHX primitive that triggers error when lowering on unintended platforms
 prim_with_lowering_error = core.Primitive("__testing_prim_with_lowering_error")
 prim_with_lowering_error.def_abstract_eval(lambda x_aval, **_: x_aval)
 def prim_with_lowering_error_lowering(platform: str,
@@ -193,7 +193,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
       _, count = result
       return count
 
-    cloop = jax.jit(loop)
+    cloop = openarchx.jit(loop)
 
     self.assertEqual(loop(2), limit - 2)
     self.assertEqual(cloop(2), limit - 2)
@@ -239,7 +239,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
       _, _, count = lax.while_loop(cond_fun, body_fun, init_val)
       return count
 
-    cloop = jax.jit(outer_loop)
+    cloop = openarchx.jit(outer_loop)
 
     self.assertEqual(outer_loop(3), (3, 6))
     self.assertEqual(cloop(3), (3, 6))
@@ -264,7 +264,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
       _, count = result
       return count
 
-    cloop = jax.jit(loop)
+    cloop = openarchx.jit(loop)
 
     limit = 10
     effect = [False]
@@ -290,13 +290,13 @@ class LaxControlFlowTest(jtu.JaxTestCase):
         effect[0] = True
         pos, count = state
         f = lambda pos, inc: (lax.add(pos, 1), lax.add(count, inc))
-        return jax.jit(f)(pos, inc)
+        return openarchx.jit(f)(pos, inc)
 
       result = lax.while_loop(loop_cond, loop_body, (init, 0))
       _, count = result
       return count
 
-    cloop = jax.jit(loop)
+    cloop = openarchx.jit(loop)
 
     limit = 10
     effect = [False]
@@ -312,8 +312,8 @@ class LaxControlFlowTest(jtu.JaxTestCase):
 
   def testWhileTypeErrors(self):
     """Test typing error messages for while."""
-    tuple_treedef = jax.tree.structure((1., 1.))
-    leaf_treedef = jax.tree.structure(0.)
+    tuple_treedef = openarchx.tree.structure((1., 1.))
+    leaf_treedef = openarchx.tree.structure(0.)
     with self.assertRaisesRegex(
         TypeError,
         re.escape(f"cond_fun must return a boolean scalar, but got pytree {tuple_treedef}.")):
@@ -388,7 +388,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
       _, _, _, out = lax.while_loop(cond_fun, body_fun, init_val)
       return out
 
-    cloop = jax.jit(outer_loop)
+    cloop = openarchx.jit(outer_loop)
     arr = self.rng().randn(5, 5)
     self.assertAllClose(outer_loop(arr), np.tril(arr), check_dtypes=False)
     self.assertAllClose(cloop(arr), np.tril(arr), check_dtypes=False)
@@ -409,7 +409,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
       _, _, _, total = lax.while_loop(cond_fun, body_fun, init_val)
       return total
 
-    cfun = jax.jit(sum_first_n)
+    cfun = openarchx.jit(sum_first_n)
     x = self.rng().randn(10).astype(jnp.float_)
 
     for num in [0, 5, 10, 15]:
@@ -422,12 +422,12 @@ class LaxControlFlowTest(jtu.JaxTestCase):
     def fun(x):
       return lax.while_loop(lambda x: x < 3, lambda x: x + 2, x)
 
-    ans = jax.vmap(fun)(np.array([0, 1, 2, 3]))
+    ans = openarchx.vmap(fun)(np.array([0, 1, 2, 3]))
     expected = np.array([4, 3, 4, 3])
     self.assertAllClose(ans, expected, check_dtypes=False)
 
-    fun = jax.jit(fun)
-    ans = jax.vmap(fun)(np.array([0, 1, 2, 3]))
+    fun = openarchx.jit(fun)
+    ans = openarchx.vmap(fun)(np.array([0, 1, 2, 3]))
     expected = np.array([4, 3, 4, 3])
     self.assertAllClose(ans, expected, check_dtypes=False)
 
@@ -435,16 +435,16 @@ class LaxControlFlowTest(jtu.JaxTestCase):
     def fun(x):
       return lax.while_loop(lambda x: x < lax.axis_index('i'), lambda x: x + 2, x)
 
-    ans = jax.vmap(fun, axis_name='i')(np.array([0, 0, 0, 0], dtype='int32'))
+    ans = openarchx.vmap(fun, axis_name='i')(np.array([0, 0, 0, 0], dtype='int32'))
     expected = np.array([0, 2, 2, 4])
     self.assertAllClose(ans, expected, check_dtypes=False)
 
-    fun = jax.jit(fun)
-    ans = jax.vmap(fun, axis_name='i')(np.array([0, 0, 0, 0], dtype='int32'))
+    fun = openarchx.jit(fun)
+    ans = openarchx.vmap(fun, axis_name='i')(np.array([0, 0, 0, 0], dtype='int32'))
     expected = np.array([0, 2, 2, 4])
     self.assertAllClose(ans, expected, check_dtypes=False)
 
-    ans = jax.vmap(lambda _, x: fun(x), axis_name='i', in_axes=(0, None))(
+    ans = openarchx.vmap(lambda _, x: fun(x), axis_name='i', in_axes=(0, None))(
         np.array([0, 0, 0, 0]), 0)
     expected = np.array([0, 2, 2, 4], dtype='int32')
     self.assertAllClose(ans, expected, check_dtypes=False)
@@ -453,15 +453,15 @@ class LaxControlFlowTest(jtu.JaxTestCase):
     def f(x):
       def body_fn(_): return jnp.asarray(0., dtype=jnp.float32)
       def cond_fn(_): return jnp.logical_not(False) == False
-      return jax.lax.while_loop(cond_fn, body_fn, x)
+      return openarchx.lax.while_loop(cond_fn, body_fn, x)
     x = jnp.arange(5, dtype=jnp.float32)
-    self.assertAllClose(jax.vmap(f)(x), x)
+    self.assertAllClose(openarchx.vmap(f)(x), x)
 
   def testWhileLoopCondConstsBatched(self):
     def fun(x, y):
       return lax.while_loop(lambda x: x < y, lambda x: x + 2, x)
 
-    ans = jax.vmap(fun, in_axes=(None, 0))(0, np.array([2, 3]))
+    ans = openarchx.vmap(fun, in_axes=(None, 0))(0, np.array([2, 3]))
     expected = np.array([2, 4])
     self.assertAllClose(ans, expected, check_dtypes=False)
 
@@ -469,7 +469,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
     def fun(x, y):
       return lax.while_loop(lambda x: x < 3, lambda x: x + y, x)
 
-    ans = jax.vmap(fun, in_axes=(None, 0))(0, jnp.array([2, 3]))
+    ans = openarchx.vmap(fun, in_axes=(None, 0))(0, jnp.array([2, 3]))
     expected = np.array([4, 3])
     self.assertAllClose(ans, expected, check_dtypes=False)
 
@@ -486,7 +486,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
     def fun(x, y):
       return lax.while_loop(cond_fun, body_fun, (x, y))
 
-    ans = jax.vmap(fun)(np.array([0, 0]), np.array([1, 2]))
+    ans = openarchx.vmap(fun)(np.array([0, 0]), np.array([1, 2]))
     expected = (np.array([4, 3]), np.array([1, 2]))
     self.assertAllClose(ans, expected, check_dtypes=False)
 
@@ -519,7 +519,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
       return result[0]
 
     arr = np.arange(5)
-    vmap_test = jax.vmap(test, (0, 0))
+    vmap_test = openarchx.vmap(test, (0, 0))
     vmap_test(arr, arr)
 
   def testForiLoopErrors(self):
@@ -570,7 +570,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
     body = lambda i, c: c + 1
     init = jnp.float32(10)
 
-    @jax.jit
+    @openarchx.jit
     def f(upper):
       return lax.fori_loop(np.int16(0), upper, body, init,
                            unroll=3)
@@ -597,7 +597,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
         lax.fori_loop, 0, upper, lambda i, c: c + 1, unroll=unroll
     )
     if jit:
-      fori_loop_with_static_upper_and_lower = jax.jit(
+      fori_loop_with_static_upper_and_lower = openarchx.jit(
           fori_loop_with_static_upper_and_lower
       )
     init = jnp.float32(10)
@@ -613,7 +613,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
     def fun(x):
       return lax.fori_loop(0, 10, body_fun, (x, 0))
 
-    ans = jax.vmap(fun)(np.array([0, 1]))
+    ans = openarchx.vmap(fun)(np.array([0, 1]))
     expected = (np.array([10, 11]), np.array([20, 20]))
     self.assertAllClose(ans, expected, check_dtypes=False)
 
@@ -621,7 +621,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
     cond_fun = lambda carry: carry[0] < 4
     body_fun = lambda carry: (carry[0] + 1, carry[1] + 1)
     f = lambda x: lax.while_loop(cond_fun, body_fun, (0, x))
-    jaxpr = jax.make_jaxpr(jax.vmap(f))(jnp.arange(3))
+    jaxpr = openarchx.make_jaxpr(openarchx.vmap(f))(jnp.arange(3))
     eqn = jaxpr.jaxpr.eqns[0]
     self.assertIs(eqn.primitive, lax.while_p)
     self.assertEqual(eqn.params['cond_jaxpr'].in_avals[0].shape, ())
@@ -646,7 +646,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
         return lax.add(num, lax.add(tot, i))
       return lax.fori_loop(0, num, body_fun, 0)
 
-    cfun = jax.jit(count)
+    cfun = openarchx.jit(count)
 
     self.assertEqual(count(2), 1 + 2**2)
     self.assertEqual(count(2), cfun(2))
@@ -667,7 +667,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
                                init_val)
       return total
 
-    cfun = jax.jit(sum_first_n)
+    cfun = openarchx.jit(sum_first_n)
     x = self.rng().randn(10).astype(jnp.float_)
 
     for num in [0, 5, 10, 15]:
@@ -687,7 +687,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
       out_val = lax.fori_loop(0, lax.min(arr.shape[0], num), body_fun, init_val)
       return out_val['total']
 
-    cfun = jax.jit(sum_first_n)
+    cfun = openarchx.jit(sum_first_n)
     x = self.rng().randn(10).astype(jnp.float_)
 
     for num in [0, 5, 10, 15]:
@@ -707,7 +707,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
       _, tot, _ = lax.fori_loop(0, lax.min(arr.shape[0], num), body_fun, init_val)
       return tot
 
-    cfun = jax.jit(sum_first_n)
+    cfun = openarchx.jit(sum_first_n)
     x = self.rng().randn(10).astype(jnp.float_)
 
     for num in [0, 5, 10, 15]:
@@ -721,7 +721,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
     self.assertAllClose(y, 1., check_dtypes=False)
 
     # trivial fori_loop should work - even when jit is disabled
-    with jax.disable_jit():
+    with openarchx.disable_jit():
       y = lax.fori_loop(lower=0, upper=0, body_fun=lambda x, i: x + i, init_val=1.)
     self.assertAllClose(y, 1., check_dtypes=False)
 
@@ -730,7 +730,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
       carry, out = lax.scan(lambda c, x: (c + x, x), 0., np.array([]))
       return carry
     self.assertAllClose(should_raise_wo_jit(), 0., check_dtypes=False)
-    with jax.disable_jit():
+    with openarchx.disable_jit():
       self.assertRaises(ValueError, should_raise_wo_jit)
 
   def testCond(self):
@@ -741,7 +741,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
         y = lax.mul(2, x)
         return y, lax.mul(2, y)
 
-    @jax.jit
+    @openarchx.jit
     def cfun(x):
       def false_fun(x):
         y = lax.mul(2, x)
@@ -760,17 +760,17 @@ class LaxControlFlowTest(jtu.JaxTestCase):
     self.assertEqual(fun(4), (8, 16))
 
   def testCondPredIsNone(self):
-    # see https://github.com/jax-ml/jax/issues/11574
+    # see https://github.com/openarchx-ml/openarchx/issues/11574
     def f(pred, x):
       return lax.cond(pred, lambda x: x + 1, lambda x: x + 2, x)
 
     self.assertRaisesRegex(TypeError, "cond predicate is None",
                            lambda: f(None, 1.))
     self.assertRaisesRegex(TypeError, "cond predicate is None",
-                           lambda: jax.jit(f)(None, 1.))
+                           lambda: openarchx.jit(f)(None, 1.))
 
   def testCondTwoOperands(self):
-    # see https://github.com/jax-ml/jax/issues/8469
+    # see https://github.com/openarchx-ml/openarchx/issues/8469
     add, mul = lax.add, lax.mul
 
     def fun(x):
@@ -781,7 +781,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
 
     self.assertEqual(fun(0), cfun(0))
     self.assertEqual(fun(1), cfun(1))
-    cfun = jax.jit(cfun)
+    cfun = openarchx.jit(cfun)
     self.assertEqual(fun(0), cfun(0))
     self.assertEqual(fun(1), cfun(1))
 
@@ -797,12 +797,12 @@ class LaxControlFlowTest(jtu.JaxTestCase):
 
     self.assertEqual(fun(0), cfun(0))
     self.assertEqual(fun(1), cfun(1))
-    cfun = jax.jit(cfun)
+    cfun = openarchx.jit(cfun)
     self.assertEqual(fun(0), cfun(0))
     self.assertEqual(fun(1), cfun(1))
 
   def testCondCallableOperands(self):
-    # see https://github.com/jax-ml/jax/issues/16413
+    # see https://github.com/openarchx-ml/openarchx/issues/16413
 
     @tree_util.register_pytree_node_class
     class Foo:
@@ -860,7 +860,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
     self.assertEqual(fun(2), cfun(2))
     self.assertEqual(fun(3), cfun(3))
 
-    cfun = jax.jit(cfun)
+    cfun = openarchx.jit(cfun)
 
     self.assertEqual(fun(-1), cfun(-1))
     self.assertEqual(fun(0), cfun(0))
@@ -882,7 +882,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
     self.assertEqual(fun(0), cfun(0))
     self.assertEqual(fun(1), cfun(1))
     self.assertEqual(fun(2), cfun(2))
-    cfun = jax.jit(cfun)
+    cfun = openarchx.jit(cfun)
     self.assertEqual(fun(-1), cfun(-1))
     self.assertEqual(fun(0), cfun(0))
     self.assertEqual(fun(1), cfun(1))
@@ -890,7 +890,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
 
   def testSwitchResidualsMerge(self):
     def get_conds(fun):
-      jaxpr = jax.make_jaxpr(jax.grad(fun))(0., 0)
+      jaxpr = openarchx.make_jaxpr(openarchx.grad(fun))(0., 0)
       return [eqn for eqn in jaxpr.jaxpr.eqns if eqn.primitive.name == 'cond']
 
     def branch_invars_len(cond_eqn):
@@ -940,11 +940,11 @@ class LaxControlFlowTest(jtu.JaxTestCase):
     self.assertEqual(f(-1, x), branch(x))
     self.assertEqual(f(0, x), branch(x))
     self.assertEqual(f(1, x), branch(x))
-    cf = jax.jit(f)
+    cf = openarchx.jit(f)
     self.assertEqual(cf(-1, x), branch(x))
     self.assertEqual(cf(0, x), branch(x))
     self.assertEqual(cf(1, x), branch(x))
-    cf = jax.jit(f, static_argnums=0)
+    cf = openarchx.jit(f, static_argnums=0)
     self.assertEqual(cf(-1, x), branch(x))
     self.assertEqual(cf(0, x), branch(x))
     self.assertEqual(cf(1, x), branch(x))
@@ -953,7 +953,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
     def fun(pred):
       return lax.cond(pred, lambda x: (True, x), lambda x: (False, x), pred)
 
-    @jax.jit
+    @openarchx.jit
     def cfun(pred):
       return fun(pred)
 
@@ -980,7 +980,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
         else:
           return lax.mul(4, x)
 
-    @jax.jit
+    @openarchx.jit
     def cfun(x):
       return cond(
           lax.lt(x, 2),
@@ -1076,7 +1076,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
       else:
         return x
 
-    @jax.jit
+    @openarchx.jit
     def cfun(x):
       return lax.cond(lax.lt(x, 3), lambda x: 5, lambda x: x, x)
 
@@ -1092,7 +1092,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
       else:
         return (x, 2., 4.)
 
-    @jax.jit
+    @openarchx.jit
     def cfun(x):
       return lax.cond(lax.lt(x, 3),
                       lambda x: (1, 2., 3.),
@@ -1115,42 +1115,42 @@ class LaxControlFlowTest(jtu.JaxTestCase):
     x = jnp.array(2)
     y = jnp.array([1, 2])
     z = jnp.array([3, 4])
-    ans = jax.vmap(fun, (None, 0, 0))(x, y, z)
-    jaxpr = jax.make_jaxpr(jax.vmap(fun, (None, 0, 0)))(x, y, z)
+    ans = openarchx.vmap(fun, (None, 0, 0))(x, y, z)
+    jaxpr = openarchx.make_jaxpr(openarchx.vmap(fun, (None, 0, 0)))(x, y, z)
     expected = np.array([1, 2])
     self.assertAllClose(ans, expected, check_dtypes=False)
     assert "select" not in str(jaxpr)
 
     x = jnp.array(4)
-    ans = jax.vmap(fun, (None, 0, 0))(x, y, z)
-    jaxpr = jax.make_jaxpr(jax.vmap(fun, (None, 0, 0)))(x, y, z)
+    ans = openarchx.vmap(fun, (None, 0, 0))(x, y, z)
+    jaxpr = openarchx.make_jaxpr(openarchx.vmap(fun, (None, 0, 0)))(x, y, z)
     expected = np.array([-3, -4])
     self.assertAllClose(ans, expected, check_dtypes=False)
     assert "select" not in str(jaxpr)
 
-    fun = jax.jit(fun)
-    ans = jax.vmap(fun, (None, 0, 0))(x, y, z)
+    fun = openarchx.jit(fun)
+    ans = openarchx.vmap(fun, (None, 0, 0))(x, y, z)
     expected = np.array([-3, -4])
     self.assertAllClose(ans, expected, check_dtypes=False)
 
     z = jnp.array(5)
-    ans = jax.vmap(fun, (None, 0, None))(x, y, z)
-    jaxpr = jax.make_jaxpr(jax.vmap(fun, (None, 0, None)))(x, y, z)
+    ans = openarchx.vmap(fun, (None, 0, None))(x, y, z)
+    jaxpr = openarchx.make_jaxpr(openarchx.vmap(fun, (None, 0, None)))(x, y, z)
     expected = np.array([-5, -5])
     self.assertAllClose(ans, expected, check_dtypes=False)
     assert "select" not in str(jaxpr)
 
     # these cases become select
     x = jnp.array([2, 4])
-    ans = jax.vmap(fun, (0, 0, None))(x, y, z)
-    jaxpr = jax.make_jaxpr(jax.vmap(fun, (0, 0, None)))(x, y, z)
+    ans = openarchx.vmap(fun, (0, 0, None))(x, y, z)
+    jaxpr = openarchx.make_jaxpr(openarchx.vmap(fun, (0, 0, None)))(x, y, z)
     expected = np.array([1, -5])
     self.assertAllClose(ans, expected, check_dtypes=False)
     assert "select" in str(jaxpr)
 
     z = jnp.array([3, 4])
-    ans = jax.vmap(fun)(x, y, z)
-    jaxpr = jax.make_jaxpr(jax.vmap(fun))(x, y, z)
+    ans = openarchx.vmap(fun)(x, y, z)
+    jaxpr = openarchx.make_jaxpr(openarchx.vmap(fun))(x, y, z)
     expected = np.array([1, -4])
     self.assertAllClose(ans, expected, check_dtypes=False)
     assert "select" in str(jaxpr)
@@ -1167,43 +1167,43 @@ class LaxControlFlowTest(jtu.JaxTestCase):
     y = jnp.array([1, 2])
     z = jnp.array([3, 4])
     w = jnp.array(9)
-    ans = jax.vmap(fun, (None, 0, 0, None))(x, y, z, w)
-    jaxpr = jax.make_jaxpr(jax.vmap(fun, (None, 0, 0, None)))(x, y, z, w)
+    ans = openarchx.vmap(fun, (None, 0, 0, None))(x, y, z, w)
+    jaxpr = openarchx.make_jaxpr(openarchx.vmap(fun, (None, 0, 0, None)))(x, y, z, w)
     expected = np.array([1, 2])
     self.assertAllClose(ans, expected, check_dtypes=False)
     assert "select" not in str(jaxpr)
 
     x = jnp.array(1)
-    ans = jax.vmap(fun, (None, 0, 0, None))(x, y, z, w)
-    jaxpr = jax.make_jaxpr(jax.vmap(fun, (None, 0, 0, None)))(x, y, z, w)
+    ans = openarchx.vmap(fun, (None, 0, 0, None))(x, y, z, w)
+    jaxpr = openarchx.make_jaxpr(openarchx.vmap(fun, (None, 0, 0, None)))(x, y, z, w)
     expected = np.array([-3, -4])
     self.assertAllClose(ans, expected, check_dtypes=False)
     assert "select" not in str(jaxpr)
 
-    fun = jax.jit(fun)
-    ans = jax.vmap(fun, (None, 0, 0, None))(x, y, z, w)
+    fun = openarchx.jit(fun)
+    ans = openarchx.vmap(fun, (None, 0, 0, None))(x, y, z, w)
     expected = np.array([-3, -4])
     self.assertAllClose(ans, expected, check_dtypes=False)
 
     z = jnp.array(5)
-    ans = jax.vmap(fun, (None, 0, None, None))(x, y, z, w)
-    jaxpr = jax.make_jaxpr(jax.vmap(fun, (None, 0, None, None)))(x, y, z, w)
+    ans = openarchx.vmap(fun, (None, 0, None, None))(x, y, z, w)
+    jaxpr = openarchx.make_jaxpr(openarchx.vmap(fun, (None, 0, None, None)))(x, y, z, w)
     expected = np.array([-5, -5])
     self.assertAllClose(ans, expected, check_dtypes=False)
     assert "select" not in str(jaxpr)
 
     # these cases become select
     x = jnp.array([0, 1])
-    ans = jax.vmap(fun, (0, 0, None, None))(x, y, z, w)
-    jaxpr = jax.make_jaxpr(jax.vmap(fun, (0, 0, None, None)))(x, y, z, w)
+    ans = openarchx.vmap(fun, (0, 0, None, None))(x, y, z, w)
+    jaxpr = openarchx.make_jaxpr(openarchx.vmap(fun, (0, 0, None, None)))(x, y, z, w)
     expected = np.array([1, -5])
     self.assertAllClose(ans, expected, check_dtypes=False)
     assert "select" in str(jaxpr)
 
     z = jnp.array([3, 4])
     w = jnp.array([9, 9])
-    ans = jax.vmap(fun)(x, y, z, w)
-    jaxpr = jax.make_jaxpr(jax.vmap(fun))(x, y, z, w)
+    ans = openarchx.vmap(fun)(x, y, z, w)
+    jaxpr = openarchx.make_jaxpr(openarchx.vmap(fun))(x, y, z, w)
     expected = np.array([1, -4])
     self.assertAllClose(ans, expected, check_dtypes=False)
     assert "select" in str(jaxpr)
@@ -1223,14 +1223,14 @@ class LaxControlFlowTest(jtu.JaxTestCase):
       return lax.cond(x < 3, lambda x: (x, x), false_fun, x)
 
     x = 3.14
-    ans = jax.jvp(fun, (x,), (x,))
-    expected = jax.jvp(fun_ref, (x,), (x,))
+    ans = openarchx.jvp(fun, (x,), (x,))
+    expected = openarchx.jvp(fun_ref, (x,), (x,))
     self.assertAllClose(ans, expected, check_dtypes=False)
     jtu.check_grads(fun, (x,), order=2, modes=["fwd"])
 
     x = 2.72
-    ans = jax.jvp(fun, (x,), (x,))
-    expected = jax.jvp(fun_ref, (x,), (x,))
+    ans = openarchx.jvp(fun, (x,), (x,))
+    expected = openarchx.jvp(fun_ref, (x,), (x,))
     self.assertAllClose(ans, expected, check_dtypes=False)
     jtu.check_grads(fun, (x,), order=2, modes=["fwd"])
 
@@ -1257,8 +1257,8 @@ class LaxControlFlowTest(jtu.JaxTestCase):
       return lax.switch(idx, branches, x)
 
     for x in [-0.7, 0.7, 1.7, 2.7, 3.7]:
-      ans = jax.jvp(fun, (x,), (x,))
-      expected = jax.jvp(fun_ref, (x,), (x,))
+      ans = openarchx.jvp(fun, (x,), (x,))
+      expected = openarchx.jvp(fun_ref, (x,), (x,))
       self.assertAllClose(ans, expected, check_dtypes=False)
       jtu.check_grads(fun, (x,), order=2, modes=["fwd"])
 
@@ -1276,14 +1276,14 @@ class LaxControlFlowTest(jtu.JaxTestCase):
       return cond(x < 3, lambda _: 2., lambda x: 2. * x, x)
 
     x = 3.14
-    ans = jax.jvp(fun, (x,), (x,))
-    expected = jax.jvp(fun_ref, (x,), (x,))
+    ans = openarchx.jvp(fun, (x,), (x,))
+    expected = openarchx.jvp(fun_ref, (x,), (x,))
     self.assertAllClose(ans, expected, check_dtypes=False)
     jtu.check_grads(fun, (x,), order=2, modes=["fwd"])
 
     x = 2.72
-    ans = jax.jvp(fun, (x,), (x,))
-    expected = jax.jvp(fun_ref, (x,), (x,))
+    ans = openarchx.jvp(fun, (x,), (x,))
+    expected = openarchx.jvp(fun_ref, (x,), (x,))
     self.assertAllClose(ans, expected, check_dtypes=False)
     jtu.check_grads(fun, (x,), order=2, modes=["fwd"])
 
@@ -1291,19 +1291,19 @@ class LaxControlFlowTest(jtu.JaxTestCase):
     def f_ref(x):
       return 3. * x if x < 2 else jnp.sin(x)
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       return lax.cond(x < 2, lambda x: 3. * x, lambda x: jnp.sin(x), x)
 
     x = 2.14
-    ans = jax.grad(f)(x)
-    expected = jax.grad(f_ref)(x)
+    ans = openarchx.grad(f)(x)
+    expected = openarchx.grad(f_ref)(x)
     self.assertAllClose(ans, expected, check_dtypes=False)
     jtu.check_grads(f, (x,), order=2, modes=["fwd", "rev"])
 
     x = 1.72
-    ans = jax.grad(f)(x)
-    expected = jax.grad(f_ref)(x)
+    ans = openarchx.grad(f)(x)
+    expected = openarchx.grad(f_ref)(x)
     self.assertAllClose(ans, expected, check_dtypes=False)
     jtu.check_grads(f, (x,), order=2, modes=["fwd", "rev"])
 
@@ -1313,7 +1313,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
     def safe1(x):
       return lax.cond(x < eps, lambda _: eps, lambda _: jnp.sqrt(x), ())
 
-    out = jax.grad(lambda x: jax.vmap(safe1)(x).sum())(np.zeros(10))
+    out = openarchx.grad(lambda x: openarchx.vmap(safe1)(x).sum())(np.zeros(10))
     self.assertFalse(np.isnan(out).any())
 
   def testSwitchGrad(self):
@@ -1330,14 +1330,14 @@ class LaxControlFlowTest(jtu.JaxTestCase):
       else:
         return branches[2](x)
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       idx = lax.convert_element_type(x // 1, np.int32)
       return lax.switch(idx, branches, x)
 
     for x in [-0.7, 0.7, 1.7, 2.7, 3.7]:
-      ans = jax.grad(f)(x)
-      expected = jax.grad(f_ref)(x)
+      ans = openarchx.grad(f)(x)
+      expected = openarchx.grad(f_ref)(x)
       self.assertAllClose(ans, expected, check_dtypes=False)
       jtu.check_grads(f, (x,), order=2, modes=["fwd", "rev"])
 
@@ -1359,7 +1359,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
 
     branches = [partial(branch, i) for i in range(num_branches)]
 
-    @jax.jit
+    @openarchx.jit
     def f_(idx, inputs):
       idx = lax.convert_element_type(idx // 1, np.int32)
       return lax.switch(idx, branches, inputs)
@@ -1386,8 +1386,8 @@ class LaxControlFlowTest(jtu.JaxTestCase):
       return lax.switch(x.astype(jnp.int32), branches, x)
 
     for x in [0., 1.]:
-      ans = jax.grad(f)(x)
-      expected = jax.grad(f_ref)(x)
+      ans = openarchx.grad(f)(x)
+      expected = openarchx.grad(f_ref)(x)
       self.assertAllClose(ans, expected, check_dtypes=False)
 
   @parameterized.named_parameters(
@@ -1405,17 +1405,17 @@ class LaxControlFlowTest(jtu.JaxTestCase):
           lambda x: jnp.sin(x),
           x)
 
-    f = lambda x: jax.jit(_f)(x).sum()
+    f = lambda x: openarchx.jit(_f)(x).sum()
 
     x = 2.14 * jnp.ones(2)
-    ans = jax.grad(f)(x)
-    expected = jax.grad(f_ref)(x)
+    ans = openarchx.grad(f)(x)
+    expected = openarchx.grad(f_ref)(x)
     self.assertAllClose(ans, expected, check_dtypes=False)
     jtu.check_grads(f, (x,), order=2, modes=["fwd", "rev"])
 
     x = 1.72 * jnp.ones(2)
-    ans = jax.grad(f)(x)
-    expected = jax.grad(f_ref)(x)
+    ans = openarchx.grad(f)(x)
+    expected = openarchx.grad(f_ref)(x)
     self.assertAllClose(ans, expected, check_dtypes=False)
     jtu.check_grads(f, (x,), order=2, modes=["fwd", "rev"],
                     rtol={jnp.float32: 1e-2, jnp.float64: 2e-3})
@@ -1434,14 +1434,14 @@ class LaxControlFlowTest(jtu.JaxTestCase):
       return cond(x < 3, lambda _: 2., lambda x: 2. * x, x)
 
     x = 3.14
-    ans = jax.grad(fun)(x)
-    expected = jax.grad(fun_ref)(x)
+    ans = openarchx.grad(fun)(x)
+    expected = openarchx.grad(fun_ref)(x)
     self.assertAllClose(ans, expected, check_dtypes=False)
     jtu.check_grads(fun, (x,), order=2, modes=["fwd", "rev"])
 
     x = 2.72
-    ans = jax.grad(fun)(x)
-    expected = jax.grad(fun_ref)(x)
+    ans = openarchx.grad(fun)(x)
+    expected = openarchx.grad(fun_ref)(x)
     self.assertAllClose(ans, expected, check_dtypes=False)
     jtu.check_grads(fun, (x,), order=2, modes=["fwd", "rev"])
 
@@ -1457,7 +1457,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
       else:
         return 2. * jnp.cos(x)
 
-    @jax.jit
+    @openarchx.jit
     def fun(x, y):
       return cond(
           x < 3,
@@ -1467,24 +1467,24 @@ class LaxControlFlowTest(jtu.JaxTestCase):
 
     y = 5.8
     x = 3.14
-    ans = jax.grad(fun, 1)(x, y)
-    expected = jax.grad(fun_ref, 1)(x, y)
+    ans = openarchx.grad(fun, 1)(x, y)
+    expected = openarchx.grad(fun_ref, 1)(x, y)
     self.assertAllClose(ans, expected, check_dtypes=False)
     jtu.check_grads(fun, (x, y), order=2, modes=["fwd", "rev"])
 
     x = 2.72
-    ans = jax.grad(fun, 1)(x, y)
-    expected = jax.grad(fun_ref, 1)(x, y)
+    ans = openarchx.grad(fun, 1)(x, y)
+    expected = openarchx.grad(fun_ref, 1)(x, y)
     self.assertAllClose(ans, expected, check_dtypes=False)
     jtu.check_grads(fun, (x, y), order=2, modes=["fwd", "rev"])
 
   def testCondLinearize(self):
     def f(x):
       return lax.cond(x < 2, lambda x: 3. * x, lambda x: jnp.sin(x), x)
-    y, f_lin = jax.linearize(f, 1.)
+    y, f_lin = openarchx.linearize(f, 1.)
     self.assertAllClose(y, 3., check_dtypes=False)
     self.assertAllClose(f_lin(2.), 6., check_dtypes=False)
-    y, f_lin = jax.linearize(f, 4.)
+    y, f_lin = openarchx.linearize(f, 4.)
     self.assertAllClose(y, jnp.sin(4.), check_dtypes=False)
     self.assertAllClose(f_lin(2.), jnp.cos(4.) * 2., check_dtypes=False)
 
@@ -1497,23 +1497,23 @@ class LaxControlFlowTest(jtu.JaxTestCase):
       return lax.switch(idx, branches, x)
 
     # branch 0
-    y, f_lin = jax.linearize(f, -1.)
+    y, f_lin = openarchx.linearize(f, -1.)
     self.assertAllClose(y, -3., check_dtypes=False)
     self.assertAllClose(f_lin(2.), 6., check_dtypes=False)
-    y, f_lin = jax.linearize(f, 0.)
+    y, f_lin = openarchx.linearize(f, 0.)
     self.assertAllClose(y, 0., check_dtypes=False)
     self.assertAllClose(f_lin(2.), 6., check_dtypes=False)
 
     # branch 1
-    y, f_lin = jax.linearize(f, 1.)
+    y, f_lin = openarchx.linearize(f, 1.)
     self.assertAllClose(y, jnp.sin(1.), check_dtypes=False)
     self.assertAllClose(f_lin(2.), jnp.cos(1.) * 2., check_dtypes=False)
 
     # branch 2
-    y, f_lin = jax.linearize(f, 2.)
+    y, f_lin = openarchx.linearize(f, 2.)
     self.assertAllClose(y, -2., check_dtypes=False)
     self.assertAllClose(f_lin(2.), -2., check_dtypes=False)
-    y, f_lin = jax.linearize(f, 3.)
+    y, f_lin = openarchx.linearize(f, 3.)
     self.assertAllClose(y, -3., check_dtypes=False)
     self.assertAllClose(f_lin(2.), -2., check_dtypes=False)
 
@@ -1533,31 +1533,31 @@ class LaxControlFlowTest(jtu.JaxTestCase):
           x).sum()
 
     x = 2.14 * jnp.ones(2)
-    y, f_lin = jax.linearize(f, x)
-    y_ref, f_lin_ref = jax.linearize(f_ref, x)
+    y, f_lin = openarchx.linearize(f, x)
+    y_ref, f_lin_ref = openarchx.linearize(f_ref, x)
     self.assertAllClose(y, y_ref, check_dtypes=False)
     self.assertAllClose(f_lin(x), f_lin_ref(x), check_dtypes=False)
 
     x = -2.14 * jnp.ones(2)
-    y, f_lin = jax.linearize(f, x)
-    y_ref, f_lin_ref = jax.linearize(f_ref, x)
+    y, f_lin = openarchx.linearize(f, x)
+    y_ref, f_lin_ref = openarchx.linearize(f_ref, x)
     self.assertAllClose(y, y_ref, check_dtypes=False)
     self.assertAllClose(f_lin(x), f_lin_ref(x), check_dtypes=False)
 
-    f = jax.jit(f)
+    f = openarchx.jit(f)
     x = 2.14 * jnp.ones(2)
-    y, f_lin = jax.linearize(f, x)
-    y_ref, f_lin_ref = jax.linearize(f_ref, x)
+    y, f_lin = openarchx.linearize(f, x)
+    y_ref, f_lin_ref = openarchx.linearize(f_ref, x)
     self.assertAllClose(y, y_ref, check_dtypes=False)
     self.assertAllClose(f_lin(x), f_lin_ref(x), check_dtypes=False)
 
   def testCondJit(self):
     def f(x):
       return lax.cond(x < 2, lambda x: 3. * x, lambda x: jnp.sin(x), x)
-    y = jax.jit(f)(1.)
+    y = openarchx.jit(f)(1.)
     expected = f(1.)
     self.assertAllClose(y, expected, check_dtypes=False)
-    y = jax.jit(f)(4.)
+    y = openarchx.jit(f)(4.)
     expected = f(4.)
     self.assertAllClose(y, expected, check_dtypes=False)
 
@@ -1569,7 +1569,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
       idx = lax.convert_element_type(x // 1, np.int32)
       return lax.switch(idx, branches, x)
     for x in [-1., 0., 1., 2., 3.]:
-      y = jax.jit(f)(x)
+      y = openarchx.jit(f)(x)
       expected = f(x)
       self.assertAllClose(y, expected, check_dtypes=False)
 
@@ -1582,13 +1582,13 @@ class LaxControlFlowTest(jtu.JaxTestCase):
     def f(x):
       return cond(x < 2, lambda x: 3. * x, lambda x: jnp.sin(x), x)
 
-    with jax.disable_jit():
+    with openarchx.disable_jit():
       y = f(1.)
       expected = f_ref(1.)
       self.assertAllClose(y, expected, check_dtypes=False)
 
-    with jax.disable_jit():
-      y = jax.jit(f)(1.)
+    with openarchx.disable_jit():
+      y = openarchx.jit(f)(1.)
       expected = f(1.)
       self.assertAllClose(y, expected, check_dtypes=False)
 
@@ -1625,10 +1625,10 @@ class LaxControlFlowTest(jtu.JaxTestCase):
                   lambda x: np.array([3., 4.]) * jnp.sin(x),
                   x)
 
-    y = jax.jit(f)(1.)
+    y = openarchx.jit(f)(1.)
     expected = f(1.)
     self.assertAllClose(y, expected, check_dtypes=False)
-    y = jax.jit(f)(4.)
+    y = openarchx.jit(f)(4.)
     expected = f(4.)
     self.assertAllClose(y, expected, check_dtypes=False)
 
@@ -1636,7 +1636,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
       {"testcase_name": f"_{name}", "cond": cond}
       for cond, name in COND_IMPLS)
   def testCondVmapGrad(self, cond):
-    # https://github.com/jax-ml/jax/issues/2264
+    # https://github.com/openarchx-ml/openarchx/issues/2264
     def f_1(x): return x ** 2
     def f_2(x): return x ** 3
 
@@ -1644,11 +1644,11 @@ class LaxControlFlowTest(jtu.JaxTestCase):
     def g(x): return jnp.where(x > 0, f_1(x), f_2(x))
 
     x = jnp.linspace(-1, 1, 20)
-    ans = jax.vmap(jax.grad(f))(x)
-    expected = jax.vmap(jax.grad(g))(x)
+    ans = openarchx.vmap(openarchx.grad(f))(x)
+    expected = openarchx.vmap(openarchx.grad(g))(x)
     self.assertAllClose(ans, expected, check_dtypes=False)
 
-  @jax.legacy_prng_key('allow')
+  @openarchx.legacy_prng_key('allow')
   def testIssue1263(self):
     def f(rng, x):
       cond = random.bernoulli(rng)
@@ -1662,7 +1662,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
     def g(rng, x):
       return lax.fori_loop(0, 10, body_fn, (rng, x))
 
-    jax.vmap(g)(random.split(random.PRNGKey(0), 3), jnp.ones((3, 4)))
+    openarchx.vmap(g)(random.split(random.PRNGKey(0), 3), jnp.ones((3, 4)))
 
   def testIssue514(self):
     # just check this doesn't crash
@@ -1672,7 +1672,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
              (0, 0), (1, 1))
 
   def testIssue649(self):
-    from jax import lax
+    from openarchx import lax
 
     def body(x):
       a, b = x
@@ -1705,9 +1705,9 @@ class LaxControlFlowTest(jtu.JaxTestCase):
       return c, b
 
     if jit_f:
-      f = jax.jit(f)
+      f = openarchx.jit(f)
     if jit_scan:
-      scan = jax.jit(scan, static_argnums=(0,))
+      scan = openarchx.jit(scan, static_argnums=(0,))
 
     as_ = rng.randn(5, 3)
     c = rng.randn(4)
@@ -1745,15 +1745,15 @@ class LaxControlFlowTest(jtu.JaxTestCase):
       return c, b
 
     if jit_f:
-      f = jax.jit(f)
+      f = openarchx.jit(f)
     if jit_scan:
-      scan = jax.jit(scan, static_argnums=(0,))
+      scan = openarchx.jit(scan, static_argnums=(0,))
 
     as_ = rng.randn(5, 3)
     c = rng.randn(4)
 
-    ans = jax.jvp(     lambda c, as_:           scan(f, c, as_), (c, as_), (c, as_))
-    expected = jax.jvp(lambda c, as_: scan_reference(f, c, as_), (c, as_), (c, as_))
+    ans = openarchx.jvp(     lambda c, as_:           scan(f, c, as_), (c, as_), (c, as_))
+    expected = openarchx.jvp(lambda c, as_: scan_reference(f, c, as_), (c, as_), (c, as_))
     tol = {np.float64: 1e-12, np.float32: 1e-4}
     self.assertAllClose(ans, expected, check_dtypes=False, rtol=tol, atol=tol)
 
@@ -1779,9 +1779,9 @@ class LaxControlFlowTest(jtu.JaxTestCase):
       return c, b
 
     if jit_f:
-      f = jax.jit(f)
+      f = openarchx.jit(f)
     if jit_scan:
-      scan = jax.jit(scan, static_argnums=(0,))
+      scan = openarchx.jit(scan, static_argnums=(0,))
 
     as_ = rng.randn(5, 3)
     c = rng.randn(4)
@@ -1793,8 +1793,8 @@ class LaxControlFlowTest(jtu.JaxTestCase):
       atol = {np.float64: 1e-14}
       rtol = {np.float64: 1e-14, np.float32: 1e-4}
 
-    ans = jax.linearize(lambda c, as_:                scan(f, c, as_), c, as_)[1](c, as_)
-    expected = jax.linearize(lambda c, as_: scan_reference(f, c, as_), c, as_)[1](c, as_)
+    ans = openarchx.linearize(lambda c, as_:                scan(f, c, as_), c, as_)[1](c, as_)
+    expected = openarchx.linearize(lambda c, as_: scan_reference(f, c, as_), c, as_)[1](c, as_)
     self.assertAllClose(
         ans, expected, check_dtypes=False, atol=atol, rtol=rtol
     )
@@ -1827,15 +1827,15 @@ class LaxControlFlowTest(jtu.JaxTestCase):
       atol = {np.float32: 8e-5, np.float64: 1e-10 if on_gpu else 1e-13}
 
     if jit_f:
-      f = jax.jit(f)
+      f = openarchx.jit(f)
     if jit_scan:
-      scan = jax.jit(scan, static_argnums=(0,))
+      scan = openarchx.jit(scan, static_argnums=(0,))
 
     as_ = rng.randn(5, 3)
     c = rng.randn(4)
 
-    ans = jax.grad(lambda c, as_:      list(          scan(f, c, as_))[0].sum())(c, as_)
-    expected = jax.grad(lambda c, as_: list(scan_reference(f, c, as_))[0].sum())(c, as_)
+    ans = openarchx.grad(lambda c, as_:      list(          scan(f, c, as_))[0].sum())(c, as_)
+    expected = openarchx.grad(lambda c, as_: list(scan_reference(f, c, as_))[0].sum())(c, as_)
     self.assertAllClose(ans, expected, check_dtypes=False, rtol=rtol, atol=atol)
 
     rtol = 5e-1 if scan is not scan_with_new_checkpoint2 else 5e-2
@@ -1872,7 +1872,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
       _, outputs = lax.scan(partial(step, params), init_state, inputs)
       return outputs
 
-    @jax.jit
+    @openarchx.jit
     def loss(params, inputs, targets):
       predictions = rnn(params, inputs)
       return jnp.sum((predictions - targets)**2)
@@ -1881,21 +1881,21 @@ class LaxControlFlowTest(jtu.JaxTestCase):
     loss(params, inputs, targets)
 
     # jvp evaluation doesn't crash
-    jax.jvp(lambda params: loss(params, inputs, targets), (params,), (params,))
+    openarchx.jvp(lambda params: loss(params, inputs, targets), (params,), (params,))
 
     # jvp numerical check passes
     jtu.check_grads(loss, (params, inputs, targets), order=2, modes=["fwd"],
                     rtol={np.float32: 2e-2, np.float64: 1e-6})
 
     # linearize works
-    _, expected = jax.jvp(loss, (params, inputs, targets),
+    _, expected = openarchx.jvp(loss, (params, inputs, targets),
                           (params, inputs, targets))
-    _, linfun = jax.linearize(loss, params, inputs, targets)
+    _, linfun = openarchx.linearize(loss, params, inputs, targets)
     ans = linfun(params, inputs, targets)
     self.assertAllClose(ans, expected, check_dtypes=False)
 
     # gradient evaluation doesn't crash
-    jax.grad(loss)(params, inputs, targets)
+    openarchx.grad(loss)(params, inputs, targets)
 
     # gradient check passes
     jtu.check_grads(loss, (params, inputs, targets), order=2, rtol=2e-2)
@@ -1904,7 +1904,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
     batch_size = 7
     batched_inputs = r.randn(batch_size, length, n_in).astype(jnp.float_)
     batched_targets = r.randn(batch_size, length, n_out).astype(jnp.float_)
-    batched_loss = jax.vmap(lambda x, y: loss(params, x, y))
+    batched_loss = openarchx.vmap(lambda x, y: loss(params, x, y))
     losses = batched_loss(batched_inputs, batched_targets)
     expected = np.stack(list(map(lambda x, y: loss(params, x, y),
                                   batched_inputs, batched_targets)))
@@ -1916,7 +1916,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
   def testIssue711(self, scan):
     # Tests reverse-mode differentiation through a scan for which the scanned
     # function also involves reverse-mode differentiation.
-    # See https://github.com/jax-ml/jax/issues/711
+    # See https://github.com/openarchx-ml/openarchx/issues/711
     def harmonic_bond(conf, params):
       return jnp.sum(conf * params)
 
@@ -1925,7 +1925,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
 
       def apply_carry(carry, _):
         i, x = carry
-        new_x = x - 0.1 * jax.grad(energy_fn)(x)
+        new_x = x - 0.1 * openarchx.grad(energy_fn)(x)
         new_carry = (i+1, new_x)
         return new_carry, _
 
@@ -1941,7 +1941,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
       x_final = minimize_structure(test_params)
       return jnp.sum(jnp.sin(1.0 - x_final))
 
-    jax.grad(loss)(0.25)  # doesn't crash
+    openarchx.grad(loss)(0.25)  # doesn't crash
 
   def testIssue744(self):
     Point = collections.namedtuple('Point', ['x', 'y'])
@@ -1962,14 +1962,14 @@ class LaxControlFlowTest(jtu.JaxTestCase):
       lax.scan(lambda c, x: np.float32(0.), 0, jnp.arange(5.))
 
   def testScanMetadataError(self):
-    # Regression test for https://github.com/jax-ml/jax/issues/25507
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/25507
     def f(loop_i, x):
       return {'T': jnp.array([0.5])}
 
     init_val = {'t': jnp.array([1.0])}
     msg = r".*with pytree metadata \('t',\).*with pytree metadata \('T',\)"
     with self.assertRaisesRegex(TypeError, msg):
-      jax.lax.fori_loop(0, 1, f, init_val)
+      openarchx.lax.fori_loop(0, 1, f, init_val)
 
   def testScanBodyCarryPytreeMismatchErrors(self):
     with self.assertRaisesRegex(
@@ -1992,7 +1992,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
         re.escape("function carry input and carry output must have the "
                   "same pytree structure, but they differ:\n\n"
                   "The input carry x is a <class 'tuple'> but the corres")):
-      jax.lax.scan(lambda x, _: ([x[0].astype('float32'),] * 2, None),
+      openarchx.lax.scan(lambda x, _: ([x[0].astype('float32'),] * 2, None),
                    (jnp.array(0, 'int32'),) * 2, None, length=1)
 
     with self.assertRaisesRegex(
@@ -2000,7 +2000,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
         re.escape("function carry input and carry output must have the "
                   "same pytree structure, but they differ:\n\n"
                   "The input carry x is a <class 'dict'> with 1 child but")):
-      jax.lax.scan(lambda x, _: ({'a': x['a'], 'b': x['a']}, None),
+      openarchx.lax.scan(lambda x, _: ({'a': x['a'], 'b': x['a']}, None),
                    {'a': jnp.array(0, 'int32')}, None, length=1)
 
     with self.assertRaisesRegex(
@@ -2010,7 +2010,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
                   "  * the input carry component x[0] is a <class 'dict'> with "
                   "1 child but the corresponding component of the carry "
                   "output is a <class 'dict'> with 2 children")):
-      jax.lax.scan(lambda x, _: (({'a': x[0]['a'], 'b': x[0]['a']},) * 2, None),
+      openarchx.lax.scan(lambda x, _: (({'a': x[0]['a'], 'b': x[0]['a']},) * 2, None),
                    ({'a': jnp.array(0, 'int32')},) * 2, None, length=1)
 
   def testScanBodyCarryTypeMismatchErrors(self):
@@ -2022,7 +2022,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
                   "output carry component has type float32[], so the dtypes do "
                   "not match"
                   )):
-      jax.lax.scan(lambda x, _: (x.astype('float32'), None),
+      openarchx.lax.scan(lambda x, _: (x.astype('float32'), None),
                    jnp.array(0, 'int32'), None, length=1)
 
     with self.assertRaisesRegex(
@@ -2033,7 +2033,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
                   "corresponding output carry component has type float32[], "
                   "so the dtypes do not match"
                   )):
-      jax.lax.scan(lambda x, _: ((x[0], x[1].astype('float32')), None),
+      openarchx.lax.scan(lambda x, _: ((x[0], x[1].astype('float32')), None),
                    (jnp.array(0, 'int32'),) * 2, None, length=1)
 
     with self.assertRaisesRegex(
@@ -2047,15 +2047,15 @@ class LaxControlFlowTest(jtu.JaxTestCase):
                   "corresponding output carry component has type float32[1,1], "
                   "so the dtypes do not match, and the shapes do not match."
                   )):
-      jax.lax.scan(lambda x, _: ((x[0].astype('float32'),
+      openarchx.lax.scan(lambda x, _: ((x[0].astype('float32'),
                                   x[1].astype('float32').reshape(1, 1),
                                   x[2]), None),
                    (jnp.array(0, 'int32'),) * 3, None, length=1)
 
-  @jax.enable_checks(False)
+  @openarchx.enable_checks(False)
   def testScanInvalidUnrollRaises(self):
     with self.assertRaisesRegex(ValueError, "`unroll` must be"):
-      jax.lax.scan(lambda x, _: (x, x), 0, jnp.arange(5), unroll=-1)
+      openarchx.lax.scan(lambda x, _: (x, x), 0, jnp.arange(5), unroll=-1)
 
   @parameterized.named_parameters(
       {"testcase_name": f"_{scan_name}",
@@ -2096,9 +2096,9 @@ class LaxControlFlowTest(jtu.JaxTestCase):
       return c, b
 
     if jit_f:
-      f = jax.jit(f)
+      f = openarchx.jit(f)
     if jit_scan:
-      scan = jax.jit(scan, static_argnums=(0,))
+      scan = openarchx.jit(scan, static_argnums=(0,))
 
     as_shape = [5, 3]
     c_shape = [4]
@@ -2112,8 +2112,8 @@ class LaxControlFlowTest(jtu.JaxTestCase):
     as_ = rng.randn(*as_shape)
     c = rng.randn(*c_shape)
 
-    ans = jax.vmap(lambda c, as_:                scan(f, c, as_), in_axes)(c, as_)
-    expected = jax.vmap(lambda c, as_: scan_reference(f, c, as_), in_axes)(c, as_)
+    ans = openarchx.vmap(lambda c, as_:                scan(f, c, as_), in_axes)(c, as_)
+    expected = openarchx.vmap(lambda c, as_: scan_reference(f, c, as_), in_axes)(c, as_)
     self.assertAllClose(ans, expected, check_dtypes=False,
                         rtol=1e-5, atol=1e-5)
 
@@ -2141,7 +2141,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
     expected_bs = jnp.stack(expected_bs)
     expected = expected_c_out, expected_bs
 
-    ans = jax.vmap(lambda c, as_:            lax.scan(f, c, as_), in_axes)(c, as_)
+    ans = openarchx.vmap(lambda c, as_:            lax.scan(f, c, as_), in_axes)(c, as_)
     self.assertAllClose(ans, expected, check_dtypes=False)
 
   @parameterized.named_parameters(
@@ -2155,7 +2155,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
         return ((c[1], c[2], c[3], 0.), None)
       return scan(scan_body, (0., 1., 2., carry_init), jnp.zeros(2))
     carry_init = jnp.array([3., 4., 5.])
-    carry_out, _ = jax.vmap(f)(carry_init)
+    carry_out, _ = openarchx.vmap(f)(carry_init)
     self.assertAllClose(carry_out[3], jnp.array([0., 0., 0.]), check_dtypes=False)
     self.assertAllClose(carry_out[2], jnp.array([0., 0., 0.]), check_dtypes = False)
     # After two shifts, we get the carry_init
@@ -2163,7 +2163,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
     self.assertAllClose(carry_out[0], jnp.array([2., 2., 2.]), check_dtypes = False)
 
   def testIssue757(self):
-    # code from https://github.com/jax-ml/jax/issues/757
+    # code from https://github.com/openarchx-ml/openarchx/issues/757
     def fn(a):
       return jnp.cos(a)
 
@@ -2171,19 +2171,19 @@ class LaxControlFlowTest(jtu.JaxTestCase):
       iterations = 10
 
       def apply_carry(x, i):
-        return jax.grad(fn, argnums=(0,))(x)[0], i
+        return openarchx.grad(fn, argnums=(0,))(x)[0], i
 
       final_val, _ = lax.scan(apply_carry, val, jnp.arange(iterations))
       return final_val
 
     arg = 0.5
-    jax.jit(jax.jacfwd(loop, argnums=(0,)))(arg)  # doesn't crash
+    openarchx.jit(openarchx.jacfwd(loop, argnums=(0,)))(arg)  # doesn't crash
 
   def testIssue804(self):
-    # https://github.com/jax-ml/jax/issues/804
-    num_devices = jax.device_count()
+    # https://github.com/openarchx-ml/openarchx/issues/804
+    num_devices = openarchx.device_count()
     f = partial(lax.scan, lambda c, x: (c + lax.psum(x, "i") , c), 0.)
-    jax.pmap(f, axis_name="i")(jnp.ones((num_devices, 4)))  # doesn't crash
+    openarchx.pmap(f, axis_name="i")(jnp.ones((num_devices, 4)))  # doesn't crash
 
   def testMap(self):
     f = lambda x: x ** 2
@@ -2193,7 +2193,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
     self.assertAllClose(actual, expected)
 
   def testMapEmpty(self):
-    # https://github.com/jax-ml/jax/issues/2412
+    # https://github.com/openarchx-ml/openarchx/issues/2412
     ans = lax.map(lambda x: x * x, jnp.array([]))
     expected = jnp.array([])
     self.assertAllClose(ans, expected)
@@ -2251,12 +2251,12 @@ class LaxControlFlowTest(jtu.JaxTestCase):
     lax.while_loop(cond, body, 0)
 
   def test_caches_depend_on_axis_env(self):
-    # https://github.com/jax-ml/jax/issues/9187
+    # https://github.com/openarchx-ml/openarchx/issues/9187
     scanned_f = lambda _, __: (lax.axis_size('i'), None)
     f = lambda: lax.scan(scanned_f, 0, None, length=1)[0]
-    ans = jax.vmap(f, axis_name='i', axis_size=2, out_axes=None)()
+    ans = openarchx.vmap(f, axis_name='i', axis_size=2, out_axes=None)()
     self.assertEqual(ans, 2)
-    ans = jax.vmap(f, axis_name='i', axis_size=3, out_axes=None)()
+    ans = openarchx.vmap(f, axis_name='i', axis_size=3, out_axes=None)()
     self.assertEqual(ans, 3)
 
   def testWhileCondConstant(self):
@@ -2274,19 +2274,19 @@ class LaxControlFlowTest(jtu.JaxTestCase):
     body = lambda x: x * x
 
     if jit_cond:
-      cond = jax.jit(cond)
+      cond = openarchx.jit(cond)
     if jit_body:
-      body = jax.jit(body)
+      body = openarchx.jit(body)
 
     loop = partial(lax.while_loop, cond, body)
     if jit_loop:
-      loop = jax.jit(loop)
+      loop = openarchx.jit(loop)
 
     loop_ref = partial(while_loop_reference, cond, body)
 
     x = jnp.arange(9.).reshape((3, 3))
-    ans = jax.jvp(loop, (x,), (x,))
-    expected = jax.jvp(loop_ref, (x,), (x,))
+    ans = openarchx.jvp(loop, (x,), (x,))
+    expected = openarchx.jvp(loop_ref, (x,), (x,))
     self.assertAllClose(ans, expected, check_dtypes=False)
 
     jtu.check_grads(loop, (x,), order=2, modes=["fwd"])
@@ -2305,32 +2305,32 @@ class LaxControlFlowTest(jtu.JaxTestCase):
     body = lambda x: x * x
 
     if jit_cond:
-      cond = jax.jit(cond)
+      cond = openarchx.jit(cond)
     if jit_body:
-      body = jax.jit(body)
+      body = openarchx.jit(body)
 
     loop = partial(while_loop, cond, body)
     if jit_loop:
-      loop = jax.jit(loop)
+      loop = openarchx.jit(loop)
 
     loop_ref = partial(while_loop_reference, cond, body)
 
     x = jnp.arange(9.).reshape((3, 3))
-    y, f_lin = jax.linearize(loop, x)
+    y, f_lin = openarchx.linearize(loop, x)
     ydot = f_lin(x)
-    y_expected, ydot_expected = jax.jvp(loop_ref, (x,), (x,))
+    y_expected, ydot_expected = openarchx.jvp(loop_ref, (x,), (x,))
     self.assertAllClose(y, y_expected, check_dtypes=False)
     self.assertAllClose(ydot, ydot_expected, check_dtypes=False)
 
   def testWhileJVPViaForiLoop(self):
     f = lambda x: lax.fori_loop(0, 3, lambda i, x: x * 2, x)
     self.assertAllClose(f(2.), 16., check_dtypes=False)
-    self.assertAllClose(jax.jvp(f, (2.,), (1.,)), (16., 8.), check_dtypes=False)
+    self.assertAllClose(openarchx.jvp(f, (2.,), (1.,)), (16., 8.), check_dtypes=False)
     jtu.check_grads(f, (2.,), order=2, modes=["fwd"])
 
     f = lambda x: lax.fori_loop(0, 3, lambda i, x: x * (i + 1), x)
     self.assertAllClose(f(2.), 12., check_dtypes=False)
-    self.assertAllClose(jax.jvp(f, (2.,), (1.,)), (12., 6.), check_dtypes=False)
+    self.assertAllClose(openarchx.jvp(f, (2.,), (1.,)), (12., 6.), check_dtypes=False)
     jtu.check_grads(f, (2.,), order=2, modes=["fwd"])
 
   def testWhileJVPWithGrowingNonzeroTangents(self):
@@ -2354,16 +2354,16 @@ class LaxControlFlowTest(jtu.JaxTestCase):
     loop_ref = partial(loop, while_loop_reference)
 
     x = rng.randn(2)
-    ans = jax.jvp(loop_lax, (x,), (x,))
-    expected = jax.jvp(loop_ref, (x,), (x,))
+    ans = openarchx.jvp(loop_lax, (x,), (x,))
+    expected = openarchx.jvp(loop_ref, (x,), (x,))
     self.assertAllClose(ans, expected, check_dtypes=False)
 
     jtu.check_grads(loop_lax, (x,), order=2, modes=["fwd"])
 
   def testStaticForiGrad(self):
     func = lambda x: lax.fori_loop(x, x + 2., lambda i, c: c, x)
-    jax.grad(func)(1.)  # doesn't crash
-    jax.linearize(func, 1.)  # doesn't crash
+    openarchx.grad(func)(1.)  # doesn't crash
+    openarchx.linearize(func, 1.)  # doesn't crash
 
   @parameterized.named_parameters(
       dict(testcase_name=f"_{loop=}", loop=loop)
@@ -2373,7 +2373,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
     if loop == "while":
       func = lambda x: lax.while_loop(lambda i: i < 5., lambda i: i + 1., x)
     elif loop == "fori_inside_jit":
-      func = jax.jit(lambda x: lax.fori_loop(x, x + 2., lambda i, c: c, x))
+      func = openarchx.jit(lambda x: lax.fori_loop(x, x + 2., lambda i, c: c, x))
     elif loop == "fori_inside_cond":
       func = lambda x: lax.cond(
           True,
@@ -2388,11 +2388,11 @@ class LaxControlFlowTest(jtu.JaxTestCase):
       assert False
 
     with self.assertRaisesRegex(ValueError, "Reverse-mode differentiation does not work for lax.while_loop"):
-      jax.grad(func)(1.)
+      openarchx.grad(func)(1.)
 
-    jax.linearize(func, 1.)  # Linearization works
+    openarchx.linearize(func, 1.)  # Linearization works
 
-  @jax.legacy_prng_key('allow')
+  @openarchx.legacy_prng_key('allow')
   def testIssue1316(self):
     def f(carry, _):
       c, key = carry
@@ -2400,10 +2400,10 @@ class LaxControlFlowTest(jtu.JaxTestCase):
       return (c, key), ()
 
     key = random.PRNGKey(0)
-    jax.grad(lambda c: lax.scan(f, (c, key), np.ones(3))[0][0])(0.)  # doesn't crash
+    openarchx.grad(lambda c: lax.scan(f, (c, key), np.ones(3))[0][0])(0.)  # doesn't crash
 
   def testIssue1361(self):
-    @jax.jit
+    @openarchx.jit
     def jit_run_scan(x):
       def fun(carry, _):
         x, _ = carry
@@ -2411,7 +2411,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
       (x, _), _ = lax.scan(fun, (x, 0.), jnp.arange(3))
       return x
 
-    jax.grad(lambda x: jit_run_scan(x))(0.)  # doesn't crash
+    openarchx.grad(lambda x: jit_run_scan(x))(0.)  # doesn't crash
 
   def testIssue810(self):
     def loss(A):
@@ -2424,7 +2424,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
     A = jnp.zeros((3, 3))
     # The second DUS was unnecessarily replicating A across time.
     # We check XLA because _scan_impl is "underneath" the jaxpr language.
-    s = jax.jit(jax.grad(loss)).lower(A).as_text('hlo')
+    s = openarchx.jit(openarchx.grad(loss)).lower(A).as_text('hlo')
     assert s.count("dynamic-update-slice(") < 2
 
   def testScanLengthArg(self):
@@ -2439,15 +2439,15 @@ class LaxControlFlowTest(jtu.JaxTestCase):
   def test_while_loop_of_pmap(self):
     # Avoid accuracy issue caused by too many devices.
     DEVICE_LIMITATION = 4
-    devices = jax.devices()
-    count = jax.device_count()
-    if jax.device_count() >= DEVICE_LIMITATION:
+    devices = openarchx.devices()
+    count = openarchx.device_count()
+    if openarchx.device_count() >= DEVICE_LIMITATION:
       devices = devices[:DEVICE_LIMITATION]
       count = DEVICE_LIMITATION
 
     # code from jsnoek@
     def body(i, x):
-      result = jax.pmap(lambda z: lax.psum(jnp.sin(z), 'i'), devices=devices, axis_name='i')(x)
+      result = openarchx.pmap(lambda z: lax.psum(jnp.sin(z), 'i'), devices=devices, axis_name='i')(x)
       return result + x
     f_loop = lambda x: lax.fori_loop(0, 3, body, x)  # noqa: F821
     ans = f_loop(jnp.ones(count))
@@ -2465,11 +2465,11 @@ class LaxControlFlowTest(jtu.JaxTestCase):
   def test_while_loop_of_pmap_error_message(self):
 
     def body(i, x):
-      result = jax.pmap(lambda z: lax.psum(jnp.sin(z), 'i'), axis_name='i')(x)
+      result = openarchx.pmap(lambda z: lax.psum(jnp.sin(z), 'i'), axis_name='i')(x)
       return result + x
     f_loop = lambda x: lax.fori_loop(0, 3, body, x)
 
-    too_big = 2 * jax.device_count()
+    too_big = 2 * openarchx.device_count()
 
     if config.pmap_shmap_merge.value:
       expected_regex = re.compile(
@@ -2480,7 +2480,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
       expected_regex = re.escape(
           "compiling computation `jit(scan)` that requires {} "
           "replicas, but only {} XLA devices are available."
-          .format(too_big, jax.device_count()))
+          .format(too_big, openarchx.device_count()))
 
     self.assertRaisesRegex(
         ValueError, expected_regex,
@@ -2498,9 +2498,9 @@ class LaxControlFlowTest(jtu.JaxTestCase):
     self.assertAllClose(np.cumsum(x), cumsum(x, False), check_dtypes=False)
     self.assertAllClose(np.cumsum(x[::-1])[::-1], cumsum(x, True), check_dtypes=False)
 
-    with jax.disable_jit():
+    with openarchx.disable_jit():
       self.assertAllClose(np.cumsum(x), cumsum(x, False), check_dtypes=False)
-    with jax.disable_jit():
+    with openarchx.disable_jit():
       self.assertAllClose(np.cumsum(x[::-1])[::-1], cumsum(x, True), check_dtypes=False)
 
   def test_scan_unroll(self):
@@ -2522,14 +2522,14 @@ class LaxControlFlowTest(jtu.JaxTestCase):
 
     # jaxprs should be the same size
     self.assertEqual(
-        len(str(jax.make_jaxpr(scan)(c, xs))),
-        len(str(jax.make_jaxpr(scan_unrolled)(c, xs))))
+        len(str(openarchx.make_jaxpr(scan)(c, xs))),
+        len(str(openarchx.make_jaxpr(scan_unrolled)(c, xs))))
 
     # but HLO should grow due to unrolling
-    scan_hlo = str(jax.jit(scan).lower(c, xs).as_text("hlo"))
-    scan_unrolled_hlo = str(jax.jit(scan_unrolled).lower(c, xs).as_text("hlo"))
+    scan_hlo = str(openarchx.jit(scan).lower(c, xs).as_text("hlo"))
+    scan_unrolled_hlo = str(openarchx.jit(scan_unrolled).lower(c, xs).as_text("hlo"))
     scan_fully_unrolled_hlo = str(
-        jax.jit(scan_fully_unrolled).lower(c, xs).as_text("hlo"))
+        openarchx.jit(scan_fully_unrolled).lower(c, xs).as_text("hlo"))
 
     self.assertLess(len(scan_hlo), len(scan_unrolled_hlo))
     self.assertLess(len(scan_unrolled_hlo), len(scan_fully_unrolled_hlo))
@@ -2549,29 +2549,29 @@ class LaxControlFlowTest(jtu.JaxTestCase):
     self.assertEqual(h, length)
 
   def test_disable_jit_cond_with_vmap(self):
-    # https://github.com/jax-ml/jax/issues/3093
+    # https://github.com/openarchx-ml/openarchx/issues/3093
     def fn(t):
       return lax.cond(t > 0, lambda x, _: 0, lambda _, x: 1, 0, 0)
-    fn = jax.vmap(fn)
+    fn = openarchx.vmap(fn)
 
-    with jax.disable_jit():
+    with openarchx.disable_jit():
       _ = fn(jnp.array([1]))  # doesn't crash
 
   def test_disable_jit_while_loop_with_vmap(self):
-    # https://github.com/jax-ml/jax/issues/2823
+    # https://github.com/openarchx-ml/openarchx/issues/2823
     def trivial_while(y):
       return lax.while_loop(lambda x: x < 10.0, lambda x: x + 1.0, y)
-    with jax.disable_jit():
-      jax.vmap(trivial_while)(jnp.array([3.0,4.0]))  # doesn't crash
+    with openarchx.disable_jit():
+      openarchx.vmap(trivial_while)(jnp.array([3.0,4.0]))  # doesn't crash
 
   def test_vmaps_of_while_loop(self):
-    # https://github.com/jax-ml/jax/issues/3164
+    # https://github.com/openarchx-ml/openarchx/issues/3164
     def f(x, n): return lax.fori_loop(0, n, lambda _, x: x + 1, x)
     x, n = jnp.arange(3), jnp.arange(4)
-    jax.vmap(jax.vmap(f, (None, 0)), (0, None))(x, n)  # doesn't crash
+    openarchx.vmap(openarchx.vmap(f, (None, 0)), (0, None))(x, n)  # doesn't crash
 
   def test_disable_jit_while_loop_with_mutation(self):
-    # https://github.com/jax-ml/jax/issues/27019
+    # https://github.com/openarchx-ml/openarchx/issues/27019
 
     def body_fun(carry):
       x, y = carry
@@ -2584,11 +2584,11 @@ class LaxControlFlowTest(jtu.JaxTestCase):
 
     def f():
       val = np.array(1.0)  # mutable value
-      return jax.lax.while_loop(cond_fun, body_fun, (val, val))[1]
+      return openarchx.lax.while_loop(cond_fun, body_fun, (val, val))[1]
 
-    with jax.disable_jit(False):
+    with openarchx.disable_jit(False):
       result_jit = f()
-    with jax.disable_jit(True):
+    with openarchx.disable_jit(True):
       result_nojit = f()
     self.assertEqual(result_jit, result_nojit)
 
@@ -2640,7 +2640,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
     ms = np.repeat(np.eye(2).reshape(1, 2, 2), shape, axis=0)
     vs = np.ones((shape, 2))
 
-    @jax.vmap
+    @openarchx.vmap
     def fn(a, b):
       m1, v1 = a
       m2, v2 = b
@@ -2660,7 +2660,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
     scan_fun = lambda c, xs: lax.scan(f, c, xs)
 
     def new_jaxpr():
-      jaxpr = jax.make_jaxpr(partial(scan_fun))(c, xs).jaxpr
+      jaxpr = openarchx.make_jaxpr(partial(scan_fun))(c, xs).jaxpr
       scan = next(eqn for eqn in jaxpr.eqns if eqn.primitive.name == 'scan')
       return jaxpr, scan
 
@@ -2681,7 +2681,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
 
   def test_cond_typecheck_param(self):
     def new_jaxpr():
-      jaxpr = jax.make_jaxpr(
+      jaxpr = openarchx.make_jaxpr(
           lambda x: lax.switch(0, [jnp.sin, jnp.cos], x))(1.).jaxpr
       cond = next(eqn for eqn in jaxpr.eqns if eqn.primitive.name == 'cond')
       return jaxpr, cond
@@ -2695,9 +2695,9 @@ class LaxControlFlowTest(jtu.JaxTestCase):
         lambda: core.check_jaxpr(jaxpr))
 
   def test_cond_transformation_rule_with_consts(self):
-    # https://github.com/jax-ml/jax/pull/9731
+    # https://github.com/openarchx-ml/openarchx/pull/9731
 
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def f(x):
       return x
 
@@ -2707,13 +2707,13 @@ class LaxControlFlowTest(jtu.JaxTestCase):
       const = np.arange(3, dtype=x.dtype)
       return x * const, xdot * const
 
-    g = lambda x: jax.lax.cond(True, f, lambda x: x, x)
+    g = lambda x: openarchx.lax.cond(True, f, lambda x: x, x)
     x = np.arange(3, dtype='float32')
-    jax.jvp(g, (x,), (x,))  # doesn't crash
+    openarchx.jvp(g, (x,), (x,))  # doesn't crash
 
   @jtu.thread_unsafe_test()
   def test_cond_excessive_compilation(self):
-    # Regression test for https://github.com/jax-ml/jax/issues/14058
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/14058
     def f(x):
       return x + 1
 
@@ -2758,10 +2758,10 @@ class LaxControlFlowTest(jtu.JaxTestCase):
       {"testcase_name": f"{suffix}", "remat": remat}
       for suffix, remat in [
           ('', None),
-          ('new_remat', jax.checkpoint),
+          ('new_remat', openarchx.checkpoint),
       ])
   def test_scan_vjp_forwards_extensive_residuals(self, remat):
-    # https://github.com/jax-ml/jax/issues/4510
+    # https://github.com/openarchx-ml/openarchx/issues/4510
     def cumprod(x):
       s = jnp.ones((2, 32), jnp.float32)
       return lax.scan(lambda s, x: (x*s, s), s, x)
@@ -2770,7 +2770,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
 
     rng = self.rng()
     x = jnp.asarray(rng.randn(32, 2, 32).astype('float32'))
-    _, vjp_fun = jax.vjp(cumprod, x)
+    _, vjp_fun = openarchx.vjp(cumprod, x)
 
     # TODO(mattjj): should we re-enable this check? The constants are now
     # inlined in the Jaxprs, not easy to find them.
@@ -2785,10 +2785,10 @@ class LaxControlFlowTest(jtu.JaxTestCase):
       raise unittest.SkipTest("new-remat-of-scan doesn't convert numpy.ndarray")
 
     x = rng.randn(32, 2, 32).astype('float32')  # numpy.ndarray, not Array
-    _, vjp_fun = jax.vjp(cumprod, x)
+    _, vjp_fun = openarchx.vjp(cumprod, x)
     if not config.use_simplified_jaxpr_constants.value:
       ext_res, *_ = vjp_fun.opaque_residuals
-      self.assertIsInstance(ext_res, jax.Array)
+      self.assertIsInstance(ext_res, openarchx.Array)
 
   def test_scan_vmap_collectives(self):
     def scan_f(state, x):
@@ -2798,15 +2798,15 @@ class LaxControlFlowTest(jtu.JaxTestCase):
     def scan(state, xs):
       return lax.scan(scan_f, state, xs)
 
-    scan_v = jax.vmap(scan, in_axes=0, out_axes=0, axis_name='i')
+    scan_v = openarchx.vmap(scan, in_axes=0, out_axes=0, axis_name='i')
     self.assertAllClose(
       scan_v(jnp.ones([1]), jnp.arange(5.).reshape((1, 5))),
       (jnp.array([1.]), jnp.array([[0., 1., 2., 3., 4.]])), check_dtypes=False)
 
   def test_xla_cpu_gpu_loop_cond_bug(self):
-    # https://github.com/jax-ml/jax/issues/5900
+    # https://github.com/openarchx-ml/openarchx/issues/5900
     def deriv(f):
-      return lambda x, *args: jax.linearize(lambda x: f(x, *args), x)[1](1.0)
+      return lambda x, *args: openarchx.linearize(lambda x: f(x, *args), x)[1](1.0)
 
     def _while_loop(cond_fun, body_fun, init_val, max_iter):
       def _iter(val):
@@ -2816,10 +2816,10 @@ class LaxControlFlowTest(jtu.JaxTestCase):
 
       def _fun(tup, _):
         val, cond = tup
-        return jax.lax.cond(cond, _iter, lambda x: (x, False), val), _
+        return openarchx.lax.cond(cond, _iter, lambda x: (x, False), val), _
 
       init = (init_val, cond_fun(init_val))
-      return jax.lax.scan(_fun, init, None, length=max_iter)[0][0]
+      return openarchx.lax.scan(_fun, init, None, length=max_iter)[0][0]
 
     def my_pow(x, y):
       def body_fun(val):
@@ -2840,13 +2840,13 @@ class LaxControlFlowTest(jtu.JaxTestCase):
         # Close over const with batch dim = 1
         return i + 1, z + x
       return lax.while_loop(cond, body, (i, jnp.ones(3)))[1]
-    jax.vmap(f, in_axes=(0, 1))(jnp.arange(4), jnp.ones((3, 4)))
+    openarchx.vmap(f, in_axes=(0, 1))(jnp.arange(4), jnp.ones((3, 4)))
 
   def test_cond_ad_batched_unit(self):
     # see issue #9985
     def cond_id(x):
       return lax.cond(x < 0., lambda x: x, lambda x: x, x)
-    jax.vmap(jax.jacrev(lambda x: cond_id(cond_id(x))))(jnp.ones(1))
+    openarchx.vmap(openarchx.jacrev(lambda x: cond_id(cond_id(x))))(jnp.ones(1))
 
   @parameterized.named_parameters(
       {"testcase_name": f"impl={scan_name}", "scan": scan_impl}
@@ -2863,24 +2863,24 @@ class LaxControlFlowTest(jtu.JaxTestCase):
       (c1, c2, c3), _ = scan(body, init_carry, None, length=3)
       return jnp.sum(c1) + jnp.sum(c2) + jnp.sum(c3)
 
-    jax.grad(f)(1.)  # doesn't crash
+    openarchx.grad(f)(1.)  # doesn't crash
 
   def test_custom_jvp_tangent_cond_transpose(self):
-    # https://github.com/jax-ml/jax/issues/14026
+    # https://github.com/openarchx-ml/openarchx/issues/14026
     def mask_fun(arr, choice):
       out = (1 - choice) * arr.sum() +  choice * (1 - arr.sum())
       return out
 
     def switch_fun(arr, choice):
       choice = jnp.floor(choice).astype(jnp.int32)
-      out = jax.lax.switch(choice, [lambda x: x.sum(), lambda x: 1 - x.sum()], arr)
+      out = openarchx.lax.switch(choice, [lambda x: x.sum(), lambda x: 1 - x.sum()], arr)
       return out
 
     test_arr = jnp.arange(3.)
     test_val = 0.
 
-    expected1 = jax.grad(mask_fun)(test_arr, test_val)
-    expected2 = jax.grad(switch_fun)(test_arr, test_val)
+    expected1 = openarchx.grad(mask_fun)(test_arr, test_val)
+    expected2 = openarchx.grad(switch_fun)(test_arr, test_val)
 
     def good_switchfun_jvp(primals, tangents):
       arr, choice = primals
@@ -2892,13 +2892,13 @@ class LaxControlFlowTest(jtu.JaxTestCase):
       arr_dot, choice_dot = tangents
       return switch_fun(arr, choice), switch_fun(arr_dot, choice)
 
-    good_custom_switchfun = jax.custom_jvp(switch_fun)
+    good_custom_switchfun = openarchx.custom_jvp(switch_fun)
     good_custom_switchfun.defjvp(good_switchfun_jvp)
-    expected3 = jax.grad(good_custom_switchfun)(test_arr, test_val)
+    expected3 = openarchx.grad(good_custom_switchfun)(test_arr, test_val)
 
-    bad_custom_switchfun = jax.custom_jvp(switch_fun)
+    bad_custom_switchfun = openarchx.custom_jvp(switch_fun)
     bad_custom_switchfun.defjvp(bad_switchfun_jvp)
-    actual = jax.grad(bad_custom_switchfun)(test_arr, test_val)
+    actual = openarchx.grad(bad_custom_switchfun)(test_arr, test_val)
 
     self.assertAllClose(expected1, expected2)
     self.assertAllClose(expected2, expected3)
@@ -2930,7 +2930,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
       return lax.platform_dependent(x, cpu=jnp.sin, default=jnp.cos)
 
     x = np.arange(3, dtype=np.float32)
-    lowered = jax.jit(f).lower(x)
+    lowered = openarchx.jit(f).lower(x)
     stablehlo = lowered.as_text()
     # The StableHLO contains only the branch we need
     if jtu.device_under_test() == "cpu":
@@ -2960,21 +2960,21 @@ class LaxControlFlowTest(jtu.JaxTestCase):
       return x1 + x2 + x3
 
     x = np.arange(3, dtype=np.float32)
-    hlo = str(jax.jit(f).lower(x).compiler_ir())
+    hlo = str(openarchx.jit(f).lower(x).compiler_ir())
     self.assertNotIn(prim_non_existent_custom_call.name, hlo)
 
     res_eager = f(x)
     self.assertAllClose(res_eager, 3. * np.sin(x))
-    res_jit = jax.jit(f)(x)
+    res_jit = openarchx.jit(f)(x)
     self.assertAllClose(res_jit, 3 * np.sin(x))
 
-    res_vmap = jax.vmap(f)(x)
+    res_vmap = openarchx.vmap(f)(x)
     self.assertAllClose(res_vmap, 3. * np.sin(x))
 
-    _, res_jvp = jax.jvp(f, (x,), (np.full(x.shape, .1, dtype=x.dtype),))
+    _, res_jvp = openarchx.jvp(f, (x,), (np.full(x.shape, .1, dtype=x.dtype),))
     self.assertAllClose(res_jvp, .3 * np.cos(x))
 
-    res_grad = jax.grad(f)(1.)
+    res_grad = openarchx.grad(f)(1.)
     self.assertAllClose(res_grad, 3. * np.cos(1.))
 
   def test_platform_dependent_with_primitive_with_lowering_error(self):
@@ -2989,13 +2989,13 @@ class LaxControlFlowTest(jtu.JaxTestCase):
           tpu=lambda x: prim_with_lowering_error.bind(x, only_on="tpu"))
 
     self.assertAllClose(np.sin(1.), f(1.))  # Eager
-    self.assertAllClose(np.sin(1.), jax.jit(f)(1.))
+    self.assertAllClose(np.sin(1.), openarchx.jit(f)(1.))
     self.assertAllClose(np.sin(1.), lax.cond(True, f, lambda x: x, 1.))
     self.assertAllClose(1., lax.cond(False, f, lambda x: x, 1.))
     self.assertAllClose((0., np.sin(np.arange(8.))),
                         lax.scan(lambda carry, x: (carry, f(x)),
                                  0., np.arange(8.)))
-    self.assertAllClose(np.sin(np.arange(8.)), jax.vmap(f)(np.arange(8.)))
+    self.assertAllClose(np.sin(np.arange(8.)), openarchx.vmap(f)(np.arange(8.)))
 
   def test_platform_dependent_multiple_identical_branches(self):
     x = np.arange(3, dtype=np.float32)
@@ -3011,7 +3011,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
       res,
       np.sin(x) if on_cpu_tpu else x)
 
-    stablehlo = jax.jit(f).lower(x).as_text()
+    stablehlo = openarchx.jit(f).lower(x).as_text()
     sines = re.findall(r"stablehlo.sine", stablehlo)
     self.assertEqual(1 if on_cpu_tpu else 0, len(sines))
 
@@ -3032,10 +3032,10 @@ class LaxControlFlowTest(jtu.JaxTestCase):
 
     xs = np.arange(3, dtype=np.float32)
     self.assertAllClose(
-      jax.vmap(f)(xs),
+      openarchx.vmap(f)(xs),
       np.sin(xs) if jtu.device_under_test() == "cpu" else np.cos(xs))
     # We can still fold the un-needed branch
-    hlo = jax.jit(jax.vmap(f)).lower(xs).as_text('hlo')
+    hlo = openarchx.jit(openarchx.vmap(f)).lower(xs).as_text('hlo')
     expect_a_sine = (jtu.device_under_test() == "cpu")
     self.assertEqual(expect_a_sine, " sine(" in hlo)
     self.assertEqual(not expect_a_sine, " cosine(" in hlo)
@@ -3058,11 +3058,11 @@ class LaxControlFlowTest(jtu.JaxTestCase):
                                             cpu=f_impl_dot,
                                             default=f_impl_scan))
     self.assertAllClose(
-      jax.grad(f)(x),
-      jax.grad(lambda x: jnp.sin(f_impl_dot(x)))(x))
+      openarchx.grad(f)(x),
+      openarchx.grad(lambda x: jnp.sin(f_impl_dot(x)))(x))
 
     # Check that we do not have contamination of computations across platforms
-    hlo = jax.jit(jax.grad(f)).lower(x).as_text('hlo')
+    hlo = openarchx.jit(openarchx.grad(f)).lower(x).as_text('hlo')
     expect_a_dot = (jtu.device_under_test() == "cpu")
     self.assertEqual(expect_a_dot, " dot(" in hlo)
     self.assertEqual(not expect_a_dot, " while(" in hlo)
@@ -3071,21 +3071,21 @@ class LaxControlFlowTest(jtu.JaxTestCase):
 
     def outer_fn(x):
       def inner_fn(x):
-        return jax.jit(
+        return openarchx.jit(
             lambda x: lax.platform_dependent(x,
                                              default=jnp.sin,
                                              other=jnp.cos))(x)
 
-      _, lin_fn = jax.linearize(inner_fn, x)
+      _, lin_fn = openarchx.linearize(inner_fn, x)
 
       def with_transpose(x):
-        grad = jax.linear_transpose(lin_fn, x)(x)
+        grad = openarchx.linear_transpose(lin_fn, x)(x)
         del grad
         return x
 
-      return jax.lax.cond(x[0][0] > 0., with_transpose, lambda x: x, x)
+      return openarchx.lax.cond(x[0][0] > 0., with_transpose, lambda x: x, x)
 
-    jax.vmap(outer_fn)(jnp.ones((5, 10, 10)))
+    openarchx.vmap(outer_fn)(jnp.ones((5, 10, 10)))
 
   def test_scan_lowering_doesnt_introduce_singleton(self):
     b = 4
@@ -3094,16 +3094,16 @@ class LaxControlFlowTest(jtu.JaxTestCase):
     def scan(y):
       def body(carry, x):
         return carry, jnp.dot(x, x)
-      return jax.lax.scan(body, 1.0, y, unroll=False)
+      return openarchx.lax.scan(body, 1.0, y, unroll=False)
 
-    fn = jax.jit(scan)
+    fn = openarchx.jit(scan)
 
     init = np.array(np.arange(b * i * i), dtype=np.float32).reshape((b, i, i))
     hlo_text = fn.lower(init).as_text('hlo')
     self.assertNotIn('4,1,2,2', hlo_text)
 
   def test_scan_length_concrete_error(self):
-    f = jax.jit(lambda n, x: jax.lax.scan(lambda c, z: (c, z), x, (), n))
+    f = openarchx.jit(lambda n, x: openarchx.lax.scan(lambda c, z: (c, z), x, (), n))
 
     with self.assertRaisesRegex(
         core.ConcretizationTypeError,
@@ -3111,7 +3111,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
       f(3, 1.)
 
   def test_scan_unroll_concrete_error(self):
-    f = jax.jit(lambda n, x: jax.lax.scan(
+    f = openarchx.jit(lambda n, x: openarchx.lax.scan(
         lambda c, z: (c, z), x, (), 10, unroll=n))
 
     msg = ("The `unroll` argument to `scan` expects a concrete `int` or "
@@ -3123,7 +3123,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
 
   def test_cond_vmap_forwarding_doesnt_promote(self):
     def f(x, y):
-      x, y = jax.lax.cond(
+      x, y = openarchx.lax.cond(
           x < 3,
           lambda x, y: (x * 2, y),
           lambda x, y: (x * 3, y),
@@ -3134,7 +3134,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
     x = jnp.arange(3)
     y = jnp.array(3.)
 
-    x2, y2 = jax.vmap(f, in_axes=(0, None), out_axes=(0, None))(x, y)  # don't crash
+    x2, y2 = openarchx.vmap(f, in_axes=(0, None), out_axes=(0, None))(x, y)  # don't crash
 
     assert x is not x2
     assert y is y2
@@ -3145,28 +3145,28 @@ class LaxControlFlowTest(jtu.JaxTestCase):
 
     y = lax.cond(True, identity, identity, x)
     self.assertEqual(y, x)
-    self.assertIsInstance(y, jax.Array)
+    self.assertIsInstance(y, openarchx.Array)
 
   @jtu.thread_unsafe_test()  # live_arrays count isn't thread-safe
   def test_cond_memory_leak(self):
-    # https://github.com/jax-ml/jax/issues/12719
+    # https://github.com/openarchx-ml/openarchx/issues/12719
     def leak():
-      data = jax.device_put(np.zeros((1024), dtype=np.float32) + 1)
+      data = openarchx.device_put(np.zeros((1024), dtype=np.float32) + 1)
       def g():
-        return jax.lax.cond(
+        return openarchx.lax.cond(
               True,
-              jax.jit(lambda: data[0]),  # noqa: F821
+              openarchx.jit(lambda: data[0]),  # noqa: F821
               lambda: data[1],  # noqa: F821
           )
       # _ = g()  # TODO(necula): enable this, requires fixing leaks in the
       # caching of dispatch.xla_primitive_callable.
-      jg = jax.jit(g)
+      jg = openarchx.jit(g)
       _ = jg().block_until_ready()
       jg.clear_cache()
       del g, jg, data, _
       gc.collect()
 
-    nbufs = lambda: len(jax.live_arrays())
+    nbufs = lambda: len(openarchx.live_arrays())
     gc.collect()
     base = nbufs()
     leak()
@@ -3180,16 +3180,16 @@ class LaxControlFlowTest(jtu.JaxTestCase):
     self.assertGreaterEqual(base, nbufs())
 
   def test_grad_remat_while_fixpoint(self):
-    @jax.remat
+    @openarchx.remat
     def f(x, y):
       def cond(_):
         return False
       def body(c):
         x, y = c
         return (y, x)
-      x, y = jax.lax.while_loop(cond, body, (x, y))
+      x, y = openarchx.lax.while_loop(cond, body, (x, y))
       return x + y
-    jax.linearize(f, 1., 2.)  # don't crash
+    openarchx.linearize(f, 1., 2.)  # don't crash
 
   def test_while_readonly_carry_optimization(self):
     # https://github.com/google/flax/issues/4700
@@ -3202,13 +3202,13 @@ class LaxControlFlowTest(jtu.JaxTestCase):
         c, x, w = val
         return c + 1, x @ w, w
 
-      _, x, w = jax.lax.while_loop(while_cond, while_body, (0, x, w))
+      _, x, w = openarchx.lax.while_loop(while_cond, while_body, (0, x, w))
       return w, x
 
     w = jnp.ones((2, 2))
     xs = jnp.ones((4, 2))
     c_maxs = jnp.arange(4)
-    w_, _ = jax.vmap(foo, in_axes=(None, 0, 0), out_axes=(None, 0)
+    w_, _ = openarchx.vmap(foo, in_axes=(None, 0, 0), out_axes=(None, 0)
                      )(w, xs, c_maxs)  # doesn't crash
     self.assertAllClose(w, w_, check_dtypes=False)
 
@@ -3251,7 +3251,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
       new_c = [new_c_perm[i] for i in perm]
       return (i + 1, new_c)
 
-    i, outs = jax.lax.while_loop(cond_fun, body_fun, (0, init_vals))
+    i, outs = openarchx.lax.while_loop(cond_fun, body_fun, (0, init_vals))
     self.assertEqual(i, 2)
     _, outs_ref = body_fun(body_fun((0, init_vals)))
     self.assertAllClose(outs, outs_ref, check_dtypes=False)
@@ -3270,19 +3270,19 @@ class LaxControlFlowTest(jtu.JaxTestCase):
       # first element of the carry is forwarded to third element of the carry
       return 0., 1., c[0]
 
-    outs = jax.lax.while_loop(cond_fun, body_fun, (5., 0., 3.14))
+    outs = openarchx.lax.while_loop(cond_fun, body_fun, (5., 0., 3.14))
     self.assertAllClose(outs, (0., 1., 5.))
 
   def test_scan_readonly_carry_optimization(self):
     # https://github.com/google/flax/issues/4709
     def f(x, y):
       def g(_, y):
-        y, _ = jax.lax.scan(lambda y, _: (y, None), y, None, length=1)
+        y, _ = openarchx.lax.scan(lambda y, _: (y, None), y, None, length=1)
         return y
-      return jax.lax.cond(x < 0, g, g, x, y)
+      return openarchx.lax.cond(x < 0, g, g, x, y)
     xs = jnp.arange(3.)
     y = 3.
-    jax.vmap(f, (0, None), None)(xs, y)  # don't crash
+    openarchx.vmap(f, (0, None), None)(xs, y)  # don't crash
 
   @parameterized.parameters(itertools.product(range(3), repeat=4))
   @jtu.run_on_devices("cpu")
@@ -3316,7 +3316,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
       return new_c, [0 for _ in range(num_ys)]
 
     xs = [jnp.arange(2.) for _ in range(num_xs)]
-    outs = jax.lax.scan(body_fun, init_vals, xs)[0]
+    outs = openarchx.lax.scan(body_fun, init_vals, xs)[0]
     outs_ref = body_fun(body_fun(init_vals, [x[0] for x in xs])[0], [x[1] for x in xs])[0]
     self.assertAllClose(outs, outs_ref, check_dtypes=False)
 
@@ -3365,7 +3365,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
       return new_c, y
 
     xs = list(rng.uniform(size=(num_xs, 2)))
-    final, outs = jax.lax.scan(body_fun, init_vals, xs)
+    final, outs = openarchx.lax.scan(body_fun, init_vals, xs)
     for f, y in zip(in_fwd, outs):
       if f is not None:
         self.assertAllClose(y, xs[f])
@@ -3374,13 +3374,13 @@ class LaxControlFlowTest(jtu.JaxTestCase):
     self.assertAllClose(final, final_ref, check_dtypes=False)
 
   def test_scan_diff_of_print(self):
-    # ref: https://github.com/jax-ml/jax/issues/28738
+    # ref: https://github.com/openarchx-ml/openarchx/issues/28738
     def f(c, _):
-      jax.debug.print("c = {c}", c=c, ordered=True)
+      openarchx.debug.print("c = {c}", c=c, ordered=True)
       return c + 1, None
     def g(x):
-      return jax.lax.scan(f, x, length=2)[0]
-    jaxpr = jax.make_jaxpr(jax.value_and_grad(g))(1.0)
+      return openarchx.lax.scan(f, x, length=2)[0]
+    jaxpr = openarchx.make_jaxpr(openarchx.value_and_grad(g))(1.0)
     eqn_jaxpr = jaxpr.eqns[0].params["jaxpr"]
     self.assertIn("debug_print", [e.primitive.name for e in eqn_jaxpr.eqns])
 
@@ -3388,8 +3388,8 @@ class LaxControlFlowTest(jtu.JaxTestCase):
     def f(c, x):
       return c + 1, x
     def g(x):
-      return jax.lax.scan(f, 0, x)
-    jaxpr = jax.make_jaxpr(g)(jnp.arange(3.))
+      return openarchx.lax.scan(f, 0, x)
+    jaxpr = openarchx.make_jaxpr(g)(jnp.arange(3.))
     self.assertLen(jaxpr.eqns[0].params["jaxpr"].jaxpr.outvars, 1)
 
   @jtu.sample_product(
@@ -3414,7 +3414,7 @@ class LaxControlFlowTest(jtu.JaxTestCase):
 
     # We use a custom_jvp where the jvp rule introduces consts to populate
     # jaxpr.consts in _scan_partial_eval's input.
-    @jax.custom_jvp
+    @openarchx.custom_jvp
     def foo(x):
       return 3. * x
     @foo.defjvp
@@ -3471,11 +3471,11 @@ class LaxControlFlowTest(jtu.JaxTestCase):
 
     xs = list(map(jnp.array, rng.uniform(size=(num_xs, 2))))
 
-    (final, outs), vjp = jax.vjp(partial(jax.lax.scan, body_fun), init_vals, xs)
+    (final, outs), vjp = openarchx.vjp(partial(openarchx.lax.scan, body_fun), init_vals, xs)
     init_vals_bar, xs_bar = vjp((final, outs))
 
-    with jax.disable_jit():
-      (final_ref, outs_ref), vjp = jax.vjp(partial(jax.lax.scan, body_fun), init_vals, xs)
+    with openarchx.disable_jit():
+      (final_ref, outs_ref), vjp = openarchx.vjp(partial(openarchx.lax.scan, body_fun), init_vals, xs)
       init_vals_bar_ref, xs_bar_ref = vjp((final, outs))
 
     self.assertAllClose(final, final_ref, check_dtypes=False, rtol=1e-5)
@@ -3484,22 +3484,22 @@ class LaxControlFlowTest(jtu.JaxTestCase):
 
   def test_scan_fixpoint_instantiate(self):
     def f(x):
-      c, () = jax.lax.scan(lambda c, _: ((0., 0.), ()), (x, 0.), (), length=5)
+      c, () = openarchx.lax.scan(lambda c, _: ((0., 0.), ()), (x, 0.), (), length=5)
       return sum(c)
-    jax.grad(f)(1.)  # doesn't crash
+    openarchx.grad(f)(1.)  # doesn't crash
 
   def test_cond_basic_vjp3(self):
     def f(x):
-      return jax.lax.cond(True, jnp.sin, lambda x: x, x)
+      return openarchx.lax.cond(True, jnp.sin, lambda x: x, x)
 
-    _, f_vjp = jax.vjp(f, 1.)
+    _, f_vjp = openarchx.vjp(f, 1.)
     g, = f_vjp(1.0)
     self.assertAllClose(g, jnp.cos(1.), check_dtypes=False)
 
     def h(x):
-      return jax.lax.cond(True, jnp.sin, lambda x: 1., x)
+      return openarchx.lax.cond(True, jnp.sin, lambda x: 1., x)
 
-    _, h_vjp = jax.vjp(h, 1.)
+    _, h_vjp = openarchx.vjp(h, 1.)
     g, = h_vjp(1.0)
     self.assertAllClose(g, jnp.cos(1.), check_dtypes=False)
 

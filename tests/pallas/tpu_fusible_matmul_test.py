@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors.
+# Copyright 2025 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -19,18 +19,18 @@ from typing import Any
 
 from absl.testing import absltest
 from absl.testing import parameterized
-import jax
-from jax._src import test_util as jtu
-from jax.experimental import pallas as pl
-from jax.experimental.pallas import fuser
-from jax.experimental.pallas import tpu as pltpu
-import jax.numpy as jnp
+import openarchx
+from openarchx._src import test_util as jtu
+from openarchx.experimental import pallas as pl
+from openarchx.experimental.pallas import fuser
+from openarchx.experimental.pallas import tpu as pltpu
+import openarchx.numpy as jnp
 import numpy as np
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 jit_no_excess_precision = functools.partial(
-    jax.jit, compiler_options={'xla_allow_excess_precision': False}
+    openarchx.jit, compiler_options={'xla_allow_excess_precision': False}
 )
 
 
@@ -60,35 +60,35 @@ def matmul_kernel(
   pids = pl.program_id(0), pl.program_id(1), pl.program_id(2)
   scalar_prefetch = (x_scalar_prefetch, y_scalar_prefetch, z_scalar_prefetch)
 
-  x_values = jax.tree.map(lambda ref: ref.get(), x_value_refs)
+  x_values = openarchx.tree.map(lambda ref: ref.get(), x_value_refs)
   x = x_fn(pids, scalar_prefetch, x_values)
-  y_values = jax.tree.map(lambda ref: ref.get(), y_value_refs)
+  y_values = openarchx.tree.map(lambda ref: ref.get(), y_value_refs)
   y = y_fn(pids, scalar_prefetch, y_values)
   acc_ref[...] += jnp.dot(x, y, preferred_element_type=jnp.float32)
 
   @pl.when(pl.program_id(2) == pl.num_programs(2) - 1)
   def _():
     acc = acc_ref[...].astype(out_dtype)
-    z_values = jax.tree.map(lambda ref: ref.get(), z_value_refs)
+    z_values = openarchx.tree.map(lambda ref: ref.get(), z_value_refs)
     out = z_fn(pids, scalar_prefetch, z_values, acc)
-    jax.tree.map(lambda ref, x: ref.set(x), o_ref, out)
+    openarchx.tree.map(lambda ref, x: ref.set(x), o_ref, out)
 
 
 def _fusible_matmul(
-    x: fuser.Fusion[[], jax.Array],  # pytype: disable=invalid-annotation
-    y: fuser.Fusion[[], jax.Array],  # pytype: disable=invalid-annotation
-    z: fuser.Fusion[[jax.Array], jax.Array] | None,  # pytype: disable=invalid-annotation
+    x: fuser.Fusion[[], openarchx.Array],  # pytype: disable=invalid-annotation
+    y: fuser.Fusion[[], openarchx.Array],  # pytype: disable=invalid-annotation
+    z: fuser.Fusion[[openarchx.Array], openarchx.Array] | None,  # pytype: disable=invalid-annotation
     *,
     bm: int,
     bk: int,
     bn: int,
     interpret: bool,
     debug: bool,
-) -> jax.Array:
+) -> openarchx.Array:
   m, k = x.shape
   k_, n = y.shape
   out_dtype = jnp.float32
-  z_type = jax.ShapeDtypeStruct((m, n), dtype=out_dtype)
+  z_type = openarchx.ShapeDtypeStruct((m, n), dtype=out_dtype)
   if not z:
     z = lambda x: x
   if k != k_:
@@ -118,7 +118,7 @@ def _fusible_matmul(
   z_block_spec = pl.BlockSpec(block_shape=(bm, bn), index_map=z_index_map)
   dimension_semantics = (pltpu.PARALLEL, pltpu.PARALLEL, pltpu.ARBITRARY)
 
-  z_out_type = jax.eval_shape(z, z_type)
+  z_out_type = openarchx.eval_shape(z, z_type)
 
   # First thing we do is extract the values from the fusions. These will be
   # values that are passed in directly and values that are passed in via
@@ -155,7 +155,7 @@ def _fusible_matmul(
 
   # TODO(sharadmv): This is a hack. We should be able to pass in the scalar
   # prefetch arguments directly to the kernel but don't have Mosaic support atm.
-  scalar_prefetch = jax.tree.map(lambda x: x[None], scalar_prefetch)
+  scalar_prefetch = openarchx.tree.map(lambda x: x[None], scalar_prefetch)
 
   return pl.pallas_call(
       functools.partial(
@@ -186,15 +186,15 @@ def _fusible_matmul(
 
 
 def fusible_matmul(
-    x: jax.Array,
-    y: jax.Array,
+    x: openarchx.Array,
+    y: openarchx.Array,
     *,
     bm: int = 128,
     bk: int = 128,
     bn: int = 128,
     debug: bool = False,
     interpret: bool = False,
-) -> jax.Array:
+) -> openarchx.Array:
   return fuser.fusible(
       functools.partial(
           _fusible_matmul,
@@ -216,22 +216,22 @@ class FusibleMatmulTest(jtu.JaxTestCase):
 
   @parameterized.parameters('float32', 'bfloat16')
   def test_matmul(self, dtype):
-    k0, k1 = jax.random.split(jax.random.key(0))
-    x = jax.random.normal(k0, (512, 512), dtype)
-    y = jax.random.normal(k1, (512, 512), dtype)
+    k0, k1 = openarchx.random.split(openarchx.random.key(0))
+    x = openarchx.random.normal(k0, (512, 512), dtype)
+    y = openarchx.random.normal(k1, (512, 512), dtype)
     np.testing.assert_allclose(
-        jax.jit(fusible_matmul)(x, y),
+        openarchx.jit(fusible_matmul)(x, y),
         jit_no_excess_precision(mm_ref)(x, y),
         atol=5e-5,
     )
 
   @parameterized.parameters('float32', 'bfloat16')
   def test_matmul_with_activation(self, dtype):
-    k0, k1 = jax.random.split(jax.random.key(0))
-    x = jax.random.normal(k0, (512, 512), dtype)
-    y = jax.random.normal(k1, (512, 512), dtype)
+    k0, k1 = openarchx.random.split(openarchx.random.key(0))
+    x = openarchx.random.normal(k0, (512, 512), dtype)
+    y = openarchx.random.normal(k1, (512, 512), dtype)
 
-    @jax.jit
+    @openarchx.jit
     @fuser.fuse
     def matmul_relu(x, y):
       x = fusible_matmul(x, y)
@@ -240,7 +240,7 @@ class FusibleMatmulTest(jtu.JaxTestCase):
 
     @jit_no_excess_precision
     def matmul_relu_ref(x, y):
-      return jax.nn.relu(mm_ref(x, y))
+      return openarchx.nn.relu(mm_ref(x, y))
 
     np.testing.assert_allclose(
         matmul_relu(x, y), matmul_relu_ref(x, y), atol=5e-5
@@ -250,11 +250,11 @@ class FusibleMatmulTest(jtu.JaxTestCase):
     if not jtu.is_device_tpu_at_least(5):
       self.skipTest('Only works with TPU v5+')
     dtype = jnp.float32
-    k0, k1 = jax.random.split(jax.random.key(0))
-    x = jax.random.normal(k0, (512, 512), dtype)
-    y = jax.random.normal(k1, (512, 512), dtype)
+    k0, k1 = openarchx.random.split(openarchx.random.key(0))
+    x = openarchx.random.normal(k0, (512, 512), dtype)
+    y = openarchx.random.normal(k1, (512, 512), dtype)
 
-    @jax.jit
+    @openarchx.jit
     @fuser.fuse
     def matmul_relu(x, y):
       x = fusible_matmul(x, y, bm=512, bn=512)
@@ -273,11 +273,11 @@ class FusibleMatmulTest(jtu.JaxTestCase):
     if not jtu.is_device_tpu_at_least(5):
       self.skipTest('Only works with TPU v5+')
     dtype = jnp.float32
-    k0, k1 = jax.random.split(jax.random.key(0))
-    x = jax.random.normal(k0, (512, 512), dtype)
-    y = jax.random.normal(k1, (512, 512), dtype)
+    k0, k1 = openarchx.random.split(openarchx.random.key(0))
+    x = openarchx.random.normal(k0, (512, 512), dtype)
+    y = openarchx.random.normal(k1, (512, 512), dtype)
 
-    @jax.jit
+    @openarchx.jit
     @fuser.fuse
     def matmul_sum_bcast(x, y):
       x = fusible_matmul(x, y, bm=512, bn=512)
@@ -318,7 +318,7 @@ class FusibleMatmulTest(jtu.JaxTestCase):
 
     iota_custom_fusion = make_iota_custom_fusion((512, 512), dtype)
 
-    @jax.jit
+    @openarchx.jit
     @fuser.fuse
     def matmul_plus_iota(x, y):
       return fusible_matmul(x, y).astype(dtype) + iota_custom_fusion()
@@ -327,9 +327,9 @@ class FusibleMatmulTest(jtu.JaxTestCase):
     def matmul_plus_iota_ref(x, y):
       return mm_ref(x, y).astype(dtype) + iota_custom_fusion()
 
-    k0, k1 = jax.random.split(jax.random.key(0))
-    x = jax.random.normal(k0, (512, 512), dtype)
-    y = jax.random.normal(k1, (512, 512), dtype)
+    k0, k1 = openarchx.random.split(openarchx.random.key(0))
+    x = openarchx.random.normal(k0, (512, 512), dtype)
+    y = openarchx.random.normal(k1, (512, 512), dtype)
     np.testing.assert_allclose(
         matmul_plus_iota(x, y), matmul_plus_iota_ref(x, y), atol=5e-5
     )
@@ -338,12 +338,12 @@ class FusibleMatmulTest(jtu.JaxTestCase):
   def test_matmul_with_bias(self, dtype):
     if dtype == 'bfloat16' and not jtu.is_device_tpu_at_least(5):
       self.skipTest('bfloat16 bcast not supported on TPU generations < 5')
-    k0, k1, k2 = jax.random.split(jax.random.key(0), 3)
-    x = jax.random.normal(k0, (512, 512), dtype)
-    y = jax.random.normal(k1, (512, 512), dtype)
-    b = jax.random.normal(k2, (1, 512), dtype)
+    k0, k1, k2 = openarchx.random.split(openarchx.random.key(0), 3)
+    x = openarchx.random.normal(k0, (512, 512), dtype)
+    y = openarchx.random.normal(k1, (512, 512), dtype)
+    b = openarchx.random.normal(k2, (1, 512), dtype)
 
-    @jax.jit
+    @openarchx.jit
     @fuser.fuse
     def matmul_bias(x, y, b):
       x = fusible_matmul(x, y).astype(dtype) + b
@@ -352,7 +352,7 @@ class FusibleMatmulTest(jtu.JaxTestCase):
 
     @jit_no_excess_precision
     def matmul_bias_ref(x, y, b):
-      return jax.nn.relu(mm_ref(x, y).astype(dtype) + b)
+      return openarchx.nn.relu(mm_ref(x, y).astype(dtype) + b)
 
     np.testing.assert_allclose(
         matmul_bias(x, y, b),
@@ -362,11 +362,11 @@ class FusibleMatmulTest(jtu.JaxTestCase):
 
   @parameterized.parameters('float32', 'bfloat16')
   def test_matmul_with_slice(self, dtype):
-    k0, k1 = jax.random.split(jax.random.key(0))
-    x = jax.random.normal(k0, (512, 512), dtype)
-    y = jax.random.normal(k1, (2, 512, 512), dtype)
+    k0, k1 = openarchx.random.split(openarchx.random.key(0))
+    x = openarchx.random.normal(k0, (512, 512), dtype)
+    y = openarchx.random.normal(k1, (2, 512, 512), dtype)
 
-    @jax.jit
+    @openarchx.jit
     @fuser.fuse
     def matmul_slice(x, y):
       x = fusible_matmul(x, y[1])
@@ -382,11 +382,11 @@ class FusibleMatmulTest(jtu.JaxTestCase):
 
   @parameterized.parameters('float32', 'bfloat16')
   def test_matmul_with_dynamic_slice(self, dtype):
-    k0, k1 = jax.random.split(jax.random.key(0))
-    x = jax.random.normal(k0, (512, 512), dtype)
-    y = jax.random.normal(k1, (2, 512, 512), dtype)
+    k0, k1 = openarchx.random.split(openarchx.random.key(0))
+    x = openarchx.random.normal(k0, (512, 512), dtype)
+    y = openarchx.random.normal(k1, (2, 512, 512), dtype)
 
-    @jax.jit
+    @openarchx.jit
     @fuser.fuse
     def matmul_slice(x, y, i):
       x = fusible_matmul(x, y[i])
@@ -402,12 +402,12 @@ class FusibleMatmulTest(jtu.JaxTestCase):
 
   @parameterized.parameters('float32', 'bfloat16')
   def test_matmul_with_dynamic_slice_bias(self, dtype):
-    k0, k1, k2 = jax.random.split(jax.random.key(0), 3)
-    x = jax.random.normal(k0, (512, 512), dtype)
-    y = jax.random.normal(k1, (3, 512, 512), dtype)
-    b = jax.random.normal(k2, (2, 512, 512), dtype)
+    k0, k1, k2 = openarchx.random.split(openarchx.random.key(0), 3)
+    x = openarchx.random.normal(k0, (512, 512), dtype)
+    y = openarchx.random.normal(k1, (3, 512, 512), dtype)
+    b = openarchx.random.normal(k2, (2, 512, 512), dtype)
 
-    @jax.jit
+    @openarchx.jit
     @fuser.fuse
     def matmul_slice(x, y, b, i, j):
       x = fusible_matmul(x, y[j]).astype(dtype) + b[i]
@@ -425,11 +425,11 @@ class FusibleMatmulTest(jtu.JaxTestCase):
 
   @parameterized.parameters('float32', 'bfloat16')
   def test_matmul_with_multi_slice(self, dtype):
-    k0, k1 = jax.random.split(jax.random.key(0), 2)
-    x = jax.random.normal(k0, (512, 512), dtype)
-    y = jax.random.normal(k1, (2, 3, 512, 512), dtype)
+    k0, k1 = openarchx.random.split(openarchx.random.key(0), 2)
+    x = openarchx.random.normal(k0, (512, 512), dtype)
+    y = openarchx.random.normal(k1, (2, 3, 512, 512), dtype)
 
-    @jax.jit
+    @openarchx.jit
     @fuser.fuse
     def matmul_slice(x, y):
       x = fusible_matmul(x, y[1, 1])
@@ -445,11 +445,11 @@ class FusibleMatmulTest(jtu.JaxTestCase):
 
   @parameterized.parameters('float32', 'bfloat16')
   def test_matmul_with_multiple_slices(self, dtype):
-    k0, k1 = jax.random.split(jax.random.key(0), 2)
-    x = jax.random.normal(k0, (512, 512), dtype)
-    y = jax.random.normal(k1, (2, 3, 512, 512), dtype)
+    k0, k1 = openarchx.random.split(openarchx.random.key(0), 2)
+    x = openarchx.random.normal(k0, (512, 512), dtype)
+    y = openarchx.random.normal(k1, (2, 3, 512, 512), dtype)
 
-    @jax.jit
+    @openarchx.jit
     @fuser.fuse
     def matmul_slice(x, y):
       x = fusible_matmul(x, y[1][1])
@@ -465,11 +465,11 @@ class FusibleMatmulTest(jtu.JaxTestCase):
 
   @parameterized.parameters('float32', 'bfloat16')
   def test_matmul_with_multiple_dynamic_slices(self, dtype):
-    k0, k1 = jax.random.split(jax.random.key(0), 2)
-    x = jax.random.normal(k0, (512, 512), dtype)
-    y = jax.random.normal(k1, (2, 3, 512, 512), dtype)
+    k0, k1 = openarchx.random.split(openarchx.random.key(0), 2)
+    x = openarchx.random.normal(k0, (512, 512), dtype)
+    y = openarchx.random.normal(k1, (2, 3, 512, 512), dtype)
 
-    @jax.jit
+    @openarchx.jit
     @fuser.fuse
     def matmul_slice(x, y, i, j):
       x = fusible_matmul(x, y[i][j])
@@ -487,11 +487,11 @@ class FusibleMatmulTest(jtu.JaxTestCase):
 
   @parameterized.parameters('float32', 'bfloat16')
   def test_matmul_with_mixed_slices(self, dtype):
-    k0, k1 = jax.random.split(jax.random.key(0), 2)
-    x = jax.random.normal(k0, (512, 512), dtype)
-    y = jax.random.normal(k1, (4, 2, 3, 512, 512), dtype)
+    k0, k1 = openarchx.random.split(openarchx.random.key(0), 2)
+    x = openarchx.random.normal(k0, (512, 512), dtype)
+    y = openarchx.random.normal(k1, (4, 2, 3, 512, 512), dtype)
 
-    @jax.jit
+    @openarchx.jit
     @fuser.fuse
     def matmul_slice(x, y, i, j):
       x = fusible_matmul(x, y[2][i, j])
@@ -511,12 +511,12 @@ class FusibleMatmulTest(jtu.JaxTestCase):
   def test_matmul_with_multiple_mixed_slices_and_bias(self, dtype):
     if dtype == 'bfloat16' and not jtu.is_device_tpu_at_least(5):
       self.skipTest('bfloat16 bcast not supported on TPU generations < 5')
-    k0, k1, k2 = jax.random.split(jax.random.key(0), 3)
-    x = jax.random.normal(k0, (4, 4, 512, 512), dtype)
-    y = jax.random.normal(k1, (4, 2, 3, 512, 512), dtype)
-    b = jax.random.normal(k2, (4, 4, 1, 512), dtype)
+    k0, k1, k2 = openarchx.random.split(openarchx.random.key(0), 3)
+    x = openarchx.random.normal(k0, (4, 4, 512, 512), dtype)
+    y = openarchx.random.normal(k1, (4, 2, 3, 512, 512), dtype)
+    b = openarchx.random.normal(k2, (4, 4, 1, 512), dtype)
 
-    @jax.jit
+    @openarchx.jit
     @fuser.fuse
     def matmul_slice(x, y, b, i, j, k):
       x = fusible_matmul(x[k][3], y[2][i, j]).astype(dtype)
@@ -540,13 +540,13 @@ class FusibleMatmulTest(jtu.JaxTestCase):
   def test_matmul_input_concat_output(self, dtype):
     self.skipTest('select_n does not support more than 3 elements')
     # TODO(sharadmv): fix this test
-    k0, k1, k2, k3 = jax.random.split(jax.random.key(0), 4)
-    x = jax.random.normal(k0, (128, 128), dtype)
-    y1 = jax.random.normal(k1, (128, 256), dtype)
-    y2 = jax.random.normal(k2, (128, 256), dtype)
-    y3 = jax.random.normal(k3, (128, 256), dtype)
+    k0, k1, k2, k3 = openarchx.random.split(openarchx.random.key(0), 4)
+    x = openarchx.random.normal(k0, (128, 128), dtype)
+    y1 = openarchx.random.normal(k1, (128, 256), dtype)
+    y2 = openarchx.random.normal(k2, (128, 256), dtype)
+    y3 = openarchx.random.normal(k3, (128, 256), dtype)
 
-    @jax.jit
+    @openarchx.jit
     @fuser.fuse
     def matmul_concat(x, ys):
       y = jnp.concatenate(ys, axis=1)
@@ -567,12 +567,12 @@ class FusibleMatmulTest(jtu.JaxTestCase):
 
   @parameterized.parameters('float32', 'bfloat16')
   def test_matmul_input_concat_contract(self, dtype):
-    k0, k1, k2 = jax.random.split(jax.random.key(0), 3)
-    x = jax.random.normal(k0, (128, 256), dtype)
-    y1 = jax.random.normal(k1, (128, 128), dtype)
-    y2 = jax.random.normal(k2, (128, 128), dtype)
+    k0, k1, k2 = openarchx.random.split(openarchx.random.key(0), 3)
+    x = openarchx.random.normal(k0, (128, 256), dtype)
+    y1 = openarchx.random.normal(k1, (128, 128), dtype)
+    y2 = openarchx.random.normal(k2, (128, 128), dtype)
 
-    @jax.jit
+    @openarchx.jit
     @fuser.fuse
     def matmul_concat(x, ys):
       y = jnp.concatenate(ys, axis=0)
@@ -593,13 +593,13 @@ class FusibleMatmulTest(jtu.JaxTestCase):
 
   @parameterized.parameters('float32', 'bfloat16')
   def test_matmul_double_concat(self, dtype):
-    k0, k1, k2, k3 = jax.random.split(jax.random.key(0), 4)
-    x = jax.random.normal(k0, (128, 256), dtype)
-    y1 = jax.random.normal(k1, (128, 128), dtype)
-    y2 = jax.random.normal(k2, (128, 128), dtype)
-    y3 = jax.random.normal(k3, (256, 128), dtype)
+    k0, k1, k2, k3 = openarchx.random.split(openarchx.random.key(0), 4)
+    x = openarchx.random.normal(k0, (128, 256), dtype)
+    y1 = openarchx.random.normal(k1, (128, 128), dtype)
+    y2 = openarchx.random.normal(k2, (128, 128), dtype)
+    y3 = openarchx.random.normal(k3, (256, 128), dtype)
 
-    @jax.jit
+    @openarchx.jit
     @fuser.fuse
     def matmul_concat(x, ys, y3):
       y = jnp.concatenate(ys, axis=0)
@@ -622,12 +622,12 @@ class FusibleMatmulTest(jtu.JaxTestCase):
 
   @parameterized.parameters('float32', 'bfloat16')
   def test_matmul_slice_concat(self, dtype):
-    k0, k1, k2 = jax.random.split(jax.random.key(0), 3)
-    x = jax.random.normal(k0, (128, 256), dtype)
-    y1 = jax.random.normal(k1, (128, 128), dtype)
-    y2 = jax.random.normal(k2, (4, 128, 128), dtype)
+    k0, k1, k2 = openarchx.random.split(openarchx.random.key(0), 3)
+    x = openarchx.random.normal(k0, (128, 256), dtype)
+    y1 = openarchx.random.normal(k1, (128, 128), dtype)
+    y2 = openarchx.random.normal(k2, (4, 128, 128), dtype)
 
-    @jax.jit
+    @openarchx.jit
     @fuser.fuse
     def matmul_concat(x, y1, y2):
       y = jnp.concatenate([y1, y2[3]], axis=0)
@@ -647,12 +647,12 @@ class FusibleMatmulTest(jtu.JaxTestCase):
 
   @parameterized.parameters('float32', 'bfloat16')
   def test_matmul_slice_concat_slice(self, dtype):
-    k0, k1, k2 = jax.random.split(jax.random.key(0), 3)
-    x = jax.random.normal(k0, (128, 256), dtype)
-    y1 = jax.random.normal(k1, (3, 128, 128), dtype)
-    y2 = jax.random.normal(k2, (4, 3, 128, 128), dtype)
+    k0, k1, k2 = openarchx.random.split(openarchx.random.key(0), 3)
+    x = openarchx.random.normal(k0, (128, 256), dtype)
+    y1 = openarchx.random.normal(k1, (3, 128, 128), dtype)
+    y2 = openarchx.random.normal(k2, (4, 3, 128, 128), dtype)
 
-    @jax.jit
+    @openarchx.jit
     @fuser.fuse
     def matmul_concat(x, y1, y2):
       y = jnp.concatenate([y1, y2[3]], axis=1)[1]
@@ -672,12 +672,12 @@ class FusibleMatmulTest(jtu.JaxTestCase):
 
   @parameterized.parameters('float32', 'bfloat16')
   def test_matmul_dynamic_slice_concat(self, dtype):
-    k0, k1, k2 = jax.random.split(jax.random.key(0), 3)
-    x = jax.random.normal(k0, (128, 256), dtype)
-    y1 = jax.random.normal(k1, (2, 128, 128), dtype)
-    y2 = jax.random.normal(k2, (4, 2, 128, 128), dtype)
+    k0, k1, k2 = openarchx.random.split(openarchx.random.key(0), 3)
+    x = openarchx.random.normal(k0, (128, 256), dtype)
+    y1 = openarchx.random.normal(k1, (2, 128, 128), dtype)
+    y2 = openarchx.random.normal(k2, (4, 2, 128, 128), dtype)
 
-    @jax.jit
+    @openarchx.jit
     @fuser.fuse
     def matmul_concat(x, y1, y2, i, j):
       y = jnp.concatenate([y1, y2[i]], axis=1)[j]
@@ -697,9 +697,9 @@ class FusibleMatmulTest(jtu.JaxTestCase):
 
   @parameterized.parameters('float32', 'bfloat16')
   def test_matmul_rhs_transpose_no_following_ops(self, dtype):
-    k0, k1 = jax.random.split(jax.random.key(0), 2)
-    x = jax.random.normal(k0, (128, 256), dtype)
-    y = jax.random.normal(k1, (512, 256), dtype)
+    k0, k1 = openarchx.random.split(openarchx.random.key(0), 2)
+    x = openarchx.random.normal(k0, (128, 256), dtype)
+    y = openarchx.random.normal(k1, (512, 256), dtype)
 
     def matmul(impl, x, y):
       # This transpose gets fused in
@@ -712,16 +712,16 @@ class FusibleMatmulTest(jtu.JaxTestCase):
     ref = functools.partial(matmul, mm_ref)
 
     np.testing.assert_allclose(
-        jax.jit(impl)(x, y),
-        jax.jit(ref)(x, y),
+        openarchx.jit(impl)(x, y),
+        openarchx.jit(ref)(x, y),
         atol=5e-5,
     )
 
   @parameterized.parameters('float32', 'bfloat16')
   def test_matmul_rhs_transpose_then_add(self, dtype):
-    k0, k1 = jax.random.split(jax.random.key(0), 2)
-    x = jax.random.normal(k0, (128, 256), dtype)
-    y = jax.random.normal(k1, (512, 256), dtype)
+    k0, k1 = openarchx.random.split(openarchx.random.key(0), 2)
+    x = openarchx.random.normal(k0, (128, 256), dtype)
+    y = openarchx.random.normal(k1, (512, 256), dtype)
 
     def matmul(impl, x, y):
       # This transpose gets fused in as well (special handling for this case)
@@ -734,16 +734,16 @@ class FusibleMatmulTest(jtu.JaxTestCase):
     ref = functools.partial(matmul, mm_ref)
 
     self.assertAllClose(
-        jax.jit(impl)(x, y),
-        jax.jit(ref)(x, y),
+        openarchx.jit(impl)(x, y),
+        openarchx.jit(ref)(x, y),
         atol=5e-5,
     )
 
   @parameterized.parameters('float32', 'bfloat16')
   def test_matmul_rhs_transpose_after_slice(self, dtype):
-    k0, k1 = jax.random.split(jax.random.key(0), 2)
-    x = jax.random.normal(k0, (128, 256), dtype)
-    y = jax.random.normal(k1, (2, 512, 256), dtype)
+    k0, k1 = openarchx.random.split(openarchx.random.key(0), 2)
+    x = openarchx.random.normal(k0, (128, 256), dtype)
+    y = openarchx.random.normal(k1, (2, 512, 256), dtype)
 
     def matmul(impl, x, y):
       # This transpose gets fused in as well
@@ -756,16 +756,16 @@ class FusibleMatmulTest(jtu.JaxTestCase):
     ref = functools.partial(matmul, mm_ref)
 
     self.assertAllClose(
-        jax.jit(impl)(x, y),
-        jax.jit(ref)(x, y),
+        openarchx.jit(impl)(x, y),
+        openarchx.jit(ref)(x, y),
         atol=5e-5,
     )
 
   @parameterized.parameters('float32', 'bfloat16')
   def test_matmul_rhs_transpose_before_slice(self, dtype):
-    k0, k1 = jax.random.split(jax.random.key(0), 2)
-    x = jax.random.normal(k0, (128, 256), dtype)
-    y = jax.random.normal(k1, (2, 512, 256), dtype)
+    k0, k1 = openarchx.random.split(openarchx.random.key(0), 2)
+    x = openarchx.random.normal(k0, (128, 256), dtype)
+    y = openarchx.random.normal(k1, (2, 512, 256), dtype)
 
     def matmul(impl, x, y):
       # This transpose gets fused in as well
@@ -778,16 +778,16 @@ class FusibleMatmulTest(jtu.JaxTestCase):
     ref = functools.partial(matmul, mm_ref)
 
     self.assertAllClose(
-        jax.jit(impl)(x, y),
-        jax.jit(ref)(x, y),
+        openarchx.jit(impl)(x, y),
+        openarchx.jit(ref)(x, y),
         atol=5e-5,
     )
 
   @parameterized.parameters('float32', 'bfloat16')
   def test_matmul_rhs_transpose_major_dim(self, dtype):
-    k0, k1 = jax.random.split(jax.random.key(0), 2)
-    x = jax.random.normal(k0, (128, 256), dtype)
-    y = jax.random.normal(k1, (2, 3, 256, 512), dtype)
+    k0, k1 = openarchx.random.split(openarchx.random.key(0), 2)
+    x = openarchx.random.normal(k0, (128, 256), dtype)
+    y = openarchx.random.normal(k1, (2, 3, 256, 512), dtype)
 
     def matmul(impl, x, y):
       # This transpose gets fused in but the block spec takes care of it
@@ -800,16 +800,16 @@ class FusibleMatmulTest(jtu.JaxTestCase):
     ref = functools.partial(matmul, mm_ref)
 
     self.assertAllClose(
-        jax.jit(impl)(x, y),
-        jax.jit(ref)(x, y),
+        openarchx.jit(impl)(x, y),
+        openarchx.jit(ref)(x, y),
         atol=5e-5,
     )
 
   @parameterized.parameters('float32', 'bfloat16')
   def test_matmul_rhs_transpose_transpose(self, dtype):
-    k0, k1 = jax.random.split(jax.random.key(0), 2)
-    x = jax.random.normal(k0, (128, 256), dtype)
-    y = jax.random.normal(k1, (256, 512), dtype)
+    k0, k1 = openarchx.random.split(openarchx.random.key(0), 2)
+    x = openarchx.random.normal(k0, (128, 256), dtype)
+    y = openarchx.random.normal(k1, (256, 512), dtype)
 
     def matmul(impl, x, y):
       # This transpose gets converted into a no-op.
@@ -822,16 +822,16 @@ class FusibleMatmulTest(jtu.JaxTestCase):
     ref = functools.partial(matmul, mm_ref)
 
     self.assertAllClose(
-        jax.jit(impl)(x, y),
-        jax.jit(ref)(x, y),
+        openarchx.jit(impl)(x, y),
+        openarchx.jit(ref)(x, y),
         atol=5e-5,
     )
 
   @parameterized.parameters('float32', 'bfloat16')
   def test_matmul_rhs_transpose_add_transpose(self, dtype):
-    k0, k1 = jax.random.split(jax.random.key(0), 2)
-    x = jax.random.normal(k0, (128, 256), dtype)
-    y = jax.random.normal(k1, (256, 512), dtype)
+    k0, k1 = openarchx.random.split(openarchx.random.key(0), 2)
+    x = openarchx.random.normal(k0, (128, 256), dtype)
+    y = openarchx.random.normal(k1, (256, 512), dtype)
 
     def matmul(impl, x, y):
       z = impl(x, jnp.tanh((y.T + 1).T))
@@ -843,16 +843,16 @@ class FusibleMatmulTest(jtu.JaxTestCase):
     ref = functools.partial(matmul, mm_ref)
 
     self.assertAllClose(
-        jax.jit(impl)(x, y),
+        openarchx.jit(impl)(x, y),
         jit_no_excess_precision(ref)(x, y),
         atol=5e-5,
     )
 
   @parameterized.parameters('float32', 'bfloat16')
   def test_matmul_lhs_transpose(self, dtype):
-    k0, k1 = jax.random.split(jax.random.key(0), 2)
-    x = jax.random.normal(k0, (256, 512), dtype)
-    y = jax.random.normal(k1, (256, 384), dtype)
+    k0, k1 = openarchx.random.split(openarchx.random.key(0), 2)
+    x = openarchx.random.normal(k0, (256, 512), dtype)
+    y = openarchx.random.normal(k1, (256, 384), dtype)
 
     def matmul(impl, x, y):
       # This transpose gets converted into a no-op.
@@ -865,16 +865,16 @@ class FusibleMatmulTest(jtu.JaxTestCase):
     ref = functools.partial(matmul, mm_ref)
 
     self.assertAllClose(
-        jax.jit(impl)(x, y),
-        jax.jit(ref)(x, y),
+        openarchx.jit(impl)(x, y),
+        openarchx.jit(ref)(x, y),
         atol=5e-5,
     )
 
   @parameterized.parameters('float32', 'bfloat16')
   def test_matmul_lhs_transpose_add(self, dtype):
-    k0, k1 = jax.random.split(jax.random.key(0), 2)
-    x = jax.random.normal(k0, (256, 512), dtype)
-    y = jax.random.normal(k1, (256, 384), dtype)
+    k0, k1 = openarchx.random.split(openarchx.random.key(0), 2)
+    x = openarchx.random.normal(k0, (256, 512), dtype)
+    y = openarchx.random.normal(k1, (256, 384), dtype)
 
     def matmul(impl, x, y):
       # This transpose gets converted into a no-op.
@@ -887,16 +887,16 @@ class FusibleMatmulTest(jtu.JaxTestCase):
     ref = functools.partial(matmul, mm_ref)
 
     self.assertAllClose(
-        jax.jit(impl)(x, y),
-        jax.jit(ref)(x, y),
+        openarchx.jit(impl)(x, y),
+        openarchx.jit(ref)(x, y),
         atol=5e-5,
     )
 
   @parameterized.parameters('float32', 'bfloat16')
   def test_matmul_out_transpose(self, dtype):
-    k0, k1 = jax.random.split(jax.random.key(0), 2)
-    x = jax.random.normal(k0, (256, 256), dtype)
-    y = jax.random.normal(k1, (256, 512), dtype)
+    k0, k1 = openarchx.random.split(openarchx.random.key(0), 2)
+    x = openarchx.random.normal(k0, (256, 256), dtype)
+    y = openarchx.random.normal(k1, (256, 512), dtype)
 
     def matmul(impl, x, y):
       z = impl(x, y)
@@ -909,20 +909,20 @@ class FusibleMatmulTest(jtu.JaxTestCase):
     ref = functools.partial(matmul, mm_ref)
 
     self.assertAllClose(
-        jax.jit(impl)(x, y),
-        jax.jit(ref)(x, y),
+        openarchx.jit(impl)(x, y),
+        openarchx.jit(ref)(x, y),
         atol=5e-5,
     )
 
   @parameterized.parameters('float32', 'bfloat16')
   def test_matmul_out_custom_vjp_fwd(self, dtype):
-    k0, k1 = jax.random.split(jax.random.key(0), 2)
-    x = jax.random.normal(k0, (256, 256), dtype)
-    y = jax.random.normal(k1, (256, 512), dtype)
+    k0, k1 = openarchx.random.split(openarchx.random.key(0), 2)
+    x = openarchx.random.normal(k0, (256, 256), dtype)
+    y = openarchx.random.normal(k1, (256, 512), dtype)
 
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def act(x):
-      return jax.nn.relu(x) * x
+      return openarchx.nn.relu(x) * x
 
     def act_fwd(x):
       del x
@@ -943,24 +943,24 @@ class FusibleMatmulTest(jtu.JaxTestCase):
     )
     ref = functools.partial(matmul, mm_ref)
     self.assertAllClose(
-        jax.jit(impl)(x, y),
-        jax.jit(ref)(x, y),
+        openarchx.jit(impl)(x, y),
+        openarchx.jit(ref)(x, y),
         atol=5e-5,
     )
 
   @parameterized.parameters('float32', 'bfloat16')
   def test_matmul_out_custom_vjp_bwd(self, dtype):
-    k0, k1, k2 = jax.random.split(jax.random.key(0), 3)
-    x = jax.random.normal(k0, (256, 256), dtype)
-    y = jax.random.normal(k1, (256, 512), dtype)
-    dz = jax.random.normal(k2, (256, 512), dtype)
+    k0, k1, k2 = openarchx.random.split(openarchx.random.key(0), 3)
+    x = openarchx.random.normal(k0, (256, 256), dtype)
+    y = openarchx.random.normal(k1, (256, 512), dtype)
+    dz = openarchx.random.normal(k2, (256, 512), dtype)
 
-    @jax.custom_vjp
+    @openarchx.custom_vjp
     def act(x):
-      return jax.nn.relu(x) * x
+      return openarchx.nn.relu(x) * x
 
     def act_fwd(x):
-      return jax.nn.relu(x) * x, (x,)
+      return openarchx.nn.relu(x) * x, (x,)
 
     def act_bwd(res, dy):
       (x,) = res
@@ -971,14 +971,14 @@ class FusibleMatmulTest(jtu.JaxTestCase):
     def matmul(impl, x, y, dz):
       z = impl(x, y)
       dz = dz.astype(z.dtype)
-      return jax.vjp(act, z)[1](dz)[0].astype(dtype)
+      return openarchx.vjp(act, z)[1](dz)[0].astype(dtype)
 
     impl = fuser.fuse(
         functools.partial(matmul, functools.partial(fusible_matmul, bn=256))
     )
     ref = functools.partial(matmul, mm_ref)
-    out_dz = jax.jit(impl)(x, y, dz)
-    out_ref_dz = jax.jit(ref)(x, y, dz)
+    out_dz = openarchx.jit(impl)(x, y, dz)
+    out_ref_dz = openarchx.jit(ref)(x, y, dz)
     expected_dz = (
         dz.astype(jnp.float32)
         * 2.34
@@ -997,9 +997,9 @@ class FusibleMatmulTest(jtu.JaxTestCase):
 
   @parameterized.parameters('float32', 'bfloat16')
   def test_matmul_out_transpose_mul(self, dtype):
-    k0, k1 = jax.random.split(jax.random.key(0), 2)
-    x = jax.random.normal(k0, (256, 256), dtype)
-    y = jax.random.normal(k1, (256, 512), dtype)
+    k0, k1 = openarchx.random.split(openarchx.random.key(0), 2)
+    x = openarchx.random.normal(k0, (256, 256), dtype)
+    y = openarchx.random.normal(k1, (256, 512), dtype)
 
     def matmul(impl, x, y):
       z = impl(x, y)
@@ -1012,8 +1012,8 @@ class FusibleMatmulTest(jtu.JaxTestCase):
     ref = functools.partial(matmul, mm_ref)
 
     self.assertAllClose(
-        jax.jit(impl)(x, y),
-        jax.jit(ref)(x, y),
+        openarchx.jit(impl)(x, y),
+        openarchx.jit(ref)(x, y),
         atol=5e-5,
     )
 
@@ -1033,19 +1033,19 @@ def dot_ref(x, y, *, bm=128, bk=128, bn=128):
       acc = jnp.zeros((bm, bn), dtype=jnp.float32)
 
       def body_k(k, acc):
-        lhs = jax.lax.dynamic_slice(x, (i * bm, k * bk), (bm, bk))
-        rhs = jax.lax.dynamic_slice(y, (k * bk, j * bn), (bk, bn))
+        lhs = openarchx.lax.dynamic_slice(x, (i * bm, k * bk), (bm, bk))
+        rhs = openarchx.lax.dynamic_slice(y, (k * bk, j * bn), (bk, bn))
         acc += jnp.dot(lhs, rhs, preferred_element_type=jnp.float32)
         return acc
 
-      acc = jax.lax.fori_loop(0, k // bk, body_k, acc)
-      return jax.lax.dynamic_update_slice(
+      acc = openarchx.lax.fori_loop(0, k // bk, body_k, acc)
+      return openarchx.lax.dynamic_update_slice(
           out, acc.astype(out.dtype), (i * bm, j * bn)
       )
 
-    return jax.lax.fori_loop(0, n // bn, body_n, out)
+    return openarchx.lax.fori_loop(0, n // bn, body_n, out)
 
-  return jax.lax.fori_loop(0, m // bm, body_m, out)
+  return openarchx.lax.fori_loop(0, m // bm, body_m, out)
 
 
 class ExcessPrecisionTest(jtu.JaxTestCase):
@@ -1059,9 +1059,9 @@ class ExcessPrecisionTest(jtu.JaxTestCase):
     if not jtu.is_device_tpu_at_least(4):
       self.skipTest('TPU v4+ required')
     dtype = jnp.bfloat16
-    k0, k1 = jax.random.split(jax.random.key(0), 2)
-    x = jax.random.normal(k0, (512, 256), dtype)
-    y = jax.random.normal(k1, (256, 384), dtype)
+    k0, k1 = openarchx.random.split(openarchx.random.key(0), 2)
+    x = openarchx.random.normal(k0, (512, 256), dtype)
+    y = openarchx.random.normal(k1, (256, 384), dtype)
 
     def matmul(impl, x, y):
       z = impl(x, y)
@@ -1077,16 +1077,16 @@ class ExcessPrecisionTest(jtu.JaxTestCase):
 
     # XLA should be bitwise equivalent.
     self.assertAllClose(
-        jax.jit(impl)(x, y),
-        jax.jit(ref)(x, y),
+        openarchx.jit(impl)(x, y),
+        openarchx.jit(ref)(x, y),
         atol=0,
     )
 
   def test_matmul_bf16_activation(self):
     dtype = jnp.bfloat16
-    k0, k1 = jax.random.split(jax.random.key(0), 2)
-    x = jax.random.normal(k0, (512, 256), dtype)
-    y = jax.random.normal(k1, (256, 384), dtype)
+    k0, k1 = openarchx.random.split(openarchx.random.key(0), 2)
+    x = openarchx.random.normal(k0, (512, 256), dtype)
+    y = openarchx.random.normal(k1, (256, 384), dtype)
 
     def matmul(impl, x, y):
       z = impl(x, y)
@@ -1097,15 +1097,15 @@ class ExcessPrecisionTest(jtu.JaxTestCase):
     out_ref = jit_no_excess_precision(ref)(x, y)
 
     impl = fuser.fuse(functools.partial(matmul, fusible_matmul))
-    out = jax.jit(impl)(x, y)
+    out = openarchx.jit(impl)(x, y)
 
     self.assertAllClose(out, out_ref, atol=0)
 
   def test_matmul_f32_out_simple(self):
     dtype = jnp.bfloat16
-    k0, k1 = jax.random.split(jax.random.key(0), 2)
-    x = jax.random.normal(k0, (512, 256), dtype)
-    y = jax.random.normal(k1, (256, 384), dtype)
+    k0, k1 = openarchx.random.split(openarchx.random.key(0), 2)
+    x = openarchx.random.normal(k0, (512, 256), dtype)
+    y = openarchx.random.normal(k1, (256, 384), dtype)
 
     def matmul(impl, x, y):
       z = impl(x, y)
@@ -1121,7 +1121,7 @@ class ExcessPrecisionTest(jtu.JaxTestCase):
             functools.partial(fusible_matmul, bk=256, bn=128),
         )
     )
-    out = jax.jit(impl)(x, y)
+    out = openarchx.jit(impl)(x, y)
 
     atol = 0
     if jtu.is_device_tpu_at_least(6):
@@ -1131,9 +1131,9 @@ class ExcessPrecisionTest(jtu.JaxTestCase):
 
   def test_matmul_f32_out_fused_downcast(self):
     dtype = jnp.bfloat16
-    k0, k1 = jax.random.split(jax.random.key(0), 2)
-    x = jax.random.normal(k0, (2048, 2048), dtype)
-    y = jax.random.normal(k1, (2048, 2048), dtype)
+    k0, k1 = openarchx.random.split(openarchx.random.key(0), 2)
+    x = openarchx.random.normal(k0, (2048, 2048), dtype)
+    y = openarchx.random.normal(k1, (2048, 2048), dtype)
 
     def matmul(impl, x, y):
       z = impl(x, y)
@@ -1161,16 +1161,16 @@ class ExcessPrecisionTest(jtu.JaxTestCase):
             ),
         )
     )
-    out = jax.jit(impl)(x, y)
+    out = openarchx.jit(impl)(x, y)
     self.assertArraysEqual(out, out_ref)
 
   def test_matmul_out_bf16_with_f32_activation(self):
     if not jtu.is_device_tpu_at_least(4):
       self.skipTest('TPU v4+ required')
     dtype = jnp.bfloat16
-    k0, k1 = jax.random.split(jax.random.key(0), 2)
-    x = jax.random.normal(k0, (2048, 2048), dtype)
-    y = jax.random.normal(k1, (2048, 2048), dtype)
+    k0, k1 = openarchx.random.split(openarchx.random.key(0), 2)
+    x = openarchx.random.normal(k0, (2048, 2048), dtype)
+    y = openarchx.random.normal(k1, (2048, 2048), dtype)
 
     def matmul(impl, x, y):
       z = impl(x, y)
@@ -1198,14 +1198,14 @@ class ExcessPrecisionTest(jtu.JaxTestCase):
             ),
         )
     )
-    out = jax.jit(impl)(x, y)
+    out = openarchx.jit(impl)(x, y)
     self.assertArraysEqual(out, out_ref)
 
   def test_matmul_out_bf16_with_bf16_activation(self):
     dtype = jnp.bfloat16
-    k0, k1 = jax.random.split(jax.random.key(0), 2)
-    x = jax.random.normal(k0, (2048, 2048), dtype)
-    y = jax.random.normal(k1, (2048, 2048), dtype)
+    k0, k1 = openarchx.random.split(openarchx.random.key(0), 2)
+    x = openarchx.random.normal(k0, (2048, 2048), dtype)
+    y = openarchx.random.normal(k1, (2048, 2048), dtype)
 
     def matmul(impl, x, y):
       z = impl(x, y)
@@ -1233,7 +1233,7 @@ class ExcessPrecisionTest(jtu.JaxTestCase):
             ),
         )
     )
-    out = jax.jit(impl)(x, y)
+    out = openarchx.jit(impl)(x, y)
     self.assertArraysEqual(out, out_ref)
 
 

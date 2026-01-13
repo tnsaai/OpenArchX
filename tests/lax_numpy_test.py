@@ -1,4 +1,4 @@
-# Copyright 2018 The JAX Authors.
+# Copyright 2018 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -37,20 +37,20 @@ try:
 except ImportError:
   numpy_dispatch = None
 
-import jax
-from jax import lax
-from jax import numpy as jnp
-from jax.sharding import SingleDeviceSharding
-from jax.test_util import check_grads
+import openarchx
+from openarchx import lax
+from openarchx import numpy as jnp
+from openarchx.sharding import SingleDeviceSharding
+from openarchx.test_util import check_grads
 
-from jax._src import array
-from jax._src import config
-from jax._src import core
-from jax._src import deprecations
-from jax._src import dtypes
-from jax._src import test_util as jtu
-from jax._src.lax import lax as lax_internal
-from jax._src.util import safe_zip, tuple_update
+from openarchx._src import array
+from openarchx._src import config
+from openarchx._src import core
+from openarchx._src import deprecations
+from openarchx._src import dtypes
+from openarchx._src import test_util as jtu
+from openarchx._src.lax import lax as lax_internal
+from openarchx._src.util import safe_zip, tuple_update
 
 config.parse_flags_with_absl()
 
@@ -212,12 +212,12 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
        if dtype == dtypes.canonicalize_dtype(dtype)])
   def testDtypeWrappers(self, dtype):
     arr = dtype(0)
-    self.assertIsInstance(arr, jax.Array)
+    self.assertIsInstance(arr, openarchx.Array)
     self.assertEqual(arr.dtype, np.dtype(dtype))
     self.assertArraysEqual(arr, 0, check_dtypes=False)
 
     # No copy primitive is generated
-    jaxpr = jax.make_jaxpr(dtype)(0)
+    jaxpr = openarchx.make_jaxpr(dtype)(0)
     prims = [eqn.primitive for eqn in jaxpr.eqns]
     self.assertEqual(prims, [lax.convert_element_type_p])  # No copy generated.
 
@@ -260,7 +260,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     # examples from the array_equiv() docstring.
     self.assertTrue(jnp.array_equiv([1, 2], [1, 2]))
     self.assertFalse(jnp.array_equiv([1, 2], [1, 3]))
-    with jax.numpy_rank_promotion('allow'):
+    with openarchx.numpy_rank_promotion('allow'):
       self.assertTrue(jnp.array_equiv([1, 2], [[1, 2], [1, 2]]))
       self.assertFalse(jnp.array_equiv([1, 2], [[1, 2, 1, 2], [1, 2, 1, 2]]))
       self.assertFalse(jnp.array_equiv([1, 2], [[1, 2], [1, 3]]))
@@ -282,8 +282,8 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
       module = numpy_dispatch.get_array_module(x)
       self.assertIs(module, jnp)
       return x
-    jax.jit(f)(jnp_array)
-    jax.grad(f)(jnp_array)
+    openarchx.jit(f)(jnp_array)
+    openarchx.grad(f)(jnp_array)
 
   @jtu.sample_product(
     [dict(shape=shape, axis=axis)
@@ -311,7 +311,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     jnp_fun = partial(jnp.unwrap, axis=axis, discont=discont, period=period)
     if not dtypes.issubdtype(dtype, np.inexact):
       # This case requires implicit dtype promotion
-      jnp_fun = jax.numpy_dtype_promotion('standard')(jnp_fun)
+      jnp_fun = openarchx.numpy_dtype_promotion('standard')(jnp_fun)
     args_maker = lambda: [rng(shape, dtype)]
     self._CheckAgainstNumpy(np_fun, jnp_fun, args_maker, check_dtypes=True,
                             atol={dtypes.bfloat16: 1e-1, np.float16: 1e-2})
@@ -451,7 +451,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
       self._CheckAgainstNumpy(np_fun, jnp_fun, args_maker)
     except ValueError as e:
       if str(e) == "All-NaN slice encountered":
-        self.skipTest("JAX doesn't support checking for all-NaN slices")
+        self.skipTest("OPENARCHX doesn't support checking for all-NaN slices")
       else:
         raise
     self._CompileAndCheck(jnp_fun, args_maker)
@@ -491,7 +491,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     lhs_dtype=number_dtypes,
     rhs_dtype=number_dtypes,
   )
-  @jax.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
+  @openarchx.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
   def testCross(self, lhs_shape, lhs_dtype, rhs_shape, rhs_dtype, axes):
     rng = jtu.rand_default(self.rng())
     args_maker = lambda: [rng(lhs_shape, lhs_dtype), rng(rhs_shape, rhs_dtype)]
@@ -528,7 +528,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     lhs_dtype=number_dtypes,
     rhs_dtype=number_dtypes,
   )
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def testDot(self, lhs_shape, lhs_dtype, rhs_shape, rhs_dtype):
     rng = jtu.rand_default(self.rng())
     args_maker = lambda: [rng(lhs_shape, lhs_dtype), rng(rhs_shape, rhs_dtype)]
@@ -549,13 +549,13 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
       lhs_dtype=number_dtypes,
       rhs_dtype=number_dtypes,
   )
-  @jax.numpy_dtype_promotion('standard')
+  @openarchx.numpy_dtype_promotion('standard')
   def testMixedPrecisionDot(self, lhs_dtype, rhs_dtype):
     # This test confirms that jnp.dot lowers to a single dot_general call,
     # avoiding explicit type casting of inputs and outputs.
-    lhs = jax.ShapeDtypeStruct((5,), lhs_dtype)
-    rhs = jax.ShapeDtypeStruct((5,), rhs_dtype)
-    jaxpr = jax.make_jaxpr(jnp.dot)(lhs, rhs)
+    lhs = openarchx.ShapeDtypeStruct((5,), lhs_dtype)
+    rhs = openarchx.ShapeDtypeStruct((5,), rhs_dtype)
+    jaxpr = openarchx.make_jaxpr(jnp.dot)(lhs, rhs)
     prims = [eqn.primitive for eqn in jaxpr.eqns]
     self.assertIn(prims, [
       [lax.dot_general_p],
@@ -578,7 +578,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     lhs_dtype=number_dtypes,
     rhs_dtype=number_dtypes,
   )
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def testMatmul(self, name, lhs_shape, lhs_dtype, rhs_shape, rhs_dtype):
     rng = jtu.rand_default(self.rng())
     def np_fun(x, y):
@@ -599,8 +599,8 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
       axis=range(-2, 2),
       dtype=number_dtypes,
   )
-  @jax.default_matmul_precision("float32")
-  @jax.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
+  @openarchx.default_matmul_precision("float32")
+  @openarchx.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
   def testVecdot(self, lhs_batch, rhs_batch, axis_size, axis, dtype):
     # Construct vecdot-compatible shapes.
     size = min(len(lhs_batch), len(rhs_batch))
@@ -632,8 +632,8 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
       vec_size=[2, 3, 4],
       dtype=number_dtypes,
   )
-  @jax.default_matmul_precision("float32")
-  @jax.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
+  @openarchx.default_matmul_precision("float32")
+  @openarchx.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
   def testMatvec(self, lhs_batch, rhs_batch, mat_size, vec_size, dtype):
     rng = jtu.rand_default(self.rng())
     lhs_shape = (*lhs_batch, mat_size, vec_size)
@@ -657,8 +657,8 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
       vec_size=[2, 3, 4],
       dtype=number_dtypes,
   )
-  @jax.default_matmul_precision("float32")
-  @jax.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
+  @openarchx.default_matmul_precision("float32")
+  @openarchx.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
   def testVecmat(self, lhs_batch, rhs_batch, mat_size, vec_size, dtype):
     rng = jtu.rand_default(self.rng())
     lhs_shape = (*lhs_batch, vec_size)
@@ -689,7 +689,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     lhs_dtype=number_dtypes,
     rhs_dtype=number_dtypes,
   )
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def testTensordot(self, lhs_shape, lhs_dtype, rhs_shape, rhs_dtype, axes):
     rng = jtu.rand_default(self.rng())
     args_maker = lambda: [rng(lhs_shape, lhs_dtype), rng(rhs_shape, rhs_dtype)]
@@ -735,7 +735,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
       or len(jtu._dims_of_shape(rhs_shape)) == 0
       or lhs_shape[-1] == rhs_shape[-1]],
   )
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def testInner(self, lhs_shape, lhs_dtype, rhs_shape, rhs_dtype):
     rng = jtu.rand_default(self.rng())
     args_maker = lambda: [rng(lhs_shape, lhs_dtype), rng(rhs_shape, rhs_dtype)]
@@ -764,7 +764,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     w=[False, True],
     cov=[False, True, "unscaled"],
   )
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def testPolyfit(self, shape, num_rhs, dtype, deg, rcond, full, w, cov):
     rng = jtu.rand_default(self.rng())
     tol_spec = {np.float32: 1e-3, np.float64: 1e-13, np.complex64: 1e-5}
@@ -808,8 +808,8 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     shape=all_shapes,
     dtype=float_dtypes + int_dtypes + unsigned_dtypes,
   )
-  @jax.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
-  @jax.numpy_dtype_promotion('standard')  # This test explicitly exercises mixed type promotion
+  @openarchx.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
+  @openarchx.numpy_dtype_promotion('standard')  # This test explicitly exercises mixed type promotion
   def testClipStaticBounds(self, shape, dtype, a_min, a_max):
     if np.issubdtype(dtype, np.unsignedinteger):
       a_min = None if a_min is None else abs(a_min)
@@ -835,7 +835,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     x = rng((5,), dtype=jnp.complex64)
     msg = ".*Complex values have no ordering and cannot be clipped.*"
     # jit is disabled so we don't miss warnings due to caching.
-    with jax.disable_jit():
+    with openarchx.disable_jit():
       with self.assertRaisesRegex(ValueError, msg):
         jnp.clip(x)
 
@@ -850,8 +850,8 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
         jnp.clip(x, max=jnp.array([-1+5j]))
 
   def testClipDeprecatedArgs(self):
-    with self.assertDeprecationWarnsOrRaises("jax-numpy-clip-args",
-                                             "Passing arguments 'a', 'a_min' or 'a_max' to jax.numpy.clip is deprecated"):
+    with self.assertDeprecationWarnsOrRaises("openarchx-numpy-clip-args",
+                                             "Passing arguments 'a', 'a_min' or 'a_max' to openarchx.numpy.clip is deprecated"):
       jnp.clip(jnp.arange(4), a_min=2, a_max=3)
 
   def testClipUpperPrecedence(self):
@@ -867,7 +867,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     x = rng((5,), dtype=jnp.complex64)
     msg = "jnp.hypot is not well defined for complex-valued inputs.*"
     # jit is disabled so we don't miss warnings due to caching.
-    with jax.disable_jit():
+    with openarchx.disable_jit():
       with self.assertRaisesRegex(ValueError, msg):
         jnp.hypot(x, x)
 
@@ -899,7 +899,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     decimals=[1, 10, 100, 1000],
   )
   def testRoundLargeDecimals(self, dtype, decimals):
-    # Regression test for https://github.com/jax-ml/jax/issues/31689.
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/31689.
     # Avoid testing against NumPy here because it returns NaN for large decimals.
     rng = jtu.rand_default(self.rng())
     x = rng((10,), dtype)
@@ -908,7 +908,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
 
   @jtu.sample_product(jit=[False, True])
   def testOperatorRound(self, jit):
-    jround = jax.jit(round, static_argnums=1) if jit else round
+    jround = openarchx.jit(round, static_argnums=1) if jit else round
     self.assertAllClose(round(np.float32(7.532), 1),
                         jround(jnp.float32(7.5), 1))
     self.assertAllClose(round(np.float32(1.234), 2),
@@ -924,7 +924,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
                         check_dtypes=False)
 
   def testRoundMethod(self):
-    # https://github.com/jax-ml/jax/issues/15190
+    # https://github.com/openarchx-ml/openarchx/issues/15190
     (jnp.arange(3.) / 5.).round()  # doesn't crash
 
   @jtu.sample_product(shape=[(5,), (5, 2)])
@@ -977,7 +977,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
   )
   def testPad(self, shape, dtype, mode, pad_width, constant_values):
     if np.issubdtype(dtype, np.unsignedinteger):
-      constant_values = jax.tree.map(abs, constant_values)
+      constant_values = openarchx.tree.map(abs, constant_values)
     rng = jtu.rand_default(self.rng())
     args_maker = lambda: [rng(shape, dtype)]
     if constant_values is None:
@@ -1197,7 +1197,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
 
   def testPadWithNumpyPadWidth(self):
     a = jnp.array([1, 2, 3, 4, 5])
-    f = jax.jit(
+    f = openarchx.jit(
         partial(
             jnp.pad,
             pad_width=np.asarray((2, 3)),
@@ -1274,7 +1274,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
 
     if dtype == np.bool_:
       # The `x - 1` above uses type promotion.
-      jnp_fun = jax.numpy_dtype_promotion('standard')(jnp_fun)
+      jnp_fun = openarchx.numpy_dtype_promotion('standard')(jnp_fun)
 
     self._CheckAgainstNumpy(np_fun, jnp_fun, args_maker, check_dtypes=True)
     # This is a higher-order function, so the cache miss check will fail.
@@ -1376,7 +1376,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     dtype=default_dtypes,
     a_shape=one_dim_array_shapes,
   )
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def testPoly(self, a_shape, dtype, rank):
     if dtype in (np.float16, jnp.bfloat16, np.int16):
       self.skipTest(f"{dtype} gets promoted to {np.float16}, which is not supported.")
@@ -1448,7 +1448,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
   @parameterized.parameters(['int', 'np.int', 'jnp.int'])
   def testIntegerPower(self, ptype):
     p = {'int': 2, 'np.int': np.int32(2), 'jnp.int': jnp.int32(2)}[ptype]
-    jaxpr = jax.make_jaxpr(lambda x1: jnp.power(x1, p))(1)
+    jaxpr = openarchx.make_jaxpr(lambda x1: jnp.power(x1, p))(1)
     eqns = jaxpr.jaxpr.eqns
     self.assertLen(eqns, 1)
     self.assertEqual(eqns[0].primitive, lax.integer_pow_p)
@@ -1458,7 +1458,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     y=[0, 32, 64, 128],
   )
   def testIntegerPowerOverflow(self, x, y):
-    # Regression test for https://github.com/jax-ml/jax/issues/5987
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/5987
     args_maker = lambda: [x, y]
     check_dtypes = platform.system() != 'Windows'
     self._CheckAgainstNumpy(
@@ -1603,7 +1603,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     self._CompileAndCheck(jnp_fun, args_maker)
 
   def testConcatenateAxisNone(self):
-    # https://github.com/jax-ml/jax/issues/3419
+    # https://github.com/openarchx-ml/openarchx/issues/3419
     a = jnp.array([[1, 2], [3, 4]])
     b = jnp.array([[5]])
     jnp.concatenate((a, b), axis=None)
@@ -1882,7 +1882,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
   def testRepeatScalarFastPath(self):
     a = jnp.array([1,2,3,4])
     f = lambda a: jnp.repeat(a, repeats=2)
-    jaxpr = jax.make_jaxpr(f)(a)
+    jaxpr = openarchx.make_jaxpr(f)(a)
     self.assertLessEqual(len(jaxpr.jaxpr.eqns), 6)
 
   @jtu.sample_product(fixed_size=[False, True])
@@ -1932,7 +1932,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
 
   def testIssue2330(self):
     '''
-    Make sure return value of jnp.concatenate is a jax.ndarray and is side-effect save
+    Make sure return value of jnp.concatenate is a openarchx.ndarray and is side-effect save
     '''
     def attempt_sideeffect(x):
       x = [x]
@@ -2106,7 +2106,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
         TypeError,
         'Shapes must be 1D sequences of concrete values of integer type',
     ):
-      jax.jit(jnp.tri)(3, M=3, k=0)
+      openarchx.jit(jnp.tri)(3, M=3, k=0)
 
   @jtu.sample_product(
     dtype=default_dtypes,
@@ -2239,7 +2239,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     rng = jtu.rand_default(self.rng())
     # numpy has inconsistencies for scalar values
     # https://github.com/numpy/numpy/issues/16477
-    # jax differs in that it treats scalars values as length-1 arrays
+    # openarchx differs in that it treats scalars values as length-1 arrays
     np_fun = lambda arg: np.diagflat(np.atleast_1d(arg), k)
     jnp_fun = lambda arg: jnp.diagflat(arg, k)
     args_maker = lambda: [rng(shape, dtype)]
@@ -2399,7 +2399,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     jnp_fun = partial(jnp.interp, **kwds)
     # Probe values of x and xp that are close to zero and close together.
     x = dtype(np.exp(np.linspace(-90, -20, 1000)))
-    g = jax.grad(lambda z: jnp.sum(jnp_fun(z, z, jnp.ones_like(z))))(x)
+    g = openarchx.grad(lambda z: jnp.sum(jnp_fun(z, z, jnp.ones_like(z))))(x)
     np.testing.assert_equal(np.all(np.isfinite(g)), True)
 
   @jtu.sample_product(
@@ -2411,7 +2411,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     x2_rng_factory=[partial(jtu.rand_int, low=-1075, high=1024)],
     x1_dtype=default_dtypes,
   )
-  @jax.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
+  @openarchx.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
   def testLdexp(self, x1_shape, x1_dtype, x2_shape, x1_rng_factory, x2_rng_factory):
     x1_rng = x1_rng_factory(self.rng())
     x2_rng = x2_rng_factory(self.rng())
@@ -2429,7 +2429,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
 
   @parameterized.parameters(*float_dtypes)
   def testLdexpOverflow(self, dtype):
-    # Regression test for https://github.com/jax-ml/jax/issues/28040
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/28040
     args_maker = lambda: [np.array(0.5, dtype), 1 << (dtypes.finfo(dtype).nexp - 1)]
     def np_ldexp(x1, x2):
       return np.ldexp(x1, x2).astype(x1.dtype)
@@ -2438,7 +2438,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
 
   @parameterized.parameters(*float_dtypes)
   def testLdexpExtremeValues(self, dtype):
-    # Regression test for https://github.com/jax-ml/jax/issues/28040
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/28040
     def args_maker():
       info = dtypes.finfo(dtype)
       span = int(np.log2(float(info.max)) - np.log2(float(info.tiny))) - 1
@@ -2545,19 +2545,19 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     a_int64 = core.ShapedArray((np.iinfo(np.int32).max + 1,), np.float32)
     v = core.ShapedArray((), np.float32)
 
-    out_int32 = jax.eval_shape(jnp.searchsorted, a_int32, v)
+    out_int32 = openarchx.eval_shape(jnp.searchsorted, a_int32, v)
     self.assertEqual(out_int32.dtype, np.int32)
 
     if (
         config.enable_x64.value
         or config.explicit_x64_dtypes.value == config.ExplicitX64Mode.ALLOW
     ):
-      out_int64 = jax.eval_shape(jnp.searchsorted, a_int64, v)
+      out_int64 = openarchx.eval_shape(jnp.searchsorted, a_int64, v)
       self.assertEqual(out_int64.dtype, np.int64)
     elif config.explicit_x64_dtypes.value == config.ExplicitX64Mode.WARN:
       with self.assertWarnsRegex(UserWarning, "Explicitly requested dtype.*int64"):
         with self.assertRaisesRegex(OverflowError, "Python integer 2147483648 out of bounds.*"):
-          jax.eval_shape(jnp.searchsorted, a_int64, v)
+          openarchx.eval_shape(jnp.searchsorted, a_int64, v)
 
   @jtu.sample_product(
     dtype=inexact_dtypes,
@@ -2578,7 +2578,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
 
     fun = partial(jnp.searchsorted, side=side, method=method)
     self.assertArraysEqual(fun(x, x), fun(x_equiv, x_equiv))
-    self.assertArraysEqual(jax.jit(fun)(x, x), fun(x_equiv, x_equiv))
+    self.assertArraysEqual(openarchx.jit(fun)(x, x), fun(x_equiv, x_equiv))
 
   @jtu.sample_product(
     xshape=[(20,), (5, 4)],
@@ -2770,7 +2770,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     self._CompileAndCheck(jnp.diff, args_maker)
 
   def testDiffPrepoendScalar(self):
-    # Regression test for https://github.com/jax-ml/jax/issues/19362
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/19362
     x = jnp.arange(10)
     result_jax = jnp.diff(x, prepend=x[0], append=x[-1])
 
@@ -2802,7 +2802,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     x = jnp.array((1, 2, 3), dtype=np.int32)
     self.assertFalse(x._committed)
     self.assertFalse(lax.full_like(x, 1.1)._committed)
-    x = jax.device_put(x, jax.devices()[-1])
+    x = openarchx.device_put(x, openarchx.devices()[-1])
     self.assertTrue(x._committed)
     y = lax.full_like(x, 1.1)
     self.assertTrue(y._committed)
@@ -2810,11 +2810,11 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
 
   def test_zeros_like_with_explicit_device_and_jitted(self):
     x = jnp.array((1, 2, 3), dtype=np.int32)
-    x = jax.device_put(x, jax.devices()[0])
-    zeros_like_with_device = partial(jnp.zeros_like, device=jax.devices()[0])
-    y = jax.jit(zeros_like_with_device)(x)
+    x = openarchx.device_put(x, openarchx.devices()[0])
+    zeros_like_with_device = partial(jnp.zeros_like, device=openarchx.devices()[0])
+    y = openarchx.jit(zeros_like_with_device)(x)
     self.assertEqual(x.shape, y.shape)
-    self.assertEqual(y.sharding, SingleDeviceSharding(jax.devices()[0]))
+    self.assertEqual(y.sharding, SingleDeviceSharding(openarchx.devices()[0]))
 
   @jtu.sample_product(
     [dict(shape=shape, out_shape=out_shape, fill_value_shape=fill_value_shape)
@@ -2857,7 +2857,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
       dtype=default_dtypes,
   )
   def testArrayCreationWithDevice(self, func, shape, dtype):
-    device = jax.devices()[-1]
+    device = openarchx.devices()[-1]
     kwds = {'fill_value': 1} if func is jnp.full else {}
     out = func(**kwds, shape=shape, dtype=dtype, device=device)
     self.assertEqual(out.devices(), {device})
@@ -2868,7 +2868,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
       dtype=default_dtypes,
   )
   def testArrayCreationWithSharding(self, func, shape, dtype):
-    sharding = SingleDeviceSharding(jax.devices()[-1])
+    sharding = SingleDeviceSharding(openarchx.devices()[-1])
     kwds = {'fill_value': 1} if func is jnp.full else {}
     out = func(**kwds, shape=shape, dtype=dtype, device=sharding)
     self.assertEqual(out.sharding, sharding)
@@ -2884,7 +2884,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
       dtype=default_dtypes,
   )
   def testArangeEyeLinspaceArrayWithDevice(self, func, dtype):
-    device = jax.devices()[-1]
+    device = openarchx.devices()[-1]
     output = func(dtype=dtype, device=device)
     if isinstance(output, tuple):
       self.assertEqual(output[0].devices(), {device})
@@ -2902,7 +2902,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
       dtype=default_dtypes,
   )
   def testArangeEyeLinspaceArrayWithSharding(self, func, dtype):
-    sharding = SingleDeviceSharding(jax.devices()[-1])
+    sharding = SingleDeviceSharding(openarchx.devices()[-1])
     output = func(dtype=dtype, device=sharding)
     if isinstance(output, tuple):
       self.assertEqual(output[0].sharding, sharding)
@@ -2915,7 +2915,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
       dtype=default_dtypes,
   )
   def testFullLikeWithDevice(self, func, shape, dtype):
-    device = jax.devices()[-1]
+    device = openarchx.devices()[-1]
     rng = jtu.rand_default(self.rng())
     x = rng(shape, dtype)
     kwds = {'fill_value': 1} if func is jnp.full_like else {}
@@ -2934,7 +2934,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
       dtype=default_dtypes,
   )
   def testFullLikeWithSharding(self, func, shape, dtype):
-    sharding = SingleDeviceSharding(jax.devices()[-1])
+    sharding = SingleDeviceSharding(openarchx.devices()[-1])
     rng = jtu.rand_default(self.rng())
     x = rng(shape, dtype)
     kwds = {'fill_value': 1} if func is jnp.full_like else {}
@@ -2948,7 +2948,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
       self.assertEqual(out2.devices(), out.devices())
 
   def testDuckTypedLike(self):
-    x = jax.ShapeDtypeStruct((1, 2, 3), np.dtype("int32"))
+    x = openarchx.ShapeDtypeStruct((1, 2, 3), np.dtype("int32"))
     self.assertArraysEqual(jnp.zeros_like(x), jnp.zeros(x.shape, x.dtype))
     self.assertArraysEqual(jnp.ones_like(x), jnp.ones(x.shape, x.dtype))
     self.assertArraysEqual(jnp.empty_like(x), jnp.empty(x.shape, x.dtype))
@@ -2971,7 +2971,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     fun = lambda x: getattr(jnp, func)(x, *args, dtype=out_dtype, shape=out_shape)
     expected_weak_type = weak_type and (out_dtype is None)
     self.assertEqual(dtypes.is_weakly_typed(fun(x)), expected_weak_type)
-    self.assertEqual(dtypes.is_weakly_typed(jax.jit(fun)(x)), expected_weak_type)
+    self.assertEqual(dtypes.is_weakly_typed(openarchx.jit(fun)(x)), expected_weak_type)
 
   @jtu.sample_product(
     funcname=["array", "asarray"],
@@ -2981,7 +2981,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
   )
   def testArrayWeakType(self, funcname, input_type, val, dtype):
     func = lambda x: getattr(jnp, funcname)(x, dtype=dtype)
-    fjit = jax.jit(func)
+    fjit = openarchx.jit(func)
     val = input_type(val)
     expected_weak_type = dtype is None and input_type in set(dtypes._weak_types)
     self.assertEqual(dtypes.is_weakly_typed(func(val)), expected_weak_type)
@@ -2999,7 +2999,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
                                            weak_type=weak_type)
     op = lambda x: x[slc]
     self.assertEqual(op(x).aval.weak_type, weak_type)
-    self.assertEqual(jax.jit(op)(x).aval.weak_type, weak_type)
+    self.assertEqual(openarchx.jit(op)(x).aval.weak_type, weak_type)
 
   @jtu.sample_product(
     [dict(shape=shape, axis=axis, num_sections=num_sections)
@@ -3041,16 +3041,16 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     CONCRETIZATION_MSG = "Abstract tracer value encountered where concrete value is expected."
     with self.assertRaisesRegex(TypeError, CONCRETIZATION_MSG):
       # An abstract tracer for idx
-      jax.jit(lambda idx: jnp.split(jnp.zeros((12, 2)), idx))(2.)
+      openarchx.jit(lambda idx: jnp.split(jnp.zeros((12, 2)), idx))(2.)
     with self.assertRaisesRegex(TypeError, CONCRETIZATION_MSG):
       # A list including an abstract tracer
-      jax.jit(lambda idx: jnp.split(jnp.zeros((12, 2)), [2, idx]))(2.)
+      openarchx.jit(lambda idx: jnp.split(jnp.zeros((12, 2)), [2, idx]))(2.)
 
     # A concrete tracer -> no error
-    jax.jvp(lambda idx: jnp.split(jnp.zeros((12, 2)), idx),
+    openarchx.jvp(lambda idx: jnp.split(jnp.zeros((12, 2)), idx),
             (2.,), (1.,))
     # A tuple including a concrete tracer -> no error
-    jax.jvp(lambda idx: jnp.split(jnp.zeros((12, 2)), (1, idx.astype(np.int32))),
+    openarchx.jvp(lambda idx: jnp.split(jnp.zeros((12, 2)), (1, idx.astype(np.int32))),
             (2.,), (1.,))
 
   @jtu.sample_product(
@@ -3304,7 +3304,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     self._CheckAgainstNumpy(np.array, jnp.array, args_maker)
     # Under JIT, masked arrays are flagged as invalid.
     with self.assertRaisesRegex(ValueError, "numpy masked arrays are not supported"):
-      jax.jit(jnp.asarray)(*args_maker())
+      openarchx.jit(jnp.asarray)(*args_maker())
 
   @jtu.sample_product(
     [dict(arg=arg, dtype=dtype, ndmin=ndmin)
@@ -3351,7 +3351,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     self.assertArraysEqual(x_jax, func(x_jax))
     self.assertArraysEqual(x_jax, func(x_list), check_dtypes=False)
 
-    if copy is False and jax.default_backend() != 'cpu':
+    if copy is False and openarchx.default_backend() != 'cpu':
       # copy=False is strict: it must raise if the input supports the buffer protocol
       # but a copy is still required.
       self.assertRaises(ValueError, func, x_np)
@@ -3367,17 +3367,17 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
       x = np.arange(4)
     else:
       x = make_python_array('l', [0, 1, 2, 3])
-    device_error_msg = ('jnp.asarray: cannot convert object of type .* to JAX'
+    device_error_msg = ('jnp.asarray: cannot convert object of type .* to OPENARCHX'
                         ' Array on platform={} with copy=False. Consider using'
                         ' copy=None or copy=True instead.')
 
-    if jax.default_backend() != 'cpu':
+    if openarchx.default_backend() != 'cpu':
       # test accelerator devices - no support for copy=False
-      expected_platform = jax.local_devices()[0].platform
+      expected_platform = openarchx.local_devices()[0].platform
       with self.assertRaisesRegex(
           ValueError, device_error_msg.format(expected_platform)):
-        jnp.asarray(x, copy=False, device=jax.local_devices()[0])
-      sharding = SingleDeviceSharding(jax.local_devices()[0])
+        jnp.asarray(x, copy=False, device=openarchx.local_devices()[0])
+      sharding = SingleDeviceSharding(openarchx.local_devices()[0])
       with self.assertRaisesRegex(
           ValueError, device_error_msg.format(expected_platform)):
         jnp.asarray(x, copy=False, device=sharding)
@@ -3392,16 +3392,16 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
 
     # test explicit CPU device or default CPU device context managers overwrite the default backend
     x = make_python_array('l', [0, 1, 2, 3])
-    for device in [jax.local_devices(backend='cpu')[0],
-                   SingleDeviceSharding(jax.local_devices(backend='cpu')[0])]:
+    for device in [openarchx.local_devices(backend='cpu')[0],
+                   SingleDeviceSharding(openarchx.local_devices(backend='cpu')[0])]:
       self.assertArraysEqual(jnp.asarray(x, copy=False, device=device),
                              x_jax, check_dtypes=False)
-    with jax.default_device('cpu'):
+    with openarchx.default_device('cpu'):
       self.assertArraysEqual(jnp.asarray(x, copy=False), x_jax,
                              check_dtypes=False)
       self.assertArraysEqual(jnp.asarray(x, copy=False, device=None), x_jax,
                              check_dtypes=False)
-    with jax.default_device(jax.local_devices(backend='cpu')[0]):
+    with openarchx.default_device(openarchx.local_devices(backend='cpu')[0]):
       self.assertArraysEqual(jnp.asarray(x, copy=False), x_jax,
                              check_dtypes=False)
       self.assertArraysEqual(jnp.asarray(x, copy=False, device=None), x_jax,
@@ -3416,7 +3416,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
       self.assertDtypesMatch(out, dtype_reference)
       self.assertEqual(dtypes.is_weakly_typed(out), weak_type)
 
-      out_jit = jax.jit(jnp.array)(obj)
+      out_jit = openarchx.jit(jnp.array)(obj)
       self.assertDtypesMatch(out_jit, dtype_reference)
       self.assertEqual(dtypes.is_weakly_typed(out_jit), weak_type)
 
@@ -3441,8 +3441,8 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
       _check([jnp.float64(1)], np.float64, False)
       _check([jnp.complex128(1)], np.complex128, False)
 
-    # Mixed inputs use JAX-style promotion.
-    # (regression test for https://github.com/jax-ml/jax/issues/8945)
+    # Mixed inputs use OPENARCHX-style promotion.
+    # (regression test for https://github.com/openarchx-ml/openarchx/issues/8945)
     _check([0, np.int16(1)], np.int16, False)
     _check([0.0, np.float16(1)], np.float16, False)
 
@@ -3460,9 +3460,9 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
       copy_func = getattr(jnp, func)
 
     x_view = jnp.asarray(x)
-    x_view_jit = jax.jit(jnp.asarray)(x)
+    x_view_jit = openarchx.jit(jnp.asarray)(x)
     x_copy = copy_func(x)
-    x_copy_jit = jax.jit(copy_func)(x)
+    x_copy_jit = openarchx.jit(copy_func)(x)
 
     _ptr = lambda x: x.unsafe_buffer_pointer()
 
@@ -3484,12 +3484,12 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
 
     x = jnp.ones(10)
     xdot = jnp.ones(10)
-    y, ydot = jax.jvp(f, (x,), (xdot,))
+    y, ydot = openarchx.jvp(f, (x,), (xdot,))
     self.assertIsNot(x, y)
     self.assertIsNot(xdot, ydot)
 
     ybar = jnp.ones(10)
-    y, f_vjp = jax.vjp(f, x)
+    y, f_vjp = openarchx.vjp(f, x)
     xbar, = f_vjp(ybar)
     self.assertIsNot(x, y)
     self.assertIsNot(xbar, ybar)
@@ -3497,12 +3497,12 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
   def testArrayCopyVmap(self):
     f = lambda x: jnp.array(x, copy=True)
     x = jnp.ones(10)
-    y = jax.vmap(f)(x)
+    y = openarchx.vmap(f)(x)
     self.assertIsNot(x, y)
 
   def testArrayUnsupportedDtypeError(self):
     with self.assertRaisesRegex(
-        TypeError, 'JAX only supports number, bool, and string dtypes.*'
+        TypeError, 'OPENARCHX only supports number, bool, and string dtypes.*'
     ):
       jnp.array(3, [('a','<i4'),('b','<i4')])
 
@@ -3534,7 +3534,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
       self.assertEqual(jnp.array([val]).dtype, dtype)
 
     # list of values results in promoted type.
-    with jax.numpy_dtype_promotion('standard'):
+    with openarchx.numpy_dtype_promotion('standard'):
       self.assertEqual(jnp.array([0, np.float16(1)]).dtype, jnp.result_type('int32', 'float16'))
 
     # out of bounds leads to an OverflowError
@@ -3619,12 +3619,12 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
       (np.arange(5),)
   )
   def testIsComplexObjTransferGuard(self, val):
-    with jax.transfer_guard("disallow"):
+    with openarchx.transfer_guard("disallow"):
       jnp.iscomplexobj(val)
 
   def testIsClose(self):
-    c_isclose = jax.jit(jnp.isclose)
-    c_isclose_nan = jax.jit(partial(jnp.isclose, equal_nan=True))
+    c_isclose = openarchx.jit(jnp.isclose)
+    c_isclose_nan = openarchx.jit(partial(jnp.isclose, equal_nan=True))
     n = 2
 
     rng = self.rng()
@@ -3648,7 +3648,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
         self.assertTrue(jnp.all(jnp.equal(result_np, result_jit)))
 
     self.assertEqual(np.isclose(6, 10, rtol=0.5), jnp.isclose(6, 10, rtol=0.5))
-    key = jax.random.key(0)
+    key = openarchx.random.key(0)
     self.assertTrue(jnp.isclose(key, key))
 
   @jtu.sample_product(
@@ -3672,7 +3672,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     y=[1, [1], [1, 1 + 1E-4], [1, np.nan]],
     equal_nan=[True, False],
   )
-  @jax.numpy_dtype_promotion('standard')  # This test explicitly exercises mixed type promotion
+  @openarchx.numpy_dtype_promotion('standard')  # This test explicitly exercises mixed type promotion
   def testAllClose(self, x, y, equal_nan):
     jnp_fun = partial(jnp.allclose, equal_nan=equal_nan, rtol=1E-3)
     np_fun = partial(np.allclose, equal_nan=equal_nan, rtol=1E-3)
@@ -3687,16 +3687,16 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     def fun(x):
       return x * const
 
-    fun = jax.jit(fun)
+    fun = openarchx.jit(fun)
     out_val = fun(3.)
     self.assertAllClose(out_val, 3. * const, check_dtypes=False)
 
   def testIsInstanceNdarrayDuringTracing(self):
     arr = np.ones(3)
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
-      self.assertIsInstance(x, jax.Array)
+      self.assertIsInstance(x, openarchx.Array)
       return jnp.sum(x)
 
     f(arr)
@@ -3713,27 +3713,27 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
 
     self.assertRaises(TypeError, lambda: g(x, y))
     self.assertRaises(TypeError, lambda: f(x, y))
-    self.assertRaises(TypeError, lambda: jax.jit(g)(x, y))
-    self.assertRaises(TypeError, lambda: jax.jit(f)(x, y))
+    self.assertRaises(TypeError, lambda: openarchx.jit(g)(x, y))
+    self.assertRaises(TypeError, lambda: openarchx.jit(f)(x, y))
 
   def testAbstractionErrorMessage(self):
 
-    @jax.jit
+    @openarchx.jit
     def f(x, n):
       for _ in range(n):
         x = x * x
       return x
 
-    self.assertRaises(jax.errors.TracerIntegerConversionError, lambda: f(3., 3))
+    self.assertRaises(openarchx.errors.TracerIntegerConversionError, lambda: f(3., 3))
 
-    @jax.jit
+    @openarchx.jit
     def g(x):
       if x > 0.:
         return x * 2
       else:
         return x + 2
 
-    self.assertRaises(jax.errors.ConcretizationTypeError, lambda: g(3.))
+    self.assertRaises(openarchx.errors.ConcretizationTypeError, lambda: g(3.))
 
   @jtu.sample_product(
     [dict(shape=shape, axis=axis)
@@ -3806,7 +3806,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     order=['C', 'F'],
     mode=['wrap', 'clip', 'raise'],
   )
-  @jax.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
+  @openarchx.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
   def testRavelMultiIndex(self, shape, order, mode):
     # generate indices in each dimension with a few out of bounds.
     rngs = [jtu.rand_int(self.rng(), low=-1, high=dim + 1)
@@ -3837,7 +3837,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
       msg = ("The error occurred because ravel_multi_index was jit-compiled "
              "with mode='raise'. Use mode='wrap' or mode='clip' instead.")
       with self.assertRaisesRegex(core.ConcretizationTypeError, msg):
-        jax.jit(jnp_fun)(*args_maker())
+        openarchx.jit(jnp_fun)(*args_maker())
     else:
       self._CompileAndCheck(jnp_fun, args_maker)
 
@@ -3875,7 +3875,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
       msg = ("The error occurred because jnp.choose was jit-compiled"
              " with mode='raise'. Use mode='wrap' or mode='clip' instead.")
       with self.assertRaisesRegex(core.ConcretizationTypeError, msg):
-        jax.jit(jnp_fun)(*args_maker())
+        openarchx.jit(jnp_fun)(*args_maker())
     else:
       self._CompileAndCheck(jnp_fun, args_maker)
 
@@ -3893,10 +3893,10 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
       self.rng(), low=0 if unsigned else  -((2 * size) // 3), high=(2 * size) // 3)
 
     def np_fun(index, shape):
-      # JAX's version outputs the same dtype as the input in the typical case
+      # OPENARCHX's version outputs the same dtype as the input in the typical case
       # where shape is weakly-typed.
       out_dtype = index.dtype
-      # Adjust out-of-bounds behavior to match jax's documented behavior.
+      # Adjust out-of-bounds behavior to match openarchx's documented behavior.
       index = np.clip(index, 0 if unsigned else -size, size - 1)
       index = np.where(index < 0, index + size, index)
       return [i.astype(out_dtype) for i in np.unravel_index(index, shape)]
@@ -3959,7 +3959,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
 
   def testAstypeComplexDowncast(self):
     x = jnp.array(2.0+1.5j, dtype='complex64')
-    with self.assertDeprecationWarnsOrRaises("jax-numpy-astype-complex-to-real",
+    with self.assertDeprecationWarnsOrRaises("openarchx-numpy-astype-complex-to-real",
                                              "Casting from complex to real dtypes.*"):
       x.astype('float32')
 
@@ -4103,17 +4103,17 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
   # TODO(mattjj): test other ndarray-like method overrides
 
   def testNpMean(self):
-    # from https://github.com/jax-ml/jax/issues/125
+    # from https://github.com/openarchx-ml/openarchx/issues/125
     x = jnp.eye(3, dtype=float) + 0.
     ans = np.mean(x)
     self.assertAllClose(ans, np.array(1./3), check_dtypes=False)
 
   def testArangeOnFloats(self):
     np_arange = jtu.with_jax_dtype_defaults(np.arange)
-    # from https://github.com/jax-ml/jax/issues/145
+    # from https://github.com/openarchx-ml/openarchx/issues/145
     self.assertAllClose(np_arange(0.0, 1.0, 0.1),
                         jnp.arange(0.0, 1.0, 0.1))
-    # from https://github.com/jax-ml/jax/issues/3450
+    # from https://github.com/openarchx-ml/openarchx/issues/3450
     self.assertAllClose(np_arange(2.5),
                         jnp.arange(2.5))
     self.assertAllClose(np_arange(0., 2.5),
@@ -4130,7 +4130,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     self.assertEqual(jnp.arange(10, dtype='bfloat16').dtype, jnp.bfloat16)
 
     self.assertEqual(jnp.arange(0, 10, 1).dtype, int_)
-    with jax.numpy_dtype_promotion('standard'):
+    with openarchx.numpy_dtype_promotion('standard'):
       self.assertEqual(jnp.arange(0, 10, 1.).dtype, float_)
       self.assertEqual(jnp.arange(0., 10, 1).dtype, float_)
 
@@ -4274,7 +4274,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     dtype=unsigned_dtypes,
   )
   def testPartitionUnsignedWithZeros(self, kth, dtype):
-    # https://github.com/jax-ml/jax/issues/22137
+    # https://github.com/openarchx-ml/openarchx/issues/22137
     max_val = np.iinfo(dtype).max
     arg = jnp.array([[6, max_val, 0, 4, 3, 1, 0, 7, 5, 2]], dtype=dtype)
     axis = -1
@@ -4300,12 +4300,12 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     # Assert that all indices are present
     self.assertArraysEqual(jnp.sort(jnp_output, axis), np.sort(np_output, axis), check_dtypes=False)
 
-    # Because JAX & numpy may treat duplicates differently, we must compare values
+    # Because OPENARCHX & numpy may treat duplicates differently, we must compare values
     # rather than indices.
     getvals = lambda x, ind: x[ind]
     for ax in range(arg.ndim):
       if ax != range(arg.ndim)[axis]:
-        getvals = jax.vmap(getvals, in_axes=ax, out_axes=ax)
+        getvals = openarchx.vmap(getvals, in_axes=ax, out_axes=ax)
     jnp_values = getvals(arg, jnp_output)
     np_values = getvals(arg, np_output)
     self._assertSamePartitionedArrays(jnp_values, np_values, axis, kth, shape)
@@ -4315,7 +4315,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     dtype=unsigned_dtypes,
   )
   def testArgpartitionUnsignedWithZeros(self, kth, dtype):
-    # https://github.com/jax-ml/jax/issues/22137
+    # https://github.com/openarchx-ml/openarchx/issues/22137
     max_val = np.iinfo(dtype).max
     arg = jnp.array([[6, max_val, 0, 4, 3, 1, 0, 7, 5, 2, 3]], dtype=dtype)
     axis = -1
@@ -4326,12 +4326,12 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     # Assert that all indices are present
     self.assertArraysEqual(jnp.sort(jnp_output, axis), np.sort(np_output, axis), check_dtypes=False)
 
-    # Because JAX & numpy may treat duplicates differently, we must compare values
+    # Because OPENARCHX & numpy may treat duplicates differently, we must compare values
     # rather than indices.
     getvals = lambda x, ind: x[ind]
     for ax in range(arg.ndim):
       if ax != range(arg.ndim)[axis]:
-        getvals = jax.vmap(getvals, in_axes=ax, out_axes=ax)
+        getvals = openarchx.vmap(getvals, in_axes=ax, out_axes=ax)
     jnp_values = getvals(arg, jnp_output)
     np_values = getvals(arg, np_output)
     self._assertSamePartitionedArrays(jnp_values, np_values, axis, kth, shape)
@@ -4500,7 +4500,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     np.testing.assert_array_equal(q0, q1)
 
   def testTakeAlongAxisWithUint8IndicesDoesNotOverflow(self):
-    # https://github.com/jax-ml/jax/issues/5088
+    # https://github.com/openarchx-ml/openarchx/issues/5088
     h = jtu.rand_default(self.rng())((256, 256, 100), np.float32)
     g = jtu.rand_int(self.rng(), 0, 100)((256, 256, 1), np.uint8)
     q0 = jnp.take_along_axis(h, g, axis=-1)
@@ -4660,7 +4660,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     def f(x):
       return jnp.where(x > 0, x, -x)
 
-    jaxpr = jax.make_jaxpr(jax.grad(f))(3.)
+    jaxpr = openarchx.make_jaxpr(openarchx.grad(f))(3.)
     # Test no comparison literal True/False in jaxpr, and hence no comparison to
     # literals
     self.assertNotIn('False', str(jaxpr))
@@ -4682,7 +4682,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     # maximal set of dtypes.
     dtypes=itertools.combinations_with_replacement(all_dtypes, 3),
   )
-  @jax.numpy_rank_promotion('allow')
+  @openarchx.numpy_rank_promotion('allow')
   def testSelect(self, n, shapes, dtypes):
     dtypes = dtypes[:n+1]
     rng = jtu.rand_default(self.rng())
@@ -4694,7 +4694,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
       default = rng(shapes[-1], dtypes[-1])
       return condlist, choicelist, default
     # TODO(phawkins): float32/float64 type mismatches
-    @jax.numpy_dtype_promotion('standard')
+    @openarchx.numpy_dtype_promotion('standard')
     def np_fun(condlist, choicelist, default):
       choicelist = [x if jnp.result_type(x) != jnp.bfloat16
                     else x.astype(np.float32) for x in choicelist]
@@ -4728,20 +4728,20 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
   # NOTE(mattjj): I disabled this test when removing lax._safe_mul because
   # introducing the convention 0 * inf = 0 leads to silently wrong results in
   # some cases. See this comment for details:
-  # https://github.com/jax-ml/jax/issues/1052#issuecomment-514083352
+  # https://github.com/openarchx-ml/openarchx/issues/1052#issuecomment-514083352
   # def testIssue347(self):
-  #   # https://github.com/jax-ml/jax/issues/347
+  #   # https://github.com/openarchx-ml/openarchx/issues/347
   #   def test_fail(x):
   #     x = jnp.sqrt(jnp.sum(x ** 2, axis=1))
   #     ones = jnp.ones_like(x)
   #     x = jnp.where(x > 0.5, x, ones)
   #     return jnp.sum(x)
   #   x = jnp.array([[1, 2], [3, 4], [0, 0]], dtype=jnp.float64)
-  #   result = jax.grad(test_fail)(x)
+  #   result = openarchx.grad(test_fail)(x)
   #   assert not np.any(np.isnan(result))
 
   def testIssue453(self):
-    # https://github.com/jax-ml/jax/issues/453
+    # https://github.com/openarchx-ml/openarchx/issues/453
     a = np.arange(6) + 1
     ans = jnp.reshape(a, (3, 2), order='F')
     expected = np.reshape(a, (3, 2), order='F')
@@ -4752,7 +4752,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     op=["atleast_1d", "atleast_2d", "atleast_3d"],
   )
   def testAtLeastNdLiterals(self, scalar_type, op):
-    # Fixes: https://github.com/jax-ml/jax/issues/634
+    # Fixes: https://github.com/openarchx-ml/openarchx/issues/634
     np_fun = lambda arg: getattr(np, op)(arg).astype(
         dtypes.python_scalar_types_to_dtypes[scalar_type]
     )
@@ -4823,11 +4823,11 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     self._CompileAndCheck(jnp.block, args_maker)
 
   def testLongLong(self):
-    self.assertAllClose(np.int64(7), jax.jit(lambda x: x)(np.longlong(7)))
+    self.assertAllClose(np.int64(7), openarchx.jit(lambda x: x)(np.longlong(7)))
 
   @jtu.ignore_warning(category=UserWarning,
                       message="Explicitly requested dtype.*")
-  @jax.numpy_dtype_promotion('standard')  # This test explicitly exercises mixed type promotion
+  @openarchx.numpy_dtype_promotion('standard')  # This test explicitly exercises mixed type promotion
   def testArange(self):
     # test cases inspired by dask tests at
     # https://github.com/dask/dask/blob/main/dask/array/tests/test_creation.py#L92
@@ -4860,7 +4860,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
                      type(lax.iota(np.int32, 77)))
 
   def testArangeJit(self):
-    ans = jax.jit(lambda: jnp.arange(5))()
+    ans = openarchx.jit(lambda: jnp.arange(5))()
     expected = jtu.with_jax_dtype_defaults(np.arange)(5)
     self.assertAllClose(ans, expected)
 
@@ -4869,9 +4869,9 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     specify_device=[True, False],
   )
   def testArangeJaxpr(self, args, specify_device):
-    device = jax.devices()[-1] if specify_device else None
+    device = openarchx.devices()[-1] if specify_device else None
     kwargs = {"device": device}
-    jaxpr = jax.make_jaxpr(lambda: jnp.arange(*args, **kwargs))()
+    jaxpr = openarchx.make_jaxpr(lambda: jnp.arange(*args, **kwargs))()
     # We have 2 statements in jaxpr:
     # [a:i32[5] = iota[dimension=0 dtype=int32 shape=(5,)],
     #  a:i32[5] = device_put[devices=[None] srcs=[None]] b]
@@ -4881,8 +4881,8 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
 
   @jtu.sample_product(specify_device=[True, False])
   def testArangeJaxprNonZeroStart(self, specify_device):
-    device = jax.devices()[-1] if specify_device else None
-    jaxpr = jax.make_jaxpr(lambda: jnp.arange(1, 5, device=device))()
+    device = openarchx.devices()[-1] if specify_device else None
+    jaxpr = openarchx.make_jaxpr(lambda: jnp.arange(1, 5, device=device))()
     # Non-zero start should produce iota + add (+ device_put if device specified)
     num_eqs = 3 if device is not None else 2
     self.assertEqual(len(jaxpr.jaxpr.eqns), num_eqs)
@@ -4909,7 +4909,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
       (0, 5, 1+1j),
   )
   def testArangeComplex(self, *args):
-    dep_id = "jax-numpy-arange-complex"
+    dep_id = "openarchx-numpy-arange-complex"
     msg = "Passing complex start/stop/step to jnp.arange is deprecated"
     if deprecations.is_accelerated(dep_id):
       with self.assertRaisesRegex(ValueError, msg):
@@ -4923,7 +4923,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
   @parameterized.parameters(int, float, np.int32, np.float32)
   def testArangeTransferGuard(self, typ):
     # Ensure that simple arange calls avoid host-to-device transfer.
-    with jax.transfer_guard("disallow"):
+    with openarchx.transfer_guard("disallow"):
       jnp.arange(typ(5))
 
   def testIssue830(self):
@@ -4940,7 +4940,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
 
   def testIssue764(self):
     x = jnp.linspace(190, 200, 4)
-    f = jax.grad(lambda x: jnp.sum(jnp.tanh(x)))
+    f = openarchx.grad(lambda x: jnp.sum(jnp.tanh(x)))
     # tanh(190) and tanh(200) are both 1, so the gradient is 0 in f64.
     expected = np.array([0,0,0,0], np.float64)
     self.assertAllClose(f(x), expected, check_dtypes=False, atol=1e-14, rtol=0)
@@ -4954,14 +4954,14 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
   #     # argument.
   #     return lax.tie_in(y, 7.)
 
-  #   self.assertAllClose(np.zeros(3,), jax.grad(f)(np.ones(3,)))
+  #   self.assertAllClose(np.zeros(3,), openarchx.grad(f)(np.ones(3,)))
 
   # NOTE(mattjj): I disabled this test when removing lax._safe_mul because this
   # is a numerical stability issue that should be solved with a custom jvp rule
   # of the sigmoid function being differentiated here, not by safe_mul.
   # def testIssue777(self):
   #   x = jnp.linspace(-200, 0, 4, dtype=np.float32)
-  #   f = jax.grad(lambda x: jnp.sum(1 / (1 + jnp.exp(-x))))
+  #   f = openarchx.grad(lambda x: jnp.sum(1 / (1 + jnp.exp(-x))))
   #   self.assertAllClose(f(x), np.array([0., 0., 0., 0.25], dtype=np.float32))
 
   @jtu.sample_product(
@@ -5002,7 +5002,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     dtype=number_dtypes,
     rowvar=[True, False],
   )
-  @jax.default_matmul_precision("float32")
+  @openarchx.default_matmul_precision("float32")
   def testCorrCoef(self, shape, dtype, rowvar):
     rng = jtu.rand_default(self.rng())
     def args_maker():
@@ -5085,7 +5085,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     assertAllEqual(np_mgrid[()], jnp.mgrid[()])
     assertAllEqual(np_mgrid[:4], jnp.mgrid[:4])
     assertAllEqual(np_mgrid[:4,], jnp.mgrid[:4,])
-    assertAllEqual(np_mgrid[:4], jax.jit(lambda: jnp.mgrid[:4])())
+    assertAllEqual(np_mgrid[:4], openarchx.jit(lambda: jnp.mgrid[:4])())
     assertAllEqual(np_mgrid[:5, :5], jnp.mgrid[:5, :5])
     assertAllEqual(np_mgrid[:3, :2], jnp.mgrid[:3, :2])
     assertAllEqual(np_mgrid[1:4:2], jnp.mgrid[1:4:2])
@@ -5122,7 +5122,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     # abstract tracer value for jnp.mgrid slice
     with self.assertRaisesRegex(core.ConcretizationTypeError,
                                 "slice start of jnp.mgrid"):
-      jax.jit(lambda a, b: jnp.mgrid[a:b])(0, 2)
+      openarchx.jit(lambda a, b: jnp.mgrid[a:b])(0, 2)
 
   def testOgrid(self):
     # wrap indexer for appropriate dtype defaults.
@@ -5135,7 +5135,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
         self.assertArraysEqual(x, y)
 
     self.assertArraysEqual(np_ogrid[:5], jnp.ogrid[:5])
-    self.assertArraysEqual(np_ogrid[:5], jax.jit(lambda: jnp.ogrid[:5])())
+    self.assertArraysEqual(np_ogrid[:5], openarchx.jit(lambda: jnp.ogrid[:5])())
     self.assertArraysEqual(np_ogrid[1:7:2], jnp.ogrid[1:7:2])
     # List of arrays
     assertSequenceOfArraysEqual(np_ogrid[:5,], jnp.ogrid[:5,])
@@ -5163,7 +5163,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     # abstract tracer value for ogrid slice
     with self.assertRaisesRegex(core.ConcretizationTypeError,
                                 "slice start of jnp.ogrid"):
-      jax.jit(lambda a, b: jnp.ogrid[a:b])(0, 2)
+      openarchx.jit(lambda a, b: jnp.ogrid[a:b])(0, 2)
 
   def testR_(self):
     a = np.arange(6).reshape((2,3))
@@ -5189,7 +5189,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     # abstract tracer value for r_ slice
     with self.assertRaisesRegex(core.ConcretizationTypeError,
                                 "slice start of jnp.r_"):
-      jax.jit(lambda a, b: jnp.r_[a:b])(0, 2)
+      openarchx.jit(lambda a, b: jnp.r_[a:b])(0, 2)
 
     # wrap indexer for appropriate dtype defaults.
     np_r_ = _indexer_with_default_outputs(np.r_)
@@ -5201,7 +5201,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
                         jnp.r_[-1:1:6j],
                         atol=atol,
                         rtol=rtol)
-    with jax.numpy_dtype_promotion('standard'):  # Requires dtype promotion.
+    with openarchx.numpy_dtype_promotion('standard'):  # Requires dtype promotion.
       self.assertAllClose(np_r_[-1:1:6j, [0]*3, 5, 6],
                           jnp.r_[-1:1:6j, [0]*3, 5, 6],
                           atol=atol,
@@ -5237,7 +5237,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     # abstract tracer value for c_ slice
     with self.assertRaisesRegex(core.ConcretizationTypeError,
                                 "slice start of jnp.c_"):
-      jax.jit(lambda a, b: jnp.c_[a:b])(0, 2)
+      openarchx.jit(lambda a, b: jnp.c_[a:b])(0, 2)
 
     # wrap indexer for appropriate dtype defaults.
     np_c_ = _indexer_with_default_outputs(np.c_)
@@ -5273,7 +5273,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     # we currently only test inexact 'dtype' arguments.
     dtype=inexact_dtypes + [None,],
   )
-  @jax.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
+  @openarchx.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
   def testLinspace(self, start_shape, stop_shape, num, endpoint, retstep, dtype):
     rng = jtu.rand_default(self.rng())
     # relax default tolerances slightly
@@ -5322,7 +5322,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     # skip 16-bit floats due to insufficient precision for the test.
     dtype=jtu.dtypes.inexact + [None,],
   )
-  @jax.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
+  @openarchx.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
   def testLogspace(self, start_shape, stop_shape, num,
                    endpoint, base, dtype):
     if (dtype in int_dtypes and
@@ -5367,7 +5367,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     # NB: numpy's geomspace gives nonsense results on integer types
     dtype=inexact_dtypes + [None,],
   )
-  @jax.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
+  @openarchx.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
   def testGeomspace(self, start_shape, stop_shape, num,
                     endpoint, dtype, axis):
     rng = jtu.rand_default(self.rng())
@@ -5400,7 +5400,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
         dtype=dtype if dtype != jnp.bfloat16 else np.float32,
         axis=axis).astype(dtype)
 
-    # JAX follows NumPy 2.0 semantics for complex geomspace.
+    # OPENARCHX follows NumPy 2.0 semantics for complex geomspace.
     if not dtypes.issubdtype(dtype, jnp.complexfloating):
       self._CheckAgainstNumpy(np_op, jnp_op, args_maker,
                               check_dtypes=False, tol=tol)
@@ -5409,14 +5409,14 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
                             check_dtypes=False, atol=tol, rtol=tol)
 
   def testDisableNumpyRankPromotionBroadcasting(self):
-    with jax.numpy_rank_promotion('allow'):
+    with openarchx.numpy_rank_promotion('allow'):
       jnp.ones(2) + jnp.ones((1, 2))  # works just fine
 
-    with jax.numpy_rank_promotion('raise'):
+    with openarchx.numpy_rank_promotion('raise'):
       self.assertRaises(ValueError, lambda: jnp.ones(2) + jnp.ones((1, 2)))
       jnp.ones(2) + 3  # don't want to raise for scalars
 
-    with jax.numpy_rank_promotion('warn'):
+    with openarchx.numpy_rank_promotion('warn'):
       with self.assertWarnsRegex(
         UserWarning,
         "Following NumPy automatic rank promotion for add on shapes "
@@ -5427,26 +5427,26 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
 
   @unittest.skip("Test fails on CI, perhaps due to JIT caching")
   def testDisableNumpyRankPromotionBroadcastingDecorator(self):
-    with jax.numpy_rank_promotion("allow"):
+    with openarchx.numpy_rank_promotion("allow"):
       jnp.ones(2) + jnp.ones((1, 2))  # works just fine
 
-    with jax.numpy_rank_promotion("raise"):
+    with openarchx.numpy_rank_promotion("raise"):
       self.assertRaises(ValueError, lambda: jnp.ones(2) + jnp.ones((1, 2)))
       jnp.ones(2) + 3  # don't want to raise for scalars
 
-    with jax.numpy_rank_promotion("warn"):
+    with openarchx.numpy_rank_promotion("warn"):
       self.assertWarnsRegex(UserWarning, "Following NumPy automatic rank promotion for add on "
                             r"shapes \(2,\) \(1, 2\).*", lambda: jnp.ones(2) + jnp.ones((1, 2)))
       jnp.ones(2) + 3  # don't want to warn for scalars
 
   def testStackArrayArgument(self):
-    # tests https://github.com/jax-ml/jax/issues/1271
-    @jax.jit
+    # tests https://github.com/openarchx-ml/openarchx/issues/1271
+    @openarchx.jit
     def foo(x):
       return jnp.stack(x)
     foo(np.zeros(2))  # doesn't crash
 
-    @jax.jit
+    @openarchx.jit
     def foo(x):
       return jnp.concatenate(x)
     foo(np.zeros((2, 2)))  # doesn't crash
@@ -5458,11 +5458,11 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     # every relu activation in a model.
     def body(i, xy):
       x, y = xy
-      y = y + jax.grad(lambda z: jnp.sum(jnp.maximum(z, 0.)))(x)
+      y = y + openarchx.grad(lambda z: jnp.sum(jnp.maximum(z, 0.)))(x)
       return x, y
 
     f = lambda y: lax.fori_loop(0, 5, body, (y, y))
-    jaxpr = jax.make_jaxpr(f)(np.zeros((3, 4), np.float32))
+    jaxpr = openarchx.make_jaxpr(f)(np.zeros((3, 4), np.float32))
     self.assertFalse(
       any(np.array_equal(x, np.full((3, 4), 2., dtype=np.float32))
           for x in jaxpr.consts))
@@ -5487,7 +5487,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     self._CompileAndCheck(jnp_op, args_maker)
 
   def testBroadcastToInvalidShape(self):
-    # Regression test for https://github.com/jax-ml/jax/issues/20533
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/20533
     x = jnp.zeros((3, 4, 5))
     with self.assertRaisesRegex(
         ValueError, "Cannot broadcast to shape with fewer dimensions"):
@@ -5523,7 +5523,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
                         check_dtypes=False)
 
   def testBroadcastToOnScalar(self):
-    self.assertIsInstance(jnp.broadcast_to(10.0, ()), jax.Array)
+    self.assertIsInstance(jnp.broadcast_to(10.0, ()), openarchx.Array)
     self.assertIsInstance(np.broadcast_to(10.0, ()), np.ndarray)
 
   def testPrecision(self):
@@ -5589,12 +5589,12 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     ones_i32 = np.ones(2, dtype='int32')
     ones_f32 = np.ones(2, dtype='float32')
 
-    with jax.numpy_dtype_promotion('strict'):
+    with openarchx.numpy_dtype_promotion('strict'):
       jtu.assert_dot_preferred_element_type('int32', func, ones_i32, ones_i32, **kwargs)
       jtu.assert_dot_preferred_element_type('float32', func, ones_f32, ones_f32, **kwargs)
       jtu.assert_dot_preferred_element_type('bfloat16', func, ones_f32, ones_f32, **kwargs,
                                             preferred_element_type='bfloat16')
-    with jax.numpy_dtype_promotion('standard'):
+    with openarchx.numpy_dtype_promotion('standard'):
       jtu.assert_dot_preferred_element_type('float32', func, ones_i32, ones_f32, **kwargs)
 
   @jtu.sample_product(
@@ -5625,9 +5625,9 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     args = [shape] + varargs
     args_maker = self._GetArgsMaker(rng, args, [dtype] * len(args))
     atol = jtu.tolerance(
-        dtype, {np.float16: 4e-2, jax.dtypes.bfloat16: 4e-1, np.float32: 2e-5}
+        dtype, {np.float16: 4e-2, openarchx.dtypes.bfloat16: 4e-1, np.float32: 2e-5}
     )
-    rtol = jtu.tolerance(dtype, {jax.dtypes.bfloat16: 5e-1})
+    rtol = jtu.tolerance(dtype, {openarchx.dtypes.bfloat16: 5e-1})
     self._CheckAgainstNumpy(
         np.gradient,
         jnp.gradient,
@@ -5639,7 +5639,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     self._CompileAndCheck(jnp.gradient, args_maker)
 
   def testZerosShapeErrors(self):
-    # see https://github.com/jax-ml/jax/issues/1822
+    # see https://github.com/openarchx-ml/openarchx/issues/1822
     self.assertRaisesRegex(
         TypeError,
         "Shapes must be 1D sequences of concrete values of integer type.*",
@@ -5649,16 +5649,16 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
         r"Shapes must be 1D sequences of concrete values of integer type.*\n"
         "If using `jit`, try using `static_argnums` or applying `jit` to "
         "smaller subfunctions.",
-        lambda: jax.jit(jnp.zeros)(2))
+        lambda: openarchx.jit(jnp.zeros)(2))
 
   def testTraceMethod(self):
     x = self.rng().randn(3, 4).astype(jnp.float_)
     self.assertAllClose(x.trace(), jnp.array(x).trace())
-    self.assertAllClose(x.trace(), jax.jit(lambda y: y.trace())(x))
+    self.assertAllClose(x.trace(), openarchx.jit(lambda y: y.trace())(x))
 
   @jtu.ignore_warning(category=RuntimeWarning, message="divide by zero")
   def testIntegerPowersArePrecise(self):
-    # See https://github.com/jax-ml/jax/pull/3036
+    # See https://github.com/openarchx-ml/openarchx/pull/3036
     # Checks if the squares of float32 integers have no numerical errors.
     # It should be satisfied with all integers less than sqrt(2**24).
     x = jnp.arange(-2**12, 2**12, dtype=jnp.int32)
@@ -5681,7 +5681,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
 
   def testToBytesJitError(self):
     v = np.arange(12, dtype=np.int32).reshape(3, 4)
-    f = jax.jit(lambda x: x.tobytes())
+    f = openarchx.jit(lambda x: x.tobytes())
     msg = r".*The tobytes\(\) method was called on traced array"
     with self.assertRaisesRegex(core.ConcretizationTypeError, msg):
       f(v)
@@ -5692,7 +5692,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
 
   def testToListJitError(self):
     v = np.arange(12, dtype=np.int32).reshape(3, 4)
-    f = jax.jit(lambda x: x.tolist())
+    f = openarchx.jit(lambda x: x.tolist())
     msg = r".*The tolist\(\) method was called on traced array"
     with self.assertRaisesRegex(core.ConcretizationTypeError, msg):
       f(v)
@@ -5700,13 +5700,13 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
   def testArangeConcretizationError(self):
     msg = r"It arose in the jnp.arange argument '{}'".format
     with self.assertRaisesRegex(core.ConcretizationTypeError, msg('stop')):
-      jax.jit(jnp.arange)(3)
+      openarchx.jit(jnp.arange)(3)
 
     with self.assertRaisesRegex(core.ConcretizationTypeError, msg('start')):
-      jax.jit(lambda start: jnp.arange(start, 3))(0)
+      openarchx.jit(lambda start: jnp.arange(start, 3))(0)
 
     with self.assertRaisesRegex(core.ConcretizationTypeError, msg('stop')):
-      jax.jit(lambda stop: jnp.arange(0, stop))(3)
+      openarchx.jit(lambda stop: jnp.arange(0, stop))(3)
 
   @jtu.sample_product(dtype=[None] + float_dtypes)
   def testArange64Bit(self, dtype):
@@ -5729,7 +5729,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     self._CompileAndCheck(jnp_fun, args_maker)
 
   def testIssue2347(self):
-    # https://github.com/jax-ml/jax/issues/2347
+    # https://github.com/openarchx-ml/openarchx/issues/2347
     object_list = list[tuple[jnp.array, float, float, jnp.array, bool]]
     self.assertRaises(TypeError, jnp.array, object_list)
 
@@ -5745,7 +5745,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
         *(_valid_dtypes_for_shape(s, complex_dtypes) for s in shapes))
     ],
   )
-  @jax.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
+  @openarchx.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
   def testLogaddexpComplex(self, shapes, dtypes):
     @jtu.ignore_warning(category=RuntimeWarning, message="invalid value.*")
     def np_op(x1, x2):
@@ -5771,7 +5771,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
         *(_valid_dtypes_for_shape(s, complex_dtypes) for s in shapes))
     ],
   )
-  @jax.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
+  @openarchx.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
   def testLogaddexp2Complex(self, shapes, dtypes):
     @jtu.ignore_warning(category=RuntimeWarning, message="invalid value.*")
     def np_op(x1, x2):
@@ -5852,7 +5852,7 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
       self.skipTest("too many indices")
     rng = jtu.rand_default(self.rng())
     # Must test unique integers, because overlapping updates in
-    # JAX have implementation-defined order
+    # OPENARCHX have implementation-defined order
     idx_rng = jtu.rand_unique_int(self.rng(), size)
 
     def args_maker():
@@ -5932,8 +5932,8 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
   def test_error_hint(self, fn):
     with self.assertRaisesRegex(
         TypeError,
-        r"Did you accidentally write `jax\.numpy\..*?\(2, 3\)` "
-        r"when you meant `jax\.numpy\..*?\(\(2, 3\)\)`"):
+        r"Did you accidentally write `openarchx\.numpy\..*?\(2, 3\)` "
+        r"when you meant `openarchx\.numpy\..*?\(\(2, 3\)\)`"):
       fn(2, 3)
 
   @jtu.sample_product(
@@ -5966,14 +5966,14 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     dtype=float_dtypes + int_dtypes,
   )
   @jtu.skip_on_devices("tpu")  # TODO(jakevdp): fix and re-enable this test.
-  @jax.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
+  @openarchx.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
   def test_trapezoid(self, yshape, xshape, dtype, dx, axis):
     rng = jtu.rand_default(self.rng())
     args_maker = lambda: [rng(yshape, dtype), rng(xshape, dtype) if xshape is not None else None]
     np_fun = partial(np.trapezoid, dx=dx, axis=axis)
     jnp_fun = partial(jnp.trapezoid, dx=dx, axis=axis)
     tol = jtu.tolerance(dtype, {np.float16: 2e-3, np.float64: 1e-12,
-                                jax.dtypes.bfloat16: 4e-2})
+                                openarchx.dtypes.bfloat16: 4e-2})
     self._CheckAgainstNumpy(np_fun, jnp_fun, args_maker, tol=tol,
                             check_dtypes=False)
     self._CompileAndCheck(jnp_fun, args_maker, atol=tol, rtol=tol,
@@ -5991,8 +5991,8 @@ class LaxBackedNumpyTests(jtu.JaxTestCase):
     x = rng(shape, dtype)
     expected = np_op(x)
     self.assertEqual(expected, jnp_op(x))  # np.ndarray or scalar input.
-    self.assertEqual(expected, jnp_op(jnp.asarray(x)))  # jax.Array input.
-    self.assertEqual(expected, jax.jit(jnp_op)(x))  # Traced input.
+    self.assertEqual(expected, jnp_op(jnp.asarray(x)))  # openarchx.Array input.
+    self.assertEqual(expected, openarchx.jit(jnp_op)(x))  # Traced input.
 
   @jtu.sample_product(
       shape=nonzerodim_shapes,
@@ -6094,8 +6094,8 @@ class NumpyGradTests(jtu.JaxTestCase):
       shapes=itertools.combinations_with_replacement(nonempty_shapes, rec.nargs),
       dtype=rec.dtypes)
     for rec in GRAD_TEST_RECORDS))
-  @jax.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
-  @jax.numpy_dtype_promotion('standard')  # This test explicitly exercises mixed type promotion
+  @openarchx.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
+  @openarchx.numpy_dtype_promotion('standard')  # This test explicitly exercises mixed type promotion
   def testOpGrad(self, op, rng_factory, shapes, dtype, order, tol):
     rng = rng_factory(self.rng())
     tol = jtu.join_tolerance(tol, {np.float32: 1e-1, np.float64: 1e-3,
@@ -6121,7 +6121,7 @@ class NumpyGradTests(jtu.JaxTestCase):
     # Some manual tests for sinc at zero, since it doesn't have well-behaved
     # numerical derivatives at zero
     def deriv(f):
-      return lambda x: jax.jvp(f, (x,), (1.,))[1]
+      return lambda x: openarchx.jvp(f, (x,), (1.,))[1]
 
     def apply_all(fns, x):
       for f in fns:
@@ -6129,27 +6129,27 @@ class NumpyGradTests(jtu.JaxTestCase):
       return x
 
     d1 = 0.
-    for ops in itertools.combinations_with_replacement([deriv, jax.grad], 1):
+    for ops in itertools.combinations_with_replacement([deriv, openarchx.grad], 1):
       self.assertAllClose(apply_all(ops, jnp.sinc)(0.), d1)
 
     d2 = -np.pi ** 2 / 3
-    for ops in itertools.combinations_with_replacement([deriv, jax.grad], 2):
+    for ops in itertools.combinations_with_replacement([deriv, openarchx.grad], 2):
       self.assertAllClose(apply_all(ops, jnp.sinc)(0.), d2)
 
     d3 = 0.
-    for ops in itertools.combinations_with_replacement([deriv, jax.grad], 3):
+    for ops in itertools.combinations_with_replacement([deriv, openarchx.grad], 3):
       self.assertAllClose(apply_all(ops, jnp.sinc)(0.), d3)
 
     d4 = np.pi ** 4 / 5
-    for ops in itertools.combinations_with_replacement([deriv, jax.grad], 4):
+    for ops in itertools.combinations_with_replacement([deriv, openarchx.grad], 4):
       self.assertAllClose(apply_all(ops, jnp.sinc)(0.), d4)
 
   def testSincGradArrayInput(self):
     # tests for a bug almost introduced in #5077
-    jax.grad(lambda x: jnp.sinc(x).sum())(jnp.arange(10.))  # doesn't crash
+    openarchx.grad(lambda x: jnp.sinc(x).sum())(jnp.arange(10.))  # doesn't crash
 
   def testTakeAlongAxisIssue1521(self):
-    # https://github.com/jax-ml/jax/issues/1521
+    # https://github.com/openarchx-ml/openarchx/issues/1521
     idx = jnp.repeat(jnp.arange(3), 10).reshape((30, 1))
 
     def f(x):
@@ -6163,7 +6163,7 @@ class NumpyGradTests(jtu.JaxTestCase):
                   itertools.combinations_with_replacement(nonempty_shapes, 2)),
     dtype=(np.complex128,),
   )
-  @jax.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
+  @openarchx.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
   def testGradLogaddexpComplex(self, shapes, dtype):
     rng = jtu.rand_default(self.rng())
     args = tuple(jnp.array(rng(shape, dtype)) for shape in shapes)
@@ -6178,7 +6178,7 @@ class NumpyGradTests(jtu.JaxTestCase):
                   itertools.combinations_with_replacement(nonempty_shapes, 2)),
     dtype=(np.complex128,),
   )
-  @jax.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
+  @openarchx.numpy_rank_promotion('allow')  # This test explicitly exercises implicit rank promotion.
   def testGradLogaddexp2Complex(self, shapes, dtype):
     rng = jtu.rand_default(self.rng())
     args = tuple(jnp.array(rng(shape, dtype)) for shape in shapes)
@@ -6210,8 +6210,8 @@ class NumpyGradTests(jtu.JaxTestCase):
 class NumpySignaturesTest(jtu.JaxTestCase):
 
   def testWrappedSignaturesMatch(self):
-    """Test that jax.numpy function signatures match numpy."""
-    # NumPy functions explicitly not implemented in JAX:
+    """Test that openarchx.numpy function signatures match numpy."""
+    # NumPy functions explicitly not implemented in OPENARCHX:
     skip = {'array2string',
             'asanyarray',
             'asarray_chkfinite',
@@ -6349,7 +6349,7 @@ class NumpySignaturesTest(jtu.JaxTestCase):
       np_fun = getattr(np, name)
       if isinstance(getattr(np, name), np.ufunc):
         # Skip all `np.ufunc`s since many of the missing ufunc keywords may not
-        # be relevant for JAX. However, args such as `axis` and `keepdims` may
+        # be relevant for OPENARCHX. However, args such as `axis` and `keepdims` may
         # be useful to `matmul` and others.
         continue
       if name in ['histogram', 'histogram2d', 'histogramdd']:
@@ -6357,9 +6357,9 @@ class NumpySignaturesTest(jtu.JaxTestCase):
         # TODO(jakevdp): migrate histogram APIs to match newer numpy versions.
         continue
       if name == "clip":
-        # JAX's support of the Array API spec for clip, and the way it handles
+        # OPENARCHX's support of the Array API spec for clip, and the way it handles
         # backwards compatibility was introduced in
-        # https://github.com/jax-ml/jax/pull/20550 with a different signature
+        # https://github.com/openarchx-ml/openarchx/pull/20550 with a different signature
         # from the one in numpy, introduced in
         # https://github.com/numpy/numpy/pull/26724
         # TODO(dfm): After our deprecation period for the clip arguments ends

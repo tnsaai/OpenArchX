@@ -1,4 +1,4 @@
-# Copyright 2020 The JAX Authors.
+# Copyright 2020 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -16,13 +16,13 @@ from absl.testing import absltest
 import numpy as np
 import scipy.optimize
 
-import jax
-from jax import numpy as jnp
-from jax._src import test_util as jtu
-from jax import jit
-import jax.scipy.optimize
+import openarchx
+from openarchx import numpy as jnp
+from openarchx._src import test_util as jtu
+from openarchx import jit
+import openarchx.scipy.optimize
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 
 def rosenbrock(np):
@@ -80,7 +80,7 @@ class TestBFGS(jtu.JaxTestCase):
 
     @jit
     def min_op(x0):
-      result = jax.scipy.optimize.minimize(
+      result = openarchx.scipy.optimize.minimize(
           func(jnp),
           x0,
           method='BFGS',
@@ -101,7 +101,7 @@ class TestBFGS(jtu.JaxTestCase):
     A = jnp.eye(n) * 1e4
     def f(x):
       return jnp.mean((A @ x) ** 2)
-    results = jax.scipy.optimize.minimize(f, jnp.ones(n), method='BFGS')
+    results = openarchx.scipy.optimize.minimize(f, jnp.ones(n), method='BFGS')
     self.assertAllClose(results.x, jnp.zeros(n), atol=1e-6, rtol=1e-6)
 
   @jtu.skip_on_flag('jax_enable_x64', False)
@@ -112,8 +112,8 @@ class TestBFGS(jtu.JaxTestCase):
       return answer
 
     x0 = jnp.array([600.0, 700.0, 200.0, 100.0, 90.0, 1e4])
-    eval_func = jax.jit(zakharov_fn)
-    jax_res = jax.scipy.optimize.minimize(fun=eval_func, x0=x0, method='BFGS')
+    eval_func = openarchx.jit(zakharov_fn)
+    jax_res = openarchx.scipy.optimize.minimize(fun=eval_func, x0=x0, method='BFGS')
     self.assertLess(jax_res.fun, 1e-6)
 
   @jtu.ignore_warning(category=RuntimeWarning, message='divide by zero')
@@ -122,14 +122,14 @@ class TestBFGS(jtu.JaxTestCase):
     # of failed line search, etc. is the same across implementations
     initial_value = jnp.array([92, 0.001])
     opt_fn = himmelblau(jnp)
-    jax_res = jax.scipy.optimize.minimize(
+    jax_res = openarchx.scipy.optimize.minimize(
         fun=opt_fn,
         x0=initial_value,
         method='BFGS',
     ).x
     scipy_res = scipy.optimize.minimize(
         fun=opt_fn,
-        jac=jax.grad(opt_fn),
+        jac=openarchx.grad(opt_fn),
         method='BFGS',
         x0=initial_value
     ).x
@@ -141,7 +141,7 @@ class TestBFGS(jtu.JaxTestCase):
     def f(x):
       return jnp.mean((A @ x) ** 2)
     with self.assertRaisesRegex(TypeError, "args .* must be a tuple"):
-      jax.scipy.optimize.minimize(f, jnp.ones(2), args=45, method='BFGS')
+      openarchx.scipy.optimize.minimize(f, jnp.ones(2), args=45, method='BFGS')
 
 
 class TestLBFGS(jtu.JaxTestCase):
@@ -159,7 +159,7 @@ class TestLBFGS(jtu.JaxTestCase):
 
     @jit
     def min_op(x0):
-      result = jax.scipy.optimize.minimize(
+      result = openarchx.scipy.optimize.minimize(
           func(jnp),
           x0,
           method='l-bfgs-experimental-do-not-rely-on-this',
@@ -184,7 +184,7 @@ class TestLBFGS(jtu.JaxTestCase):
 
     if func.__name__ == 'eggholder':
       # L-BFGS performs poorly for the eggholder function.
-      # Neither scipy nor jax find the true minimum, so we can only loosely (with high atol) compare the false results
+      # Neither scipy nor openarchx find the true minimum, so we can only loosely (with high atol) compare the false results
       self.assertAllClose(jax_res, scipy_res, atol=1e-3)
       return
 
@@ -198,7 +198,7 @@ class TestLBFGS(jtu.JaxTestCase):
 
     @jit
     def min_op(x0):
-      result = jax.scipy.optimize.minimize(
+      result = openarchx.scipy.optimize.minimize(
           f,
           x0,
           method='l-bfgs-experimental-do-not-rely-on-this',
@@ -226,7 +226,7 @@ class TestLBFGS(jtu.JaxTestCase):
 
     @jit
     def min_op(z0):
-      result = jax.scipy.optimize.minimize(
+      result = openarchx.scipy.optimize.minimize(
           f,
           z0,
           method='l-bfgs-experimental-do-not-rely-on-this',

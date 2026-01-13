@@ -1,4 +1,4 @@
-# Copyright 2024 The JAX Authors.
+# Copyright 2024 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -14,26 +14,26 @@
 
 """Tests for TPU-specific interpret mode.
 
-To work around https://github.com/jax-ml/jax/issues/25671 , this file
+To work around https://github.com/openarchx-ml/openarchx/issues/25671 , this file
 contains only tests that use shard_map.
 """
 
 from absl.testing import absltest
 from absl.testing import parameterized
-import jax
-from jax import lax
-from jax._src import shard_map
-from jax._src import test_util as jtu
-from jax._src.pallas.mosaic.interpret import interpret_pallas_call as mosaic_interpret
-from jax.experimental import pallas as pl
-from jax.experimental.pallas import tpu as pltpu
-import jax.numpy as jnp
+import openarchx
+from openarchx import lax
+from openarchx._src import shard_map
+from openarchx._src import test_util as jtu
+from openarchx._src.pallas.mosaic.interpret import interpret_pallas_call as mosaic_interpret
+from openarchx.experimental import pallas as pl
+from openarchx.experimental.pallas import tpu as pltpu
+import openarchx.numpy as jnp
 import numpy as np
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 jtu.request_cpu_devices(8)
 
-P = jax.sharding.PartitionSpec
+P = openarchx.sharding.PartitionSpec
 
 
 # TODO(jburnim): Figure out how to safely run different instance of TPU
@@ -46,23 +46,23 @@ class InterpretDistributedTest(jtu.JaxTestCase):
     if not jtu.test_device_matches(['cpu']):
       self.skipTest('CPU-only test')
 
-    if jax.device_count() < 4:
-      self.skipTest(f'requires at least 4 devices, found {jax.device_count()}')
+    if openarchx.device_count() < 4:
+      self.skipTest(f'requires at least 4 devices, found {openarchx.device_count()}')
 
   @parameterized.product(
       dma_execution_mode=['eager', 'on_wait'],
       detect_races=[True, False])
   def test_right_permute_example(self, dma_execution_mode, detect_races):
-    num_devices = jax.device_count()
+    num_devices = openarchx.device_count()
     partition = P(None, 'x')
     mesh = jtu.create_mesh((num_devices,), ('x',))
-    sharding = jax.sharding.NamedSharding(mesh, partition)
+    sharding = openarchx.sharding.NamedSharding(mesh, partition)
 
     # Create an input array that shards the last dimension across
     # all devices.
-    input_arr = jax.random.uniform(
-      jax.random.key(0), (8, 128 * num_devices), dtype=jnp.float32)
-    input_arr = jax.device_put(input_arr, sharding)
+    input_arr = openarchx.random.uniform(
+      openarchx.random.key(0), (8, 128 * num_devices), dtype=jnp.float32)
+    input_arr = openarchx.device_put(input_arr, sharding)
 
     def right_permute_kernel(input_ref, output_ref, send_sem, recv_sem):
       my_id = lax.axis_index('x')
@@ -91,7 +91,7 @@ class InterpretDistributedTest(jtu.JaxTestCase):
       remote_copy_op.start()
       remote_copy_op.wait()
 
-    out_shape = jax.ShapeDtypeStruct((8, 128), jnp.float32)
+    out_shape = openarchx.ShapeDtypeStruct((8, 128), jnp.float32)
     grid_spec = pltpu.PrefetchScalarGridSpec(
         num_scalar_prefetch=0,
         # MemorySpace.ANY will (usually) place the tensor in HBM.
@@ -113,7 +113,7 @@ class InterpretDistributedTest(jtu.JaxTestCase):
             dma_execution_mode=dma_execution_mode, detect_races=detect_races),
     )
     # Wrap the kernel within a shard_map to call.
-    pallas_result = jax.jit(
+    pallas_result = openarchx.jit(
         shard_map.shard_map(
             right_permute,
             mesh=mesh,
@@ -125,7 +125,7 @@ class InterpretDistributedTest(jtu.JaxTestCase):
 
     # Compare Pallas result to XLA shard_map result.
     perm = tuple((src, (src + 1) % num_devices) for src in range(num_devices))
-    xla_result = jax.jit(
+    xla_result = openarchx.jit(
         shard_map.shard_map(
             lambda x: lax.ppermute(x, 'x', perm),
             mesh=mesh, in_specs=partition, out_specs=partition)
@@ -139,16 +139,16 @@ class InterpretDistributedTest(jtu.JaxTestCase):
       dma_execution_mode=['eager', 'on_wait'],
       detect_races=[True, False])
   def test_all_gather_example(self, dma_execution_mode, detect_races):
-    num_devices = jax.device_count()
+    num_devices = openarchx.device_count()
     partition = P('x', None)
     mesh = jtu.create_mesh((num_devices,), ('x',))
-    sharding = jax.sharding.NamedSharding(mesh, partition)
+    sharding = openarchx.sharding.NamedSharding(mesh, partition)
 
     # Create an input array that shards the first dimension across
     # all devices.
-    input_arr = jax.random.uniform(
-        jax.random.key(0), (8 * num_devices, 128), dtype=jnp.float32)
-    input_arr = jax.device_put(input_arr, sharding)
+    input_arr = openarchx.random.uniform(
+        openarchx.random.key(0), (8 * num_devices, 128), dtype=jnp.float32)
+    input_arr = openarchx.device_put(input_arr, sharding)
 
     def all_gather_kernel(input_ref,
                           output_ref,
@@ -204,7 +204,7 @@ class InterpretDistributedTest(jtu.JaxTestCase):
       remote_copy_op.start()
       remote_copy_op.wait()
 
-    out_shape = jax.ShapeDtypeStruct((num_devices, 8, 128), jnp.float32)
+    out_shape = openarchx.ShapeDtypeStruct((num_devices, 8, 128), jnp.float32)
     grid_spec = pltpu.PrefetchScalarGridSpec(
       num_scalar_prefetch=0,
       in_specs=[
@@ -236,7 +236,7 @@ class InterpretDistributedTest(jtu.JaxTestCase):
     )
 
     # Wrap the kernel within a shard_map to call.
-    pallas_result = jax.jit(
+    pallas_result = openarchx.jit(
       shard_map.shard_map(
         all_gather,
         mesh=mesh,
@@ -247,7 +247,7 @@ class InterpretDistributedTest(jtu.JaxTestCase):
     )(input_arr)
 
     # Compare Pallas result to XLA shard_map result.
-    xla_result = jax.jit(
+    xla_result = openarchx.jit(
       shard_map.shard_map(
         lambda x: lax.all_gather(x, 'x'),
         mesh=mesh, in_specs=partition, out_specs=partition
@@ -262,14 +262,14 @@ class InterpretDistributedTest(jtu.JaxTestCase):
       dma_execution_mode=['eager', 'on_wait'],
       detect_races=[True, False])
   def test_all_reduce_sum_example(self, dma_execution_mode, detect_races):
-    num_devices = jax.device_count()
+    num_devices = openarchx.device_count()
     partition = P(None, 'x')
     mesh = jtu.create_mesh((num_devices,), ('x',))
-    sharding = jax.sharding.NamedSharding(mesh, partition)
+    sharding = openarchx.sharding.NamedSharding(mesh, partition)
 
-    input_arr = jax.random.uniform(
-        jax.random.key(0), shape=(8, 128 * num_devices))
-    input_arr = jax.device_put(input_arr, sharding)
+    input_arr = openarchx.random.uniform(
+        openarchx.random.key(0), shape=(8, 128 * num_devices))
+    input_arr = openarchx.device_put(input_arr, sharding)
 
     def all_reduce_kernel(
         x_ref,
@@ -360,10 +360,10 @@ class InterpretDistributedTest(jtu.JaxTestCase):
       remote_copy.wait()
 
     out_shape = (
-      jax.ShapeDtypeStruct((8, 128), input_arr.dtype),
+      openarchx.ShapeDtypeStruct((8, 128), input_arr.dtype),
       # We allocate the double-buffer as a Pallas output so that it is
       # resident in HBM.
-      jax.ShapeDtypeStruct((2, 8, 128), input_arr.dtype),  # hbm_scratch
+      openarchx.ShapeDtypeStruct((2, 8, 128), input_arr.dtype),  # hbm_scratch
     )
 
     grid_spec = pltpu.PrefetchScalarGridSpec(
@@ -395,7 +395,7 @@ class InterpretDistributedTest(jtu.JaxTestCase):
       compiler_params=pltpu.CompilerParams(collective_id=0),
     )
 
-    pallas_result = jax.jit(
+    pallas_result = openarchx.jit(
       shard_map.shard_map(
         kernel,
         mesh=mesh,
@@ -404,12 +404,12 @@ class InterpretDistributedTest(jtu.JaxTestCase):
         check_vma=False,
       )
     )(input_arr)
-    pallas_result = jax.block_until_ready(pallas_result)[0]
+    pallas_result = openarchx.block_until_ready(pallas_result)[0]
 
     def lax_sum(x):
       return lax.psum(x, 'x')
 
-    xla_result = jax.jit(
+    xla_result = openarchx.jit(
       shard_map.shard_map(
         lax_sum, mesh=mesh, in_specs=P(None, 'x'), out_specs=P(None, 'x')
       )
@@ -423,21 +423,21 @@ class InterpretDistributedTest(jtu.JaxTestCase):
       dma_execution_mode=['eager', 'on_wait'],
       detect_races=[True, False])
   def test_reduce_scatter_sum_example(self, dma_execution_mode, detect_races):
-    num_devices = jax.device_count()
+    num_devices = openarchx.device_count()
     partition = P(None, 'x')
     mesh = jtu.create_mesh((num_devices,), ('x',))
-    sharding = jax.sharding.NamedSharding(mesh, partition)
+    sharding = openarchx.sharding.NamedSharding(mesh, partition)
 
     # We need a block size of (16, 128) to ensure that a half-slice is at least
     # of size (8, 128), which is the size of a VREG. This makes tiling easier
     # for the compiler.
     block_size = (16, 128)
-    input_arr = jax.random.uniform(
-        jax.random.key(0),
+    input_arr = openarchx.random.uniform(
+        openarchx.random.key(0),
         shape=(block_size[0] * num_devices, block_size[1] * num_devices),
         dtype=jnp.float32,
     )
-    input_arr = jax.device_put(input_arr, sharding)
+    input_arr = openarchx.device_put(input_arr, sharding)
 
     LEFT = 0
     RIGHT = 1
@@ -642,9 +642,9 @@ class InterpretDistributedTest(jtu.JaxTestCase):
           pltpu.semaphore_wait(left_capacity_sem, 1)
 
     out_shape = (
-      jax.ShapeDtypeStruct((block_size[0], block_size[1]), jnp.float32),  # output
+      openarchx.ShapeDtypeStruct((block_size[0], block_size[1]), jnp.float32),  # output
       # Shape: [working/recv, block[0], block[1]]
-      jax.ShapeDtypeStruct(
+      openarchx.ShapeDtypeStruct(
         (2, block_size[0], block_size[1]), jnp.float32
       ),  # hbm_scratch
     )
@@ -679,7 +679,7 @@ class InterpretDistributedTest(jtu.JaxTestCase):
         compiler_params=pltpu.CompilerParams(collective_id=7),
       )(input_arr)[0]
 
-    pallas_result = jax.jit(
+    pallas_result = openarchx.jit(
       shard_map.shard_map(
         pallas_reduce_scatter,
         mesh=mesh,
@@ -688,14 +688,14 @@ class InterpretDistributedTest(jtu.JaxTestCase):
         check_vma=False,
       )
     )(input_arr)
-    pallas_result = jax.block_until_ready(pallas_result)
+    pallas_result = openarchx.block_until_ready(pallas_result)
 
     # Compare our result to XLA.
     def lax_reduce_sum_scatter(x):
       x = x.reshape(num_devices, block_size[0], block_size[1])
       return lax.psum_scatter(x, 'x')
 
-    xla_result = jax.jit(
+    xla_result = openarchx.jit(
       shard_map.shard_map(
         lax_reduce_sum_scatter,
         mesh=mesh,
@@ -715,12 +715,12 @@ class InterpretDistributedTest(jtu.JaxTestCase):
       self, dma_execution_mode, detect_races):
     self.skipTest('requires a patched pallas.emit_pipeline to specify/fake '
                   'the TPU generation')
-    if jax.config.jax_enable_x64:
+    if openarchx.config.jax_enable_x64:
       self.skipTest('pallas.emit_pipeline + x64 is not currently supported')
-    num_devices = jax.device_count()
+    num_devices = openarchx.device_count()
     partition = P(None, 'x')
     mesh = jtu.create_mesh((num_devices,), ('x',))
-    sharding = jax.sharding.NamedSharding(mesh, partition)
+    sharding = openarchx.sharding.NamedSharding(mesh, partition)
 
     # We pick a large outer kernel block size that we do not want to place
     # in VMEM. For pedagogical purposes we use (4096, 4096), although in
@@ -728,15 +728,15 @@ class InterpretDistributedTest(jtu.JaxTestCase):
     outer_block_size = (512, 512)
     # We pick a smaller VMEM block size for the inner kernel.
     inner_block_size = (128, 128)
-    input_arr = jax.random.uniform(
-      jax.random.key(0),
+    input_arr = openarchx.random.uniform(
+      openarchx.random.key(0),
       shape=(
         outer_block_size[0] * num_devices,
         outer_block_size[1] * num_devices,
       ),
       dtype=jnp.float32,
     )
-    input_arr = jax.device_put(input_arr, sharding)
+    input_arr = openarchx.device_put(input_arr, sharding)
 
     inner_grid = (
       outer_block_size[0] // inner_block_size[0] // 2,
@@ -945,11 +945,11 @@ class InterpretDistributedTest(jtu.JaxTestCase):
           pltpu.semaphore_wait(left_capacity_sem, 1)
 
     out_shape = (
-      jax.ShapeDtypeStruct(
+      openarchx.ShapeDtypeStruct(
         (outer_block_size[0], outer_block_size[1]), jnp.float32
       ),
       # Shape: [working/recv, block[0], block[1]]
-        jax.ShapeDtypeStruct(
+        openarchx.ShapeDtypeStruct(
           (2, outer_block_size[0], outer_block_size[1]), jnp.float32
         ),  # hbm_scratch
     )
@@ -983,7 +983,7 @@ class InterpretDistributedTest(jtu.JaxTestCase):
         compiler_params=pltpu.CompilerParams(collective_id=19),
       )(input_arr)[0]
 
-    pallas_result = jax.jit(
+    pallas_result = openarchx.jit(
       shard_map.shard_map(
         pallas_reduce_scatter,
         mesh=mesh,
@@ -992,13 +992,13 @@ class InterpretDistributedTest(jtu.JaxTestCase):
         check_vma=False,
       )
     )(input_arr)
-    pallas_result = jax.block_until_ready(pallas_result)
+    pallas_result = openarchx.block_until_ready(pallas_result)
 
     def lax_reduce_sum_scatter(x):
       x = x.reshape(num_devices, outer_block_size[0], outer_block_size[1])
       return lax.psum_scatter(x, 'x')
 
-    xla_result = jax.jit(
+    xla_result = openarchx.jit(
         shard_map.shard_map(
             lax_reduce_sum_scatter,
             mesh=mesh,
@@ -1013,11 +1013,11 @@ class InterpretDistributedTest(jtu.JaxTestCase):
 
   def test_race_detection(self):
     num_devices = 4
-    mesh = jax.sharding.Mesh(np.array(jax.devices()[:4]), ('x',))
-    sharding = jax.sharding.NamedSharding(mesh, P('x', None))
+    mesh = openarchx.sharding.Mesh(np.array(openarchx.devices()[:4]), ('x',))
+    sharding = openarchx.sharding.NamedSharding(mesh, P('x', None))
 
-    input_arr = jax.random.uniform(jax.random.key(0), (8 * num_devices, 128))
-    input_arr = jax.device_put(input_arr, sharding)
+    input_arr = openarchx.random.uniform(openarchx.random.key(0), (8 * num_devices, 128))
+    input_arr = openarchx.device_put(input_arr, sharding)
 
     def kernel(src_dst_ids_ref, x_ref, o_ref, send_sem, recv_sem):
       # Send the specified DMAs.
@@ -1054,12 +1054,12 @@ class InterpretDistributedTest(jtu.JaxTestCase):
         )
         fake_dma.wait_recv()
 
-    @jax.jit
+    @openarchx.jit
     def run(src_dst_ids):
       return shard_map.shard_map(
           pl.pallas_call(
               kernel,
-              out_shape=jax.ShapeDtypeStruct((8, 128), input_arr.dtype),
+              out_shape=openarchx.ShapeDtypeStruct((8, 128), input_arr.dtype),
               in_specs=[
                   pl.BlockSpec(memory_space=pltpu.SMEM),
                   pl.BlockSpec(memory_space=pl.ANY),
@@ -1086,22 +1086,22 @@ class InterpretDistributedTest(jtu.JaxTestCase):
 
   @parameterized.parameters(1, 2, 4)
   def test_shard_map_of_core_map(self, num_cores):
-    num_devices = jax.device_count()
+    num_devices = openarchx.device_count()
     partition = P('x', None)
     mesh = jtu.create_mesh((num_devices,), ('x',))
-    sharding = jax.sharding.NamedSharding(mesh, partition)
+    sharding = openarchx.sharding.NamedSharding(mesh, partition)
 
     core_mesh = pltpu.create_tensorcore_mesh('core', num_cores=num_cores)
     interpret = pltpu.InterpretParams(detect_races=True)
 
-    @jax.jit
+    @openarchx.jit
     def f(x):
       y = jnp.zeros_like(x)
       def inner(refs):
         x_ref, y_ref = refs
         @pl.core_map(core_mesh, interpret=interpret)
         def _():
-          num_cores = jax.lax.axis_size('core')
+          num_cores = openarchx.lax.axis_size('core')
           slc_size = 16 // num_cores
           def alloc(x_vmem_ref, y_vmem_ref, dma_sem, sem):
             # Barrier so we deadlock unless the core_map is actually parallel.
@@ -1109,14 +1109,14 @@ class InterpretDistributedTest(jtu.JaxTestCase):
               pl.semaphore_signal(sem, 1, core_index=i)
             pl.semaphore_wait(sem, num_cores)
 
-            core_index = jax.lax.axis_index('core')
+            core_index = openarchx.lax.axis_index('core')
             slc = pl.ds(core_index * slc_size, slc_size)
             pltpu.async_copy(
                 x_ref.at[slc],
                 x_vmem_ref,
                 dma_sem,
             ).wait()
-            y = (x_vmem_ref[...] + num_cores * jax.lax.axis_index('x')
+            y = (x_vmem_ref[...] + num_cores * openarchx.lax.axis_index('x')
                  + core_index + 1)
             y_vmem_ref[...] = y
             pltpu.async_copy(y_vmem_ref, y_ref.at[slc], dma_sem).wait()
@@ -1131,7 +1131,7 @@ class InterpretDistributedTest(jtu.JaxTestCase):
       return y
 
     x = jnp.arange(num_devices * 16 * 128, dtype=jnp.int32).reshape((-1, 128))
-    y = jax.jit(
+    y = openarchx.jit(
         shard_map.shard_map(f,
             mesh=mesh,
             in_specs=partition,

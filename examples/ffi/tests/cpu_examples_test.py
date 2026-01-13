@@ -1,4 +1,4 @@
-# Copyright 2024 The JAX Authors.
+# Copyright 2024 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -14,14 +14,14 @@
 
 from absl.testing import absltest
 
-import jax
-import jax.numpy as jnp
+import openarchx
+import openarchx.numpy as jnp
 
-from jax._src import test_util as jtu
+from openarchx._src import test_util as jtu
 
 from jax_ffi_example import cpu_examples
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 
 class AttrsTests(jtu.JaxTestCase):
@@ -36,7 +36,7 @@ class AttrsTests(jtu.JaxTestCase):
     self.assertEqual(cpu_examples.array_attr(3), jnp.arange(3).sum().astype(jnp.int32))
 
   def test_array_attr_jit_cache(self):
-    jit_array_attr = jax.jit(cpu_examples.array_attr, static_argnums=(0,))
+    jit_array_attr = openarchx.jit(cpu_examples.array_attr, static_argnums=(0,))
     with jtu.count_jit_and_pmap_lowerings() as count:
       jit_array_attr(5)
     self.assertEqual(count(), 1)  # compiles once the first time
@@ -45,7 +45,7 @@ class AttrsTests(jtu.JaxTestCase):
     self.assertEqual(count(), 0)  # cache hit
 
   def test_array_attr_no_jit(self):
-    with jax.disable_jit():
+    with openarchx.disable_jit():
       cpu_examples.array_attr(5)  # doesn't crash
 
   def test_dictionary_attr(self):
@@ -79,7 +79,7 @@ class CounterTests(jtu.JaxTestCase):
     self.assertEqual(cpu_examples.counter(0), 3)
 
   def test_jit(self):
-    @jax.jit
+    @openarchx.jit
     def counter_fun(x):
       return x, cpu_examples.counter(2)
 

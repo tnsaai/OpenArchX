@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors.
+# Copyright 2025 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -16,10 +16,10 @@ import contextlib
 import traceback
 
 from absl.testing import absltest
-import jax
-from jax._src import test_util as jtu
-from jax._src.lib import _jax
-import jax.numpy as jnp
+import openarchx
+from openarchx._src import test_util as jtu
+from openarchx._src.lib import _jax
+import openarchx.numpy as jnp
 import numpy as np
 
 Traceback = _jax.Traceback
@@ -45,7 +45,7 @@ class TracebackTest(absltest.TestCase):
       buffer = jnp.array(7, np.int32)
       self.assertEqual(None, buffer.traceback)
 
-      e = jax.jit(lambda x: x + 1).lower(1).compile().runtime_executable()
+      e = openarchx.jit(lambda x: x + 1).lower(1).compile().runtime_executable()
       self.assertEqual(None, e.traceback)
 
   def assertIsTracebackContaining(self, tb, function):
@@ -63,7 +63,7 @@ class TracebackTest(absltest.TestCase):
       buffer = jnp.array(7, np.int32)
       self.assertIsTracebackContaining(buffer.traceback, fn)
 
-      e = jax.jit(lambda x: x + 1).lower(1).compile().runtime_executable()
+      e = openarchx.jit(lambda x: x + 1).lower(1).compile().runtime_executable()
       self.assertIsTracebackContaining(e.traceback, fn)
 
   def testNestedFunction(self):
@@ -106,7 +106,7 @@ class TracebackTest(absltest.TestCase):
         self.assertBetween(lineno, line, line + 2)
 
   def testAccessingLocalsDoesNotCrash(self):
-    # https://github.com/google/jax/issues/16027
+    # https://github.com/google/openarchx/issues/16027
     tb = Traceback.get_traceback()
     python_tb = tb.as_python_traceback()
     for frame, _ in traceback.walk_tb(python_tb):

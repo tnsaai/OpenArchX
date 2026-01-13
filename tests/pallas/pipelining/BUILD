@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors.
+# Copyright 2025 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 load(
-    "//jaxlib:jax.bzl",
+    "//openarchxlib:openarchx.bzl",
     "jax_generate_backend_suites",
     "jax_multiplatform_test",
     "py_deps",
@@ -33,10 +33,10 @@ jax_multiplatform_test(
     enable_backends = ["cpu"],
     enable_configs = ["cpu"],
     deps = [
-        "//jax/_src:core",
-        "//jax/_src:state_types",
-        "//jax/_src/pallas/pipelining:pipeline_test_util",
-        "//jax/_src/pallas/pipelining:schedule_api",
+        "//openarchx/_src:core",
+        "//openarchx/_src:state_types",
+        "//openarchx/_src/pallas/pipelining:pipeline_test_util",
+        "//openarchx/_src/pallas/pipelining:schedule_api",
     ] + py_deps([
         "absl/testing",
         "numpy",
@@ -49,9 +49,9 @@ jax_multiplatform_test(
     enable_backends = ["cpu"],
     enable_configs = ["cpu"],
     deps = [
-        "//jax/_src/pallas/pipelining:internal",
-        "//jax/_src/pallas/pipelining:pipeline_test_util",
-        "//jax/_src/pallas/pipelining:schedulers",
+        "//openarchx/_src/pallas/pipelining:internal",
+        "//openarchx/_src/pallas/pipelining:pipeline_test_util",
+        "//openarchx/_src/pallas/pipelining:schedulers",
     ] + py_deps([
         "absl/testing",
     ]),

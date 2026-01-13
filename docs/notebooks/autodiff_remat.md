@@ -13,24 +13,24 @@ kernelspec:
 
 +++ {"id": "29WqUVkCXjDD"}
 
-## Control autodiff's saved values with `jax.checkpoint` (aka `jax.remat`)
+## Control autodiff's saved values with `openarchx.checkpoint` (aka `openarchx.remat`)
 
 <!--* freshness: { reviewed: '2024-04-08' } *-->
 
 ```{code-cell}
-import jax
-import jax.numpy as jnp
+import openarchx
+import openarchx.numpy as jnp
 ```
 
 +++ {"id": "qaIsQSh1XoKF"}
 
 ### Summary
 
-Use the `jax.checkpoint` decorator (aliased as `jax.remat`) with `jax.grad` to control which intermediates are saved on the forward pass versus recomputed on the backward pass, trading off memory and FLOPs.
+Use the `openarchx.checkpoint` decorator (aliased as `openarchx.remat`) with `openarchx.grad` to control which intermediates are saved on the forward pass versus recomputed on the backward pass, trading off memory and FLOPs.
 
-**Don't miss the [practical notes](#practical-notes) for a discussion about how `jax.checkpoint` interacts with `jax.jit`.**
+**Don't miss the [practical notes](#practical-notes) for a discussion about how `openarchx.checkpoint` interacts with `openarchx.jit`.**
 
-Without using `jax.checkpoint`, the forward pass of `jax.grad(f)(x)` saves, for use on the backward pass, the values of Jacobian coefficients and other intermediates. We call these saved values _residuals_:
+Without using `openarchx.checkpoint`, the forward pass of `openarchx.grad(f)(x)` saves, for use on the backward pass, the values of Jacobian coefficients and other intermediates. We call these saved values _residuals_:
 
 ```{code-cell}
 def g(W, x):
@@ -49,28 +49,28 @@ W3 = jnp.ones((7, 6))
 x = jnp.ones(4)
 
 # Inspect the 'residual' values to be saved on the forward pass
-# if we were to evaluate `jax.grad(f)(W1, W2, W3, x)`
-from jax.ad_checkpoint import print_saved_residuals
-jax.ad_checkpoint.print_saved_residuals(f, W1, W2, W3, x)
+# if we were to evaluate `openarchx.grad(f)(W1, W2, W3, x)`
+from openarchx.ad_checkpoint import print_saved_residuals
+openarchx.ad_checkpoint.print_saved_residuals(f, W1, W2, W3, x)
 ```
 
 +++ {"id": "97vvWfI-fSSF"}
 
-By applying `jax.checkpoint` to sub-functions, as a decorator or at specific application sites, we force JAX not to save any of that sub-function's residuals. Instead, only the inputs of a `jax.checkpoint`-decorated function might be saved, and any residuals consumed on the backward pass are re-computed from those inputs as needed:
+By applying `openarchx.checkpoint` to sub-functions, as a decorator or at specific application sites, we force OPENARCHX not to save any of that sub-function's residuals. Instead, only the inputs of a `openarchx.checkpoint`-decorated function might be saved, and any residuals consumed on the backward pass are re-computed from those inputs as needed:
 
 ```{code-cell}
 def f2(W1, W2, W3, x):
-  x = jax.checkpoint(g)(W1, x)
-  x = jax.checkpoint(g)(W2, x)
-  x = jax.checkpoint(g)(W3, x)
+  x = openarchx.checkpoint(g)(W1, x)
+  x = openarchx.checkpoint(g)(W2, x)
+  x = openarchx.checkpoint(g)(W3, x)
   return x
 
-jax.ad_checkpoint.print_saved_residuals(f2, W1, W2, W3, x)
+openarchx.ad_checkpoint.print_saved_residuals(f2, W1, W2, W3, x)
 ```
 
 Here the values of two `sin` applications are saved because they are arguments
-in subsequent applications of the `jax.checkpoint`-decorated `g` function, and
-inputs to a `jax.checkpoint`-decorated function may be saved. But no values of
+in subsequent applications of the `openarchx.checkpoint`-decorated `g` function, and
+inputs to a `openarchx.checkpoint`-decorated function may be saved. But no values of
 `cos` applications are saved.
 
 +++ {"id": "CyRR3mTpjRtl"}
@@ -78,16 +78,16 @@ inputs to a `jax.checkpoint`-decorated function may be saved. But no values of
 To control which values are saveable without having to edit the definition of the function to be differentiated, you can use a rematerialization _policy_. Here is an example that saves only the results of `dot` operations with no batch dimensions (since they are often FLOP-bound, and hence worth saving rather than recomputing):
 
 ```{code-cell}
-f3 = jax.checkpoint(f, policy=jax.checkpoint_policies.dots_with_no_batch_dims_saveable)
-jax.ad_checkpoint.print_saved_residuals(f3, W1, W2, W3, x)
+f3 = openarchx.checkpoint(f, policy=openarchx.checkpoint_policies.dots_with_no_batch_dims_saveable)
+openarchx.ad_checkpoint.print_saved_residuals(f3, W1, W2, W3, x)
 ```
 
 +++ {"id": "9fe6W0YxlfKa"}
 
-You can also use policies to refer to intermediate values you name using `jax.ad_checkpoint.checkpoint_name`:
+You can also use policies to refer to intermediate values you name using `openarchx.ad_checkpoint.checkpoint_name`:
 
 ```{code-cell}
-from jax.ad_checkpoint import checkpoint_name
+from openarchx.ad_checkpoint import checkpoint_name
 
 def f4(W1, W2, W3, x):
   x = checkpoint_name(g(W1, x), name='a')
@@ -95,8 +95,8 @@ def f4(W1, W2, W3, x):
   x = checkpoint_name(g(W3, x), name='c')
   return x
 
-f4 = jax.checkpoint(f4, policy=jax.checkpoint_policies.save_only_these_names('a'))
-jax.ad_checkpoint.print_saved_residuals(f4, W1, W2, W3, x)
+f4 = openarchx.checkpoint(f4, policy=openarchx.checkpoint_policies.save_only_these_names('a'))
+openarchx.ad_checkpoint.print_saved_residuals(f4, W1, W2, W3, x)
 ```
 
 +++ {"id": "40oy-FbmVkDc"}
@@ -104,7 +104,7 @@ jax.ad_checkpoint.print_saved_residuals(f4, W1, W2, W3, x)
 When playing around with these toy examples, we can get a closer look at what's going on using the `print_fwd_bwd` utility defined in this notebook:
 
 ```{code-cell}
-from jax.tree_util import tree_flatten, tree_unflatten
+from openarchx.tree_util import tree_flatten, tree_unflatten
 
 from rich.console import Console
 from rich.table import Table
@@ -117,9 +117,9 @@ def print_fwd_bwd(f, *args, **kwargs) -> None:
     args, kwargs = tree_unflatten(in_tree, args)
     return f(*args, **kwargs)
 
-  fwd = jax.make_jaxpr(lambda *args: jax.vjp(f_, *args))(*args).jaxpr
+  fwd = openarchx.make_jaxpr(lambda *args: openarchx.vjp(f_, *args))(*args).jaxpr
 
-  y, f_vjp = jax.vjp(f_, *args)
+  y, f_vjp = openarchx.vjp(f_, *args)
   res, in_tree = tree_flatten(f_vjp)
 
   def g_(*args):
@@ -127,7 +127,7 @@ def print_fwd_bwd(f, *args, **kwargs) -> None:
     f_vjp = tree_unflatten(in_tree, res)
     return f_vjp(y)
 
-  bwd = jax.make_jaxpr(g_)(*res, y).jaxpr
+  bwd = openarchx.make_jaxpr(g_)(*res, y).jaxpr
 
   table = Table(show_header=False, show_lines=True, padding=(1, 2, 0, 2), box=None)
   table.add_row("[bold green]forward computation:",
@@ -143,12 +143,12 @@ rich.jupyter.JupyterRenderable._repr_html_ = _renderable_repr
 ```
 
 ```{code-cell}
-# no use of jax.checkpoint:
+# no use of openarchx.checkpoint:
 print_fwd_bwd(f, W1, W2, W3, x)
 ```
 
 ```{code-cell}
-# using jax.checkpoint with policy=jax.checkpoint_policies.dots_with_no_batch_dims_saveable:
+# using openarchx.checkpoint with policy=openarchx.checkpoint_policies.dots_with_no_batch_dims_saveable:
 print_fwd_bwd(f3, W1, W2, W3, x)
 ```
 
@@ -156,15 +156,15 @@ print_fwd_bwd(f3, W1, W2, W3, x)
 
 ### Let's think step by step
 
-You might want to first (re)read [the Autodiff Cookbook Part 1](https://docs.jax.dev/en/latest/notebooks/autodiff_cookbook.html).
+You might want to first (re)read [the Autodiff Cookbook Part 1](https://docs.openarchx.dev/en/latest/notebooks/autodiff_cookbook.html).
 
 +++ {"id": "VMfwm_yinvoZ"}
 
-#### Fundamentals of `jax.checkpoint`
+#### Fundamentals of `openarchx.checkpoint`
 
 
 
-In both `jax.linearize` and `jax.vjp` there is flexibility in how and when some values are computed. Different choices can trade off memory use against FLOPs. JAX provides control over these choices with `jax.checkpoint`.
+In both `openarchx.linearize` and `openarchx.vjp` there is flexibility in how and when some values are computed. Different choices can trade off memory use against FLOPs. OPENARCHX provides control over these choices with `openarchx.checkpoint`.
 
 One such choice is whether to perform Jacobian coefficient computations on the forward pass, as soon as the inputs are available, or on the backward pass, just before the coefficients are needed. Consider the example of `sin_vjp`:
 
@@ -198,8 +198,8 @@ def f(x):
   return z
 
 def f_vjp(x):
-  y, g_vjp = jax.vjp(g, x)
-  z, h_vjp = jax.vjp(h, y)
+  y, g_vjp = openarchx.vjp(g, x)
+  z, h_vjp = openarchx.vjp(h, y)
   def f_bwd(z_bar):
     y_bar, = h_vjp(z_bar)
     x_bar, = g_vjp(y_bar)
@@ -214,10 +214,10 @@ An alternative is:
 ```{code-cell}
 def f_vjp_checkpoint(x):
   y = g(x)
-  z, h_vjp = jax.vjp(h, y)
+  z, h_vjp = openarchx.vjp(h, y)
   def f_bwd2(z_bar):
     y_bar, = h_vjp(z_bar)
-    _, g_vjp = jax.vjp(g, x)
+    _, g_vjp = openarchx.vjp(g, x)
     x_bar, = g_vjp(y_bar)
     return x_bar
   return z, f_bwd2
@@ -227,47 +227,47 @@ def f_vjp_checkpoint(x):
 
 In words, this alternative implementation doesn't compute `g_vjp`, or the residual values in its closure, on the forward pass. Instead it only computes them in the backward pass `f_bwd2`. That means `f_vjp_checkpoint` requires less memory: if `g` and `h` each required similar amounts of memory for their residuals, each much larger than `x`, then the function produced by `f_vjp_checkpoint(x)` requires half the memory as that of `f_vjp(x)`!
 
-The cost we pay is redundant work: in `f_bwd2` we must re-evaluate `g(x)` as part of `jax.vjp(g, x)` just to discard its value (in the underscore variable on the line `_, g_vjp = jax.vjp(g, x)`).
+The cost we pay is redundant work: in `f_bwd2` we must re-evaluate `g(x)` as part of `openarchx.vjp(g, x)` just to discard its value (in the underscore variable on the line `_, g_vjp = openarchx.vjp(g, x)`).
 
 +++ {"id": "LqTrjPoGqrK7"}
 
-We can get this VJP behavior in autodiff --- without having to write VJP functions directly --- by instead using `jax.checkpoint` in an alternative definition of the original function `f`:
+We can get this VJP behavior in autodiff --- without having to write VJP functions directly --- by instead using `openarchx.checkpoint` in an alternative definition of the original function `f`:
 
 ```{code-cell}
 def f_checkpoint(x):
-  y = jax.checkpoint(g)(x)
+  y = openarchx.checkpoint(g)(x)
   z = h(y)
   return z
 ```
 
 +++ {"id": "bjNcEAnLrUwy"}
 
-In other words, we apply `jax.checkpoint` to `g`, the first stage of `f`, rather than to `f` itself. This way, when we evaluate `jax.grad(f_checkpoint)(x)`, we'd get a computation like:
+In other words, we apply `openarchx.checkpoint` to `g`, the first stage of `f`, rather than to `f` itself. This way, when we evaluate `openarchx.grad(f_checkpoint)(x)`, we'd get a computation like:
 1. run the forward pass of `g`, discarding residual values;
 2. run the forward pass of `h`, saving residuals;
 3. run the backward pass of `h`, consuming residuals from step 2;
 4. re-run the forward pass of `g`, saving residuals;
 5. run the backward pass of `g`, consuming residuals from step 4.
 
-That is, by evaluating `jax.grad(f_checkpoint)(x)` we'd get the same computation as:
+That is, by evaluating `openarchx.grad(f_checkpoint)(x)` we'd get the same computation as:
 
 ```{code-cell}
 def f_checkpoint_grad(x):
   y = g(x)                  # step 1
-  _, h_vjp = jax.vjp(h)(y)  # step 2
+  _, h_vjp = openarchx.vjp(h)(y)  # step 2
   y_bar, = h_vjp(1.0)       # step 3
-  _, g_vjp = jax.vjp(g, x)  # step 4
+  _, g_vjp = openarchx.vjp(g, x)  # step 4
   x_bar, = g_vjp(y_bar)     # step 5
   return x_bar
 ```
 
 +++ {"id": "tfssPyb2sQgw"}
 
-In general, `jax.checkpoint(foo)` is a new function which has the same input-output behavior as `foo`, but behaves differently under autodiff, particularly under `jax.linearize` and `jax.vjp` (and their wrappers, like `jax.grad`) but not `jax.jvp`. When differentiated, only the input to a `jax.checkpoint`-differentiated function is stored on the forward pass; on the backward pass, residuals (i.e. intermediates from `foo` and its Jacobian coefficient values needed for the backward pass) are recomputed.
+In general, `openarchx.checkpoint(foo)` is a new function which has the same input-output behavior as `foo`, but behaves differently under autodiff, particularly under `openarchx.linearize` and `openarchx.vjp` (and their wrappers, like `openarchx.grad`) but not `openarchx.jvp`. When differentiated, only the input to a `openarchx.checkpoint`-differentiated function is stored on the forward pass; on the backward pass, residuals (i.e. intermediates from `foo` and its Jacobian coefficient values needed for the backward pass) are recomputed.
 
 +++ {"id": "HVvS_S5zsVZ-"}
 
-Notice that if `f = lambda x: h(g(x))` is the function we want to differentiate, i.e. if we want to apply `jax.grad(f)`, we don't get any memory savings by applying `jax.checkpoint` to `f` itself. That's because evaluating `jax.grad(jax.checkpoint(f))(x)` would lead to a computation like:
+Notice that if `f = lambda x: h(g(x))` is the function we want to differentiate, i.e. if we want to apply `openarchx.grad(f)`, we don't get any memory savings by applying `openarchx.checkpoint` to `f` itself. That's because evaluating `openarchx.grad(openarchx.checkpoint(f))(x)` would lead to a computation like:
 1. run the forward pass, discarding all residuals;
 2. immediately re-run the forward pass, saving residuals;
 3. run the backward pass, consuming residuals from step 2.
@@ -277,14 +277,14 @@ That is, in code we'd have something like:
 ```{code-cell}
 def f_grad_bad1(x):
   _ = f(x)                  # step 1
-  _, f_vjp = jax.vjp(f, x)  # step 2
+  _, f_vjp = openarchx.vjp(f, x)  # step 2
   x_bar, = f_vjp(1.0)       # step 3
   return x_bar
 ```
 
 +++ {"id": "yayWMylctuhM"}
 
-We also wouldn't get any memory savings by applying `jax.checkpoint` to `h`, the second stage of `f`. That's because evaluating `jax.grad(lambda x: jax.checkpoint(h)(g(x)))` would lead to a computation like:
+We also wouldn't get any memory savings by applying `openarchx.checkpoint` to `h`, the second stage of `f`. That's because evaluating `openarchx.grad(lambda x: openarchx.checkpoint(h)(g(x)))` would lead to a computation like:
 1. run the forward pass of `g`, saving residuals;
 2. run the forward pass of `h`, discarding residuals;
 3. immediately re-run the forward pass of `h`, saving residuals;
@@ -295,9 +295,9 @@ That is, in code we'd have something like:
 
 ```{code-cell}
 def f_grad_bad2(x):
-  y, g_vjp = jax.vjp(g, x)  # step 1
+  y, g_vjp = openarchx.vjp(g, x)  # step 1
   z = h(y)                  # step 2
-  _, h_vjp = jax.vjp(h, y)  # step 3
+  _, h_vjp = openarchx.vjp(h, y)  # step 3
   y_bar, = h_vjp(1.0)       # step 3
   x_bar, = g_vjp(y_bar)     # step 5
   return x_bar
@@ -305,10 +305,10 @@ def f_grad_bad2(x):
 
 +++ {"id": "suLiGdSFxUOc"}
 
-Slightly more generally, if we had a chain composition of functions, like `f = lambda x: f3(f2(f1(x)))`, and we were interested in evaluating `jax.grad(f)`, we could say that:
-* we shouldn't apply `jax.checkpoint` to the whole function `f`, since that wouldn't save any memory (and will perform wasteful recomputation);
-* we shouldn't apply `jax.checkpoint` to the last sub-function `f3`, since that wouldn't save any memory (and will perform wasteful recomputation);
-* we could apply `jax.checkpoint` to `f1`, `f2`, or their composition `lambda x: f2(f1(x))`, since any of those might save memory and would express different memory/recompute tradeoffs.
+Slightly more generally, if we had a chain composition of functions, like `f = lambda x: f3(f2(f1(x)))`, and we were interested in evaluating `openarchx.grad(f)`, we could say that:
+* we shouldn't apply `openarchx.checkpoint` to the whole function `f`, since that wouldn't save any memory (and will perform wasteful recomputation);
+* we shouldn't apply `openarchx.checkpoint` to the last sub-function `f3`, since that wouldn't save any memory (and will perform wasteful recomputation);
+* we could apply `openarchx.checkpoint` to `f1`, `f2`, or their composition `lambda x: f2(f1(x))`, since any of those might save memory and would express different memory/recompute tradeoffs.
 
 +++ {"id": "s9KXvtlkyBfq"}
 
@@ -316,13 +316,13 @@ Slightly more generally, if we had a chain composition of functions, like `f = l
 
 +++ {"id": "i9cPf56JyO_h"}
 
-As shown so far, using `jax.checkpoint` switches from one extreme to another:
-* without `jax.checkpoint`, JAX's autodiff tends to compute everything possible on the forward pass and store it for the backward pass;
-* with a `jax.checkpoint` decorator, we instead compute as little as possible on the forward pass and recompute values as needed on the backward pass.
+As shown so far, using `openarchx.checkpoint` switches from one extreme to another:
+* without `openarchx.checkpoint`, OPENARCHX's autodiff tends to compute everything possible on the forward pass and store it for the backward pass;
+* with a `openarchx.checkpoint` decorator, we instead compute as little as possible on the forward pass and recompute values as needed on the backward pass.
 
-To operate between these two extremes, saving some things and not others, we can carefully place `jax.checkpoint` decorators on sub-functions. But that requires editing the function to be differentiated, e.g. model code, which may be inconvenient. It can also be hard to experiment with variations.
+To operate between these two extremes, saving some things and not others, we can carefully place `openarchx.checkpoint` decorators on sub-functions. But that requires editing the function to be differentiated, e.g. model code, which may be inconvenient. It can also be hard to experiment with variations.
 
-So an alternative is to use the `policy` argument to `jax.checkpoint`. A policy is a callable (i.e. a function) which takes as input a type-level specification of a first order primitive application and returns a boolean indicating whether the corresponding output value(s) are allowed to be saved as residuals (or instead must be recomputed in the (co)tangent computation as needed). To write robust code, a policy should be selected from the attributes on `jax.checkpoint_policies`, like `jax.checkpoint_policies.dots_with_no_batch_dims_saveable`, since the API for writing custom policy callables is considered internal.
+So an alternative is to use the `policy` argument to `openarchx.checkpoint`. A policy is a callable (i.e. a function) which takes as input a type-level specification of a first order primitive application and returns a boolean indicating whether the corresponding output value(s) are allowed to be saved as residuals (or instead must be recomputed in the (co)tangent computation as needed). To write robust code, a policy should be selected from the attributes on `openarchx.checkpoint_policies`, like `openarchx.checkpoint_policies.dots_with_no_batch_dims_saveable`, since the API for writing custom policy callables is considered internal.
 
 For example, consider this function to be differentiated:
 
@@ -354,10 +354,10 @@ print_saved_residuals(loss, params, x, y)
 
 +++ {"id": "Mep7AReRNHby"}
 
-Instead of saving so many values on the forward pass, perhaps we only want to save the results of matrix multiplications with no batch dimension (since they may be FLOP- rather than memory-bound). We can do that using the policy `jax.checkpoint_policies.dots_with_no_batch_dims_saveable`:
+Instead of saving so many values on the forward pass, perhaps we only want to save the results of matrix multiplications with no batch dimension (since they may be FLOP- rather than memory-bound). We can do that using the policy `openarchx.checkpoint_policies.dots_with_no_batch_dims_saveable`:
 
 ```{code-cell}
-loss_checkpoint = jax.checkpoint(loss, policy=jax.checkpoint_policies.dots_with_no_batch_dims_saveable)
+loss_checkpoint = openarchx.checkpoint(loss, policy=openarchx.checkpoint_policies.dots_with_no_batch_dims_saveable)
 print_saved_residuals(loss_checkpoint, params, x, y)
 ```
 
@@ -367,7 +367,7 @@ Notice also that by providing a policy, we didn't need to edit the code defining
 
 +++ {"id": "wa8NudsITxNx"}
 
-Some policies can refer to values named with `jax.ad_checkpoint.checkpoint_name`:
+Some policies can refer to values named with `openarchx.ad_checkpoint.checkpoint_name`:
 
 ```{code-cell}
 def predict(params, x):
@@ -388,25 +388,25 @@ print_saved_residuals(loss, params, x, y)
 ```
 
 ```{code-cell}
-loss_checkpoint2 = jax.checkpoint(loss, policy=jax.checkpoint_policies.save_any_names_but_these('layer1_output'))
+loss_checkpoint2 = openarchx.checkpoint(loss, policy=openarchx.checkpoint_policies.save_any_names_but_these('layer1_output'))
 print_saved_residuals(loss_checkpoint2, params, x, y)
 ```
 
 +++ {"id": "YYBzKTnT6JkL"}
 
-Another policy which refers to names is `jax.checkpoint_policies.save_only_these_names`.
+Another policy which refers to names is `openarchx.checkpoint_policies.save_only_these_names`.
 
-A list of policies can be found [here](https://docs.jax.dev/en/latest/jax.html#checkpoint-policies).
+A list of policies can be found [here](https://docs.openarchx.dev/en/latest/openarchx.html#checkpoint-policies).
 
 Policies only indicate what is saveable; a value is only saved if it's actually needed by the backward pass.
 
 +++ {"id": "lixGsLNwxQo7"}
 
-#### Advanced: recursive `jax.checkpoint`
+#### Advanced: recursive `openarchx.checkpoint`
 
 +++ {"id": "QHz3fQHZyT16"}
 
-By applying `jax.checkpoint` in the right way, there are many tradeoffs between memory usage and (re)computation that can be expressed. One surprising example is _recursive_ checkpointing, where we apply `jax.checkpoint` to a function which itself calls `jax.checkpoint`-decorated functions in a way so that memory usage from the chain composition of $D$ functions scales like $\mathcal{O}(\log_2 D)$ rather than $\mathcal{O}(D)$.
+By applying `openarchx.checkpoint` in the right way, there are many tradeoffs between memory usage and (re)computation that can be expressed. One surprising example is _recursive_ checkpointing, where we apply `openarchx.checkpoint` to a function which itself calls `openarchx.checkpoint`-decorated functions in a way so that memory usage from the chain composition of $D$ functions scales like $\mathcal{O}(\log_2 D)$ rather than $\mathcal{O}(D)$.
 
 As a toy example, consider the chain composition of multiple `jnp.sin` functions:
 
@@ -433,7 +433,7 @@ print_saved_residuals(f, 3.)
 
 +++ {"id": "RcTuFRwZYXm7"}
 
-But we can apply `jax.checkpoint` recursively to improve the scaling:
+But we can apply `openarchx.checkpoint` recursively to improve the scaling:
 
 ```{code-cell}
 def recursive_checkpoint(funs):
@@ -445,7 +445,7 @@ def recursive_checkpoint(funs):
   else:
     f1 = recursive_checkpoint(funs[:len(funs)//2])
     f2 = recursive_checkpoint(funs[len(funs)//2:])
-    return lambda x: f1(jax.checkpoint(f2)(x))
+    return lambda x: f1(openarchx.checkpoint(f2)(x))
 ```
 
 ```{code-cell}
@@ -478,11 +478,11 @@ print_fwd_bwd(f, 3.)
 
 +++ {"id": "LSADkBOCyX9X"}
 
-When differentiated functions are staged out to XLA for compilation, for example by applying `jax.jit` to a function which contains a `jax.grad` call, XLA will automatically optimize the computation, including decisions about when to compute or rematerialize values. As a result, **`jax.checkpoint` often isn't needed for differentiated functions under a `jax.jit`**. XLA will optimize things for you.
+When differentiated functions are staged out to XLA for compilation, for example by applying `openarchx.jit` to a function which contains a `openarchx.grad` call, XLA will automatically optimize the computation, including decisions about when to compute or rematerialize values. As a result, **`openarchx.checkpoint` often isn't needed for differentiated functions under a `openarchx.jit`**. XLA will optimize things for you.
 
-One exception is when using staged-out control flow, like `jax.lax.scan`. Automatic compiler optimizations across multiple control flow primitives, e.g. across a forward-pass `scan` and the corresponding backward-pass `scan`, typically aren't as thorough. As a result, it's often a good idea to use `jax.checkpoint` on the body function passed to `jax.lax.scan`.
+One exception is when using staged-out control flow, like `openarchx.lax.scan`. Automatic compiler optimizations across multiple control flow primitives, e.g. across a forward-pass `scan` and the corresponding backward-pass `scan`, typically aren't as thorough. As a result, it's often a good idea to use `openarchx.checkpoint` on the body function passed to `openarchx.lax.scan`.
 
-For example, one common pattern in large [Transformer models](https://en.wikipedia.org/wiki/Transformer_(machine_learning_model)) is to express the architecture as a `jax.lax.scan` over layers so as to reduce compilation times. That is, using a simple fully-connected network as an analogy, instead of writing something like this:
+For example, one common pattern in large [Transformer models](https://en.wikipedia.org/wiki/Transformer_(machine_learning_model)) is to express the architecture as a `openarchx.lax.scan` over layers so as to reduce compilation times. That is, using a simple fully-connected network as an analogy, instead of writing something like this:
 
 +++ {"id": "BUeqKFRS5yPU"}
 
@@ -498,7 +498,7 @@ def net(params: ParamsList, x: jnp.ndarray):
 
 +++ {"id": "38xDcRwW518P"}
 
-We would instead iterate over the layer application with `jax.lax.scan`:
+We would instead iterate over the layer application with `openarchx.lax.scan`:
 
 +++ {"id": "ZU2fwYoG6A4z"}
 
@@ -515,21 +515,21 @@ def layer(x, W_b_pair):
   return out, None
 
 def net(all_weights, all_biases, x):
-  x, _ = jax.lax.scan(layer, x, (all_weights, all_biases))
+  x, _ = openarchx.lax.scan(layer, x, (all_weights, all_biases))
   return x
 ```
 
 +++ {"id": "A-NbCn8A6TFK"}
 
-This scan-over-layers version reduces compile times, but by foiling some compiler optimizations it can lead to inefficient computation of gradients. To mitigate the issue, we would use `jax.checkpoint` on the scanned function:
+This scan-over-layers version reduces compile times, but by foiling some compiler optimizations it can lead to inefficient computation of gradients. To mitigate the issue, we would use `openarchx.checkpoint` on the scanned function:
 
 +++ {"id": "iHVVNVdO66Dv"}
 
 ```python
 from functools import partial
 
-@partial(jax.checkpoint,
-         policy=jax.checkpoint_policies.dots_with_no_batch_dims_saveable)
+@partial(openarchx.checkpoint,
+         policy=openarchx.checkpoint_policies.dots_with_no_batch_dims_saveable)
 def layer(x, W_b_pair):
   W, b = W_b_pair
   out = jnp.maximum(jnp.dot(x, W) + b, 0.)
@@ -538,4 +538,4 @@ def layer(x, W_b_pair):
 
 +++ {"id": "QYZlp_-s7D4M"}
 
-By using `jax.checkpoint` this way, we're manually controlling which values JAX's autodiff saves between the forward and backward passes, and hence not relying on XLA optimizations to choose for us.
+By using `openarchx.checkpoint` this way, we're manually controlling which values OPENARCHX's autodiff saves between the forward and backward passes, and hence not relying on XLA optimizations to choose for us.

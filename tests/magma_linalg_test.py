@@ -1,4 +1,4 @@
-# Copyright 2024 The JAX Authors.
+# Copyright 2024 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -18,12 +18,12 @@ import numpy as np
 
 from absl.testing import absltest
 
-import jax
-from jax import numpy as jnp
-from jax._src import config
-from jax._src import test_util as jtu
-from jax._src.lax import linalg as lax_linalg
-from jax._src.lib import gpu_solver
+import openarchx
+from openarchx import numpy as jnp
+from openarchx._src import config
+from openarchx._src import test_util as jtu
+from openarchx._src.lax import linalg as lax_linalg
+from openarchx._src.lib import gpu_solver
 
 config.parse_flags_with_absl()
 
@@ -111,7 +111,7 @@ class MagmaLinalgTest(jtu.JaxTestCase):
     rng = jtu.rand_default(self.rng())
     a = rng((5, 5), np.float32)
     with config.gpu_use_magma("on"):
-      hlo = jax.jit(partial(lax_linalg.eig, use_magma=True)).lower(a).as_text()
+      hlo = openarchx.jit(partial(lax_linalg.eig, use_magma=True)).lower(a).as_text()
       self.assertIn('magma = "on"', hlo)
 
   @jtu.sample_product(
@@ -125,7 +125,7 @@ class MagmaLinalgTest(jtu.JaxTestCase):
     rng = jtu.rand_default(self.rng())
 
     lax_func = partial(lax_linalg.qr, full_matrices=True, pivoting=True, use_magma=True)
-    sp_func = partial(jax.scipy.linalg.qr, mode="full", pivoting=True)
+    sp_func = partial(openarchx.scipy.linalg.qr, mode="full", pivoting=True)
     args_maker = lambda: [rng(shape, dtype)]
     self._CheckAgainstNumpy(sp_func, lax_func, args_maker, rtol=1E-5, atol=1E-5)
     self._CompileAndCheck(lax_func, args_maker)
@@ -136,7 +136,7 @@ class MagmaLinalgTest(jtu.JaxTestCase):
     rng = jtu.rand_default(self.rng())
     a = rng((5, 5), np.float32)
     with config.gpu_use_magma("on"):
-      hlo = jax.jit(partial(lax_linalg.qr, pivoting=True, use_magma=True)).lower(a).as_text()
+      hlo = openarchx.jit(partial(lax_linalg.qr, pivoting=True, use_magma=True)).lower(a).as_text()
       self.assertIn('magma = "on"', hlo)
 
 if __name__ == "__main__":

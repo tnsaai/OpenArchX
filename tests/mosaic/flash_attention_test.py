@@ -1,4 +1,4 @@
-# Copyright 2024 The JAX Authors. All Rights Reserved.
+# Copyright 2024 The OPENARCHX Authors. All Rights Reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -17,17 +17,17 @@
 import os
 
 from absl.testing import absltest, parameterized
-from jax._src import config
-from jax._src import test_util as jtu
+from openarchx._src import config
+from openarchx._src import test_util as jtu
 
 # pylint: disable=g-import-not-at-top
 try:
   # We only import this to see if Mosaic is available.
-  import jax.experimental.mosaic.gpu  # noqa: F401
+  import openarchx.experimental.mosaic.gpu  # noqa: F401
 except ImportError:
   flash_attention = None
 else:
-  from jax.experimental.mosaic.gpu.examples import flash_attention
+  from openarchx.experimental.mosaic.gpu.examples import flash_attention
 
 
 config.parse_flags_with_absl()

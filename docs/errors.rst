@@ -3,10 +3,10 @@
 Errors
 ======
 
-This page lists a few of the errors you might encounter when using JAX,
+This page lists a few of the errors you might encounter when using OPENARCHX,
 along with representative examples of how one might fix them.
 
-.. currentmodule:: jax.errors
+.. currentmodule:: openarchx.errors
 .. autoclass:: JaxRuntimeError
 .. autoclass:: JAXTypeError
 .. autoclass:: JAXIndexError

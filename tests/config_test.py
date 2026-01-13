@@ -1,4 +1,4 @@
-# Copyright 2024 The JAX Authors.
+# Copyright 2024 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -14,12 +14,12 @@
 
 from absl.testing import absltest
 from absl.testing import parameterized
-import jax
-from jax._src import config
-from jax._src import test_util as jtu
-from jax._src.cloud_tpu_init import cloud_tpu_init
+import openarchx
+from openarchx._src import config
+from openarchx._src import test_util as jtu
+from openarchx._src.cloud_tpu_init import cloud_tpu_init
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 
 jax_test_bool_config = config.bool_state(
@@ -53,13 +53,13 @@ class ConfigTest(jtu.JaxTestCase):
   def test_config_setting_via_update(self, config_name, config_obj, default, val1, val2):
     self.assertEqual(config_obj.value, default)
 
-    jax.config.update(config_name, val1)
+    openarchx.config.update(config_name, val1)
     self.assertEqual(config_obj.value, val1)
 
-    jax.config.update(config_name, val2)
+    openarchx.config.update(config_name, val2)
     self.assertEqual(config_obj.value, val2)
 
-    jax.config.update(config_name, default)
+    openarchx.config.update(config_name, default)
     self.assertEqual(config_obj.value, default)
 
   @parameterized.named_parameters(
@@ -84,7 +84,7 @@ class ConfigTest(jtu.JaxTestCase):
   def test_config_update_validation(self):
     self.assertEqual(jax_test_enum_config.value, 'default')
     with self.assertRaisesRegex(ValueError, 'new enum value must be in.*'):
-      jax.config.update('jax_test_enum_config', 'invalid')
+      openarchx.config.update('jax_test_enum_config', 'invalid')
     # Error should raise before changing the value
     self.assertEqual(jax_test_enum_config.value, 'default')
 
@@ -98,7 +98,7 @@ class ConfigTest(jtu.JaxTestCase):
   def test_bool_config_update_validation(self):
     self.assertEqual(jax_test_bool_config.value, True)
     with self.assertRaisesRegex(ValueError, "invalid bool"):
-      jax.config.update('jax_test_bool_config', InvalidBool())
+      openarchx.config.update('jax_test_bool_config', InvalidBool())
     # Error should raise before changing the value
     self.assertEqual(jax_test_bool_config.value, True)
 

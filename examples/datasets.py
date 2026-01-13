@@ -1,4 +1,4 @@
-# Copyright 2018 The JAX Authors.
+# Copyright 2018 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -29,7 +29,7 @@ _DATA = "/tmp/jax_example_data/"
 
 
 def _download(url, filename):
-  """Download a url to a file in the JAX data temp directory."""
+  """Download a url to a file in the OPENARCHX data temp directory."""
   if not path.exists(_DATA):
     os.makedirs(_DATA)
   out_file = path.join(_DATA, filename)

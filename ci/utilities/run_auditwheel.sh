@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright 2024 The JAX Authors.
+# Copyright 2024 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -18,7 +18,7 @@
 
 # Get a list of all the wheels in the output directory. Only look for wheels
 # that need to be verified for manylinux compliance.
-WHEELS=$(find "$JAXCI_OUTPUT_DIR/" -type f \( -name "*jaxlib*whl" -o -name "*jax*cuda*pjrt*whl" -o -name "*jax*cuda*plugin*whl" \))
+WHEELS=$(find "$JAXCI_OUTPUT_DIR/" -type f \( -name "*openarchxlib*whl" -o -name "*openarchx*cuda*pjrt*whl" -o -name "*openarchx*cuda*plugin*whl" \))
 
 if [[ -z "$WHEELS" ]]; then
   echo "ERROR: No wheels found under $JAXCI_OUTPUT_DIR"
@@ -26,8 +26,8 @@ if [[ -z "$WHEELS" ]]; then
 fi
 
 for wheel in $WHEELS; do
-    # Skip checking manylinux compliance for jax wheel.
-    if [[ "$wheel" =~ 'jax-' ]]; then
+    # Skip checking manylinux compliance for openarchx wheel.
+    if [[ "$wheel" =~ 'openarchx-' ]]; then
       continue
     fi
     printf "\nRunning auditwheel on the following wheel:"

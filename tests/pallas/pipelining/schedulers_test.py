@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors.
+# Copyright 2025 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -13,20 +13,20 @@
 # limitations under the License.
 from absl.testing import absltest
 from absl.testing import parameterized
-import jax
-from jax._src import test_util as jtu
-from jax._src.pallas.pipelining import internal
-from jax._src.pallas.pipelining import pipeline_test_util as test_util
-from jax._src.pallas.pipelining import schedulers
+import openarchx
+from openarchx._src import test_util as jtu
+from openarchx._src.pallas.pipelining import internal
+from openarchx._src.pallas.pipelining import pipeline_test_util as test_util
+from openarchx._src.pallas.pipelining import schedulers
 
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 
 def empty_jaxpr():
   def noop():
     pass
-  return jax.make_jaxpr(noop)
+  return openarchx.make_jaxpr(noop)
 
 
 class SchedulersGoldenTest(parameterized.TestCase):

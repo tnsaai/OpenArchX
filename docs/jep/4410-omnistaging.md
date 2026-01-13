@@ -9,20 +9,20 @@ This is more of an upgrade guide than a design doc.
 * [tl;dr](#tldr)
 * [What is "omnistaging" and why is it useful?](#what-is-omnistaging-and-why-is-it-useful)
 * [What issues can arise when omnistaging is switched on?](#what-issues-can-arise-when-omnistaging-is-switched-on)
-  * [Using `jax.numpy` for shape computations](#using-jaxnumpy-for-shape-computations)
+  * [Using `openarchx.numpy` for shape computations](#using-jaxnumpy-for-shape-computations)
   * [Side-effects](#side-effects)
   * [Small numerical differences based on XLA optimizations](#small-numerical-differences-based-on-xla-optimizations)
-  * [Dependence on JAX internal APIs that changed](#dependence-on-jax-internal-apis-that-changed)
+  * [Dependence on OPENARCHX internal APIs that changed](#dependence-on-openarchx-internal-apis-that-changed)
   * [Triggering XLA compile time bugs](#triggering-xla-compile-time-bugs)
 
 ## tl;dr
 
 ### What's going on?
 
-A change to JAX's tracing infrastructure called “omnistaging”
-([jax-ml/jax#3370](https://github.com/jax-ml/jax/pull/3370)) was switched on in
-jax==0.2.0. This change improves memory performance, trace execution time, and
-simplifies jax internals, but may cause some existing code to break. Breakage is
+A change to OPENARCHX's tracing infrastructure called “omnistaging”
+([openarchx-ml/openarchx#3370](https://github.com/openarchx-ml/openarchx/pull/3370)) was switched on in
+openarchx==0.2.0. This change improves memory performance, trace execution time, and
+simplifies openarchx internals, but may cause some existing code to break. Breakage is
 usually a result of buggy code, so long-term it’s best to fix the bugs, but
 omnistaging can also be disabled as a temporary workaround. And we're happy to
 help you with fixes!
@@ -36,8 +36,8 @@ below.
 
 ### How can I disable omnistaging for now?
 
-*Note: this applies to JAX versions 0.2.0 through 0.2.11; omnistaging cannot be
-disabled in JAX versions 0.2.12 and higher*
+*Note: this applies to OPENARCHX versions 0.2.0 through 0.2.11; omnistaging cannot be
+disabled in OPENARCHX versions 0.2.12 and higher*
 
 It is temporarily possible to disable omnistaging by
 1. setting the shell environment variable `JAX_OMNISTAGING` to something falsey;
@@ -45,12 +45,12 @@ It is temporarily possible to disable omnistaging by
    parses flags with absl;
 3. using this statement near the top of your main file:
 ```python
-jax.config.disable_omnistaging()
+openarchx.config.disable_omnistaging()
 ```
 
 ### How do I fix bugs exposed by omnistaging?
 
-By far the most common issue with omnistaging is using `jax.numpy` to compute
+By far the most common issue with omnistaging is using `openarchx.numpy` to compute
 shape values or other trace-time constants. See the code block below for a quick
 example, and for full details along with other issues see the section [What
 issues can arise when omnistaging is switched
@@ -78,20 +78,20 @@ def f(x):
     ...
 ```
 
-Instead of thinking of `jax.numpy` as a drop-in replacement for `numpy`, it's
-now better to think of using `jax.numpy` operations only when you want to perform a
+Instead of thinking of `openarchx.numpy` as a drop-in replacement for `numpy`, it's
+now better to think of using `openarchx.numpy` operations only when you want to perform a
 computation on an accelerator (like your GPU).
 
 
 ## What is "omnistaging" and why is it useful?
 
-Omnistaging is the name for a JAX core upgrade aimed at staging out more
+Omnistaging is the name for a OPENARCHX core upgrade aimed at staging out more
 computation from op-by-op Python to XLA, and avoiding any "trace-time constant
 folding" in `jit`, `pmap`, and control flow primitives. As a result, omnistaging
-improves JAX's memory performance (sometimes dramatically) both by reducing
+improves OPENARCHX's memory performance (sometimes dramatically) both by reducing
 fragmentation during tracing and by producing fewer large compile-time constants
 for XLA. It can also improve tracing performance by eliminating op-by-op
-execution at tracing time. Further, omnistaging simplifies JAX core internals,
+execution at tracing time. Further, omnistaging simplifies OPENARCHX core internals,
 fixing many outstanding bugs and setting the stage for important upcoming
 features.
 
@@ -99,18 +99,18 @@ The name "omnistaging" means staging out everything possible.
 
 ### Toy example
 
-JAX transformations like `jit` and `pmap` stage out computations to XLA. That
+OPENARCHX transformations like `jit` and `pmap` stage out computations to XLA. That
 is, we apply them to functions comprising multiple primitive operations so that
 rather being executed one at a time from Python the operations are all part of
 one end-to-end optimized XLA computation.
 
-But exactly which operations get staged out? Until omnistaging, JAX staged out
+But exactly which operations get staged out? Until omnistaging, OPENARCHX staged out
 computation based on data dependence only. Here's an example function, followed
 by the XLA HLO program it stages out _before_ the omnistaging change:
 
 ```python
-from jax import jit
-import jax.numpy as jnp
+from openarchx import jit
+import openarchx.numpy as jnp
 
 @jit
 def f(x):
@@ -153,8 +153,8 @@ Here's a less toy example which can arise in practice when we want to create
 boolean masks:
 
 ```python
-import jax.numpy as jnp
-from jax import lax
+import openarchx.numpy as jnp
+from openarchx import lax
 
 @jit
 def select_tril(x):
@@ -190,9 +190,9 @@ constant, wasting time dispatching multiple un-fused op-by-op XLA computations,
 and potentially even fragmenting memory.
 
 (The `broadcast` that corresponds to the construction of the zeros array for
-`jnp.zeros_like(x)` is staged out because JAX is lazy about very simple
-expressions from [jax-ml/jax#1668](https://github.com/jax-ml/jax/pull/1668). After
-omnistaging, we can remove that lazy sublanguage and simplify JAX internals.)
+`jnp.zeros_like(x)` is staged out because OPENARCHX is lazy about very simple
+expressions from [openarchx-ml/openarchx#1668](https://github.com/openarchx-ml/openarchx/pull/1668). After
+omnistaging, we can remove that lazy sublanguage and simplify OPENARCHX internals.)
 
 The reason the creation of `mask` is not staged out is that, before omnistaging,
 `jit` operates based on data dependence. That is, `jit` stages out only those
@@ -202,7 +202,7 @@ operations to construct the constant `mask` do not have a data dependence on the
 argument x, so they are not staged out; only the `lax.select` call has a data
 dependence.
 
-With omnistaging all `jax.numpy` calls in the dynamic context of a
+With omnistaging all `openarchx.numpy` calls in the dynamic context of a
 `jit`-transformed function are staged out to XLA. That is, after omnistaging the
 computation XLA sees for `select_tril` is
 
@@ -228,18 +228,18 @@ ENTRY jit_select_tril.16 {
 
 ## What issues can arise when omnistaging is switched on?
 
-As a consequence of staging out all `jax.numpy` operations from Python to XLA
+As a consequence of staging out all `openarchx.numpy` operations from Python to XLA
 when in the dynamic context of a `jit` or `pmap`, some code that worked
 previously can start raising loud errors. As explained below, these behaviors
 were already buggy before omnistaging, but omnistaging makes them into hard
 errors.
 
-### Using `jax.numpy` for shape computations
+### Using `openarchx.numpy` for shape computations
 
 #### Example
 ```
-from jax import jit
-import jax.numpy as jnp
+from openarchx import jit
+import openarchx.numpy as jnp
 
 @jit
 def ex1(x):
@@ -253,27 +253,27 @@ ex1(jnp.ones((3, 4)))
 
 ```
 [... full traceback ...]
-  File "/home/mattjj/packages/jax/jax/core.py", line 862, in raise_concretization_error
+  File "/home/mattjj/packages/openarchx/openarchx/core.py", line 862, in raise_concretization_error
     raise ConcretizationTypeError(msg)
-jax.core.ConcretizationTypeError: Abstract tracer value encountered where concrete value is expected.
+openarchx.core.ConcretizationTypeError: Abstract tracer value encountered where concrete value is expected.
 
-The error arose in jax.numpy.reshape.
+The error arose in openarchx.numpy.reshape.
 
-While tracing the function ex1 at ex1.py:4, this value became a tracer due to JAX operations on these lines:
+While tracing the function ex1 at ex1.py:4, this value became a tracer due to OPENARCHX operations on these lines:
 
   operation c:int32[] = reduce_prod[ axes=(0,) ] b:int32[2]
     from line ex1.py:6 (ex1)
 
 You can use transformation parameters such as `static_argnums` for `jit` to avoid tracing particular arguments of transformed functions.
 
-See https://docs.jax.dev/en/latest/faq.html#abstract-tracer-value-encountered-where-concrete-value-is-expected-error for more information.
+See https://docs.openarchx.dev/en/latest/faq.html#abstract-tracer-value-encountered-where-concrete-value-is-expected-error for more information.
 
 Encountered tracer value: Traced<ShapedArray(int32[])>with<DynamicJaxprTrace(level=0/1)>
 ```
 
 #### Explanation
 
-With omnistaging, we can't use `jax.numpy` for shape computations as in the use
+With omnistaging, we can't use `openarchx.numpy` for shape computations as in the use
 of `jnp.prod` above because in the dynamic context of a jit function those
 operations will be staged out of Python as values to be computed at execution
 time, yet we need them to be compile-time (and hence trace-time) constants.
@@ -304,8 +304,8 @@ which `jit`-decorated function the tracer belongs (`ex1` on omni.py:6).
 #### Example
 
 ```python
-from jax import jit
-from jax import random
+from openarchx import jit
+from openarchx import random
 
 key = random.PRNGKey(0)
 
@@ -343,23 +343,23 @@ random.normal(key, ())
 
 ```
 [... full stack trace …]
-  File "/home/mattjj/packages/jax/jax/interpreters/partial_eval.py", line 836, in _assert_live
+  File "/home/mattjj/packages/openarchx/openarchx/interpreters/partial_eval.py", line 836, in _assert_live
     raise core.escaped_tracer_error(msg)
-jax.core.UnexpectedTracerError: Encountered an unexpected tracer. Perhaps this tracer escaped through global state from a previously traced function.
+openarchx.core.UnexpectedTracerError: Encountered an unexpected tracer. Perhaps this tracer escaped through global state from a previously traced function.
 The functions being transformed should not save traced values to global state. Detail: tracer created on line example.py:8 (init).
 ```
 
 #### Explanation
 
 The second largest category of omnistaging issues we found had to do with
-side-effecting code. This code already voided the JAX warranty by transforming
+side-effecting code. This code already voided the OPENARCHX warranty by transforming
 effectful functions, but due to pre-omnistaging "trace-time constant folding"
 behavior, some side effecting functions could nevertheless behave correctly.
 Omnistaging catches more of these errors.
 
 #### Solution
 
-The solution is to identify JAX-transformed functions that rely on side effects,
+The solution is to identify OPENARCHX-transformed functions that rely on side effects,
 and to rewrite them not to be effectful.
 
 
@@ -372,11 +372,11 @@ a way that causes tests with overly tight tolerances to fail when omnistaging is
 switched on.
 
 
-### Dependence on JAX internal APIs that changed
+### Dependence on OPENARCHX internal APIs that changed
 
-Omnistaging involved some big revisions to JAX's core code, including removing
+Omnistaging involved some big revisions to OPENARCHX's core code, including removing
 or changing internal functions. Any code that relies on such internal
-JAX APIs can break when omnistaging is switched on, either with build errors
+OPENARCHX APIs can break when omnistaging is switched on, either with build errors
 (from pytype) or runtime errors.
 
 ### Triggering XLA compile time bugs

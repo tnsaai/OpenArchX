@@ -1,4 +1,4 @@
-# Copyright 2020 The JAX Authors.
+# Copyright 2020 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -19,10 +19,10 @@ import numpy as np
 
 from absl.testing import absltest
 
-import jax
-from jax import image
-from jax import numpy as jnp
-from jax._src import test_util as jtu
+import openarchx
+from openarchx import image
+from openarchx import numpy as jnp
+from openarchx._src import test_util as jtu
 
 # We use TensorFlow and PIL as reference implementations.
 try:
@@ -35,7 +35,7 @@ try:
 except ImportError:
   PIL_Image = None
 
-jax.config.parse_flags_with_absl()
+openarchx.config.parse_flags_with_absl()
 
 float_dtypes = jtu.dtypes.all_floating
 inexact_dtypes = jtu.dtypes.inexact
@@ -55,7 +55,7 @@ class ImageTest(jtu.JaxTestCase):
   @jtu.thread_unsafe_test()  # TensorFlow isn't thread-safe without the GIL.
   def testResizeAgainstTensorFlow(self, dtype, image_shape, target_shape, method,
                                   antialias):
-    # TODO(phawkins): debug this. There is a small mismatch between TF and JAX
+    # TODO(phawkins): debug this. There is a small mismatch between TF and OPENARCHX
     # for some cases of non-antialiased bicubic downscaling; we would expect
     # exact equality.
     if method == "bicubic" and not antialias:
@@ -181,9 +181,9 @@ class ImageTest(jtu.JaxTestCase):
     antialias=[False, True],
   )
   def testResizeEmpty(self, dtype, image_shape, target_shape, method, antialias):
-    # Regression test for https://github.com/jax-ml/jax/issues/7586
+    # Regression test for https://github.com/openarchx-ml/openarchx/issues/7586
     image = np.ones(image_shape, dtype)
-    out = jax.image.resize(image, shape=target_shape, method=method, antialias=antialias)
+    out = openarchx.image.resize(image, shape=target_shape, method=method, antialias=antialias)
     self.assertArraysEqual(out, jnp.zeros(target_shape, dtype))
 
   @jtu.sample_product(
@@ -319,11 +319,11 @@ class ImageTest(jtu.JaxTestCase):
     translation_a = jnp.array([0.0, 0.2, 0.1, 0.0], dtype=jnp.float32)
 
     def jit_fn(in_array, s, t):
-      return jax.image.scale_and_translate(
+      return openarchx.image.scale_and_translate(
           in_array, target_shape, (0, 1, 2, 3), s, t,
-          "linear", antialias, precision=jax.lax.Precision.HIGHEST)
+          "linear", antialias, precision=openarchx.lax.Precision.HIGHEST)
 
-    output = jax.jit(jit_fn)(x, scale_a, translation_a)
+    output = openarchx.jit(jit_fn)(x, scale_a, translation_a)
     self.assertAllClose(output, expected, atol=2e-03)
 
   @jtu.sample_product(antialias=[True, False])
@@ -342,26 +342,26 @@ class ImageTest(jtu.JaxTestCase):
     translation_a = jnp.array([0.0, 0.2, 0.1, 0.0], dtype=jnp.float32)
 
     def scale_fn(s):
-      return jnp.sum(jax.image.scale_and_translate(
+      return jnp.sum(openarchx.image.scale_and_translate(
         x, target_shape, (0, 1, 2, 3), s, translation_a, "linear", antialias,
-        precision=jax.lax.Precision.HIGHEST))
+        precision=openarchx.lax.Precision.HIGHEST))
 
-    scale_out = jax.grad(scale_fn)(scale_a)
+    scale_out = openarchx.grad(scale_fn)(scale_a)
     self.assertTrue(jnp.all(jnp.isfinite(scale_out)))
 
     def translate_fn(t):
-      return jnp.sum(jax.image.scale_and_translate(
+      return jnp.sum(openarchx.image.scale_and_translate(
         x, target_shape, (0, 1, 2, 3), scale_a, t, "linear", antialias,
-        precision=jax.lax.Precision.HIGHEST))
+        precision=openarchx.lax.Precision.HIGHEST))
 
-    translate_out = jax.grad(translate_fn)(translation_a)
+    translate_out = openarchx.grad(translate_fn)(translation_a)
     self.assertTrue(jnp.all(jnp.isfinite(translate_out)))
 
   def testScaleAndTranslateNegativeDims(self):
     data = jnp.full((3, 3), 0.5)
-    actual = jax.image.scale_and_translate(
+    actual = openarchx.image.scale_and_translate(
       data, (5, 5), (-2, -1), jnp.ones(2), jnp.zeros(2), "linear")
-    expected = jax.image.scale_and_translate(
+    expected = openarchx.image.scale_and_translate(
       data, (5, 5), (0, 1), jnp.ones(2), jnp.zeros(2), "linear")
     self.assertAllClose(actual, expected)
 
@@ -369,10 +369,10 @@ class ImageTest(jtu.JaxTestCase):
     x = jnp.ones((3, 4))
     # Array shapes are accepted
     self.assertEqual((10, 17),
-                     jax.image.resize(x, jnp.array((10, 17)), "nearest").shape)
+                     openarchx.image.resize(x, jnp.array((10, 17)), "nearest").shape)
     with self.assertRaises(TypeError):
       # Fractional shapes are disallowed
-      jax.image.resize(x, [10.5, 17], "bicubic")
+      openarchx.image.resize(x, [10.5, 17], "bicubic")
 
 
 if __name__ == "__main__":

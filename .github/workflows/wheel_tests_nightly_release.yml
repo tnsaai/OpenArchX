@@ -1,20 +1,20 @@
 # CI - Wheel Tests (Nightly/Release)
 #
-# This workflow is used to test the JAX wheels that were built by internal CI jobs.
+# This workflow is used to test the OPENARCHX wheels that were built by internal CI jobs.
 #
-# 1. run-pytest-cpu:  Calls the `pytest_cpu.yml` workflow which downloads the JAX wheels that were
+# 1. run-pytest-cpu:  Calls the `pytest_cpu.yml` workflow which downloads the OPENARCHX wheels that were
 #                     built by internal CI jobs and runs CPU tests.
 # 2. run-bazel-test-cpu:  Calls the `bazel_cpu.yml` workflow which downloads the
-#                     JAX wheels that were built by internal CI jobs and runs Bazel CPU tests.
-# 3. run-pytest-cuda: Calls the `pytest_cuda.yml` workflow which downloads the JAX wheels that were
+#                     OPENARCHX wheels that were built by internal CI jobs and runs Bazel CPU tests.
+# 3. run-pytest-cuda: Calls the `pytest_cuda.yml` workflow which downloads the OPENARCHX wheels that were
 #                     built by internal CI jobs and runs CUDA tests.
-# 4. run-bazel-test-cuda: Calls the `bazel_cuda.yml` workflow which downloads the JAX wheels
+# 4. run-bazel-test-cuda: Calls the `bazel_cuda.yml` workflow which downloads the OPENARCHX wheels
 #                     that were built by internal CI jobs and runs Bazel CUDA tests.
-# 5. run-pytest-tpu: Calls the `pytest_tpu.yml` workflow which downloads the JAX wheels that were
+# 5. run-pytest-tpu: Calls the `pytest_tpu.yml` workflow which downloads the OPENARCHX wheels that were
 #                    built by internal CI jobs and runs TPU tests.
-# 6. run-bazel-test-tpu: Calls the `bazel_test_tpu.yml` workflow which downloads the JAX wheels that
+# 6. run-bazel-test-tpu: Calls the `bazel_test_tpu.yml` workflow which downloads the OPENARCHX wheels that
 #                        were built by internal CI jobs and runs Bazel TPU tests.
-# 7. verify-release-wheels-install: Verifies that JAX's release wheels can be installed.
+# 7. verify-release-wheels-install: Verifies that OPENARCHX's release wheels can be installed.
 name: CI - Wheel Tests (Nightly/Release)
 
 on:
@@ -23,10 +23,10 @@ on:
       gcs_download_uri:
         description: "GCS location URI from where the artifacts should be downloaded"
         required: true
-        default: 'gs://jax-nightly-artifacts/latest'
+        default: 'gs://openarchx-nightly-artifacts/latest'
         type: string
-      skip-download-jaxlib-and-cuda-plugins-from-gcs:
-        description: "Whether to download only the jax wheel from GCS (e.g for testing a jax only release)"
+      skip-download-openarchxlib-and-cuda-plugins-from-gcs:
+        description: "Whether to download only the openarchx wheel from GCS (e.g for testing a openarchx only release)"
         required: true
         default: '0'
         type: string
@@ -60,12 +60,12 @@ jobs:
               python: "3.13-nogil"
             - runner: "windows-x86-n2-64"
               python: "3.14-nogil"
-    name: "Pytest CPU (JAX artifacts version = ${{ startsWith(github.ref_name, 'release/') && 'latest release' || 'nightly' }})"
+    name: "Pytest CPU (OPENARCHX artifacts version = ${{ startsWith(github.ref_name, 'release/') && 'latest release' || 'nightly' }})"
     with:
       runner: ${{ matrix.runner }}
       python: ${{ matrix.python }}
       enable-x64:  ${{ matrix.enable-x64 }}
-      skip-download-jaxlib-from-gcs: ${{inputs.skip-download-jaxlib-and-cuda-plugins-from-gcs}}
+      skip-download-openarchxlib-from-gcs: ${{inputs.skip-download-openarchxlib-and-cuda-plugins-from-gcs}}
       gcs_download_uri: ${{inputs.gcs_download_uri}}
       halt-for-connection: ${{inputs.halt-for-connection}}
       # TODO(b/456203132): Increase to more than 16 processes if this works
@@ -132,14 +132,14 @@ jobs:
               python: "3.13-nogil"
             - runner: "linux-x86-a4-224-b200-1gpu"
               python: "3.14-nogil"
-    name: "Pytest CUDA (JAX artifacts version = ${{ startsWith(github.ref_name, 'release/') && 'latest release' || 'nightly' }}, CUDA Pip packages = ${{ matrix.cuda.use-nvidia-pip-wheels }})"
+    name: "Pytest CUDA (OPENARCHX artifacts version = ${{ startsWith(github.ref_name, 'release/') && 'latest release' || 'nightly' }}, CUDA Pip packages = ${{ matrix.cuda.use-nvidia-pip-wheels }})"
     with:
       runner: ${{ matrix.runner }}
       python: ${{ matrix.python }}
       cuda-version:  ${{ matrix.cuda.cuda-version }}
       use-nvidia-pip-wheels: ${{ matrix.cuda.use-nvidia-pip-wheels }}
       enable-x64:  ${{ matrix.enable-x64 }}
-      skip-download-jaxlib-and-cuda-plugins-from-gcs: ${{inputs.skip-download-jaxlib-and-cuda-plugins-from-gcs}}
+      skip-download-openarchxlib-and-cuda-plugins-from-gcs: ${{inputs.skip-download-openarchxlib-and-cuda-plugins-from-gcs}}
       gcs_download_uri: ${{inputs.gcs_download_uri}}
       halt-for-connection: ${{inputs.halt-for-connection}}
 
@@ -164,7 +164,7 @@ jobs:
       halt-for-connection: ${{inputs.halt-for-connection}}
       build_jaxlib: "false"
       build_jax: "false"
-      jaxlib-version: "head"
+      openarchxlib-version: "head"
       write_to_bazel_remote_cache: 1
       run_multiaccelerator_tests: "true"
 
@@ -205,7 +205,7 @@ jobs:
                 type: "v7x-8"
               python: "3.12"
 
-    name: "Pytest TPU (JAX artifacts version = ${{ startsWith(github.ref_name, 'release/') && 'latest release' || 'nightly' }})"
+    name: "Pytest TPU (OPENARCHX artifacts version = ${{ startsWith(github.ref_name, 'release/') && 'latest release' || 'nightly' }})"
     with:
       runner: ${{ matrix.tpu-specs.runner }}
       cores: ${{ matrix.tpu-specs.cores }}
@@ -213,7 +213,7 @@ jobs:
       python: ${{ matrix.python }}
       run-full-tpu-test-suite: "1"
       libtpu-version-type: ${{ matrix.libtpu-version-type }}
-      skip-download-jaxlib-from-gcs: ${{inputs.skip-download-jaxlib-and-cuda-plugins-from-gcs}}
+      skip-download-openarchxlib-from-gcs: ${{inputs.skip-download-openarchxlib-and-cuda-plugins-from-gcs}}
       gcs_download_uri: ${{inputs.gcs_download_uri}}
       halt-for-connection: ${{inputs.halt-for-connection}}
 
@@ -254,7 +254,7 @@ jobs:
                 type: "v7x-8"
               python: "3.12"
 
-    name: "Bazel tests TPU (JAX artifacts version = ${{ startsWith(github.ref_name, 'release/') && 'latest release' || 'nightly' }})"
+    name: "Bazel tests TPU (OPENARCHX artifacts version = ${{ startsWith(github.ref_name, 'release/') && 'latest release' || 'nightly' }})"
     with:
       runner: ${{ matrix.tpu-specs.runner }}
       cores: ${{ matrix.tpu-specs.cores }}
@@ -262,12 +262,12 @@ jobs:
       python: ${{ matrix.python }}
       run-full-tpu-test-suite: "1"
       libtpu-version-type: ${{ matrix.libtpu-version-type }}
-      skip-download-jaxlib-from-gcs: ${{inputs.skip-download-jaxlib-and-cuda-plugins-from-gcs}}
+      skip-download-openarchxlib-from-gcs: ${{inputs.skip-download-openarchxlib-and-cuda-plugins-from-gcs}}
       gcs_download_uri: ${{inputs.gcs_download_uri}}
       halt-for-connection: ${{inputs.halt-for-connection}}
       build_jaxlib: "false"
       build_jax: "false"
-      jaxlib-version: "head"
+      openarchxlib-version: "head"
       clone_main_xla: 0
 
   verify-release-wheels-install:
@@ -284,7 +284,7 @@ jobs:
           cuda-version: [12, 13]
     container:  "us-docker.pkg.dev/ml-oss-artifacts-published/ml-public-container/ml-build:latest"
 
-    # Verifies that JAX's release wheels can be installed
+    # Verifies that OPENARCHX's release wheels can be installed
     name: "Verify release wheels install (Python ${{ matrix.python }})"
 
     env:
@@ -303,53 +303,53 @@ jobs:
           python_major_minor=$(echo "${python_major_minor//-nogil/t}" | tr -d '.')
           python_major_minor="cp${python_major_minor%t}-cp${python_major_minor}-"
 
-          gcloud storage cp -r "${final_gcs_download_uri}"/jax*py3*none*any.whl $(pwd)/dist/
+          gcloud storage cp -r "${final_gcs_download_uri}"/openarchx*py3*none*any.whl $(pwd)/dist/
 
-          jax_wheel=$(ls dist/jax*py3*none*any.whl 2>/dev/null)
+          jax_wheel=$(ls dist/openarchx*py3*none*any.whl 2>/dev/null)
           echo "JAX_WHEEL=$jax_wheel" >> $GITHUB_ENV
 
-          if [[ "${{ inputs.skip-download-jaxlib-and-cuda-plugins-from-gcs }}" != "1" ]]; then
-            gcloud storage cp -r "${final_gcs_download_uri}/jaxlib*${python_major_minor}*linux*x86_64*.whl" $(pwd)/dist/
-            gcloud storage cp -r "${final_gcs_download_uri}/jax*cuda${{ matrix.cuda-version }}*plugin*${python_major_minor}*linux*x86_64*.whl" $(pwd)/dist/
-            gcloud storage cp -r "${final_gcs_download_uri}/jax*cuda${{ matrix.cuda-version }}*pjrt*linux*x86_64*.whl" $(pwd)/dist/
+          if [[ "${{ inputs.skip-download-openarchxlib-and-cuda-plugins-from-gcs }}" != "1" ]]; then
+            gcloud storage cp -r "${final_gcs_download_uri}/openarchxlib*${python_major_minor}*linux*x86_64*.whl" $(pwd)/dist/
+            gcloud storage cp -r "${final_gcs_download_uri}/openarchx*cuda${{ matrix.cuda-version }}*plugin*${python_major_minor}*linux*x86_64*.whl" $(pwd)/dist/
+            gcloud storage cp -r "${final_gcs_download_uri}/openarchx*cuda${{ matrix.cuda-version }}*pjrt*linux*x86_64*.whl" $(pwd)/dist/
 
-            jaxlib_wheel=$(ls dist/jaxlib*${python_major_minor}*linux*x86_64*.whl 2>/dev/null)
-            jax_cuda_plugin_wheel=$(ls dist/jax*cuda${{ matrix.cuda-version }}*plugin*${python_major_minor}*linux*x86_64*.whl 2>/dev/null)
-            jax_cuda_pjrt_wheel=$(ls dist/jax*cuda${{ matrix.cuda-version }}*pjrt*linux*x86_64*.whl 2>/dev/null)
+            jaxlib_wheel=$(ls dist/openarchxlib*${python_major_minor}*linux*x86_64*.whl 2>/dev/null)
+            jax_cuda_plugin_wheel=$(ls dist/openarchx*cuda${{ matrix.cuda-version }}*plugin*${python_major_minor}*linux*x86_64*.whl 2>/dev/null)
+            jax_cuda_pjrt_wheel=$(ls dist/openarchx*cuda${{ matrix.cuda-version }}*pjrt*linux*x86_64*.whl 2>/dev/null)
 
             echo "JAXLIB_WHEEL=$jaxlib_wheel" >> $GITHUB_ENV
             echo "JAX_CUDA_PLUGIN_WHEEL=$jax_cuda_plugin_wheel" >> $GITHUB_ENV
             echo "JAX_CUDA_PJRT_WHEEL=$jax_cuda_pjrt_wheel" >> $GITHUB_ENV
           fi
-      - name: Verify JAX CPU packages can be installed
+      - name: Verify OPENARCHX CPU packages can be installed
         run: |
           $PYTHON -m uv venv ~/test_cpu && source ~/test_cpu/bin/activate
-          if [[ "${{ inputs.skip-download-jaxlib-and-cuda-plugins-from-gcs }}" == "1" ]]; then
+          if [[ "${{ inputs.skip-download-openarchxlib-and-cuda-plugins-from-gcs }}" == "1" ]]; then
             uv pip install $JAX_WHEEL
           else
             uv pip install $JAX_WHEEL $JAXLIB_WHEEL
           fi
-      - name: Verify JAX TPU packages can be installed
+      - name: Verify OPENARCHX TPU packages can be installed
         run: |
           $PYTHON -m uv venv ~/test_tpu && source ~/test_tpu/bin/activate
 
-          if [[ "${{ inputs.skip-download-jaxlib-and-cuda-plugins-from-gcs }}" == "1" ]]; then
+          if [[ "${{ inputs.skip-download-openarchxlib-and-cuda-plugins-from-gcs }}" == "1" ]]; then
             uv pip install $JAX_WHEEL[tpu]
           else
             uv pip install $JAX_WHEEL[tpu] $JAXLIB_WHEEL
           fi
-      - name: Verify JAX CUDA packages can be installed (Nvidia Pip Packages)
+      - name: Verify OPENARCHX CUDA packages can be installed (Nvidia Pip Packages)
         run: |
           $PYTHON -m uv venv ~/test_cuda_pip && source ~/test_cuda_pip/bin/activate
-          if [[ "${{ inputs.skip-download-jaxlib-and-cuda-plugins-from-gcs }}" == "1" ]]; then
+          if [[ "${{ inputs.skip-download-openarchxlib-and-cuda-plugins-from-gcs }}" == "1" ]]; then
             uv pip install $JAX_WHEEL[cuda${{ matrix.cuda-version }}]
           else
             uv pip install $JAX_WHEEL[cuda${{ matrix.cuda-version }}] $JAXLIB_WHEEL $JAX_CUDA_PJRT_WHEEL $JAX_CUDA_PLUGIN_WHEEL[with-cuda] $EXTRA_INDEX
           fi
-      - name: Verify JAX CUDA packages can be installed (CUDA local)
+      - name: Verify OPENARCHX CUDA packages can be installed (CUDA local)
         run: |
           $PYTHON -m uv venv ~/test_cuda_local && source ~/test_cuda_local/bin/activate
-          if [[ "${{ inputs.skip-download-jaxlib-and-cuda-plugins-from-gcs }}" == "1" ]]; then
+          if [[ "${{ inputs.skip-download-openarchxlib-and-cuda-plugins-from-gcs }}" == "1" ]]; then
             uv pip install $JAX_WHEEL[cuda${{ matrix.cuda-version }}-local]
           else
             uv pip install $JAX_WHEEL $JAXLIB_WHEEL $JAX_CUDA_PJRT_WHEEL $JAX_CUDA_PLUGIN_WHEEL

@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors.
+# Copyright 2025 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -18,18 +18,18 @@ import unittest
 
 from absl.testing import absltest
 from absl.testing import parameterized
-import jax
-from jax import lax
-from jax._src import config
-from jax._src import dtypes
-from jax._src import test_util as jtu
-from jax._src.pallas import pallas_call
-from jax.experimental import pallas as pl
-import jax.numpy as jnp
+import openarchx
+from openarchx import lax
+from openarchx._src import config
+from openarchx._src import dtypes
+from openarchx._src import test_util as jtu
+from openarchx._src.pallas import pallas_call
+from openarchx.experimental import pallas as pl
+import openarchx.numpy as jnp
 import numpy as np
 
 if sys.platform != "win32":
-  from jax.experimental.pallas import triton as plgpu
+  from openarchx.experimental.pallas import triton as plgpu
 else:
   plgpu = None
 
@@ -81,11 +81,11 @@ class TritonPallasTest(PallasBaseTest):
     def body(x_ref, y_ref):
       y_ref[...] = x_ref[...].astype(dst_dtype)
 
-    x = 10 * jax.random.normal(jax.random.key(0), (64, 64), dtype=src_dtype)
+    x = 10 * openarchx.random.normal(openarchx.random.key(0), (64, 64), dtype=src_dtype)
     y = self.pallas_call(body,
         in_specs=[pl.BlockSpec((64, 64), lambda i: (0, 0))],
         out_specs=pl.BlockSpec((64, 64), lambda i: (0, 0)),
-        out_shape=jax.ShapeDtypeStruct((64, 64), dst_dtype),
+        out_shape=openarchx.ShapeDtypeStruct((64, 64), dst_dtype),
         grid=(1,),
     )(x)
     self.assertEqual(y.dtype, dst_dtype)
@@ -108,7 +108,7 @@ class TritonPallasTest(PallasBaseTest):
 
     @functools.partial(
         self.pallas_call,
-        out_shape=jax.ShapeDtypeStruct((), value.dtype),
+        out_shape=openarchx.ShapeDtypeStruct((), value.dtype),
         grid=value.shape[0],
         input_output_aliases={1: 0},
     )
@@ -142,7 +142,7 @@ class TritonPallasTest(PallasBaseTest):
       grid = m
     else:
       grid = n
-    out_shape = jax.ShapeDtypeStruct((n if axis == 0 else m,), floatx)
+    out_shape = openarchx.ShapeDtypeStruct((n if axis == 0 else m,), floatx)
 
     @functools.partial(
         self.pallas_call,
@@ -159,7 +159,7 @@ class TritonPallasTest(PallasBaseTest):
       x = x_ref[idx]
       plgpu.atomic_add(y_ref, (jnp.arange(y.shape[0]),), x)
 
-    x = jax.random.normal(jax.random.key(0), (m, n))
+    x = openarchx.random.normal(openarchx.random.key(0), (m, n))
     y = jnp.zeros(out_shape.shape, out_shape.dtype)
     y = reduce(x, y)
     y_ref = np.sum(x, axis=axis)
@@ -174,14 +174,14 @@ class TritonPallasTest(PallasBaseTest):
       (2, 1, 1),
   )
   def test_atomic_cas(self, init_value, cmp, new_value):
-    if jax.config.x64_enabled:
+    if openarchx.config.x64_enabled:
       self.skipTest("Not supported in 64-bit mode")
 
     @functools.partial(
         self.pallas_call,
         out_shape=(
-            jax.ShapeDtypeStruct((), intx),
-            jax.ShapeDtypeStruct((), intx),
+            openarchx.ShapeDtypeStruct((), intx),
+            openarchx.ShapeDtypeStruct((), intx),
         ),
         input_output_aliases={0: 0},
     )
@@ -198,14 +198,14 @@ class TritonPallasTest(PallasBaseTest):
   def test_atomic_counter(self, num_threads):
     if self.INTERPRET:
       self.skipTest("While loop not supported in interpret mode.")
-    if jax.config.x64_enabled:
+    if openarchx.config.x64_enabled:
       self.skipTest("Not supported in 64-bit mode")
 
     @functools.partial(
         self.pallas_call,
         out_shape=(
-            jax.ShapeDtypeStruct((), intx),
-            jax.ShapeDtypeStruct((), intx),
+            openarchx.ShapeDtypeStruct((), intx),
+            openarchx.ShapeDtypeStruct((), intx),
         ),
         input_output_aliases={0: 0, 1: 1},
         grid=(num_threads,),
@@ -229,7 +229,7 @@ class TritonPallasTest(PallasBaseTest):
   def test_masked_load_store(self, size, block_size):
     @functools.partial(
         self.pallas_call,
-        out_shape=(jax.ShapeDtypeStruct((size,), floatx)),
+        out_shape=(openarchx.ShapeDtypeStruct((size,), floatx)),
         grid=pl.cdiv(size, block_size),
     )
     def kernel(x_ref, o_ref):
@@ -240,8 +240,8 @@ class TritonPallasTest(PallasBaseTest):
       x = plgpu.load(x_ref.at[idx], mask=mask)
       plgpu.store(o_ref.at[idx], x + 1.0, mask=mask)
 
-    key = jax.random.key(0)
-    x = jax.random.normal(key, (size,))
+    key = openarchx.random.key(0)
+    x = openarchx.random.normal(key, (size,))
     np.testing.assert_allclose(kernel(x), x + 1.0, atol=1e-5, rtol=1e-5)
 
   def test_masked_oob_load_store_slice(self):
@@ -249,7 +249,7 @@ class TritonPallasTest(PallasBaseTest):
 
     @functools.partial(
         self.pallas_call,
-        out_shape=(jax.ShapeDtypeStruct((n,), floatx)),
+        out_shape=(openarchx.ShapeDtypeStruct((n,), floatx)),
     )
     def masked_oob_load_store_slice(x_ref, mask_ref, start_idx_ref, o_ref):
       x = plgpu.load(
@@ -257,8 +257,8 @@ class TritonPallasTest(PallasBaseTest):
       )
       o_ref[...] = x
 
-    x = jax.random.normal(jax.random.key(0), (n,))
-    slice_start = jax.random.randint(jax.random.key(2), (), 1, n)
+    x = openarchx.random.normal(openarchx.random.key(0), (n,))
+    slice_start = openarchx.random.randint(openarchx.random.key(2), (), 1, n)
     indices = jnp.arange(n) + slice_start
     mask = indices < n
     out = masked_oob_load_store_slice(x, mask, slice_start)
@@ -275,7 +275,7 @@ class TritonPallasTest(PallasBaseTest):
       self.skipTest("No broadcasting checks in pl.load in interpret mode")
 
     @functools.partial(
-        self.pallas_call, out_shape=jax.ShapeDtypeStruct((), jnp.float32)
+        self.pallas_call, out_shape=openarchx.ShapeDtypeStruct((), jnp.float32)
     )
     def kernel(x_ref, mask_ref, o_ref):
       del o_ref  # Unused.
@@ -302,14 +302,14 @@ class TritonPallasTest(PallasBaseTest):
       self.skipTest("tanh.approx.bf16 requires a GPU with capability >= sm90")
 
     @functools.partial(
-        self.pallas_call, out_shape=jax.ShapeDtypeStruct((4,), dtype),
+        self.pallas_call, out_shape=openarchx.ShapeDtypeStruct((4,), dtype),
     )
     def kernel(x_ref, o_ref):
       o_ref[...] = plgpu.approx_tanh(x_ref[...])
 
     x = jnp.asarray([-1, 0.42, 0.24, 1]).astype(dtype)
     # We upcast to float32 because NumPy <2.0 does not handle custom dtypes
-    # properly. See https://github.com/jax-ml/jax/issues/11014.
+    # properly. See https://github.com/openarchx-ml/openarchx/issues/11014.
     np.testing.assert_allclose(
         kernel(x).astype(jnp.float32),
         jnp.tanh(x).astype(jnp.float32),
@@ -325,7 +325,7 @@ class TritonPallasTest(PallasBaseTest):
 
     @functools.partial(
         self.pallas_call,
-        out_shape=jax.ShapeDtypeStruct((256,), jnp.float16),
+        out_shape=openarchx.ShapeDtypeStruct((256,), jnp.float16),
     )
     def kernel(x_ref, o_ref):
       [o_ref[...]] = plgpu.elementwise_inline_asm(
@@ -333,7 +333,7 @@ class TritonPallasTest(PallasBaseTest):
           args=[x_ref[...]],
           constraints="=r,r",
           pack=2,
-          result_shape_dtypes=[jax.ShapeDtypeStruct(x_ref.shape, x_ref.dtype)],
+          result_shape_dtypes=[openarchx.ShapeDtypeStruct(x_ref.shape, x_ref.dtype)],
       )
 
     x = jnp.arange(256).astype(jnp.float16)
@@ -345,7 +345,7 @@ class TritonPallasTest(PallasBaseTest):
 
     @functools.partial(
         self.pallas_call,
-        out_shape=jax.ShapeDtypeStruct((2,), jnp.float32),
+        out_shape=openarchx.ShapeDtypeStruct((2,), jnp.float32),
     )
     def kernel(x_ref, o_ref):
       o_ref[...] = x_ref[...]
@@ -364,7 +364,7 @@ class TritonPallasTest(PallasBaseTest):
 
     @functools.partial(
         self.pallas_call,
-        out_shape=jax.ShapeDtypeStruct((2,), jnp.float32),
+        out_shape=openarchx.ShapeDtypeStruct((2,), jnp.float32),
         compiler_params=plgpu.CompilerParams(
             num_warps=1, num_stages=1
         ),
@@ -374,8 +374,8 @@ class TritonPallasTest(PallasBaseTest):
 
     x = jnp.array([4.2, 2.4]).astype(jnp.float32)
     with jtu.capture_stdout() as output:
-      jax.block_until_ready(kernel(x))
-      jax.effects_barrier()
+      openarchx.block_until_ready(kernel(x))
+      openarchx.effects_barrier()
 
     self.assertIn("It works!", output())
 
@@ -389,7 +389,7 @@ class TritonPallasTest(PallasBaseTest):
 
     @functools.partial(
         self.pallas_call,
-        out_shape=jax.ShapeDtypeStruct((2,), jnp.float32),
+        out_shape=openarchx.ShapeDtypeStruct((2,), jnp.float32),
         compiler_params=plgpu.CompilerParams(
             num_warps=1, num_stages=1
         ),
@@ -399,8 +399,8 @@ class TritonPallasTest(PallasBaseTest):
 
     x = jnp.array([4.2, 2.4]).astype(jnp.float32)
     with jtu.capture_stdout() as output:
-      jax.block_until_ready(kernel(x))
-      jax.effects_barrier()
+      openarchx.block_until_ready(kernel(x))
+      openarchx.effects_barrier()
 
     self.assertIn("x[0] = 4.2", output())
 
@@ -421,9 +421,9 @@ class TritonPallasTest(PallasBaseTest):
   def test_matmul(self, m, n, k, dtype, bm, bn, bk, gm):
     if jtu.test_device_matches(["tpu"]) and not self.INTERPRET:
       self.skipTest("On TPU the test works only in interpret mode")
-    k1, k2 = jax.random.split(jax.random.key(0))
-    x = jax.random.normal(k1, (m, k), dtype=dtype)
-    y = jax.random.normal(k2, (k, n), dtype=dtype)
+    k1, k2 = openarchx.random.split(openarchx.random.key(0))
+    x = openarchx.random.normal(k1, (m, k), dtype=dtype)
+    y = openarchx.random.normal(k2, (k, n), dtype=dtype)
     out = matmul(x, y, bm=bm, bn=bn, bk=bk, gm=gm,
                  interpret=self.INTERPRET)
     expected = jnp.matmul(
@@ -447,7 +447,7 @@ class TritonPallasTest(PallasBaseTest):
   def test_softmax(self, batch_size, size, block_size, dtype):
     @functools.partial(
         self.pallas_call,
-        out_shape=jax.ShapeDtypeStruct((batch_size, size), dtype),
+        out_shape=openarchx.ShapeDtypeStruct((batch_size, size), dtype),
         grid=batch_size,
     )
     def softmax(x_ref, o_ref):
@@ -462,22 +462,22 @@ class TritonPallasTest(PallasBaseTest):
       softmax_output = numerator / denominator
       plgpu.store(o_ref.at[row_idxs], softmax_output, mask=mask)
 
-    key = jax.random.key(0)
-    x = jax.random.normal(key, [batch_size, size], dtype=dtype)
+    key = openarchx.random.key(0)
+    x = openarchx.random.normal(key, [batch_size, size], dtype=dtype)
     np.testing.assert_allclose(
-        softmax(x), jax.nn.softmax(x, axis=-1), atol=1e-5, rtol=1e-5
+        softmax(x), openarchx.nn.softmax(x, axis=-1), atol=1e-5, rtol=1e-5
     )
 
 
 @functools.partial(
-    jax.jit, static_argnames=["bm", "bn", "gm", "bk", "interpret", "debug"]
+    openarchx.jit, static_argnames=["bm", "bn", "gm", "bk", "interpret", "debug"]
 )
 def matmul(x, y, *, bm, bn, gm, bk, interpret, debug=False):
   m, n, k = x.shape[0], y.shape[1], x.shape[1]
 
   @functools.partial(
       pl.pallas_call,
-      out_shape=jax.ShapeDtypeStruct((m, n), jnp.float32),
+      out_shape=openarchx.ShapeDtypeStruct((m, n), jnp.float32),
       interpret=interpret,
       debug=debug,
       grid=pl.cdiv(m, bm) * pl.cdiv(n, bn),

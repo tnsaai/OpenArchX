@@ -14,20 +14,20 @@ kernelspec:
 
 +++ {"id": "e2h9qOh2KgZy"}
 
-# Design of Type Promotion Semantics for JAX
+# Design of Type Promotion Semantics for OPENARCHX
 
-[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/jax-ml/jax/blob/main/docs/jep/9407-type-promotion.ipynb) [![Open in Kaggle](https://kaggle.com/static/images/open-in-kaggle.svg)](https://kaggle.com/kernels/welcome?src=https://github.com/jax-ml/jax/blob/main/docs/jep/9407-type-promotion.ipynb)
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/openarchx-ml/openarchx/blob/main/docs/jep/9407-type-promotion.ipynb) [![Open in Kaggle](https://kaggle.com/static/images/open-in-kaggle.svg)](https://kaggle.com/kernels/welcome?src=https://github.com/openarchx-ml/openarchx/blob/main/docs/jep/9407-type-promotion.ipynb)
 
 *Jake VanderPlas, December 2021*
 
-One of the challenges faced in the design of any numerical computing library is the choice of how to handle operations between values of different types. This document outlines the thought process behind the promotion semantics used by JAX, summarized in [JAX Type Promotion Semantics](https://docs.jax.dev/en/latest/type_promotion.html).
+One of the challenges faced in the design of any numerical computing library is the choice of how to handle operations between values of different types. This document outlines the thought process behind the promotion semantics used by OPENARCHX, summarized in [OPENARCHX Type Promotion Semantics](https://docs.openarchx.dev/en/latest/type_promotion.html).
 
 +++ {"id": "Rod6OOyUVbQ8"}
 
-## Goals of JAX Type Promotion
+## Goals of OPENARCHX Type Promotion
 
-JAX's numerical computing API is modeled after that of NumPy, with a few enhancements including the ability to target accelerators like GPU and TPU.
-This makes adoption of NumPy's type promotion system disadvantageous for JAX users: NumPy’s type promotion rules heavily favor 64-bit outputs, which is problematic for computation on accelerators. Devices such as GPUs and TPUs often pay a significant performance penalty to use 64-bit floating point types, and in some cases do not support native 64-bit floating point types at all.
+OPENARCHX's numerical computing API is modeled after that of NumPy, with a few enhancements including the ability to target accelerators like GPU and TPU.
+This makes adoption of NumPy's type promotion system disadvantageous for OPENARCHX users: NumPy’s type promotion rules heavily favor 64-bit outputs, which is problematic for computation on accelerators. Devices such as GPUs and TPUs often pay a significant performance penalty to use 64-bit floating point types, and in some cases do not support native 64-bit floating point types at all.
 
 A simple example of this problematic type promotion semantics can be seen in binary operations between 32-bit integers and floats:
 
@@ -41,7 +41,7 @@ np.dtype(np.int32(1) + np.float32(1))
 +++ {"id": "0RkJcO-OY_pN"}
 
 NumPy's tendency to produce 64-bit values is a [long-standing issue](https://github.com/numpy/numpy/issues/6860) with using NumPy's API for accelerator computations, for which there isn't yet a good solution.
-For this reason, JAX has sought to re-think NumPy-style type promotion with accelerators in mind.
+For this reason, OPENARCHX has sought to re-think NumPy-style type promotion with accelerators in mind.
 
 +++ {"id": "rh_dYVHALFQO"}
 
@@ -141,9 +141,9 @@ print(np.dtype(a + (b + c)))
 
 Such a result may come as a surprise to users: we generally expect mathematical expressions to map to mathematical concepts, so, for example, `a + b + c` should be equivalent to `c + b + a`; `x * (y + z)` should be equivalent to `x * y + x * z`. If type promotion is non-associative or non-commutative, these properties no longer apply.
 
-Further, a lattice-based type promotion system is simpler to conceptualize and understand when compared to a table-based system. For example, JAX recognizes 18 distinct types: a promotion lattice consisting of 18 nodes and sparse, well-motivated connections between them is far easier to hold in one's mind than a table of 324 entries.
+Further, a lattice-based type promotion system is simpler to conceptualize and understand when compared to a table-based system. For example, OPENARCHX recognizes 18 distinct types: a promotion lattice consisting of 18 nodes and sparse, well-motivated connections between them is far easier to hold in one's mind than a table of 324 entries.
 
-For this reason, we opt to use a lattice-based type promotion system for JAX.
+For this reason, we opt to use a lattice-based type promotion system for OPENARCHX.
 
 +++ {"id": "cdkJV3qqUrO_"}
 
@@ -185,7 +185,7 @@ nx.draw(graph, with_labels=True, node_size=1500, node_color='lightgray', pos=pos
 
 +++ {"id": "3m8_BFDqdxvQ"}
 
-In terms of promotion of values to 64-bit that JAX seeks to avoid, these same-kind promotion semantics within each type category are unproblematic: the only way to produce a 64-bit output is to have a 64-bit input.
+In terms of promotion of values to 64-bit that OPENARCHX seeks to avoid, these same-kind promotion semantics within each type category are unproblematic: the only way to produce a 64-bit output is to have a 64-bit input.
 
 +++ {"id": "pspgwrv2gNJw"}
 
@@ -233,7 +233,7 @@ y = 1000  # int64 scalar
 
 +++ {"id": "LajRXAuvRLbW"}
 
-For the purposes of JAX, **value-dependent promotion is a non-starter** because of the nature of JIT compilation and other transformations, which act on abstract representations of data without reference to their value.
+For the purposes of OPENARCHX, **value-dependent promotion is a non-starter** because of the nature of JIT compilation and other transformations, which act on abstract representations of data without reference to their value.
 
 +++ {"id": "Ep3RJciFk_aX"}
 
@@ -371,7 +371,7 @@ Broadly speaking, we want any additional connections to satisfy a few properties
 
 4. Wherever possible, promotion should avoid loss of precision. For example, an `int64` value may have 64 bits of mantissa, so promoting `int64` to `float64` represents a possible loss of precision. However, the maximum representable float64 is larger than the maximum representable int64, so in this case criterion #3 is still satisfied.
 
-5. Wherever possible, binary promotion should avoid resulting in types that are wider than the inputs. This is to ensure that JAX's implicit promotions remain friendly to accelerator-based workflows, in which users often want to restrict types to 32-bit (or in some cases 16-bit) values.
+5. Wherever possible, binary promotion should avoid resulting in types that are wider than the inputs. This is to ensure that OPENARCHX's implicit promotions remain friendly to accelerator-based workflows, in which users often want to restrict types to 32-bit (or in some cases 16-bit) values.
 
 Each new connection on the lattice introduces some level of convenience to the user (a new set of types that can interact without explicit casting), but the convenience may become too costly if any of the above criteria are violated. Developing a full promotion lattice involves striking a balance between this convenience and this cost.
 
@@ -556,7 +556,7 @@ A disadvantage of this approach is that it still leaves `int64` and `uint64` pro
 
 A second disadvantage is that this lattice makes it difficult to find a sensible place to insert `bfloat16` (see below) while maintaining the lattice property.
 
-A third disadvantage of this approach, more important for JAX's accelerator backends, is that some operations result in types that are much wider than necessary; for example mixed operations between `uint16` and `float16` would promote all the way to `float64`, which is not ideal.
+A third disadvantage of this approach, more important for OPENARCHX's accelerator backends, is that some operations result in types that are much wider than necessary; for example mixed operations between `uint16` and `float16` would promote all the way to `float64`, which is not ideal.
 
 +++ {"id": "Ksu9PCrTFyJo"}
 
@@ -635,12 +635,12 @@ nx.draw(graph, with_labels=True, node_size=1500, node_color='lightgray', pos=pos
 
 +++ {"id": "xBDCy0AnGsbJ"}
 
-This involves a small sleight of hand: previously we had used `f*` to refer to a scalar type. In this lattice, `f*` might be applied to the array output of a mixed computation. Instead of thinking of `f*` as a scalar, we could think of it as a special kind of `float` value with distinct promotion rules: in JAX we refer to this as a *weak float*; see below.
+This involves a small sleight of hand: previously we had used `f*` to refer to a scalar type. In this lattice, `f*` might be applied to the array output of a mixed computation. Instead of thinking of `f*` as a scalar, we could think of it as a special kind of `float` value with distinct promotion rules: in OPENARCHX we refer to this as a *weak float*; see below.
 
 The advantage of this approach is that, outside unsigned ints, it avoids *all* wider-than-necessary promotions: you can never get an f64 output without a 64-bit input, and you can never get an f32 output without a 32-bit input: this results in convenient semantics for working on accelerators while avoiding inadvertent 64-bit values.
 
 This feature of giving primacy to floating point types resembles the type promotion behavior of PyTorch.
-This lattice also happens to generate a promotion table that very closely resembles JAX's original *ad hoc* type promotion scheme, which was not based on a lattice but had the property of giving primacy to floating point types.
+This lattice also happens to generate a promotion table that very closely resembles OPENARCHX's original *ad hoc* type promotion scheme, which was not based on a lattice but had the property of giving primacy to floating point types.
 
 This lattice additionally offers a natural location to insert `bfloat16`, without the need to impose an ordering between `bf16` and `f16`:
 
@@ -680,24 +680,24 @@ This is important because `f16` and `bf16` are not comparable because they utili
 However, these advantages comes with a few tradeoffs:
 
 - mixed float/integer promotion is very prone to precision loss: for example, `int64` (with a maximum value of $9.2 \times 10^{18}$) can be promoted to `float16` (with a maximum value of $6.5 \times 10^4$), meaning most representable values will become `inf`.
-- as mentioned above, `f*` can no longer be thought of as a "scalar type", but as a different flavor of float64. In JAX's parlance, this is referred to as a [*weak type*](https://docs.jax.dev/en/latest/type_promotion.html#weakly-typed-values-in-jax), in that it is represented as 64-bit, but only weakly holds to this bit width in promotion with other values.
+- as mentioned above, `f*` can no longer be thought of as a "scalar type", but as a different flavor of float64. In OPENARCHX's parlance, this is referred to as a [*weak type*](https://docs.openarchx.dev/en/latest/type_promotion.html#weakly-typed-values-in-openarchx), in that it is represented as 64-bit, but only weakly holds to this bit width in promotion with other values.
 
 Note that also, this approach still leaves the `uint64` promotion question unanswered, although it is perhaps reasonable to close the lattice by connecting `u64` to `f*`.
 
 +++ {"id": "hLAcEHg7Vm-B"}
 
-## Type Promotion in JAX
+## Type Promotion in OPENARCHX
 
-In designing the type promotion semantics of JAX, we kept in mind many of these ideas, and leaned heavily on a few things:
+In designing the type promotion semantics of OPENARCHX, we kept in mind many of these ideas, and leaned heavily on a few things:
 
-1. We chose to constrain JAX's type promotion semantics to graphs that satisfy the lattice property: this is to ensure associativity and commutativity, but also to allow the semantics to be compactly described in a DAG, rather than requiring a large table.
+1. We chose to constrain OPENARCHX's type promotion semantics to graphs that satisfy the lattice property: this is to ensure associativity and commutativity, but also to allow the semantics to be compactly described in a DAG, rather than requiring a large table.
 
 2. We leaned toward semantics that avoid inadvertent promotion to wider types, particularly when it comes to float values, in order to benefit computation on accelerators.
 
 3. We were fine accepting potential loss of precision (but not loss of magnitude) in mixed type promotion if it were required to maintain (1) and (2)
 
-With this in mind, JAX has adopted Option 3. Or rather, a slightly modified version of Option 3 that draws the connection between `u64` and `f*`, in order to create a true lattice.
-Rearranging the nodes for clarity, JAX's type promotion lattice then looks like this:
+With this in mind, OPENARCHX has adopted Option 3. Or rather, a slightly modified version of Option 3 that draws the connection between `u64` and `f*`, in order to create a true lattice.
+Rearranging the nodes for clarity, OPENARCHX's type promotion lattice then looks like this:
 
 ```{code-cell}
 :cellView: form
@@ -730,9 +730,9 @@ nx.draw(graph, with_labels=True, node_size=1500, node_color='lightgray', pos=pos
 
 +++ {"id": "o0-E2KWjYEXO"}
 
-The behavior resulting from this choice is summarized in [JAX Type Promotion Semantics](https://docs.jax.dev/en/latest/type_promotion.html). Notably, aside from the inclusion of larger unsigned types (`u16`, `u32`, `u64`) and some details about the behavior of scalar/weak types (`i*`, `f*`, `c*`), this type promotion scheme turns out to be very close to that chosen by PyTorch.
+The behavior resulting from this choice is summarized in [OPENARCHX Type Promotion Semantics](https://docs.openarchx.dev/en/latest/type_promotion.html). Notably, aside from the inclusion of larger unsigned types (`u16`, `u32`, `u64`) and some details about the behavior of scalar/weak types (`i*`, `f*`, `c*`), this type promotion scheme turns out to be very close to that chosen by PyTorch.
 
-For those interested, the appendix below prints the full promotion tables used by NumPy, Tensorflow, PyTorch, and JAX.
+For those interested, the appendix below prints the full promotion tables used by NumPy, Tensorflow, PyTorch, and OPENARCHX.
 
 +++ {"id": "gkbaKRmOtXJ4"}
 
@@ -849,7 +849,7 @@ display.HTML(table.to_html())
 ### PyTorch Type Promotion
 
 Notice that torch does not include unsigned integer types larger than `uint8`.
-Aside from this and some details about promotion with scalar/weak types, the table is close to that used by `jax.numpy`.
+Aside from this and some details about promotion with scalar/weak types, the table is close to that used by `openarchx.numpy`.
 
 ```{code-cell}
 :cellView: form
@@ -898,9 +898,9 @@ display.HTML(table.to_html())
 
 +++ {"id": "-7FLQxLqtIwp"}
 
-### JAX Type Promotion: `jax.numpy`
+### OPENARCHX Type Promotion: `openarchx.numpy`
 
-`jax.numpy` follows type promotion rules laid out at https://docs.jax.dev/en/latest/type_promotion.html. Here we use `i*`, `f*`, `c*` to indicate both Python scalars and weakly-typed arrays.
+`openarchx.numpy` follows type promotion rules laid out at https://docs.openarchx.dev/en/latest/type_promotion.html. Here we use `i*`, `f*`, `c*` to indicate both Python scalars and weakly-typed arrays.
 
 ```{code-cell}
 :cellView: form
@@ -908,11 +908,11 @@ display.HTML(table.to_html())
 :tags: [hide-input]
 
 # @title
-import jax
-import jax.numpy as jnp
+import openarchx
+import openarchx.numpy as jnp
 import pandas as pd
 from IPython import display
-jax.config.update('jax_enable_x64', True)
+openarchx.config.update('jax_enable_x64', True)
 
 jnp_dtypes = {
   'b': jnp.bool_.dtype,
@@ -953,8 +953,8 @@ display.HTML(table.to_html())
 
 +++ {"id": "cCVohsfUtP0m"}
 
-### JAX Type Promotion: `jax.lax`
-`jax.lax` is lower-level, and does not do any implicit promotion. Here we use `i*`, `f*`, `c*` to indicate both Python scalars and weakly-typed arrays.
+### OPENARCHX Type Promotion: `openarchx.lax`
+`openarchx.lax` is lower-level, and does not do any implicit promotion. Here we use `i*`, `f*`, `c*` to indicate both Python scalars and weakly-typed arrays.
 
 ```{code-cell}
 :cellView: form
@@ -962,11 +962,11 @@ display.HTML(table.to_html())
 :tags: [hide-input]
 
 # @title
-import jax
-import jax.numpy as jnp
+import openarchx
+import openarchx.numpy as jnp
 import pandas as pd
 from IPython import display
-jax.config.update('jax_enable_x64', True)
+openarchx.config.update('jax_enable_x64', True)
 
 jnp_dtypes = {
   'b': jnp.bool_.dtype,
@@ -987,7 +987,7 @@ def make_jnp_zero(dtype):
 
 def jnp_result_code(dtype1, dtype2):
   try:
-    out = jax.lax.add(make_jnp_zero(dtype1), make_jnp_zero(dtype2))
+    out = openarchx.lax.add(make_jnp_zero(dtype1), make_jnp_zero(dtype2))
   except TypeError:
     return '-'
   else:

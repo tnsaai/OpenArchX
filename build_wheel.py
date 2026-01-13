@@ -1,4 +1,4 @@
-# Copyright 2025 The JAX Authors.
+# Copyright 2025 The OPENARCHX Authors.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -12,8 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# Script that builds a JAX wheel, intended to be run via bazel run as part
-# of the JAX build process.
+# Script that builds a OPENARCHX wheel, intended to be run via bazel run as part
+# of the OPENARCHX build process.
 
 import argparse
 import os
@@ -21,7 +21,7 @@ import pathlib
 import shutil
 import tempfile
 
-from jaxlib.tools import build_utils
+from openarchxlib.tools import build_utils
 
 parser = argparse.ArgumentParser(fromfile_prefix_chars="@")
 parser.add_argument(
@@ -64,7 +64,7 @@ parser.add_argument(
 parser.add_argument(
     "--editable",
     action="store_true",
-    help="Create an 'editable' jax build instead of a wheel.",
+    help="Create an 'editable' openarchx build instead of a wheel.",
 )
 args = parser.parse_args()
 
@@ -98,7 +98,7 @@ def prepare_srcs(deps: list[str], srcs_dir: str) -> None:
     if not (
         file.startswith("bazel-out")
         or file.startswith("external")
-        or file.startswith("jaxlib")
+        or file.startswith("openarchxlib")
     ):
       copy_file(file, srcs_dir)
 
@@ -106,13 +106,13 @@ def prepare_srcs(deps: list[str], srcs_dir: str) -> None:
 tmpdir = None
 sources_path = args.sources_path
 if sources_path is None:
-  tmpdir = tempfile.TemporaryDirectory(prefix="jax")
+  tmpdir = tempfile.TemporaryDirectory(prefix="openarchx")
   sources_path = tmpdir.name
 
 try:
   os.makedirs(args.output_path, exist_ok=True)
   prepare_srcs(args.srcs, pathlib.Path(sources_path))
-  package_name = "jax"
+  package_name = "openarchx"
   if args.editable:
     build_utils.build_editable(sources_path, args.output_path, package_name)
   else:
