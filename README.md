@@ -25,6 +25,8 @@ OpenArchX uses XLA to compile and scale your NumPy programs on TPUs, GPUs, and o
 
 OpenArchX is an extensible system for composable function transformations at scale.
 
+Note: The current version of OpenArchX is architecturally similar to JAX with targeted modifications for advanced neural models. TNSA will be actively contributing to expand the feature set, optimize performance, and introduce novel architectures to set OpenArchX apart as a premier platform for open research and large-scale AI.
+
 This is a research project. Expect sharp edges. Please help by trying it out, reporting bugs, and letting us know what you think!
 
 ```python
