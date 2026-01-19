@@ -664,9 +664,9 @@ nvidia-nccl-cu12==2.28.9 ; sys_platform == "linux" \
     --hash=sha256:485776daa8447da5da39681af455aa3b2c2586ddcf4af8772495e7c532c7e5ab \
     --hash=sha256:50a36e01c4a090b9f9c47d92cec54964de6b9fcb3362d0e19b8ffc6323c21b60
     # via -r build/nvidia-requirements.txt
-nvidia-nccl-cu13==2.28.9 ; sys_platform == "linux" \
-    --hash=sha256:01c873ba1626b54caa12272ed228dc5b2781545e0ae8ba3f432a8ef1c6d78643 \
-    --hash=sha256:e4553a30f34195f3fa1da02a6da3d6337d28f2003943aa0a3d247bbc25fefc42
+nvidia-nccl-cu13==2.29.2 ; sys_platform == "linux" \
+    --hash=sha256:86b997b315df0fb2874fd6062f2930d317bfa6434823351f287936d5ed616fc9 \
+    --hash=sha256:9d4f7e24aff66309f0b71bd6a885afa214e1bac3a562c9a77be428f0a4aeb62a
     # via -r build/nvidia-requirements.txt
 nvidia-nvjitlink==13.0.88 ; sys_platform == "linux" \
     --hash=sha256:13a74f429e23b921c1109976abefacc69835f2f433ebd323d3946e11d804e47b \
