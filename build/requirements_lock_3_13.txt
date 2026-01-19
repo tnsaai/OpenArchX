@@ -1017,10 +1017,10 @@ nvidia-cusolver-cu12==11.7.5.82 ; sys_platform == "linux" \
     --hash=sha256:62efa83e4ace59a4c734d052bb72158e888aa7b770e1a5f601682f16fe5b4fd2 \
     --hash=sha256:77666337237716783c6269a658dea310195cddbd80a5b2919b1ba8735cec8efd
     # via -r build/nvidia-requirements.txt
-nvidia-cusparse==12.6.3.3 ; sys_platform == "linux" \
-    --hash=sha256:2b3c89c88d01ee0e477cb7f82ef60a11a4bcd57b6b87c33f789350b59759360b \
-    --hash=sha256:80bcc4662f23f1054ee334a15c72b8940402975e0eab63178fc7e670aa59472c \
-    --hash=sha256:cbcf42feb737bd7ec15b4c0a63e62351886bd3f975027b8815d7f720a2b5ea79
+nvidia-cusparse==12.7.2.19 ; sys_platform == "linux" \
+    --hash=sha256:30980a347f8f8d534e3e1aa01003a396e818bc70449e0e20d1bb2e8c58b7a5d7 \
+    --hash=sha256:a68be3c4c059243dca0ef4812ff8df5df1034ee008690623c8f3f28fb316f675 \
+    --hash=sha256:f6eeabf9042544090848e994b741953437455333aff7fa5664bdc721d984225a
     # via
     #   -r build/nvidia-requirements.txt
     #   nvidia-cusolver
